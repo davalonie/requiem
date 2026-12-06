@@ -4,7 +4,7 @@
   import {pullDismiss} from '../lib/pullDismiss.js';
   import {visibleQueueRows, dropPosition, stepAside} from '../lib/queueRows.js';
   import {command} from '../lib/stores/nativePlayback.js';
-  import { queue, currentIndex, shuffleOn, nativeQueueOrder, trackArtUrl, removeFromQueue, reorderQueue, clearUpcoming, playing } from '../lib/stores/playerStore.js';
+  import { queue, currentIndex, shuffleOn, nativeQueueOrder, trackArtUrl, removeFromQueue, reorderQueue, clearUpcoming, playing, jumpTo } from '../lib/stores/playerStore.js';
   import { queuePanelOpen } from '../lib/stores/uiStore.js';
   import MaterialIcon from './MaterialIcon.svelte';
   import {artSize} from '../lib/api.js';
@@ -196,7 +196,8 @@
         <div class="flex flex-col gap-0.5">
           {#each upcoming as qIdx, i}
             {@const track = $queue[qIdx]}
-            <!-- svelte-ignore a11y-click-events-have-key-events -->
+            <!-- The row plays on a click; the keyboard reaches the title button, which does the same with Enter. -->
+            <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-noninteractive-element-interactions -->
             <div
               class="flex items-center gap-2 p-2 rounded-xl hover:bg-white/5 group cursor-pointer transition-colors {dragOverIdx === qIdx && dragSrcIdx !== qIdx ? 'border-t-2 border-requiem-accent' : ''}"
               use:swipeRow={{enabled:mobile,both:true,commit:()=>removeFromQueue(qIdx)}} style:touch-action={mobile?'pan-y':null}
@@ -206,12 +207,13 @@
               on:dragover={e => onDragOver(e, qIdx)}
               on:dragleave={() => { dragOverIdx = null; }}
               on:drop={e => onDrop(e, qIdx)}
+              on:click={() => jumpTo(qIdx)}
               role="listitem"
             >
               <i class="ph ph-dots-six-vertical text-requiem-muted text-lg shrink-0 cursor-grab opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none"></i>
               <img on:load={e=>e.currentTarget.style.opacity=1} on:error={e=>{if(mobile)e.currentTarget.style.opacity=0;}} src={trackArtUrl(track, 64)} alt="" class="w-10 h-10 rounded-md object-cover shrink-0 bg-requiem-bg pointer-events-none">
               <div class="flex-1 min-w-0" class:pointer-events-none={!mobile}>
-                {#if mobile}<button data-swipe-handle class="block text-left text-sm font-medium truncate w-full" aria-label={`Reproducir ${track.title}`} on:click={()=>command('jump',{index:qIdx})}>{track.title}</button>{:else}<p class="text-sm font-medium truncate">{track.title ?? '—'}</p>{/if}
+                <button class="block text-left text-sm font-medium truncate w-full rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-white" aria-label={`Reproducir ${track.title ?? 'cancion'}`} on:click|stopPropagation={() => jumpTo(qIdx)}>{track.title ?? '—'}</button>
                 <p class="text-xs text-requiem-muted truncate">{#if mobile && $nativeQueueOrder.handPicked?.includes(qIdx)}Añadida por ti · {/if}{#if track._auto || $nativeQueueOrder.automatic?.includes(track.id)}<i aria-hidden="true" class="ph ph-infinity text-requiem-accent"></i> Musica similar · {/if}{track.artist ?? '—'}</p>
               </div>
               <button

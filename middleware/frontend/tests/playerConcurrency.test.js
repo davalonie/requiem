@@ -188,3 +188,17 @@ test('held arrow keys on the progress bar add up their jumps before the next tim
  assert.equal(audio.currentTime,75);assert.equal(get(player.playbackProgress).currentTime,75);assert.equal(audio.paused,true);
  press('Home');press('ArrowLeft');assert.equal(audio.currentTime,0);
 });
+test('tapping a queued entry plays that position, even when the song is queued twice, and keeps the order',()=>{
+ const audio=setup();const tracks=[song('a'),song('b'),song('a'),song('c')];player.playQueue(tracks,0);
+ player.jumpTo(2);
+ assert.equal(get(player.currentIndex),2);assert.equal(audio.src,'/api/stream/a');assert.equal(audio.paused,false);
+ assert.deepEqual(get(player.queue).map(t=>t.id),['a','b','a','c']);
+ player.prev();assert.equal(get(player.currentIndex),1);assert.equal(get(player.currentTrack).id,'b');
+ player.jumpTo(1);player.jumpTo(9);player.jumpTo(-1);player.jumpTo('2');assert.equal(get(player.currentIndex),1);
+});
+test('with shuffle on, a tapped entry continues the shuffle order from its own place',()=>{
+ setup();player.playQueue(['a','b','c','d','e'].map(song),0);player.toggleShuffle();
+ const order=[get(player.currentIndex)];for(let i=0;i<4;i++){player.next();order.push(get(player.currentIndex));}
+ player.jumpTo(order[2]);player.prev();assert.equal(get(player.currentIndex),order[1]);
+ player.next();player.next();assert.equal(get(player.currentIndex),order[3]);
+});

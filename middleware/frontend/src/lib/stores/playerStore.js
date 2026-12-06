@@ -429,6 +429,17 @@ export function next() {
   }
 }
 
+// Plays the entry tapped in the queue, by its position: a song that is queued twice plays the one tapped.
+// The queue keeps its order, so Previous then goes back as from any other song (in shuffle order when on).
+export function jumpTo(qIdx) {
+  if (mobile) return command('jump', {index:qIdx});
+  if (!Number.isInteger(qIdx) || qIdx < 0 || qIdx >= get(queue).length || qIdx === get(currentIndex)) return;
+  stopPreview();
+  currentIndex.set(qIdx);
+  if (get(shuffleOn)) _shufflePos = _shuffledQueue.indexOf(qIdx);
+  _load();
+}
+
 export function prev() {
   if (mobile) return command('previous');
   stopPreview();
