@@ -18,8 +18,8 @@
 {/if}
 
 <style>
-  .save{flex:none;width:40px;height:40px;display:grid;place-items:center;border-radius:50%;font-size:1.6rem;color:var(--color-armonia-muted)}
+  .save{flex:none;width:40px;height:40px;display:grid;place-items:center;border-radius:50%;font-size:1.6rem;color:var(--color-requiem-muted)}
   .save.lg{width:44px;height:44px;font-size:2rem}
   .save:hover{background:#ffffff14;color:#fff}
-  .save.on,.save.on:hover{color:var(--color-armonia-accent)}
+  .save.on,.save.on:hover{color:var(--color-requiem-accent)}
 </style>

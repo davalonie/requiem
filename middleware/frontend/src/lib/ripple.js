@@ -29,7 +29,7 @@ function press(el, e) {
   if (!rect.width || !rect.height) return null;
   const style = getComputedStyle(el);
   const unbounded = iconOnly(el) && transparent(style.backgroundColor);
-  const layer = document.createElement('armonia-ripple');
+  const layer = document.createElement('requiem-ripple');
   const wave = document.createElement('span');
   layer.setAttribute('aria-hidden', 'true');
   let size, x, y;

@@ -9,7 +9,7 @@
 </span>
 
 <style>
-  .bars{display:flex;align-items:flex-end;gap:2px;color:var(--color-armonia-accent)}
+  .bars{display:flex;align-items:flex-end;gap:2px;color:var(--color-requiem-accent)}
   .bars i{display:block;width:3px;height:100%;border-radius:1px;background:currentColor;transform-origin:bottom;
     animation:bounce cubic-bezier(.4,0,.2,1) infinite alternate}
   @keyframes bounce{from{transform:scaleY(.25)}to{transform:scaleY(1)}}

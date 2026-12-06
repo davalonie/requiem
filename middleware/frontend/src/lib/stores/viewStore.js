@@ -1,6 +1,6 @@
 import { writable } from 'svelte/store';
 
-const LAST_VIEW_KEY = 'armonia:last-view';
+const LAST_VIEW_KEY = 'requiem:last-view';
 const VALID_VIEWS = [...(import.meta.env?.MODE==='capacitor'?['import-review']:[]),'home', 'more', 'search', 'library', 'manual-inbox', 'import-all', 'liked', 'artists', 'playlists', 'jobs', 'settings', 'mixed', 'listening'];
 const MORE_VIEWS = new Set(['more','jobs','settings','listening','manual-inbox']);
 

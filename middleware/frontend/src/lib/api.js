@@ -1,5 +1,5 @@
 import { mobile } from './native.js';
-const KEY_SESSION = "armonia.session";
+const KEY_SESSION = "requiem.session";
 let currentSession;
 
 export function getSession() {
@@ -38,7 +38,7 @@ export async function call(path, opts = {}) {
     if (mobile) {
       if (opts.body != null && typeof opts.body !== 'string') throw new Error('Formato de carga no compatible');
       const result = await mobile.request({path, method: opts.method || 'GET', body: opts.body,
-        albumGroups: headers['X-Armonia-Albums'] === '1'});
+        albumGroups: headers['X-Requiem-Albums'] === '1'});
       res = new Response(result.text || null, {status: result.status});
     } else res = await fetch(path, { ...opts, headers, credentials: 'same-origin' });
   }

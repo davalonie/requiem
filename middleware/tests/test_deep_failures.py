@@ -23,7 +23,7 @@ from services.session_stream import guarded
 
 @pytest.fixture
 def private(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, 'DB_PATH', tmp_path / 'armonia.db')
+    monkeypatch.setattr(db, 'DB_PATH', tmp_path / 'requiem.db')
     db.init_db()
     store.init()
     jobs._jobs.clear()

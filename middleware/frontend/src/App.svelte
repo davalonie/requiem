@@ -112,15 +112,15 @@
     checking = false;
   }
   onMount(() => {
-    const changed=e=>{if(e.key==='armonia.session')location.reload();};
+    const changed=e=>{if(e.key==='requiem.session')location.reload();};
     window.addEventListener('storage',changed);
     // Returning from Spotify's sign-in: that view finishes it and clears the address.
     if(hasPendingLogin()&&/[?&](code|error)=/.test(location.search))showView('import-all');
     // The Android app links here; the marker is dropped so a reload keeps whatever view is current.
     if(new URLSearchParams(location.search).get('abrir')==='importar-todo'){showView('import-all');history.replaceState(null,'',location.pathname);}
-    if(mobile)window.addEventListener('armonia-back',phoneBack);
+    if(mobile)window.addEventListener('requiem-back',phoneBack);
     void checkSession();
-    return ()=>{window.removeEventListener('storage',changed);window.removeEventListener('armonia-back',phoneBack);};
+    return ()=>{window.removeEventListener('storage',changed);window.removeEventListener('requiem-back',phoneBack);};
   });
 
   function onLoginSuccess() { authed = true; }
@@ -138,15 +138,15 @@
 </script>
 
 {#if checking}
-  <div class="fixed inset-0 bg-armonia-bg flex items-center justify-center">
-    <img src="/armonia.svg" alt="" class="w-12 h-12 rounded-xl animate-pulse" draggable="false">
+  <div class="fixed inset-0 bg-requiem-bg flex items-center justify-center">
+    <img src="/requiem-192.png" alt="" class="w-12 h-12 rounded-xl animate-pulse" draggable="false">
   </div>
 {:else if checkError}
   <section class="music-page"><p role="alert">{checkError}</p><button on:click={checkSession}>Reintentar conexion</button></section>
 {:else if !authed}
   <Login on:success={onLoginSuccess} />
 {:else}
-  <div class="bg-armonia-bg text-armonia-text font-sans h-screen w-full overflow-hidden flex flex-col selection:bg-armonia-accent selection:text-white antialiased">
+  <div class="bg-requiem-bg text-requiem-text font-sans h-screen w-full overflow-hidden flex flex-col selection:bg-requiem-accent selection:text-white antialiased">
     <div class="flex-1 flex overflow-hidden">
       <Sidebar />
       <main bind:this={mainEl} class="flex-1 overflow-y-auto h-full md:pb-28 relative w-full" id="view">

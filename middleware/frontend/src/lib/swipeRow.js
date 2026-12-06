@@ -81,7 +81,7 @@ export function swipeRow(node, options) {
     if (!layer) {
       layer = revealLayer();
       if (getComputedStyle(node).position === 'static') node.style.position = 'relative';
-      node.style.background = 'var(--color-armonia-bg,#121015)';
+      node.style.background = 'var(--color-requiem-bg,#121015)';
       // The row's own CSS transitions would make it lag behind the finger.
       node.style.transition = 'none';
       node.appendChild(layer);

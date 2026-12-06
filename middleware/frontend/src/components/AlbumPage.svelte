@@ -85,7 +85,7 @@
   <button
     data-phone-back aria-label="Volver"
     on:click={() => dispatch('back')}
-    class="flex items-center gap-2 text-armonia-muted hover:text-armonia-text transition-colors mb-6 group"
+    class="flex items-center gap-2 text-requiem-muted hover:text-requiem-text transition-colors mb-6 group"
   >
     <i class="ph ph-arrow-left text-lg group-hover:-translate-x-0.5 transition-transform"></i>
     <span class="text-sm font-medium">Volver</span>
@@ -113,13 +113,13 @@
         />
       {/if}
       <div class="min-w-0 flex-1">
-        <p class="text-xs uppercase tracking-widest text-armonia-muted mb-1 font-semibold">{album.type || 'Album'}</p>
-        <h2 class="text-3xl font-bold text-armonia-text mb-1 leading-tight">{album.title}</h2>
-        <p class="text-armonia-muted text-sm mb-4">{album.artist}{album.year ? ` · ${album.year}` : ''} · {album.tracks?.length || 0} canciones</p>
+        <p class="text-xs uppercase tracking-widest text-requiem-muted mb-1 font-semibold">{album.type || 'Album'}</p>
+        <h2 class="text-3xl font-bold text-requiem-text mb-1 leading-tight">{album.title}</h2>
+        <p class="text-requiem-muted text-sm mb-4">{album.artist}{album.year ? ` · ${album.year}` : ''} · {album.tracks?.length || 0} canciones</p>
         <button
           on:click={downloadAlbum}
           disabled={downloadingAll}
-          class="inline-flex items-center gap-2 px-4 py-2 bg-armonia-accent hover:bg-armonia-accentHover text-armonia-bg font-semibold rounded-full text-sm transition-colors disabled:opacity-60"
+          class="inline-flex items-center gap-2 px-4 py-2 bg-requiem-accent hover:bg-requiem-accentHover text-requiem-bg font-semibold rounded-full text-sm transition-colors disabled:opacity-60"
         >
           {#if downloadingAll}
             <i class="ph ph-circle-notch animate-spin-slow"></i>
@@ -142,21 +142,21 @@
           on:click={() => playPreview(track)} tabindex="0" on:keydown={e=>{if(e.target===e.currentTarget && (e.key==='Enter'||e.key===' ')){e.preventDefault();playPreview(track);}}}
           role="button"
         >
-          <span class="w-6 text-right text-sm text-armonia-muted shrink-0 tabular-nums group-hover:hidden">{track.trackNumber || i + 1}</span>
-          <span class="w-6 shrink-0 hidden group-hover:flex items-center justify-center text-armonia-text">
+          <span class="w-6 text-right text-sm text-requiem-muted shrink-0 tabular-nums group-hover:hidden">{track.trackNumber || i + 1}</span>
+          <span class="w-6 shrink-0 hidden group-hover:flex items-center justify-center text-requiem-text">
             <i class="ph-fill ph-play text-sm"></i>
           </span>
           <div class="flex-1 min-w-0">
-            <p class="text-sm font-medium text-armonia-text truncate">{track.title}</p>
+            <p class="text-sm font-medium text-requiem-text truncate">{track.title}</p>
             {#if track.artist !== album.artist}
-              <p class="text-xs text-armonia-muted truncate">{track.artist}</p>
+              <p class="text-xs text-requiem-muted truncate">{track.artist}</p>
             {/if}
           </div>
           {#if track.duration}
-            <span class="text-xs text-armonia-muted tabular-nums shrink-0">{fmtDuration(track.duration)}</span>
+            <span class="text-xs text-requiem-muted tabular-nums shrink-0">{fmtDuration(track.duration)}</span>
           {/if}
           <button
-            class="w-8 h-8 rounded-full flex items-center justify-center {mobile ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} hover:bg-white/10 transition-all text-armonia-muted hover:text-white shrink-0"
+            class="w-8 h-8 rounded-full flex items-center justify-center {mobile ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} hover:bg-white/10 transition-all text-requiem-muted hover:text-white shrink-0"
             disabled={mobile && downloadRow($serverDownloads[track.videoId],duplicates.has(track.videoId)).disabled}
                 title={mobile ? downloadRow($serverDownloads[track.videoId],duplicates.has(track.videoId)).label : 'Descargar'}
                 aria-label={mobile ? downloadRow($serverDownloads[track.videoId],duplicates.has(track.videoId)).label+' '+track.title : 'Descargar '+track.title}

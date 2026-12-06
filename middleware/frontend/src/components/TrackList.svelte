@@ -164,7 +164,7 @@
 
 {#if selectMode}
   <div class="flex items-center gap-2 pb-2 px-1 overflow-x-auto no-scrollbar flex-nowrap">
-    <span class="text-sm text-armonia-muted mr-1">{selected.size} selected</span>
+    <span class="text-sm text-requiem-muted mr-1">{selected.size} selected</span>
     <button
       on:click={() => showPlaylistPicker(songs.filter((_,i)=>selected.has(i)), exitSelectMode)}
       disabled={selected.size === 0}
@@ -217,14 +217,14 @@
             checked={selected.has(i)}
             on:change={() => toggleSelect(i)}
             on:click|stopPropagation
-            class="w-4 h-4 rounded-sm accent-armonia-accent cursor-pointer"
+            class="w-4 h-4 rounded-sm accent-requiem-accent cursor-pointer"
           >
         </div>
       {/if}
 
       <!-- Art / now-playing indicator -->
-      <div class="track-cover relative w-12 h-12 rounded-md overflow-hidden shrink-0 bg-armonia-surface">
-        <span aria-hidden="true" class="absolute inset-0 grid place-items-center text-armonia-accent text-2xl">♫</span>{#if trackArtUrl(song, artSize(52, 64, artLeast))}<img src={trackArtUrl(song, artSize(52, 64, artLeast))} alt="" loading="lazy" referrerpolicy="no-referrer" class="relative w-full h-full object-cover" on:error={e=>e.currentTarget.style.visibility='hidden'}>{/if}
+      <div class="track-cover relative w-12 h-12 rounded-md overflow-hidden shrink-0 bg-requiem-surface">
+        <span aria-hidden="true" class="absolute inset-0 grid place-items-center text-requiem-accent text-2xl">♫</span>{#if trackArtUrl(song, artSize(52, 64, artLeast))}<img src={trackArtUrl(song, artSize(52, 64, artLeast))} alt="" loading="lazy" referrerpolicy="no-referrer" class="relative w-full h-full object-cover" on:error={e=>e.currentTarget.style.visibility='hidden'}>{/if}
         {#if mobile}
           <!-- The phone: SongRow's veil with only the bars or GraphicEq, no play/pause. -->
           {#if isActive}<NowPlayingMark playing={$playing} />{/if}
@@ -236,9 +236,9 @@
         <!-- Now-playing animated bars -->
         {#if isActive}
           <div class="absolute inset-0 bg-black/60 flex items-end justify-center gap-[3px] pb-[9px] {$playing ? '' : 'opacity-60'}">
-            <span class="block w-[3px] bg-armonia-accent rounded-xs origin-bottom {$playing ? 'animate-bar1' : ''}" style="height:12px"></span>
-            <span class="block w-[3px] bg-armonia-accent rounded-xs origin-bottom {$playing ? 'animate-bar2' : ''}" style="height:12px"></span>
-            <span class="block w-[3px] bg-armonia-accent rounded-xs origin-bottom {$playing ? 'animate-bar3' : ''}" style="height:12px"></span>
+            <span class="block w-[3px] bg-requiem-accent rounded-xs origin-bottom {$playing ? 'animate-bar1' : ''}" style="height:12px"></span>
+            <span class="block w-[3px] bg-requiem-accent rounded-xs origin-bottom {$playing ? 'animate-bar2' : ''}" style="height:12px"></span>
+            <span class="block w-[3px] bg-requiem-accent rounded-xs origin-bottom {$playing ? 'animate-bar3' : ''}" style="height:12px"></span>
           </div>
         {/if}
         {/if}
@@ -246,9 +246,9 @@
 
       <!-- Title / artist -->
       <div class="flex-1 min-w-0 pr-2">
-        {#if mobile && $songDownloads[song.id]}<i class="ph ph-download-simple float-right text-armonia-accent" role="img" aria-label={$songDownloads[song.id]==='DOWNLOADING'?'Descargando':'Guardada en el teléfono'}></i>{/if}
+        {#if mobile && $songDownloads[song.id]}<i class="ph ph-download-simple float-right text-requiem-accent" role="img" aria-label={$songDownloads[song.id]==='DOWNLOADING'?'Descargando':'Guardada en el teléfono'}></i>{/if}
         <Marquee text={song.title ?? '—'} cls="font-medium" />
-        <Marquee text={mobile?(song.artist??'—'):(song.artist??'—')+' · '+fmtDuration(song.duration)} cls="text-sm text-armonia-muted" />
+        <Marquee text={mobile?(song.artist??'—'):(song.artist??'—')+' · '+fmtDuration(song.duration)} cls="text-sm text-requiem-muted" />
       </div>
 
       <!-- Star button -->
@@ -257,7 +257,7 @@
         title={starred ? 'Unlike' : 'Like'}
         on:click={e => toggleStar(song, e)}
       >
-        <i aria-hidden="true" class="{starred ? 'ph-fill ph-heart text-armonia-accent' : 'ph ph-heart text-armonia-muted'} text-lg pointer-events-none"></i>
+        <i aria-hidden="true" class="{starred ? 'ph-fill ph-heart text-requiem-accent' : 'ph ph-heart text-requiem-muted'} text-lg pointer-events-none"></i>
       </button>
 
       <!-- Dots menu button: on the phone the app's MoreVert in a 48 dp touch target. -->
@@ -269,7 +269,7 @@
         title="Opciones de cancion" aria-label={`Opciones de ${song.title}`}
         on:click={e => openDots(e, song, i)}
       >
-        <i aria-hidden="true" class="ph ph-dots-three-vertical text-armonia-muted text-lg pointer-events-none"></i>
+        <i aria-hidden="true" class="ph ph-dots-three-vertical text-requiem-muted text-lg pointer-events-none"></i>
       </button>
       {/if}
     </div>

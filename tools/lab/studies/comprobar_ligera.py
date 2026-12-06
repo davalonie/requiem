@@ -37,7 +37,7 @@ try:
     session = httpx.post(f"{APP}/api/login", json={"username": lab.USER, "password": lab.PASSWORD},
                          timeout=30).json()["sessionId"]
     base = {"X-Session-Id": session}
-    light_h = {**base, "X-Armonia-Variante": "ligera"}
+    light_h = {**base, "X-Requiem-Variante": "ligera"}
 
     def get(headers):
         with httpx.Client(timeout=120, trust_env=False) as c:
@@ -45,8 +45,8 @@ try:
             assert r.status_code in (200, 206), r.status_code
             return r
 
-    original = get({**base, "X-Armonia-Transfer": "download"}).content
-    light = get({**light_h, "X-Armonia-Ritmo": "100000"}).content
+    original = get({**base, "X-Requiem-Transfer": "download"}).content
+    light = get({**light_h, "X-Requiem-Ritmo": "100000"}).content
     (tmp / "o.m4a").write_bytes(original)
     (tmp / "l.m4a").write_bytes(light)
 
@@ -64,7 +64,7 @@ try:
     for _ in range(25):
         a = random.randrange(len(light))
         b = min(len(light) - 1, a + random.randrange(1, 400_000))
-        r = get({**light_h, "Range": f"bytes={a}-{b}", "X-Armonia-Ritmo": "100000"})
+        r = get({**light_h, "Range": f"bytes={a}-{b}", "X-Requiem-Ritmo": "100000"})
         bad += r.content != light[a:b + 1] or r.headers["content-range"] != f"bytes {a}-{b}/{len(light)}"
     print(f"25 rangos al azar de la ligera: {25 - bad} coinciden byte a byte con su posicion")
 
@@ -83,7 +83,7 @@ try:
         got = 0
         with httpx.Client(timeout=120, trust_env=False) as c:
             with c.stream("GET", f"{APP}/api/stream/{song['id']}", headers=headers) as r:
-                rate = r.headers.get("x-armonia-ritmo")
+                rate = r.headers.get("x-requiem-ritmo")
                 for chunk in r.iter_raw():
                     got += len(chunk)
                     if got >= need:
@@ -93,9 +93,9 @@ try:
     print("\nLo necesario para sonar (cabecera + 96 KB) llega en:")
     for label, headers, data in (
             ("original, app actual (sin medida)", base, original),
-            ("ligera, camino rapido (50 Mbit/s)", {**light_h, "X-Armonia-Ritmo": "50000"}, light),
-            ("original, camino de ~1 Mbit/s", {**base, "X-Armonia-Ritmo": "1000"}, original),
-            ("ligera, camino de ~1 Mbit/s", {**light_h, "X-Armonia-Ritmo": "1000"}, light)):
+            ("ligera, camino rapido (50 Mbit/s)", {**light_h, "X-Requiem-Ritmo": "50000"}, light),
+            ("original, camino de ~1 Mbit/s", {**base, "X-Requiem-Ritmo": "1000"}, original),
+            ("ligera, camino de ~1 Mbit/s", {**light_h, "X-Requiem-Ritmo": "1000"}, light)):
         secs, need, rate = time_to_start(headers, data)
         print(f"  {label:36} {need / 1024:5.0f} KB en {secs * 1000:6.0f} ms   ({rate})")
 finally:

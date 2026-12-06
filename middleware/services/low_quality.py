@@ -32,11 +32,11 @@ LOW_KBPS = 64
 VERSION = "m1"
 SUFFIX = ".m4a"
 CONTENT_TYPE = "audio/mp4"
-# Its own folder inside Armonia's cache (homelab/audio_cache.py only touches its own files at the top level).
-DIR = Path(os.getenv("ARMONIA_LOW_DIR") or Path(os.getenv("MUSIC_CACHE_DIR") or "/app/cache") / "armonia-ahorro")
-MAX_BYTES = int(os.getenv("ARMONIA_LOW_MAX_MB", "500")) * 1024 * 1024
-MAX_AGE_SECONDS = int(float(os.getenv("ARMONIA_LOW_MAX_DAYS", "4")) * 86400)
-MIN_FREE_BYTES = int(os.getenv("ARMONIA_LOW_MIN_FREE_MB", "2048")) * 1024 * 1024
+# Its own folder inside Requiem's cache (homelab/audio_cache.py only touches its own files at the top level).
+DIR = Path(os.getenv("REQUIEM_LOW_DIR") or Path(os.getenv("MUSIC_CACHE_DIR") or "/app/cache") / "requiem-ahorro")
+MAX_BYTES = int(os.getenv("REQUIEM_LOW_MAX_MB", "500")) * 1024 * 1024
+MAX_AGE_SECONDS = int(float(os.getenv("REQUIEM_LOW_MAX_DAYS", "4")) * 86400)
+MIN_FREE_BYTES = int(os.getenv("REQUIEM_LOW_MIN_FREE_MB", "2048")) * 1024 * 1024
 MAX_SOURCE_BYTES = 300 * 1024 * 1024
 TRANSCODE_SECONDS = 60
 # Encoder effort 5 of 10: 1.1 s instead of 1.65 s for a 161 s song (18-11-2026), same size within 4 %.
@@ -208,7 +208,7 @@ class LowStore:
             except FileNotFoundError:
                 pass
         # Older copies of this variant (another encoding or the 96 kbit/s AAC of before): never served again.
-        for entry in self.dir.parent.glob("armonia-baja/*") if self.dir.name != "armonia-baja" else []:
+        for entry in self.dir.parent.glob("requiem-baja/*") if self.dir.name != "requiem-baja" else []:
             entry.unlink(missing_ok=True)
             gone += 1
         return gone

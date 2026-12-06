@@ -1,5 +1,5 @@
 // «Buscar» in Ajustes: where to search and download from, as in the app. Kept per browser.
-export const SEARCH_SOURCE_KEY = 'armonia:search-source';
+export const SEARCH_SOURCE_KEY = 'requiem:search-source';
 const SOURCES = ['youtube_music', 'youtube'];
 
 export function searchSource() {

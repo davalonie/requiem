@@ -1,4 +1,4 @@
-"""Laboratorio aislado para la revision de interfaz: Navidrome 0.64.2 propio + Armonia real.
+"""Laboratorio aislado para la revision de interfaz: Navidrome 0.64.2 propio + Requiem real.
 
 Todo es ficticio (nombres, portadas, tonos generados con ffmpeg). Solo escucha en 127.0.0.1,
 usa contenedor, datos y puertos propios y no comparte nada con la instalacion en uso.
@@ -6,7 +6,7 @@ usa contenedor, datos y puertos propios y no comparte nada con la instalacion en
     python lab.py fixtures     # genera la musica de prueba (etiquetada como lo hacia la importacion)
     python lab.py up           # arranca Navidrome de laboratorio y crea la usuaria «ana»
     python lab.py seed         # playlist, favoritas y reproducciones de referencia
-    python lab.py server       # Armonia (uvicorn) contra ese Navidrome, en primer plano
+    python lab.py server       # Requiem (uvicorn) contra ese Navidrome, en primer plano
     python lab.py down         # para y borra el contenedor de laboratorio
 """
 import hashlib
@@ -25,9 +25,9 @@ SCRIPTS = Path(__file__).resolve().parent
 ROOT = SCRIPTS.parents[1]
 LAB = ROOT / "runtime/lab"
 LAB.mkdir(mode=0o700, parents=True, exist_ok=True)
-MUSIC, ND_DATA, APP_DATA = LAB / "music", LAB / "navidrome-data", LAB / "armonia-data"
+MUSIC, ND_DATA, APP_DATA = LAB / "music", LAB / "navidrome-data", LAB / "requiem-data"
 DOCKER = ["docker", "--config", os.environ.get("DOCKER_CONFIG", str(ROOT / "runtime/docker-config"))]
-CONTAINER, ND_PORT, APP_PORT = "armonia-lab-navidrome", 14533, 18480
+CONTAINER, ND_PORT, APP_PORT = "requiem-lab-navidrome", 14533, 18480
 def lab_password():
     path = LAB / "navidrome.password"
     if not path.exists():
@@ -125,7 +125,7 @@ def scan(full=False):
 def up():
     MUSIC.mkdir(exist_ok=True)
     ND_DATA.mkdir(exist_ok=True)
-    subprocess.run([*DOCKER, "run", "-d", "--name", CONTAINER, "--label", "io.github.davalonie.armonia.lab=true", "--log-driver", "none", "--user", f"{os.getuid()}:{os.getgid()}",
+    subprocess.run([*DOCKER, "run", "-d", "--name", CONTAINER, "--label", "io.github.davalonie.requiem.lab=true", "--log-driver", "none", "--user", f"{os.getuid()}:{os.getgid()}",
                     "-p", f"127.0.0.1:{ND_PORT}:4533", "-v", f"{MUSIC}:{MUSIC}:ro", "-v", f"{ND_DATA}:/data",
                     "-e", f"ND_MUSICFOLDER={MUSIC}", "-e", "ND_DATAFOLDER=/data", "-e", "ND_LOGLEVEL=warn",
                     "-e", "ND_LASTFM_ENABLED=false", "-e", "ND_LISTENBRAINZ_ENABLED=false", "-e", "ND_ENABLEEXTERNALSERVICES=false",
@@ -164,7 +164,7 @@ def seed():
 
 def server():
     APP_DATA.mkdir(exist_ok=True)
-    env = {**os.environ, "NAVIDROME_URL": ND, "MUSIC_DIR": str(MUSIC), "ARMONIA_DATA_DIR": str(APP_DATA),
+    env = {**os.environ, "NAVIDROME_URL": ND, "MUSIC_DIR": str(MUSIC), "REQUIEM_DATA_DIR": str(APP_DATA),
            "MUSIC_CACHE_DIR": str(APP_DATA / "cache"), "MUSIC_COOKIE_SECURE": "false", "MUSIC_DELETE_USERS": "",
            "MUSIC_PUBLIC_ORIGIN": f"http://127.0.0.1:{APP_PORT}"}
     python = sys.executable
@@ -175,7 +175,7 @@ def server():
 
 def down():
     names = subprocess.check_output([*DOCKER, "ps", "-a", "--filter",
-                                     "label=io.github.davalonie.armonia.lab=true", "--format", "{{.Names}}"], text=True).splitlines()
+                                     "label=io.github.davalonie.requiem.lab=true", "--format", "{{.Names}}"], text=True).splitlines()
     if CONTAINER in names:
         subprocess.run([*DOCKER, "rm", "-f", CONTAINER], check=True)
 

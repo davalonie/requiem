@@ -148,10 +148,10 @@ def test_closing_early_closes_the_source():
 
 
 def test_only_an_explicit_download_asks_for_the_whole_file():
-    assert wants_whole_file({"x-armonia-transfer": "download"})
-    assert wants_whole_file({"x-armonia-transfer": " Download "})
+    assert wants_whole_file({"x-requiem-transfer": "download"})
+    assert wants_whole_file({"x-requiem-transfer": " Download "})
     assert not wants_whole_file({})
-    assert not wants_whole_file({"x-armonia-transfer": "play"})
+    assert not wants_whole_file({"x-requiem-transfer": "play"})
 
 
 def _app(monkeypatch, calls, song=None, ignore_range=False):
@@ -199,7 +199,7 @@ def test_playback_is_paced_and_offline_downloads_are_not(monkeypatch):
         played = c.get("/api/stream/t")
         assert played.status_code == 200 and played.content == song
         assert len(calls) == 1 and calls[0]["from_start"] is True
-        downloaded = c.get("/api/stream/t", headers={"X-Armonia-Transfer": "download"})
+        downloaded = c.get("/api/stream/t", headers={"X-Requiem-Transfer": "download"})
         assert downloaded.status_code == 200 and downloaded.content == song
         assert len(calls) == 1
 
@@ -266,6 +266,6 @@ def test_the_app_on_mobile_data_says_so(monkeypatch):
     app, song, _ = _app(monkeypatch, calls)
     with TestClient(app) as c:
         c.get("/api/stream/t")
-        c.get("/api/stream/t", headers={"X-Armonia-Datos": "1"})
+        c.get("/api/stream/t", headers={"X-Requiem-Datos": "1"})
     assert calls[0]["ahead_s"] is None
     assert calls[1]["ahead_s"] == stream_pacing.AHEAD_SECONDS and calls[1]["audio_bytes_per_s"] > 0

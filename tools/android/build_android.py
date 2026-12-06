@@ -41,7 +41,7 @@ def main():
             sys.exit("Instala antes las dependencias de la web: npm ci en middleware/frontend.")
         subprocess.run(["npm", "run", "build", "--", "--mode", "capacitor", "--outDir",
                         str(work / "web/public"), "--emptyOutDir"], cwd=frontend, check=True,
-                       env={**os.environ, "VITE_APP_NAME": "Armonia"})
+                       env={**os.environ, "VITE_APP_NAME": "Requiem"})
         args = ["bwrap", "--unshare-all", "--die-with-parent", "--new-session"]
         for path in ("/usr", "/bin", "/lib", "/lib64", "/etc/ssl", "/etc/alternatives"):
             if Path(path).exists():

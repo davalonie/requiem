@@ -8,7 +8,7 @@ Every script in the repository, what it is for and how to run it. Paths are rela
 | --- | --- |
 | `scripts/prepare.py` | Creates the local directories and the missing secrets of an install. Never replaces existing values |
 | `scripts/bootstrap.py --project NAME --users a b [c]` | First-install provisioning against the running stack: creates the Navidrome users, links each one to its Koito and Aurral account, and stores the generated passwords in `secrets/bootstrap-users.json`. Never prints credentials |
-| `scripts/aurral-start.sh` | Aurral's entrypoint in the Compose stack: reads its secrets from files (Aurral 2.13.0 only takes them from the environment) and, with the metadata overlay, routes its metadata traffic through Armonia's gateway |
+| `scripts/aurral-start.sh` | Aurral's entrypoint in the Compose stack: reads its secrets from files (Aurral 2.13.0 only takes them from the environment) and, with the metadata overlay, routes its metadata traffic through Requiem's gateway |
 
 ## Server maintenance (`middleware/tools/`)
 
@@ -39,8 +39,8 @@ the Python environment active.
 
 | Tool | Purpose |
 | --- | --- |
-| `tools/lab/lab.py up\|seed\|server\|down` | The isolated lab: its own Navidrome, fictitious library and user `ana`, and the real Armonia on `127.0.0.1:18480` ([development.md](development.md#the-lab)) |
-| `tools/lab/server_app.py` | The Armonia app the lab runs, with Spotify and YouTube replaced by fictitious answers |
+| `tools/lab/lab.py up\|seed\|server\|down` | The isolated lab: its own Navidrome, fictitious library and user `ana`, and the real Requiem on `127.0.0.1:18480` ([development.md](development.md#the-lab)) |
+| `tools/lab/server_app.py` | The Requiem app the lab runs, with Spotify and YouTube replaced by fictitious answers |
 | `tools/lab/canciones_datos.py` | Fictitious songs the size of real ones (AAC 128 kbit/s, 3:20–4:30, large embedded cover) to measure data use and start times |
 | `tools/lab/nueva_importacion.py` | A new song tagged the way an import leaves it |
 | `tools/lab/camino_lento.py` | A slow, delayed link between the emulator and the lab server (speed and delay read live from `camino-lento.json`) |
@@ -58,7 +58,7 @@ top of the file; they only use the lab and fictitious data.
 | `comprobar_ligera.py` | The light copy (no embedded cover): identical audio and time to start over fast and slow paths |
 | `comprobar_reparacion.py` | What Navidrome 0.64.2 keeps when a file's album artist changes |
 | `comprobar_ritmo.py` | Pacing: the start of a song at once and the rest at a steady rate; downloads whole |
-| `medir_carga.py` | Time to the first bytes directly from Navidrome versus through Armonia |
+| `medir_carga.py` | Time to the first bytes directly from Navidrome versus through Requiem |
 | `simular_cola.py` | A slow shared link with a queue and a song skip, as on a poor mobile connection |
 
 ## Web driver (`tools/web/`)
@@ -86,10 +86,10 @@ Build the image from a clean checkout of the commit you deploy:
 
 ```sh
 REVISION=$(git rev-parse HEAD)
-docker build --build-arg ARMONIA_COMMIT=$REVISION --build-arg ARMONIA_VERSION=0.8.0 \
-  -t armonia:local-${REVISION:0:12} middleware
-python tools/release/smoke.py armonia:local-${REVISION:0:12}
+docker build --build-arg REQUIEM_COMMIT=$REVISION --build-arg REQUIEM_VERSION=0.8.0 \
+  -t requiem:local-${REVISION:0:12} middleware
+python tools/release/smoke.py requiem:local-${REVISION:0:12}
 ```
 
-Published images are on the GitHub Container Registry as `ghcr.io/davalonie/armonia:<version>`, and signed APKs are
-attached to the [GitHub releases](https://github.com/davalonie/armonia/releases).
+Published images are on the GitHub Container Registry as `ghcr.io/davalonie/requiem:<version>`, and signed APKs are
+attached to the [GitHub releases](https://github.com/davalonie/requiem/releases).

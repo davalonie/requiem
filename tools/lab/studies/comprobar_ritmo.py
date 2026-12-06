@@ -1,4 +1,4 @@
-"""Laboratorio: Armonia entrega el principio de la cancion al momento y el resto a ritmo; las descargas, enteras.
+"""Laboratorio: Requiem entrega el principio de la cancion al momento y el resto a ritmo; las descargas, enteras.
 
 Una cancion ficticia de 4 min 20 s a 128 kbps (unos 4,2 MB), cuenta ficticia «ana», todo en 127.0.0.1.
 Se borra al terminar.
@@ -59,7 +59,7 @@ try:
                             marks[mark] = time.perf_counter() - start
         return size, marks, time.perf_counter() - start
 
-    for label, extra in (("reproduccion", None), ("descarga sin conexion", {"X-Armonia-Transfer": "download"})):
+    for label, extra in (("reproduccion", None), ("descarga sin conexion", {"X-Requiem-Transfer": "download"})):
         size, marks, total = fetch(extra)
         print(f"{label:22} {size / 1e6:.2f} MB  cabecera+96 KB en {marks[HEADER] * 1000:5.0f} ms  64 KB en {marks[65536] * 1000:5.0f} ms"
               f"  512 KB en {marks[524288]:5.2f} s  1 MB en {marks[1048576]:5.2f} s  entera en {total:5.2f} s")

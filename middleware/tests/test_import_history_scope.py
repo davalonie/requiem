@@ -102,7 +102,7 @@ def test_derived_history_flags_do_not_mutate_job_or_revision():
 
 @pytest.fixture
 def api(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, "DB_PATH", tmp_path / "armonia.db")
+    monkeypatch.setattr(db, "DB_PATH", tmp_path / "requiem.db")
     monkeypatch.setattr(imports, "_imports", {})
     db.init_db()
     sessions = {user: db.get_session(db.create_session(user, "s", "fictional-token", user_id=user))

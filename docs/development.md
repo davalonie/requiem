@@ -34,12 +34,12 @@ before it is placed in the Gradle cache.
 | Variable | Use | Default |
 | --- | --- | --- |
 | `PYTHON` | Interpreter that creates the venv | `python3.12` |
-| `ARMONIA_VENV` | Absolute path of the Python environment | `.venv` in the clone |
+| `REQUIEM_VENV` | Absolute path of the Python environment | `.venv` in the clone |
 | `JAVA_HOME` | JDK for the Android build | required |
 | `ANDROID_HOME` | Local SDK | `runtime/android-sdk` |
 | `GRADLE_USER_HOME` | Gradle cache | `runtime/android/gradle-cache` |
 | `PLAYWRIGHT_BROWSERS_PATH` | Browser cache | `runtime/browsers` |
-| `ARMONIA_CHROMIUM` | Alternative Chromium for the web driver | Playwright's |
+| `REQUIEM_CHROMIUM` | Alternative Chromium for the web driver | Playwright's |
 | `DOCKER_CONFIG` | Docker configuration for the lab and the release tools | `runtime/docker-config` |
 
 Validated versions (22-11-2026): Android platform 37.0, build-tools 36.0.0, platform-tools 37.0.1, emulator 37.3.8
@@ -59,13 +59,13 @@ python3 tools/android/build_android.py :app:testDebugUnitTest :app:assembleDebug
 
 ## The lab
 
-The lab is an isolated install with fictitious data: its own Navidrome 0.64.2, the real Armonia server, generated
+The lab is an isolated install with fictitious data: its own Navidrome 0.64.2, the real Requiem server, generated
 tracks and covers, and the fictitious user `ana`. It only listens on 127.0.0.1 and never touches a real install.
 
 ```sh
 python tools/lab/lab.py up       # start the lab's Navidrome
 python tools/lab/lab.py seed     # library, playlists and favourites for «ana»
-python tools/lab/lab.py server   # Armonia on 127.0.0.1:18480, in the foreground
+python tools/lab/lab.py server   # Requiem on 127.0.0.1:18480, in the foreground
 ```
 
 In another terminal, `python tools/web/web.py tools/web/recorrido.py` signs in with Chromium, visits Inicio and

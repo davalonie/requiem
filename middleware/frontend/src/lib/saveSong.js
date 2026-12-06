@@ -14,7 +14,7 @@ export const saveSheet = writable(null);
 /** saved[key] = true / false once known; key is the library id or «preview|videoId». */
 export const saved = writable({});
 
-const COPIES_KEY = 'armonia:copias';
+const COPIES_KEY = 'requiem:copias';
 const account = () => getSession()?.userId || getSession()?.username || '';
 function readCopies() { try { return decodeCopies(localStorage.getItem(COPIES_KEY), account()); } catch { return new Map(); } }
 function writeCopies(copies) { try { localStorage.setItem(COPIES_KEY, encodeCopies(copies, account())); } catch { /* Only costs a new download. */ } }

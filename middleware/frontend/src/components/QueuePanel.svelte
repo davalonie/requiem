@@ -112,7 +112,7 @@
 
 <!-- Panel -->
 <div
-  class="queue-panel fixed inset-y-0 right-0 w-full sm:w-96 z-160 flex flex-col bg-armonia-surface border-l border-white/10 shadow-2xl transition-transform duration-300 ease-in-out"
+  class="queue-panel fixed inset-y-0 right-0 w-full sm:w-96 z-160 flex flex-col bg-requiem-surface border-l border-white/10 shadow-2xl transition-transform duration-300 ease-in-out"
   style:transform={$queuePanelOpen ? (pullY ? `translateY(${pullY}px)` : 'none') : mobile?'translateY(105%)':'translateX(100%)'}
   style:transition={mobile ? (pullY ? 'none' : 'transform 300ms cubic-bezier(.4,0,.2,1)') : null}
   inert={!$queuePanelOpen}
@@ -167,7 +167,7 @@
     <button
       on:click={() => queuePanelOpen.set(false)}
       aria-label="Cerrar cola"
-      class="w-9 h-9 flex items-center justify-center text-armonia-muted hover:text-white transition-colors rounded-full hover:bg-white/10"
+      class="w-9 h-9 flex items-center justify-center text-requiem-muted hover:text-white transition-colors rounded-full hover:bg-white/10"
     >
       <i class="ph ph-x text-lg"></i>
     </button>
@@ -176,12 +176,12 @@
   <div class="flex-1 overflow-y-auto pb-6">
     {#if current}
       <div class="queue-current px-4 pt-5 pb-3">
-        <p class="text-[10px] font-semibold text-armonia-muted uppercase tracking-widest mb-3">{current._auto?'Sonando · continuacion automatica':'Sonando'}</p>
+        <p class="text-[10px] font-semibold text-requiem-muted uppercase tracking-widest mb-3">{current._auto?'Sonando · continuacion automatica':'Sonando'}</p>
         <div class="flex items-center gap-3 p-2 rounded-xl bg-white/5">
-          <img on:load={e=>e.currentTarget.style.opacity=1} on:error={e=>{if(mobile)e.currentTarget.style.opacity=0;}} src={trackArtUrl(current, 64)} alt="" class="w-10 h-10 rounded-md object-cover shrink-0 bg-armonia-bg">
+          <img on:load={e=>e.currentTarget.style.opacity=1} on:error={e=>{if(mobile)e.currentTarget.style.opacity=0;}} src={trackArtUrl(current, 64)} alt="" class="w-10 h-10 rounded-md object-cover shrink-0 bg-requiem-bg">
           <div class="flex-1 min-w-0">
-            <p class="text-sm font-medium truncate text-armonia-accent">{current.title ?? '—'}</p>
-            <p class="text-xs text-armonia-muted truncate">{current.artist ?? '—'}</p>
+            <p class="text-sm font-medium truncate text-requiem-accent">{current.title ?? '—'}</p>
+            <p class="text-xs text-requiem-muted truncate">{current.artist ?? '—'}</p>
           </div>
         </div>
       </div>
@@ -190,15 +190,15 @@
     {#if upcoming.length}
       <div class="px-4 pb-4">
         <div class="queue-upcoming flex items-center justify-between mb-3">
-          <p class="text-[10px] font-semibold text-armonia-muted uppercase tracking-widest">A continuacion</p>
-          <button on:click={clearUpcoming} class="text-xs text-armonia-muted hover:text-red-400 transition-colors">Vaciar</button>
+          <p class="text-[10px] font-semibold text-requiem-muted uppercase tracking-widest">A continuacion</p>
+          <button on:click={clearUpcoming} class="text-xs text-requiem-muted hover:text-red-400 transition-colors">Vaciar</button>
         </div>
         <div class="flex flex-col gap-0.5">
           {#each upcoming as qIdx, i}
             {@const track = $queue[qIdx]}
             <!-- svelte-ignore a11y-click-events-have-key-events -->
             <div
-              class="flex items-center gap-2 p-2 rounded-xl hover:bg-white/5 group cursor-pointer transition-colors {dragOverIdx === qIdx && dragSrcIdx !== qIdx ? 'border-t-2 border-armonia-accent' : ''}"
+              class="flex items-center gap-2 p-2 rounded-xl hover:bg-white/5 group cursor-pointer transition-colors {dragOverIdx === qIdx && dragSrcIdx !== qIdx ? 'border-t-2 border-requiem-accent' : ''}"
               use:swipeRow={{enabled:mobile,both:true,commit:()=>removeFromQueue(qIdx)}} style:touch-action={mobile?'pan-y':null}
               draggable={!mobile}
               on:dragstart={e => onDragStart(e, qIdx)}
@@ -208,15 +208,15 @@
               on:drop={e => onDrop(e, qIdx)}
               role="listitem"
             >
-              <i class="ph ph-dots-six-vertical text-armonia-muted text-lg shrink-0 cursor-grab opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none"></i>
-              <img on:load={e=>e.currentTarget.style.opacity=1} on:error={e=>{if(mobile)e.currentTarget.style.opacity=0;}} src={trackArtUrl(track, 64)} alt="" class="w-10 h-10 rounded-md object-cover shrink-0 bg-armonia-bg pointer-events-none">
+              <i class="ph ph-dots-six-vertical text-requiem-muted text-lg shrink-0 cursor-grab opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none"></i>
+              <img on:load={e=>e.currentTarget.style.opacity=1} on:error={e=>{if(mobile)e.currentTarget.style.opacity=0;}} src={trackArtUrl(track, 64)} alt="" class="w-10 h-10 rounded-md object-cover shrink-0 bg-requiem-bg pointer-events-none">
               <div class="flex-1 min-w-0" class:pointer-events-none={!mobile}>
                 {#if mobile}<button data-swipe-handle class="block text-left text-sm font-medium truncate w-full" aria-label={`Reproducir ${track.title}`} on:click={()=>command('jump',{index:qIdx})}>{track.title}</button>{:else}<p class="text-sm font-medium truncate">{track.title ?? '—'}</p>{/if}
-                <p class="text-xs text-armonia-muted truncate">{#if mobile && $nativeQueueOrder.handPicked?.includes(qIdx)}Añadida por ti · {/if}{#if track._auto || $nativeQueueOrder.automatic?.includes(track.id)}<i aria-hidden="true" class="ph ph-infinity text-armonia-accent"></i> Musica similar · {/if}{track.artist ?? '—'}</p>
+                <p class="text-xs text-requiem-muted truncate">{#if mobile && $nativeQueueOrder.handPicked?.includes(qIdx)}Añadida por ti · {/if}{#if track._auto || $nativeQueueOrder.automatic?.includes(track.id)}<i aria-hidden="true" class="ph ph-infinity text-requiem-accent"></i> Musica similar · {/if}{track.artist ?? '—'}</p>
               </div>
               <button
                 aria-label={`Quitar ${track.title} de la cola`}
-                class="w-8 h-8 flex items-center justify-center text-armonia-muted hover:text-white rounded-full hover:bg-white/10 transition-all sm:opacity-0 sm:group-hover:opacity-100 shrink-0"
+                class="w-8 h-8 flex items-center justify-center text-requiem-muted hover:text-white rounded-full hover:bg-white/10 transition-all sm:opacity-0 sm:group-hover:opacity-100 shrink-0"
                 on:click|stopPropagation={() => removeFromQueue(qIdx)}
               >
                 <i class="ph ph-x text-sm pointer-events-none"></i>
@@ -240,15 +240,15 @@
   .q-top{flex:none;touch-action:none}
   .q-head{display:flex;align-items:center;justify-content:space-between;padding:8px 16px}
   .q-head h2{font-size:22px;line-height:28px;font-weight:600}
-  .q-clear{height:40px;padding:0 12px;border-radius:20px;color:var(--color-armonia-accent);font-size:14px;font-weight:500}
+  .q-clear{height:40px;padding:0 12px;border-radius:20px;color:var(--color-requiem-accent);font-size:14px;font-weight:500}
   .q-clear:disabled{color:#eeeeee61}
   .q-note{padding:4px 16px;font-size:12px;line-height:16px;color:#eeeeee99}
   .q-top hr{border:0;border-top:1px solid #222;margin:0}
   .q-empty{padding:32px;text-align:center;color:#eeeeee99}
   .q-list{flex:0 1 auto;min-height:0;max-height:560px;overflow-y:auto;overflow-x:hidden;padding:8px 0;overscroll-behavior:contain}
-  .q-row{position:relative;display:flex;align-items:center;height:60px;padding-right:16px;background:var(--color-armonia-surface);
+  .q-row{position:relative;display:flex;align-items:center;height:60px;padding-right:16px;background:var(--color-requiem-surface);
     touch-action:pan-y;transition:transform 250ms cubic-bezier(.2,.8,.2,1)}
-  .q-row.current{background:linear-gradient(#4b2e0059,#4b2e0059),var(--color-armonia-surface)}
+  .q-row.current{background:linear-gradient(#4b2e0059,#4b2e0059),var(--color-requiem-surface)}
   .q-row.lifted{z-index:2}
   /* As the app's handle: the 28 dp icon and its padding (8 dp before, 4 after) are all the grip. */
   .q-grip{flex:none;display:grid;place-items:center;box-sizing:content-box;width:28px;height:28px;padding:0 4px 0 8px;color:#eeeeee73;touch-action:none}
@@ -256,8 +256,8 @@
   .q-art img{width:100%;height:100%;object-fit:cover}
   .q-text{flex:1;min-width:0;margin-left:12px;display:flex;flex-direction:column}
   .q-text b{font-size:14px;line-height:20px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#eee}
-  .current .q-text b{font-weight:600;color:var(--color-armonia-accent)}
+  .current .q-text b{font-weight:600;color:var(--color-requiem-accent)}
   .q-text small{display:flex;align-items:center;gap:4px;font-size:12px;line-height:16px;color:#eeeeee99;min-width:0}
   .q-artist{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .q-mine{flex:none;color:var(--color-armonia-accent)}
+  .q-mine{flex:none;color:var(--color-requiem-accent)}
 </style>

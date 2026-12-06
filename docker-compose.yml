@@ -1,4 +1,4 @@
-name: armonia-stack
+name: requiem-stack
 x-restricted: &restricted
   user: "${MUSIC_UID:-1000}:${MUSIC_GID:-1000}"
   read_only: true
@@ -34,18 +34,18 @@ x-koito-env: &koito-env
 services:
   music:
     <<: *restricted
-    image: ${MUSIC_IMAGE:-armonia:local}
+    image: ${MUSIC_IMAGE:-requiem:local}
     build:
       context: ./middleware
       args:
-        ARMONIA_COMMIT: ${ARMONIA_COMMIT:-}
-        MUSIC_APP_NAME: ${MUSIC_APP_NAME:-Armonia}
+        REQUIEM_COMMIT: ${REQUIEM_COMMIT:-}
+        MUSIC_APP_NAME: ${MUSIC_APP_NAME:-Requiem}
     ports: ["${MUSIC_BIND:-127.0.0.1}:${MUSIC_PORT:-8000}:8000"]
     networks: [entry, library, recommendations, history_alice, history_bob, history_carol]
     environment:
       NAVIDROME_URL: http://navidrome:4533
       MUSIC_DIR: /music
-      ARMONIA_DATA_DIR: /app/data
+      REQUIEM_DATA_DIR: /app/data
       MUSIC_CACHE_DIR: /app/cache
       MUSIC_CACHE_MAX_BYTES: "268435456"
       MUSIC_CACHE_TTL_SECONDS: "86400"

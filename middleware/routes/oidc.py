@@ -12,7 +12,7 @@ from config import COOKIE_SECURE
 from services import oidc
 
 router = APIRouter(prefix="/api/oidc")
-BROWSER = "armonia_oidc_browser"
+BROWSER = "requiem_oidc_browser"
 PATH = "/api/oidc/callback"
 # The Android app signs in through the browser and comes back to <application id>://oidc/callback.
 Mobile = Literal["android", "android-debug"]
@@ -63,7 +63,7 @@ async def callback(request: Request, state: str = Query(max_length=128), code: s
         raise HTTPException(401, "No se pudo validar la respuesta de Authentik") from exc
     if tx["mobile"]:
         grant = oidc.put_ticket("mobile", tx["challenge"], {"issuer": config.issuer, "subject": subject, "client": config.client_id}, 90)
-        package = os.environ.get("MUSIC_ANDROID_APPLICATION_ID", "io.github.davalonie.armonia")
+        package = os.environ.get("MUSIC_ANDROID_APPLICATION_ID", "io.github.davalonie.requiem")
         callback_url = package + SUFFIX[tx["mobile"]] + "://oidc/callback"
         response = RedirectResponse(callback_url + "?" + urlencode({"code": grant}), 303)
     else:

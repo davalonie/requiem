@@ -59,7 +59,7 @@
     }catch(e){error=e.message;}finally{busy=false;}
   }
 </script>
-<dialog bind:this={dialogEl} on:cancel={e=>{if(busy)e.preventDefault();}} on:close={()=>{generation++;closePlaylistPicker();}} aria-labelledby="picker-title" class="bg-armonia-surface text-armonia-text border border-white/10 rounded-2xl p-5 w-[92vw] max-w-lg backdrop:bg-black/70">
+<dialog bind:this={dialogEl} on:cancel={e=>{if(busy)e.preventDefault();}} on:close={()=>{generation++;closePlaylistPicker();}} aria-labelledby="picker-title" class="bg-requiem-surface text-requiem-text border border-white/10 rounded-2xl p-5 w-[92vw] max-w-lg backdrop:bg-black/70">
   <header class="flex items-center justify-between gap-3"><button disabled={busy} on:click={()=>dialogEl.close()}>Cancelar</button><h3 id="picker-title" class="text-lg font-semibold">Añadir a playlist</h3><button disabled={busy||!selected.size} on:click={confirm}>Hecho</button></header>
   {#if error}<p role="alert" class="text-red-300 my-3">{error}</p>{/if}
   {#if loading}<p role="status">Cargando playlists…</p>{:else}

@@ -34,7 +34,7 @@ print("2. copia de ahorro")
 for s in songs[:2]:
     t0 = time.perf_counter()
     first = None
-    with c.stream("GET", f"{APP}/api/stream/{s['id']}", headers={**H, "X-Armonia-Variante": "ahorro", "X-Armonia-Ritmo": "16000"}) as r:
+    with c.stream("GET", f"{APP}/api/stream/{s['id']}", headers={**H, "X-Requiem-Variante": "ahorro", "X-Requiem-Ritmo": "16000"}) as r:
         size = 0
         for chunk in r.iter_raw():
             if first is None:
@@ -44,22 +44,22 @@ for s in songs[:2]:
         print(f"   {s['title']} 1ª vez: {r.status_code} {r.headers.get('content-type')} longitud={r.headers.get('content-length')} "
               f"primer byte {first*1000:.0f} ms, {size/1e6:.2f} MB en {total:.1f} s")
     t0 = time.perf_counter()
-    r = c.get(f"{APP}/api/stream/{s['id']}", headers={**H, "X-Armonia-Variante": "ahorro", "X-Armonia-Ritmo": "16000"})
+    r = c.get(f"{APP}/api/stream/{s['id']}", headers={**H, "X-Requiem-Variante": "ahorro", "X-Requiem-Ritmo": "16000"})
     print(f"   {s['title']} 2ª vez: {r.status_code} longitud={r.headers.get('content-length')} ({len(r.content)/1e6:.2f} MB) en {time.perf_counter()-t0:.1f} s")
-    part = c.get(f"{APP}/api/stream/{s['id']}", headers={**H, "X-Armonia-Variante": "ahorro", "Range": "bytes=1000-1999"})
+    part = c.get(f"{APP}/api/stream/{s['id']}", headers={**H, "X-Requiem-Variante": "ahorro", "Range": "bytes=1000-1999"})
     print(f"   rango: {part.status_code} {part.headers.get('content-range')} igual={part.content == r.content[1000:2000]}")
-    light = c.get(f"{APP}/api/stream/{s['id']}", headers={**H, "X-Armonia-Variante": "ligera", "X-Armonia-Ritmo": "16000"})
+    light = c.get(f"{APP}/api/stream/{s['id']}", headers={**H, "X-Requiem-Variante": "ligera", "X-Requiem-Ritmo": "16000"})
     print(f"   ligera: {len(light.content)/1e6:.2f} MB (original {s['size']/1e6:.2f} MB, {s['duration']} s)")
 
-print("3. baja antigua:", c.get(f"{APP}/api/stream/{songs[2]['id']}", headers={**H, "X-Armonia-Variante": "baja"}).status_code)
+print("3. baja antigua:", c.get(f"{APP}/api/stream/{songs[2]['id']}", headers={**H, "X-Requiem-Variante": "baja"}).status_code)
 
 print("4. preparar")
 ids = [songs[3]["id"], songs[4]["id"]]
 r = c.post(f"{APP}/api/stream/preparar", json={"ids": ids}, headers=H)
-print("   ", r.status_code, r.headers.get("x-armonia-preparadas"))
+print("   ", r.status_code, r.headers.get("x-requiem-preparadas"))
 time.sleep(6)
-folder = lab.APP_DATA / "cache" / "armonia-ahorro"
+folder = lab.APP_DATA / "cache" / "requiem-ahorro"
 print("   copias en disco:", len(list(folder.glob("*.ogg"))), "->", sorted(round(p.stat().st_size / 1e6, 2) for p in folder.glob("*.ogg")))
 t0 = time.perf_counter()
-r = c.get(f"{APP}/api/stream/{songs[3]['id']}", headers={**H, "X-Armonia-Variante": "ahorro", "X-Armonia-Ritmo": "16000"})
+r = c.get(f"{APP}/api/stream/{songs[3]['id']}", headers={**H, "X-Requiem-Variante": "ahorro", "X-Requiem-Ritmo": "16000"})
 print(f"   preparada: longitud={r.headers.get('content-length')} en {time.perf_counter()-t0:.2f} s")

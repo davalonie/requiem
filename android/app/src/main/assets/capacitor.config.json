@@ -1,7 +1,7 @@
 {
-  "appId": "io.github.davalonie.armonia",
-  "appName": "Armonia",
+  "appId": "io.github.davalonie.requiem",
+  "appName": "Requiem",
   "webDir": "public",
-  "server": {"hostname": "app.armonia.local", "androidScheme": "https"},
+  "server": {"hostname": "app.requiem.local", "androidScheme": "https"},
   "android": {"allowMixedContent": false, "loggingBehavior": "none"}
 }

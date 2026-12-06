@@ -26,7 +26,7 @@ async def _pcm(path, root):
     if not path.is_relative_to(root) or not path.is_file() or path.stat().st_size > MAX_BYTES:
         raise ValueError('file_outside_budget')
     # -fs bounds decoded output; reject the boundary rather than compare prefixes.
-    with tempfile.TemporaryDirectory(prefix='armonia-acoustic-') as tmp:
+    with tempfile.TemporaryDirectory(prefix='requiem-acoustic-') as tmp:
         output = Path(tmp) / 'audio.pcm'
         process = await asyncio.create_subprocess_exec(
             'ffmpeg', '-v', 'error', '-nostdin', '-protocol_whitelist', 'file',

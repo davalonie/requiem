@@ -23,11 +23,11 @@ def song(n, artist):
 
 @pytest.fixture
 def users(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, "DB_PATH", tmp_path / "armonia.db")
+    monkeypatch.setattr(db, "DB_PATH", tmp_path / "requiem.db")
     db.init_db()
     store.init()
     g.init()
-    g._write("alice", "weekly", "Armonia semanal", "", [song(n, "Ana") for n in range(1, 5)] + [song(5, "Rita")], "ready")
+    g._write("alice", "weekly", "Requiem semanal", "", [song(n, "Ana") for n in range(1, 5)] + [song(5, "Rita")], "ready")
     g._write("alice", "similar:a466063b-24a6-4235-bc95-352c93d8ce47", "Mix Semilla", "",
              [song(n, "Beta, Gamma") for n in range(6, 9)] + [song(9, "Delta")], "ready")
     g._write("alice", "@status", "", "", [], "ready")

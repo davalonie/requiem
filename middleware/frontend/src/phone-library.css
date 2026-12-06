@@ -47,7 +47,7 @@
 .capacitor .phone-tracks .track-cover{width:52px;height:52px;border-radius:8px;background:#2e2e2e}
 .capacitor .phone-tracks .track-cover>span:first-child{display:none}
 .capacitor .phone-tracks .track-row .font-medium{font-size:14px}
-.capacitor .phone-tracks .track-row .text-sm.text-armonia-muted{font-size:12px}
+.capacitor .phone-tracks .track-row .text-sm.text-requiem-muted{font-size:12px}
 .capacitor .phone-empty,.capacitor .offline-empty{min-height:calc(100dvh - var(--mob-nav-h) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 100px);display:grid;place-content:center;text-align:center;color:#aaa}
 .capacitor .offline-empty{min-height:calc(100dvh - var(--mob-nav-h) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 165px);gap:5px;justify-items:center}
 .capacitor .offline-empty i{font-size:48px;color:#777}

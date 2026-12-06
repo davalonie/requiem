@@ -15,7 +15,7 @@ installRipple();
 if (import.meta.env.MODE === 'capacitor') {
   document.documentElement.classList.add('capacitor');
   for (const [name,weight] of [['regular','400'],['medium','500'],['semibold','600'],['bold','700']]) {
-    document.fonts.add(new FontFace('Armonia Inter', 'url(/android-font/inter_' + name + '.ttf)', {weight}));
+    document.fonts.add(new FontFace('Requiem Inter', 'url(/android-font/inter_' + name + '.ttf)', {weight}));
   }
 }
 

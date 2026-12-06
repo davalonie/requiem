@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import lab
 
 APP = f"http://127.0.0.1:{lab.APP_PORT}"
-LOW_DIR = lab.APP_DATA / "cache" / "armonia-baja"
+LOW_DIR = lab.APP_DATA / "cache" / "requiem-baja"
 folder = lab.MUSIC / "Baja"
 folder.mkdir(exist_ok=True)
 big, small = folder / "Pista lenta.m4a", folder / "Pista pequeña.m4a"
@@ -44,11 +44,11 @@ try:
     session = httpx.post(f"{APP}/api/login", json={"username": lab.USER, "password": lab.PASSWORD},
                          timeout=30).json()["sessionId"]
     base = {"X-Session-Id": session}
-    low_h = {**base, "X-Armonia-Variante": "baja", "X-Armonia-Ritmo": "400"}
-    light_h = {**base, "X-Armonia-Variante": "ligera", "X-Armonia-Ritmo": "400"}
+    low_h = {**base, "X-Requiem-Variante": "baja", "X-Requiem-Ritmo": "400"}
+    light_h = {**base, "X-Requiem-Variante": "ligera", "X-Requiem-Ritmo": "400"}
 
     def get(song_id, headers, fast=True):
-        h = {**headers, "X-Armonia-Ritmo": "100000"} if fast else headers
+        h = {**headers, "X-Requiem-Ritmo": "100000"} if fast else headers
         start = time.perf_counter()
         with httpx.Client(timeout=120, trust_env=False) as c:
             with c.stream("GET", f"{APP}/api/stream/{song_id}", headers=h) as r:
@@ -62,8 +62,8 @@ try:
     for f in LOW_DIR.glob("*.m4a") if LOW_DIR.exists() else ():
         f.unlink()
     status, headers, low, first = get(big_id, low_h)
-    assert status == 200 and headers["x-armonia-variante"] == "baja", (status, headers.get("x-armonia-variante"))
-    _, _, original, _ = get(big_id, {**base, "X-Armonia-Transfer": "download"})
+    assert status == 200 and headers["x-requiem-variante"] == "baja", (status, headers.get("x-requiem-variante"))
+    _, _, original, _ = get(big_id, {**base, "X-Requiem-Transfer": "download"})
     (tmp / "o.m4a").write_bytes(original)
     (tmp / "b.m4a").write_bytes(low)
 
@@ -80,7 +80,7 @@ try:
     print(f"baja     {len(low) / 1024:.0f} KB ({len(b['streams'])} pista: {b['streams'][0]['codec_name']} "
           f"{int(b['streams'][0]['bit_rate']) // 1000} kbit/s), {float(b['format']['duration']):.2f} s; "
           f"errores al decodificarla entera: {errors or 'ninguno'}")
-    print(f"respuesta: variante={headers['x-armonia-variante']}  ritmo={headers['x-armonia-ritmo']}")
+    print(f"respuesta: variante={headers['x-requiem-variante']}  ritmo={headers['x-requiem-ritmo']}")
 
     _, _, again, first_cached = get(big_id, low_h)
     print(f"segunda peticion (ya hecha): primer byte a los {first_cached * 1000:.0f} ms; mismos bytes: {'si' if again == low else 'NO'}")
@@ -91,7 +91,7 @@ try:
         for _ in range(25):
             a = random.randrange(len(low))
             z = min(len(low) - 1, a + random.randrange(1, 300_000))
-            r = c.get(f"{APP}/api/stream/{big_id}", headers={**low_h, "X-Armonia-Ritmo": "100000", "Range": f"bytes={a}-{z}"})
+            r = c.get(f"{APP}/api/stream/{big_id}", headers={**low_h, "X-Requiem-Ritmo": "100000", "Range": f"bytes={a}-{z}"})
             bad += r.status_code != 206 or r.content != low[a:z + 1] or r.headers["content-range"] != f"bytes {a}-{z}/{len(low)}"
     print(f"25 rangos al azar de la baja: {25 - bad} coinciden byte a byte con su posicion")
 
@@ -103,7 +103,7 @@ try:
 
     _, h_small, small_low, _ = get(small_id, low_h)
     _, _, small_light, _ = get(small_id, light_h)
-    print(f"cancion a 128 kbit/s pedida en baja: variante={h_small['x-armonia-variante']}, "
+    print(f"cancion a 128 kbit/s pedida en baja: variante={h_small['x-requiem-variante']}, "
           f"igual que su ligera: {'si' if small_low == small_light else 'NO'}")
 
     def header_end(data):

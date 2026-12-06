@@ -1,8 +1,8 @@
 # Installation
 
 These steps install the full stack on Linux with Docker Engine and Compose. Run them from the root of this
-repository. The [main Compose file](../docker-compose.yml) starts Armonia with its web app, Navidrome, Aurral and
-two private Koito instances. Only Armonia is published, on `127.0.0.1:8000` by default.
+repository. The [main Compose file](../docker-compose.yml) starts Requiem with its web app, Navidrome, Aurral and
+two private Koito instances. Only Requiem is published, on `127.0.0.1:8000` by default.
 
 ## 1. Prepare directories and credentials
 
@@ -26,7 +26,7 @@ python3 -c 'from getpass import getpass; from pathlib import Path; Path("secrets
 ```
 
 Add `COMPOSE_FILE=docker-compose.yml:compose.metadata.yaml` to `.env` so later starts keep it. Aurral's metadata
-traffic then goes through a gateway in Armonia that only allows the metadata domains (see
+traffic then goes through a gateway in Requiem that only allows the metadata domains (see
 [architecture.md](architecture.md#networks)). You can skip this step and start with library and history only.
 
 For three accounts, also add `COMPOSE_PROFILES=third-user` to `.env` before starting.
@@ -38,7 +38,7 @@ docker compose config --quiet
 docker compose up --build -d --wait
 ```
 
-To use a published image instead of building, set `MUSIC_IMAGE=ghcr.io/davalonie/armonia:<version>` in `.env`
+To use a published image instead of building, set `MUSIC_IMAGE=ghcr.io/davalonie/requiem:<version>` in `.env`
 and run `docker compose up -d --wait`.
 
 ## 4. Create and link the accounts
@@ -50,7 +50,7 @@ the order if you run it again.
 ```sh
 python3.12 -m venv .venv
 .venv/bin/python -m pip install -c middleware/requirements.lock httpx
-.venv/bin/python scripts/bootstrap.py --project armonia-stack --users alice bob
+.venv/bin/python scripts/bootstrap.py --project requiem-stack --users alice bob
 ```
 
 The generated passwords are stored in the private file `secrets/bootstrap-users.json`. Open
@@ -67,10 +67,10 @@ The Android app only talks to an HTTPS origin. Put an HTTPS reverse proxy (or `t
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `MUSIC_BIND`, `MUSIC_PORT` | `127.0.0.1`, `8000` | Where Armonia listens on the host |
+| `MUSIC_BIND`, `MUSIC_PORT` | `127.0.0.1`, `8000` | Where Requiem listens on the host |
 | `MUSIC_UID`, `MUSIC_GID` | `1000` | Owner of the files the containers write |
-| `MUSIC_IMAGE` | `armonia:local` | Image of the `music` service |
-| `MUSIC_APP_NAME` | `Armonia` | Name shown in the web app (applied when the image is built) |
+| `MUSIC_IMAGE` | `requiem:local` | Image of the `music` service |
+| `MUSIC_APP_NAME` | `Requiem` | Name shown in the web app (applied when the image is built) |
 | `MUSIC_PUBLIC_ORIGIN` | empty | The HTTPS origin users open |
 | `MUSIC_YOUTUBE_CAPABILITIES` | empty (YouTube off) | Any of `stream,offline,persist`; see [library.md](library.md#youtube-permissions) |
 
@@ -86,14 +86,14 @@ Persistent data lives in `runtime/`. Back it up together with `secrets/` and you
 
 ## Older installs and an external Navidrome
 
-The [minimal Compose file](../compose.minimo.yaml) keeps the earlier layout (Armonia alone, or with its own
+The [minimal Compose file](../compose.minimo.yaml) keeps the earlier layout (Requiem alone, or with its own
 Navidrome). If you already have data with it, keep using it in the same directory and with the same project
 name. To try the full stack side by side, use another clone and another `MUSIC_PORT`, so data and secrets stay
 apart. If Docker says `all predefined address pools have been fully subnetted`, give the test project free
 subnets through an extra local Compose file.
 
 - With the Navidrome of the old `full` profile: `docker compose -f compose.minimo.yaml --profile full up --build -d`.
-  Navidrome listens on `localhost:4533` and Armonia on `localhost:8000`.
+  Navidrome listens on `localhost:4533` and Requiem on `localhost:8000`.
 - With an external Navidrome: set `NAVIDROME_URL` and the shared folder `MUSIC_DIR` in `.env` and run
   `docker compose -f compose.minimo.yaml up --build -d`.
 

@@ -1,4 +1,4 @@
-"""Armonia real con los proveedores externos simulados (solo laboratorio).
+"""Requiem real con los proveedores externos simulados (solo laboratorio).
 
 Cualquier enlace de playlist devuelve una lista ficticia y las busquedas externas devuelven
 candidatos ficticios: no se contacta con Spotify ni con YouTube.
@@ -48,12 +48,12 @@ import_playlist.spotify_client.fetch_playlist = fetch_playlist
 ytdlp_service.search = search
 ytdlp_service.search_artists = lambda *a, **k: []
 
-if __import__("os").environ.get("ARMONIA_LAB_CARATULAS_ANTES") == "1":
+if __import__("os").environ.get("REQUIEM_LAB_CARATULAS_ANTES") == "1":
     # Como el servidor en uso (r20): ninguna caratula se puede guardar en el movil (private, no-store).
     import main  # noqa: E402
     main._cacheable_cover = lambda request, response: False
 
-if __import__("os").environ.get("ARMONIA_LAB_DESCARGAS") in ("1", "fallo"):
+if __import__("os").environ.get("REQUIEM_LAB_DESCARGAS") in ("1", "fallo"):
     # «Descargar y guardar» sin YouTube: una pista del laboratorio hace de audio descargado. El trabajo de
     # descarga, el etiquetado, la publicacion en la biblioteca y el escaneo de Navidrome son los reales.
     import shutil  # noqa: E402
@@ -63,7 +63,7 @@ if __import__("os").environ.get("ARMONIA_LAB_DESCARGAS") in ("1", "fallo"):
 
     def _download_staged(video_id, artist, title, source="youtube", cancel_check=None, music_dir=None):
         time.sleep(4)  # como una descarga corta
-        if __import__("os").environ.get("ARMONIA_LAB_DESCARGAS") == "fallo":
+        if __import__("os").environ.get("REQUIEM_LAB_DESCARGAS") == "fallo":
             from yt_dlp.utils import DownloadError
             raise DownloadError("fallo simulado del proveedor")
         target = Path(music_dir) / f"{ytdlp_service._sanitize(f'{artist} - {title}')}.m4a"

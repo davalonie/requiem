@@ -21,7 +21,7 @@ LOCAL_GRACE = 5.0    # seconds the local session check may stay unanswerable
 REMOTE_GRACE = 20.0  # seconds the remote permission check may stay unanswerable
 _DENIED = {401, 403, 404}
 
-log = logging.getLogger("armonia.playback")
+log = logging.getLogger("requiem.playback")
 if not log.handlers:
     # One line per audio response, without accounts, addresses or media identifiers.
     _handler = logging.StreamHandler()

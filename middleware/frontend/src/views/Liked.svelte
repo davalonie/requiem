@@ -74,7 +74,7 @@
 
 <div use:pullRefresh={load} class="phone-tracks likes-pane w-full max-w-5xl mx-auto p-4 md:p-8">
   {#if mobile}
-    <header class="phone-toolbar"><button class="phone-back" data-phone-back aria-label="Volver" on:click={leave}><img src="/armonia.svg" width="32" height="32" alt=""></button><h1>Favoritos</h1><button class="phone-back" aria-label="Buscar en favoritos" on:click={()=>searching=!searching}><MaterialIcon name="search" /></button></header>
+    <header class="phone-toolbar"><button class="phone-back" data-phone-back aria-label="Volver" on:click={leave}><img src="/requiem-192.png" width="32" height="32" alt=""></button><h1>Favoritos</h1><button class="phone-back" aria-label="Buscar en favoritos" on:click={()=>searching=!searching}><MaterialIcon name="search" /></button></header>
     {#if songs.length || searching}<PhoneSongControls bind:filterQuery bind:sortKey songs={sorted} placeholder="Buscar en favoritos…" search={searching}/>{/if}
   {:else}
   <h2 class="font-london text-3xl pl-1 mb-4">Favoritos</h2>
@@ -82,16 +82,16 @@
   {#if songs.length || loading}
     <div class="flex items-center gap-2 mb-3">
       <div class="relative flex-1 min-w-0">
-        <span aria-hidden="true" class="absolute left-4 top-1/2 -translate-y-1/2 text-armonia-muted"><MaterialIcon name="search" size={20} /></span>
+        <span aria-hidden="true" class="absolute left-4 top-1/2 -translate-y-1/2 text-requiem-muted"><MaterialIcon name="search" size={20} /></span>
         <input
           type="text"
           bind:value={filterQuery}
           placeholder="Buscar en favoritos…"
-          class="w-full bg-armonia-surface text-armonia-text placeholder-armonia-muted rounded-xl py-2.5 pl-11 pr-4 focus:outline-hidden focus:ring-2 focus:ring-armonia-accent/50 border border-white/10 text-sm"
+          class="w-full bg-requiem-surface text-requiem-text placeholder-requiem-muted rounded-xl py-2.5 pl-11 pr-4 focus:outline-hidden focus:ring-2 focus:ring-requiem-accent/50 border border-white/10 text-sm"
         >
       </div>
       {#if sorted.length}
-        <button on:click={() => playList(sorted)} class="shrink-0 flex items-center gap-1.5 px-4 py-2 bg-armonia-accent hover:bg-armonia-accentHover text-armonia-bg text-sm font-semibold rounded-xl transition-colors">
+        <button on:click={() => playList(sorted)} class="shrink-0 flex items-center gap-1.5 px-4 py-2 bg-requiem-accent hover:bg-requiem-accentHover text-requiem-bg text-sm font-semibold rounded-xl transition-colors">
           <i class="ph-fill ph-play text-sm"></i> Reproducir
         </button>
         <ShuffleToggle />
@@ -102,7 +102,7 @@
       {#each SORT_OPTIONS as opt}
         <button
           on:click={() => setSortKey(opt.key)}
-          class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors {sortKey === opt.key ? 'bg-armonia-accent text-armonia-bg' : 'bg-white/5 text-armonia-muted hover:bg-white/10 hover:text-armonia-text'}"
+          class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors {sortKey === opt.key ? 'bg-requiem-accent text-requiem-bg' : 'bg-white/5 text-requiem-muted hover:bg-white/10 hover:text-requiem-text'}"
         >{opt.label}</button>
       {/each}
       {#each SORT_TOGGLES as tog}
@@ -110,7 +110,7 @@
         {@const isActive = activeIdx !== -1}
         <button
           on:click={() => toggleSort(tog.keys)}
-          class="shrink-0 flex items-center px-3 py-1.5 rounded-lg text-xs font-medium transition-colors {isActive ? 'bg-armonia-accent text-armonia-bg' : 'bg-white/5 text-armonia-muted hover:bg-white/10 hover:text-armonia-text'}"
+          class="shrink-0 flex items-center px-3 py-1.5 rounded-lg text-xs font-medium transition-colors {isActive ? 'bg-requiem-accent text-requiem-bg' : 'bg-white/5 text-requiem-muted hover:bg-white/10 hover:text-requiem-text'}"
         >
           {isActive ? tog.labels[activeIdx] : tog.labels[0]}
           {#if isActive}

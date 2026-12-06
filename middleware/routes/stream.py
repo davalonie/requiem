@@ -31,7 +31,7 @@ from services.stream_pacing import (
 )
 
 router = APIRouter()
-log = logging.getLogger("armonia.light")
+log = logging.getLogger("requiem.light")
 
 PASSTHROUGH_HEADERS = ("content-type", "content-length", "accept-ranges", "content-range")
 LIGHT_SUFFIXES = {"m4a", "mp4", "m4b"}
@@ -142,7 +142,7 @@ async def stream(
         elif (length := upstream.headers.get("content-length", "")).isdigit():
             observe.end = int(length) - 1
     response_headers["Server-Timing"] = f'id;desc="{pid}"'
-    response_headers["X-Armonia-Variante"] = served
+    response_headers["X-Requiem-Variante"] = served
 
     if whole:
         body = relay()
@@ -166,7 +166,7 @@ async def stream(
         body = paced(relay(), from_start=observe.start == 0, header_end=header_end, offset=observe.start,
                      rate_kbps=steady, fast_kbps=fast, audio_bytes_per_s=audio_rate,
                      ahead_s=stream_pacing.AHEAD_SECONDS if audio_rate else None)
-        response_headers["X-Armonia-Ritmo"] = f"rapido={fast}; sostenido={steady}"
+        response_headers["X-Requiem-Ritmo"] = f"rapido={fast}; sostenido={steady}"
         observe.detail = (f"variant={served} fast={fast} steady={steady} hint={hint or '-'}"
                           + (" preload=1" if preload else "") + (" datos=1" if audio_rate else ""))
     return StreamingResponse(
@@ -299,7 +299,7 @@ async def prepare(body: Prepare, sess: dict = Depends(get_current_session)):
                     started += 1
                 except OSError:
                     continue
-    return Response(status_code=202, headers={"X-Armonia-Preparadas": str(started)})
+    return Response(status_code=202, headers={"X-Requiem-Preparadas": str(started)})
 
 
 async def _light_for(client, params, track_id, song) -> Light | None:

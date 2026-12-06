@@ -22,7 +22,7 @@
   import {coverArtUrl} from '../lib/api.js';
   import {loaders,albumEntry,count} from '../lib/lists.js';
   const TABS=[['playlists','Playlists'],['albums','Albumes'],['artists','Artistas'],['songs','Canciones'],...(mobile?[['offline','En el telefono']]:[])];
-  const TAB_KEY='armonia:biblioteca';
+  const TAB_KEY='requiem:biblioteca';
   const savedTab=()=>{try{const t=localStorage.getItem(TAB_KEY);return TABS.some(([id])=>id===t)?t:'playlists';}catch{return 'playlists';}};
   let insidePlaylist=false,insideArtist=false,phone=null,phoneAlbum=null;
   let tab=savedTab(),playlistsPane,albums=null,error='',albumFilter='',albumSort='name',detail=null,token=0;
@@ -113,16 +113,16 @@
   .actions{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
   .assist{display:flex;align-items:center;gap:6px;padding:7px 14px;border:1px solid #ffffff35;border-radius:9px;font-size:.9rem;font-weight:500}
   .assist:hover{background:#ffffff0d}
-  .back{display:flex;align-items:center;gap:6px;padding:6px 0;color:var(--color-armonia-muted);font-weight:600}
+  .back{display:flex;align-items:center;gap:6px;padding:6px 0;color:var(--color-requiem-muted);font-weight:600}
   .back:hover{color:#fff}
   .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none}
   .chip{flex-shrink:0;padding:8px 16px;border-radius:999px;background:#ffffff14;font-size:.9rem;font-weight:500}
-  .chip.on{background:var(--color-armonia-accent);color:#121015;font-weight:700}
+  .chip.on{background:var(--color-requiem-accent);color:#121015;font-weight:700}
   .pane :global(> div){padding-top:12px}
   .toolbar{display:flex;gap:10px;align-items:center;margin:12px 0 14px;flex-wrap:wrap}
-  .filter{flex:1;min-width:180px;display:flex;align-items:center;gap:8px;background:#ffffff14;border-radius:8px;padding:0 12px;height:42px;color:var(--color-armonia-muted)}
-  .filter input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:var(--color-armonia-text);font-size:.95rem}
-  .filter:focus-within{outline:2px solid var(--color-armonia-accent)}
+  .filter{flex:1;min-width:180px;display:flex;align-items:center;gap:8px;background:#ffffff14;border-radius:8px;padding:0 12px;height:42px;color:var(--color-requiem-muted)}
+  .filter input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:var(--color-requiem-text);font-size:.95rem}
+  .filter:focus-within{outline:2px solid var(--color-requiem-accent)}
   .sort{display:inline-flex;align-items:center;gap:6px;font-size:.9rem;font-weight:600}
   .sort select{background:transparent;border:0;color:inherit;font:inherit;padding:6px 2px}
   .sort option{background:#1f1c26}
@@ -131,7 +131,7 @@
   .album{display:flex;flex-direction:column;gap:6px;text-align:left;padding:6px;border-radius:10px}
   .album:hover,.album:focus-visible{background:#ffffff0d}
   .album b{font-weight:600;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .album small{color:var(--color-armonia-muted);font-size:.82rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .none{color:var(--color-armonia-muted);padding:32px 8px;text-align:center}
+  .album small{color:var(--color-requiem-muted);font-size:.82rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .none{color:var(--color-requiem-muted);padding:32px 8px;text-align:center}
   .retry{text-decoration:underline;margin-left:6px}
 </style>

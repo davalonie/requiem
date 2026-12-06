@@ -71,7 +71,7 @@ export function observeNativePlayer(stores) {
   const notice = mobile.addListener('notice', e => {
     // Failed downloads, playback notices and library errors stay up for longer (SnackbarDuration.Long).
     showToast(e.message, 'info', null, {long: !!e.long});
-    if (e.libraryChanged) window.dispatchEvent(new Event('armonia-library-changed'));
+    if (e.libraryChanged) window.dispatchEvent(new Event('requiem-library-changed'));
   });
   const network = mobile.addListener('network', e => phoneOnline.set(!!e.online));
   // Announced by the native player on every change of song, play state or queue.

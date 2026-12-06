@@ -4,11 +4,11 @@ plugins {
     id 'com.google.dagger.hilt.android'
 }
 
-// Armonia for Android: the web interface (middleware/frontend, built in `capacitor` mode) bundled in a
+// Requiem for Android: the web interface (middleware/frontend, built in `capacitor` mode) bundled in a
 // Capacitor WebView, on top of a Kotlin core (src/main/java) that does playback (Media3), downloads,
 // cache, session and Android Auto.
 
-def musicName = providers.gradleProperty('musicAppName').orElse('Armonia').get()
+def musicName = providers.gradleProperty('musicAppName').orElse('Requiem').get()
 if (!(musicName ==~ /[\p{L}\p{N} ._-]{1,50}/)) throw new GradleException('Invalid musicAppName')
 
 // ── Signing ──────────────────────────────────────────────────────────────────
@@ -23,11 +23,11 @@ def hasSigningKey = signingStoreFile != null && signingStorePassword != null && 
 
 // Kotlin comes from AGP's built-in Kotlin support (AGP 9+); jvmTarget follows compileOptions.
 android {
-    namespace = 'com.armonia.app'
+    namespace = 'com.requiem.app'
     compileSdk = 37
 
     defaultConfig {
-        applicationId = providers.gradleProperty("musicApplicationId").orElse("io.github.davalonie.armonia").get()
+        applicationId = providers.gradleProperty("musicApplicationId").orElse("io.github.davalonie.requiem").get()
         resValue "string", "app_name", musicName
         buildConfigField "String", "APP_NAME", '"' + musicName + '"'
         // OIDC client name the server maps to this app's sign-in return (routes/oidc.py).
@@ -46,7 +46,7 @@ android {
 
     signingConfigs {
         if (hasSigningKey) {
-            create("armonia") {
+            create("requiem") {
                 storeFile = rootProject.file(signingStoreFile)
                 storePassword = signingStorePassword
                 keyAlias = signingKeyAlias
@@ -59,12 +59,12 @@ android {
         release {
             minifyEnabled = false
             proguardFiles(getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro')
-            if (hasSigningKey) signingConfig = signingConfigs.armonia
+            if (hasSigningKey) signingConfig = signingConfigs.requiem
         }
         debug {
             applicationIdSuffix ".debug"
             // Same key as release when available, so a Studio install updates a downloaded build and vice versa.
-            if (hasSigningKey) signingConfig = signingConfigs.armonia
+            if (hasSigningKey) signingConfig = signingConfigs.requiem
         }
     }
     compileOptions {
@@ -146,5 +146,5 @@ tasks.named('preBuild') { dependsOn bundleWeb }
 
 // Never accidentally distribute an unsigned release. Debug is a separate app.
 tasks.matching { it.name == 'preReleaseBuild' }.configureEach {
-    doFirst { if (!hasSigningKey) throw new GradleException('Configure a stable Armonia signing key before release') }
+    doFirst { if (!hasSigningKey) throw new GradleException('Configure a stable Requiem signing key before release') }
 }

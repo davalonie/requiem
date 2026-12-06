@@ -13,7 +13,7 @@ from services import navidrome_client as nd
 
 @pytest.fixture
 def store(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, "DB_PATH", tmp_path / "armonia.db")
+    monkeypatch.setattr(db, "DB_PATH", tmp_path / "requiem.db")
     db.init_db()
     monkeypatch.setattr(imp, "_imports", {})
     monkeypatch.setattr(imp, "_written", {})
@@ -104,7 +104,7 @@ def test_playlist_creation_sends_thousands_of_songs_in_a_form_body(monkeypatch):
 
 @pytest.fixture
 def lab(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, "DB_PATH", tmp_path / "armonia.db")
+    monkeypatch.setattr(db, "DB_PATH", tmp_path / "requiem.db")
     db.init_db()
     sess = db.get_session(db.create_session("alice", "salt", "token", str(tmp_path), library_id=1, user_id="alice-id"))
     monkeypatch.setattr(imp, "_imports", {})

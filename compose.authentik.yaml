@@ -4,16 +4,16 @@ services:
       MUSIC_OIDC_ISSUER: ${MUSIC_OIDC_ISSUER:?Indica el emisor de Authentik}
       MUSIC_OIDC_CLIENT_ID: ${MUSIC_OIDC_CLIENT_ID:?Indica el cliente OIDC}
       MUSIC_OIDC_SECRET_FILE: /run/secrets/oidc_client_secret
-      MUSIC_ANDROID_APPLICATION_ID: ${MUSIC_ANDROID_APPLICATION_ID:-io.github.davalonie.armonia}
+      MUSIC_ANDROID_APPLICATION_ID: ${MUSIC_ANDROID_APPLICATION_ID:-io.github.davalonie.requiem}
       MUSIC_OIDC_GROUP: ${MUSIC_OIDC_GROUP:-}
-      MUSIC_PUBLIC_ORIGIN: ${MUSIC_PUBLIC_ORIGIN:?Indica el origen publico de Armonia}
+      MUSIC_PUBLIC_ORIGIN: ${MUSIC_PUBLIC_ORIGIN:?Indica el origen publico de Requiem}
     networks:
       library:
         ipv4_address: ${MUSIC_PROXY_IP:-10.253.248.2}
     secrets: [oidc_client_secret]
   navidrome:
     environment:
-      ND_EXTAUTH_USERHEADER: X-Armonia-User
+      ND_EXTAUTH_USERHEADER: X-Requiem-User
       ND_EXTAUTH_TRUSTEDSOURCES: ${MUSIC_PROXY_IP:-10.253.248.2}/32
 networks:
   library:

@@ -2,11 +2,11 @@
 
 ## How a song reaches the player
 
-A library song is streamed by Armonia from the file in `/music` (`GET /api/stream/{id}`). Armonia sends the start of
+A library song is streamed by Requiem from the file in `/music` (`GET /api/stream/{id}`). Requiem sends the start of
 the song at once and the rest at a steady pace, faster than it plays, so a slow or mobile network is not flooded
 with data the listener may skip. Offline downloads are sent whole, without pacing.
 
-A YouTube song is played without saving it: yt-dlp resolves the audio URL, and Armonia relays it in ranged
+A YouTube song is played without saving it: yt-dlp resolves the audio URL, and Requiem relays it in ranged
 chunks (YouTube throttles single un-ranged requests to about real time) with byte-range support, so the player can
 seek.
 
@@ -29,13 +29,13 @@ the next one.
 On mobile data the player stops loading once 30 s of the song are buffered ahead, and goes on as it plays down.
 
 The data-saving copies are kept on the server for later requests and removed after four days without use or
-when they pass 500 MB in total (`ARMONIA_LOW_MAX_DAYS`, `ARMONIA_LOW_MAX_MB`). Nothing is converted in advance.
+when they pass 500 MB in total (`REQUIEM_LOW_MAX_DAYS`, `REQUIEM_LOW_MAX_MB`). Nothing is converted in advance.
 
 ## Server caches
 
 | Cache | Contents | Limits |
 | --- | --- | --- |
-| `runtime/cache/armonia-ahorro/` | Data-saving copies | 4 days unused / 500 MB |
+| `runtime/cache/requiem-ahorro/` | Data-saving copies | 4 days unused / 500 MB |
 | `runtime/cache/` (audio cache) | Audio from administrator-authorized HTTP sources (`config/sources.json`) | 256 MB, one day (`MUSIC_CACHE_MAX_BYTES`, `MUSIC_CACHE_TTL_SECONDS`) |
 | In the browser / app | Covers, sent with long-lived cache headers (versioned covers: one year) | — |
 
@@ -57,5 +57,5 @@ teléfono** lists everything playable without connection.
 ## Listens
 
 A listen counts when you played at least half of the song or 4 minutes, whichever is less; songs shorter than 30 s
-never count. The app and the web keep each listen in a durable queue and Armonia delivers it to the user's Koito,
+never count. The app and the web keep each listen in a durable queue and Requiem delivers it to the user's Koito,
 also when the phone was offline at the time. See [recommendations.md](recommendations.md).

@@ -1,4 +1,4 @@
-"""Locating a track's file by its tags when it isn't named the Armonia way."""
+"""Locating a track's file by its tags when it isn't named the Requiem way."""
 
 from pathlib import Path
 

@@ -120,11 +120,11 @@ def test_rates_follow_the_path_the_app_measured():
 
 
 def test_headers_are_read_strictly():
-    assert stream_pacing.path_hint({"x-armonia-ritmo": "1200"}) == 1200
+    assert stream_pacing.path_hint({"x-requiem-ritmo": "1200"}) == 1200
     for bad in ("", "abc", "-5", "12.5", "10", "99999999999"):
-        assert stream_pacing.path_hint({"x-armonia-ritmo": bad}) is None
-    assert stream_pacing.wants_light({"x-armonia-variante": " Ligera "})
-    assert not stream_pacing.wants_light({"x-armonia-variante": "original"})
+        assert stream_pacing.path_hint({"x-requiem-ritmo": bad}) is None
+    assert stream_pacing.wants_light({"x-requiem-variante": " Ligera "})
+    assert not stream_pacing.wants_light({"x-requiem-variante": "original"})
 
 
 # --- the route, against a fictitious Navidrome that serves byte ranges ---------------------------
@@ -166,7 +166,7 @@ def _app(monkeypatch, data, suffix="m4a", honour_ranges=True):
     return TestClient(app), seen, calls
 
 
-LIGHT = {"X-Armonia-Variante": "ligera"}
+LIGHT = {"X-Requiem-Variante": "ligera"}
 
 
 def test_the_app_gets_the_light_copy_whole_and_by_ranges(monkeypatch):
@@ -200,7 +200,7 @@ def test_older_apps_downloads_and_other_formats_get_the_original(monkeypatch):
     c, _, _ = _app(monkeypatch, data)
     with c:
         assert c.get("/api/stream/t").content == data
-        assert c.get("/api/stream/t", headers={**LIGHT, "X-Armonia-Transfer": "download"}).content == data
+        assert c.get("/api/stream/t", headers={**LIGHT, "X-Requiem-Transfer": "download"}).content == data
     c, _, _ = _app(monkeypatch, data, suffix="mp3")
     with c:
         assert c.get("/api/stream/t", headers=LIGHT).content == data
@@ -221,12 +221,12 @@ def test_the_rates_come_from_the_apps_measure_and_are_told_back(monkeypatch):
     data, _, _ = song()
     c, _, calls = _app(monkeypatch, data)
     with c:
-        measured = c.get("/api/stream/t", headers={**LIGHT, "X-Armonia-Ritmo": "1000"})
-        assert measured.headers["x-armonia-ritmo"] == "rapido=2000; sostenido=384"
+        measured = c.get("/api/stream/t", headers={**LIGHT, "X-Requiem-Ritmo": "1000"})
+        assert measured.headers["x-requiem-ritmo"] == "rapido=2000; sostenido=384"
         unknown = c.get("/api/stream/t", headers=LIGHT)
-        assert unknown.headers["x-armonia-ritmo"] == \
+        assert unknown.headers["x-requiem-ritmo"] == \
             f"rapido={stream_pacing.FAST_KBPS}; sostenido={stream_pacing.RATE_KBPS}"
     assert (calls[0]["fast_kbps"], calls[0]["rate_kbps"]) == (2000, 384)
     with c:
-        preload = c.get("/api/stream/t", headers={**LIGHT, "X-Armonia-Ritmo": "1000", "X-Armonia-Precarga": "1"})
-        assert preload.headers["x-armonia-ritmo"] == "rapido=384; sostenido=384"
+        preload = c.get("/api/stream/t", headers={**LIGHT, "X-Requiem-Ritmo": "1000", "X-Requiem-Precarga": "1"})
+        assert preload.headers["x-requiem-ritmo"] == "rapido=384; sostenido=384"

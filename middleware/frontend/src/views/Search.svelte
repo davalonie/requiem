@@ -25,7 +25,7 @@
   import ArtistPage from '../components/ArtistPage.svelte';
   import AlbumPage from '../components/AlbumPage.svelte';
 
-  const HISTORY_KEY=`armonia:search-history:${accountKey()}`;
+  const HISTORY_KEY=`requiem:search-history:${accountKey()}`;
   const FILTERS=[['todo','Todo'],['canciones','Canciones'],['artistas','Artistas'],['albumes','Albumes'],['playlists','Playlists']];
   let resultSource='youtube_music';
   let query='',filter='todo',inputEl,timer=null,controller=null,run=0;
@@ -284,7 +284,7 @@
           <li class="recent"><button class="row" aria-label={`Reproducir ${s.title}`} on:click={()=>playRecent(i)}>
               <span class="art"><Cover covers={s.coverArt?[coverArtUrl(s.coverArt,artSize(48,96,300))]:[]} size={96} />{#if active}{#if mobile}<NowPlayingMark playing={$playing} />{:else}<span class="now" aria-hidden="true"><i class="ph-fill {$playing?'ph-speaker-high':'ph-pause'}"></i></span>{/if}{/if}</span>
               <span class="text"><b class:playing={active}>{s.title}</b><small>{s.artist}</small></span></button>
-            {#if mobile}<button class="icon" disabled={savingStar[s.id]} aria-pressed={!!s.starred} aria-label={(!!s.starred?'Quitar de favoritos: ':'Añadir a favoritos: ')+s.title} on:click={()=>star(s)}><i class={!!s.starred?'ph-fill ph-heart text-armonia-accent':'ph ph-heart'}></i></button>{/if}
+            {#if mobile}<button class="icon" disabled={savingStar[s.id]} aria-pressed={!!s.starred} aria-label={(!!s.starred?'Quitar de favoritos: ':'Añadir a favoritos: ')+s.title} on:click={()=>star(s)}><i class={!!s.starred?'ph-fill ph-heart text-requiem-accent':'ph ph-heart'}></i></button>{/if}
             <button class="icon" aria-label={`Opciones de ${s.title}`} on:click={e=>songMenu(e.currentTarget,s,{onChange:()=>updateStar(s)})}><MaterialIcon name="more_vert" /></button></li>
         {/each}</ul>
       </section>
@@ -310,7 +310,7 @@
               <button class="row" aria-label={`Reproducir ${s.title}`} on:click={guarded(()=>playLocal(i))}>
                 <span class="art"><Cover covers={s.coverArt?[coverArtUrl(s.coverArt,artSize(48,96,300))]:[]} size={96} />{#if active}{#if mobile}<NowPlayingMark playing={$playing} />{:else}<span class="now" aria-hidden="true"><i class="ph-fill {$playing?'ph-speaker-high':'ph-pause'}"></i></span>{/if}{/if}</span>
                 <span class="text"><b class:playing={active}>{s.title}</b><small>Cancion · {s.artist}</small></span></button>
-              {#if mobile}<button class="icon" disabled={savingStar[s.id]} aria-pressed={!!s.starred} aria-label={(!!s.starred?'Quitar de favoritos: ':'Añadir a favoritos: ')+s.title} on:click={()=>star(s)}><i class={!!s.starred?'ph-fill ph-heart text-armonia-accent':'ph ph-heart'}></i></button>{/if}
+              {#if mobile}<button class="icon" disabled={savingStar[s.id]} aria-pressed={!!s.starred} aria-label={(!!s.starred?'Quitar de favoritos: ':'Añadir a favoritos: ')+s.title} on:click={()=>star(s)}><i class={!!s.starred?'ph-fill ph-heart text-requiem-accent':'ph ph-heart'}></i></button>{/if}
               <button class="icon" aria-label={`Opciones de ${s.title}`} on:click={e=>songMenu(e.currentTarget,s,{onChange:()=>updateStar(s)})}><MaterialIcon name="more_vert" /></button>
             </div></li>
         {/each}</ul>
@@ -390,10 +390,10 @@
   h2{font-size:1.2rem;font-weight:700;margin:0 0 6px}
   section{margin-top:26px}
   .section-head{display:flex;align-items:center;justify-content:space-between}
-  .link{color:var(--color-armonia-muted);font-size:.85rem;padding:8px}
+  .link{color:var(--color-requiem-muted);font-size:.85rem;padding:8px}
   .link:hover{color:#fff}
-  .field{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;background:#fff;color:#121015;border-radius:10px;padding:0 14px;height:52px;box-shadow:0 0 0 12px var(--color-armonia-bg)}
-  .field:focus-within{outline:3px solid var(--color-armonia-accent);outline-offset:1px}
+  .field{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;background:#fff;color:#121015;border-radius:10px;padding:0 14px;height:52px;box-shadow:0 0 0 12px var(--color-requiem-bg)}
+  .field:focus-within{outline:3px solid var(--color-requiem-accent);outline-offset:1px}
   .field>i{font-size:1.4rem}
   .field input{flex:1;min-width:0;height:100%;background:transparent;border:0;outline:0;font-size:1.05rem;font-weight:600;color:#121015}
   .field input::placeholder{color:#4a4553}
@@ -402,41 +402,41 @@
   .clear:hover{background:#0001}
   .chips{display:flex;gap:8px;overflow-x:auto;padding:18px 0 2px;scrollbar-width:none}
   .chip{flex-shrink:0;padding:8px 16px;border-radius:999px;background:#ffffff14;font-size:.9rem;font-weight:500}
-  .chip.on{background:var(--color-armonia-accent);color:#121015;font-weight:700}
+  .chip.on{background:var(--color-requiem-accent);color:#121015;font-weight:700}
   .rows{list-style:none;margin:0;padding:0}
   .rows li{position:relative;display:flex;align-items:center;border-radius:8px}
-  .row-wrap{position:relative;z-index:1;display:flex;align-items:center;flex:1;min-width:0;background:var(--color-armonia-bg);border-radius:8px;touch-action:pan-y;user-select:none;-webkit-user-select:none;transition:transform .15s}
+  .row-wrap{position:relative;z-index:1;display:flex;align-items:center;flex:1;min-width:0;background:var(--color-requiem-bg);border-radius:8px;touch-action:pan-y;user-select:none;-webkit-user-select:none;transition:transform .15s}
   .dragging .row-wrap{transition:none}
-  .swipe-hint{position:absolute;inset:0 auto 0 0;display:flex;align-items:center;gap:8px;padding-left:16px;color:var(--color-armonia-accent);font-size:.85rem;font-weight:600;opacity:0;pointer-events:none;z-index:0}
+  .swipe-hint{position:absolute;inset:0 auto 0 0;display:flex;align-items:center;gap:8px;padding-left:16px;color:var(--color-requiem-accent);font-size:.85rem;font-weight:600;opacity:0;pointer-events:none;z-index:0}
   .dragging .swipe-hint{opacity:1}
   .row{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:7px 8px;border-radius:8px;text-align:left}
   .row:hover,.row:focus-visible{background:#ffffff0d}
   .art{position:relative;width:52px;height:52px;flex-shrink:0;display:block}
-  .art.round{display:grid;place-items:center;border-radius:50%;background:#ffffff14;font-size:1.3rem;color:var(--color-armonia-muted)}
-  .now{position:absolute;inset:0;display:grid;place-items:center;background:#0009;border-radius:6px;color:var(--color-armonia-accent);font-size:1.3rem}
+  .art.round{display:grid;place-items:center;border-radius:50%;background:#ffffff14;font-size:1.3rem;color:var(--color-requiem-muted)}
+  .now{position:absolute;inset:0;display:grid;place-items:center;background:#0009;border-radius:6px;color:var(--color-requiem-accent);font-size:1.3rem}
   .text{flex:1;min-width:0;display:flex;flex-direction:column}
   .text b{font-weight:500;font-size:1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .text b.playing{color:var(--color-armonia-accent)}
-  .text small{color:var(--color-armonia-muted);font-size:.85rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .chevron{color:var(--color-armonia-muted)}
-  .icon{width:44px;height:44px;flex-shrink:0;display:grid;place-items:center;border-radius:50%;color:var(--color-armonia-muted);font-size:1.3rem}
+  .text b.playing{color:var(--color-requiem-accent)}
+  .text small{color:var(--color-requiem-muted);font-size:.85rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .chevron{color:var(--color-requiem-muted)}
+  .icon{width:44px;height:44px;flex-shrink:0;display:grid;place-items:center;border-radius:50%;color:var(--color-requiem-muted);font-size:1.3rem}
   .icon:hover{color:#fff;background:#ffffff14}
   .shelf{display:flex;gap:14px;overflow-x:auto;padding:6px 0 4px;scrollbar-width:thin}
   .artist{flex:0 0 112px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px;border-radius:10px;text-align:center}
   .artist:hover{background:#ffffff0d}
   .artist b{font-size:.9rem;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .artist small{font-size:.75rem;color:var(--color-armonia-muted)}
+  .artist small{font-size:.75rem;color:var(--color-requiem-muted)}
   @media(min-width:768px){.artist{flex-basis:148px}}
-  .state{display:flex;flex-direction:column;align-items:center;gap:12px;padding:56px 16px;text-align:center;color:var(--color-armonia-muted)}
+  .state{display:flex;flex-direction:column;align-items:center;gap:12px;padding:56px 16px;text-align:center;color:var(--color-requiem-muted)}
   .state i{font-size:2.6rem}
   .state p{max-width:34ch}
   .spin{animation:spin 1s linear infinite}
   @keyframes spin{to{transform:rotate(360deg)}}
   .stale{opacity:.55;transition:opacity .2s}
-  .hint{color:var(--color-armonia-muted);font-size:.9rem;margin-top:16px}
-  .pill{padding:10px 20px;border-radius:999px;background:var(--color-armonia-accent);color:#121015;font-weight:700}
+  .hint{color:var(--color-requiem-muted);font-size:.9rem;margin-top:16px}
+  .pill{padding:10px 20px;border-radius:999px;background:var(--color-requiem-accent);color:#121015;font-weight:700}
   .subpage{padding-top:12px}
   .back{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;background:#ffffff14;font-size:1.2rem;margin-bottom:12px}
-  .eyebrow{font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;color:var(--color-armonia-muted);font-weight:600}
+  .eyebrow{font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;color:var(--color-requiem-muted);font-weight:600}
   .history .row{padding:9px 8px}
 </style>

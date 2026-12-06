@@ -90,7 +90,7 @@
   <div
     bind:this={menu} role="menu" aria-label={state.header?`Acciones de ${state.header.title}`:'Acciones'} tabindex="-1"
     on:keydown={keys} on:click|stopPropagation
-    class="song-menu fixed z-200 bg-armonia-surface border border-white/10 rounded-xl shadow-2xl py-1 min-w-[240px]"
+    class="song-menu fixed z-200 bg-requiem-surface border border-white/10 rounded-xl shadow-2xl py-1 min-w-[240px]"
     class:sheet={mode==='sheet'}
     style:top={mode==='sheet'?null:`${state.y}px`}
     style:left={mode==='sheet'?null:`${state.x}px`}
@@ -120,7 +120,7 @@
         </div>
       {:else}
         <button role="menuitem" disabled={item.disabled}
-          class="item w-full flex items-center gap-3 px-4 text-left transition-colors {item.danger ? 'text-red-400 hover:bg-red-500/10' : 'text-armonia-text hover:bg-white/5'}"
+          class="item w-full flex items-center gap-3 px-4 text-left transition-colors {item.danger ? 'text-red-400 hover:bg-red-500/10' : 'text-requiem-text hover:bg-white/5'}"
           on:click={() => choose(item)}
         >
           {#if item.micon}<MaterialIcon name={item.micon} size={20} />{:else}<i aria-hidden="true" class="{item.icon} text-base shrink-0" class:accent={item.active}></i>{/if}
@@ -148,23 +148,23 @@
   .p-ph{font-size:24px;width:24px;flex:none}
   .p-stars{display:flex;padding:0 8px}
   .p-stars .star{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;color:#eeeeee80}
-  .p-stars .star.on{color:var(--color-armonia-accent,#c4a3ff)}
+  .p-stars .star.on{color:var(--color-requiem-accent,#c4a3ff)}
 
   .song-menu{max-height:80vh;overflow-y:auto}
   .item{padding-top:.6rem;padding-bottom:.6rem;font-size:.9rem}
-  .accent{color:var(--color-armonia-accent)}
+  .accent{color:var(--color-requiem-accent)}
   .grip{display:none}
   .head{display:flex;align-items:center;gap:.75rem;padding:.6rem 1rem .7rem;border-bottom:1px solid #ffffff12;margin-bottom:.25rem}
   .art{width:44px;height:44px;border-radius:6px;background:#2a2433;display:grid;place-items:center;overflow:hidden;flex-shrink:0;color:#ffffff60}
   .art img{width:100%;height:100%;object-fit:cover}
   .who{display:flex;flex-direction:column;min-width:0}
   .who b{font-weight:600;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:15rem}
-  .who small{color:var(--color-armonia-muted);font-size:.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:15rem}
+  .who small{color:var(--color-requiem-muted);font-size:.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:15rem}
   .rating{display:flex;align-items:center;gap:.75rem;padding:.25rem .5rem .25rem 1rem;font-size:.9rem}
   .rating .label{flex:1}
   .stars{display:flex}
   .star{width:34px;height:38px;display:grid;place-items:center;color:#ffffff55;font-size:1.15rem;border-radius:6px}
-  .star.on{color:var(--color-armonia-accent)}
+  .star.on{color:var(--color-requiem-accent)}
   .star:hover{color:#fff}
   /* The bottom sheet (SongMenuSheet). */
   .song-menu.sheet{top:auto;bottom:0;left:0;width:100%;border-radius:1rem 1rem 0 0;padding-bottom:max(.5rem,env(safe-area-inset-bottom));max-height:80dvh;background:#1f1c26}

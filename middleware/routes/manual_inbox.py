@@ -225,7 +225,7 @@ async def _upload(ident, request, revision, sess):
                 if shutil.disk_usage(root).free < converted.stat().st_size + reserve:
                     raise HTTPException(507, "library free space reserve reached")
                 metadata = item["track"]
-                marker = item.get("uploadMarker") or "armonia-manual:" + str(uuid.uuid4())
+                marker = item.get("uploadMarker") or "requiem-manual:" + str(uuid.uuid4())
                 await safe_files.run_blocking(_tag_upload, converted, metadata, marker)
                 # The opaque marker is durable before publication. A crash
                 # after rename can recover the exact file via its receipt/tag.

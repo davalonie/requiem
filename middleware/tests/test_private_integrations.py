@@ -21,7 +21,7 @@ from routes import listening as listening_routes
 def lab(tmp_path, monkeypatch):
     monkeypatch.setattr(discover, '_last_refresh', {})
     monkeypatch.setattr(db, 'require_active_session', lambda sess: None)
-    monkeypatch.setattr(db, 'DB_PATH', tmp_path / 'armonia.db')
+    monkeypatch.setattr(db, 'DB_PATH', tmp_path / 'requiem.db')
     monkeypatch.delenv('MUSIC_SECRET_KEY_FILE', raising=False)
     store.init()
     users = {}

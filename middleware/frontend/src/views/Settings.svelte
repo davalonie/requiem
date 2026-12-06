@@ -68,7 +68,7 @@
 
 <section class="settings">
   <header>
-    <img src="/armonia.svg" alt="" class="logo" draggable="false">
+    <img src="/requiem-192.png" alt="" class="logo" draggable="false">
     <h1>Ajustes</h1>
     <button class="icon" aria-label="Actualizar" title="Actualizar" on:click={refreshAll}><i aria-hidden="true" class="ph ph-arrows-clockwise"></i></button>
   </header>
@@ -136,7 +136,7 @@
   </div>
 
   <footer>
-    <img src="/armonia.svg" alt="" draggable="false">
+    <img src="/requiem-192.png" alt="" draggable="false">
     <b>{APP_NAME}</b>
   </footer>
 </section>
@@ -146,38 +146,38 @@
   header{display:flex;align-items:center;gap:.5rem;margin-bottom:.5rem}
   .logo{width:40px;height:40px;border-radius:10px}
   h1{font-size:2rem;font-weight:800;color:#fff;flex:1}
-  h2{margin:1.5rem 0 .5rem .25rem;font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;font-weight:700;color:var(--color-armonia-muted)}
+  h2{margin:1.5rem 0 .5rem .25rem;font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;font-weight:700;color:var(--color-requiem-muted)}
   .card{background:#ffffff0a;border-radius:14px;overflow:hidden}
   .card.pad{padding:1rem;display:grid;gap:.85rem}
   .row{display:flex;align-items:center;gap:.9rem;width:100%;padding:1rem;text-align:left}
   .row>span:first-child,.status>span:not(.dot){flex:1;min-width:0;display:flex;flex-direction:column;gap:.15rem}
   b{font-weight:600;color:#fff}
-  small,.muted{color:var(--color-armonia-muted);font-size:.85rem;line-height:1.35}
+  small,.muted{color:var(--color-requiem-muted);font-size:.85rem;line-height:1.35}
   .error{color:#ffb4a8;font-size:.85rem}
   .ok{color:#9be7c4;font-size:.85rem}
-  .icon{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;font-size:1.3rem;color:var(--color-armonia-muted)}
+  .icon{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;font-size:1.3rem;color:var(--color-requiem-muted)}
   .icon:hover{background:#ffffff14;color:#fff}
   .switch{flex:none;width:46px;height:28px;border-radius:99px;background:#ffffff26;padding:3px;transition:background .15s}
   .switch span{display:block;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .15s}
-  .switch.on{background:var(--color-armonia-accent)}
+  .switch.on{background:var(--color-requiem-accent)}
   .switch.on span{transform:translateX(18px)}
   .status{display:flex;align-items:center;gap:.75rem}
   .dot{width:10px;height:10px;border-radius:50%;background:#ffffff40;flex:none}
   .dot.ok{background:#2ec4b6}.dot.bad{background:#ff6b6b}
-  .user{font-size:2.2rem;color:var(--color-armonia-accent)}
+  .user{font-size:2.2rem;color:var(--color-requiem-accent)}
   .meter p{display:flex;justify-content:space-between;font-size:.88rem;margin-bottom:.35rem}
   .track{height:8px;border-radius:99px;background:#ffffff1a;overflow:hidden}
-  .track div{height:100%;border-radius:99px;background:var(--color-armonia-accent)}
+  .track div{height:100%;border-radius:99px;background:var(--color-requiem-accent)}
   .track div.warn{background:#ff8a80}
   .segmented{display:flex;background:#00000033;border-radius:99px;padding:3px}
-  .segmented button{flex:1;padding:.55rem;border-radius:99px;font-size:.9rem;font-weight:600;color:var(--color-armonia-muted)}
-  .segmented button.on{background:var(--color-armonia-accent);color:#16121d}
-  .primary{display:flex;align-items:center;justify-content:center;gap:.5rem;padding:.7rem 1rem;border-radius:99px;background:var(--color-armonia-accent);color:#16121d;font-weight:700}
+  .segmented button{flex:1;padding:.55rem;border-radius:99px;font-size:.9rem;font-weight:600;color:var(--color-requiem-muted)}
+  .segmented button.on{background:var(--color-requiem-accent);color:#16121d}
+  .primary{display:flex;align-items:center;justify-content:center;gap:.5rem;padding:.7rem 1rem;border-radius:99px;background:var(--color-requiem-accent);color:#16121d;font-weight:700}
   .primary:disabled{opacity:.5}
   .danger{padding:.7rem 1rem;border-radius:99px;border:1px solid #ff8a8066;color:#ffb4a8;font-weight:600}
   .link{text-decoration:underline;text-align:left}
   form{display:grid;gap:.6rem}
-  label{display:grid;gap:.3rem;font-size:.85rem;color:var(--color-armonia-muted)}
+  label{display:grid;gap:.3rem;font-size:.85rem;color:var(--color-requiem-muted)}
   input{background:#ffffff12;border-radius:8px;padding:.6rem .75rem;color:#fff}
   .spin{animation:spin 1s linear infinite}
   @keyframes spin{to{transform:rotate(360deg)}}

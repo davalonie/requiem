@@ -17,7 +17,7 @@ from routes.tracks import _safe_stream
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, "DB_PATH", tmp_path / "armonia.db")
+    monkeypatch.setattr(db, "DB_PATH", tmp_path / "requiem.db")
     store.init()
     app = FastAPI()
     app.include_router(mixed_playlists.router)
@@ -34,7 +34,7 @@ def track(title="Song", artist="Artist", duration=200, **kwargs):
 
 
 def test_upgrade_v1_keeps_private_playlists_and_outbox(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, 'DB_PATH', tmp_path / 'armonia.db')
+    monkeypatch.setattr(db, 'DB_PATH', tmp_path / 'requiem.db')
     ident = '11111111-1111-4111-8111-111111111111'
     payload = json.dumps({'track': {'title': 'Song', 'artist': 'Artist', 'artist_mbids': [ident]}})
     with sqlite3.connect(tmp_path / 'music.db') as c:

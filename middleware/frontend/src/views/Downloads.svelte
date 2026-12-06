@@ -57,13 +57,13 @@
 
   function statusClasses(status) {
     switch (status) {
-      case 'done':       return 'bg-armonia-success/20 text-armonia-success';
+      case 'done':       return 'bg-requiem-success/20 text-requiem-success';
       case 'error':      return 'bg-red-500/20 text-red-400';
-      case 'cancelled':  return 'bg-white/10 text-armonia-muted';
+      case 'cancelled':  return 'bg-white/10 text-requiem-muted';
       case 'downloading':
       case 'tagging':
-      case 'scanning':   return 'bg-armonia-accent/20 text-armonia-accent';
-      default:           return 'bg-white/10 text-armonia-muted';
+      case 'scanning':   return 'bg-requiem-accent/20 text-requiem-accent';
+      default:           return 'bg-white/10 text-requiem-muted';
     }
   }
 
@@ -105,7 +105,7 @@
         <div class="flex items-center gap-4 p-4 rounded-xl hover:bg-white/5 transition-all border-b border-white/5">
           <div class="min-w-0 flex-1">
             <p class="font-medium truncate">{job.artist} — {job.title}</p>
-            <p class="text-xs text-armonia-muted mt-0.5">
+            <p class="text-xs text-requiem-muted mt-0.5">
               {#if job.started_at}{fmtDate(job.started_at)}{/if}
               {#if job.completed_at && job.started_at} · took {fmtDur(job.completed_at - job.started_at)}{/if}
               {#if job.file_size_bytes} · {fmtBytes(job.file_size_bytes)}{/if}
@@ -118,18 +118,18 @@
           {#if isActive}
             <button
               on:click={() => cancel(job.id)}
-              class="px-3 py-1 rounded-lg text-xs font-medium text-armonia-muted hover:text-red-400 hover:bg-red-500/10 transition-colors shrink-0"
+              class="px-3 py-1 rounded-lg text-xs font-medium text-requiem-muted hover:text-red-400 hover:bg-red-500/10 transition-colors shrink-0"
             >Cancelar</button>
           {:else}
             {#if job.status === 'error' || job.status === 'cancelled'}
               <button
                 on:click={() => retry(job)}
-                class="px-3 py-1 rounded-lg text-xs font-medium text-armonia-muted hover:text-armonia-accent hover:bg-armonia-accent/10 transition-colors shrink-0"
+                class="px-3 py-1 rounded-lg text-xs font-medium text-requiem-muted hover:text-requiem-accent hover:bg-requiem-accent/10 transition-colors shrink-0"
               >Reintentar</button>
             {/if}
             <button
               on:click={() => remove(job.id)}
-              class="w-8 h-8 rounded-full flex items-center justify-center text-armonia-muted hover:text-red-400 hover:bg-red-500/10 transition-colors shrink-0"
+              class="w-8 h-8 rounded-full flex items-center justify-center text-requiem-muted hover:text-red-400 hover:bg-red-500/10 transition-colors shrink-0"
               title="Quitar"
             >
               <i class="ph ph-trash text-sm pointer-events-none"></i>

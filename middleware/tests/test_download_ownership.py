@@ -13,7 +13,7 @@ from routes import download as dl
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, "DB_PATH", tmp_path / "armonia.db")
+    monkeypatch.setattr(db, "DB_PATH", tmp_path / "requiem.db")
     db.init_db()
     jobs._jobs.clear()
     jobs._active_video_ids.clear()

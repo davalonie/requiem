@@ -118,7 +118,7 @@
         {#if clientId&&!editingId}
           <button class="primary" disabled={!!busy} on:click={connect}>Conectar con Spotify</button>
           {#if !fixed}<button class="link" on:click={()=>{editingId=true;draftId=clientId;}}>Cambiar identificador</button>{/if}
-          <p class="hint">El inicio de sesion ocurre en la pagina de Spotify. Armonia no recibe tu contraseña ni guarda el acceso.</p>
+          <p class="hint">El inicio de sesion ocurre en la pagina de Spotify. Requiem no recibe tu contraseña ni guarda el acceso.</p>
         {:else}
           <label class="field">Client ID de tu aplicacion de Spotify
             <input bind:value={draftId} autocomplete="off" spellcheck="false" placeholder="32 letras y numeros" /></label>
@@ -176,22 +176,22 @@
 </section>
 
 <style>
-  .import-all{max-width:1000px;margin:0 auto;padding:20px 16px 40px}.back{margin-bottom:14px;color:var(--color-armonia-muted)}
+  .import-all{max-width:1000px;margin:0 auto;padding:20px 16px 40px}.back{margin-bottom:14px;color:var(--color-requiem-muted)}
   h1{font-size:1.8rem;font-weight:750;margin-bottom:10px}h2{font-size:1.1rem;font-weight:650;margin-bottom:8px}
-  .intro,.hint,.sources p{color:var(--color-armonia-muted);max-width:75ch}.hint{font-size:.85rem;margin-top:10px}.status{margin:14px 0;font-weight:600}
+  .intro,.hint,.sources p{color:var(--color-requiem-muted);max-width:75ch}.hint{font-size:.85rem;margin-top:10px}.status{margin:14px 0;font-weight:600}
   .sources{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));margin-top:18px}
   article{padding:18px;background:#ffffff08;border:1px solid #ffffff1a;border-radius:14px;min-width:0}
-  ol{margin:10px 0 12px 20px;list-style:decimal;color:var(--color-armonia-muted)}a{color:var(--color-armonia-accent);text-decoration:underline}
+  ol{margin:10px 0 12px 20px;list-style:decimal;color:var(--color-requiem-muted)}a{color:var(--color-requiem-accent);text-decoration:underline}
   .file,.field{display:flex;flex-direction:column;gap:8px;margin:12px 0;font-size:.9rem}.file input{max-width:100%;min-width:0}
   .field input,.name{background:#ffffff0d;padding:9px 11px;border-radius:9px;border:1px solid #ffffff30;color:inherit;min-width:0}
   code{overflow-wrap:anywhere;background:#ffffff14;padding:1px 5px;border-radius:5px}
-  button{border:1px solid #ffffff35;padding:9px 13px;border-radius:9px}button.primary{background:var(--color-armonia-accent);color:#121015;font-weight:650;border-color:transparent}
-  button.link{border:0;color:var(--color-armonia-muted);text-decoration:underline}button:disabled{opacity:.45}
+  button{border:1px solid #ffffff35;padding:9px 13px;border-radius:9px}button.primary{background:var(--color-requiem-accent);color:#121015;font-weight:650;border-color:transparent}
+  button.link{border:0;color:var(--color-requiem-muted);text-decoration:underline}button:disabled{opacity:.45}
   .bar,.actions{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
   .rows{display:grid;gap:6px}.rows li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:10px 12px;background:#ffffff08;border:1px solid #ffffff14;border-radius:11px}
   .rows.progress li{grid-template-columns:minmax(0,1fr) auto}.rows li.off{opacity:.55}.title{overflow-wrap:anywhere;font-weight:600;min-width:0}.drop{grid-column:1/-1;justify-self:start;padding:0}
-  .count{color:var(--color-armonia-muted);font-size:.85rem;white-space:nowrap}.note{grid-column:1/-1;font-size:.85rem;color:var(--color-armonia-muted)}.note:empty{display:none}
-  .note.active{color:var(--color-armonia-accent)}.note.done{color:var(--color-armonia-success,#86efac)}.note.review{color:#fcd34d}.note.error{color:#fca5a5}
-  .unreadable{margin:14px 0;color:var(--color-armonia-muted)}.unreadable ul{margin:8px 0 0 18px;list-style:disc}
+  .count{color:var(--color-requiem-muted);font-size:.85rem;white-space:nowrap}.note{grid-column:1/-1;font-size:.85rem;color:var(--color-requiem-muted)}.note:empty{display:none}
+  .note.active{color:var(--color-requiem-accent)}.note.done{color:var(--color-requiem-success,#86efac)}.note.review{color:#fcd34d}.note.error{color:#fca5a5}
+  .unreadable{margin:14px 0;color:var(--color-requiem-muted)}.unreadable ul{margin:8px 0 0 18px;list-style:disc}
   [role=alert]{color:#fca5a5;margin:10px 0}
 </style>

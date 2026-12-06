@@ -1,13 +1,13 @@
 # Architecture
 
-Armonia is one container (`music`) in front of upstream services that it does not modify. Everything below
+Requiem is one container (`music`) in front of upstream services that it does not modify. Everything below
 refers to the main [docker-compose.yml](../docker-compose.yml).
 
 ## Services
 
 | Service | Image | Role |
 | --- | --- | --- |
-| `music` | built from [`middleware/`](../middleware) | Armonia: FastAPI server, the Svelte web app, imports, streaming, the adapters to the other services |
+| `music` | built from [`middleware/`](../middleware) | Requiem: FastAPI server, the Svelte web app, imports, streaming, the adapters to the other services |
 | `navidrome` | `deluan/navidrome:0.64.2` | Accounts, music libraries, playlists, favourites, scans (Subsonic API) |
 | `koito-alice`, `koito-bob` (`koito-carol` with the `third-user` profile) | `gabehf/koito:v0.3.2` | Listening history, one private instance per user |
 | `aurral` | `ghcr.io/lklynet/aurral:2.13.0` | Recommendations: weekly flow and similar artists |
@@ -34,7 +34,7 @@ port 443. TLS stays end to end.
 ## Accounts
 
 - A user signs in with their **Navidrome** user and password (or with Authentik, see
-  [authentik.md](authentik.md)). Armonia keeps an encrypted per-user Subsonic credential and uses it for every
+  [authentik.md](authentik.md)). Requiem keeps an encrypted per-user Subsonic credential and uses it for every
   library request, also in background jobs.
 - `scripts/bootstrap.py` creates the Navidrome users and links each one to a Koito instance and an Aurral
   account (`secrets/integrations.json`).
@@ -52,7 +52,7 @@ port 443. TLS stays end to end.
 | Path on the host | Contents |
 | --- | --- |
 | `runtime/music/` | The music files (mounted in Navidrome and in `music` as `/music`) |
-| `runtime/music-app/` | Armonia's SQLite database `armonia.db` (sessions, imports, listens outbox, generated playlists) |
+| `runtime/music-app/` | Requiem's SQLite database `requiem.db` (sessions, imports, listens outbox, generated playlists) |
 | `runtime/cache/` | Server caches (authorized HTTP audio, data-saving copies) |
 | `runtime/navidrome/`, `runtime/koito-*/`, `runtime/aurral/` | Each upstream service's own data |
 | `secrets/` | Keys, tokens and generated passwords; never in git |
@@ -68,9 +68,9 @@ controls, the song cache and offline downloads, the session in Android Keystore,
 
 | Action | Path |
 | --- | --- |
-| Browse the library, playlists, favourites | App → Armonia → Navidrome (Subsonic) |
-| Play a library song | App → Armonia `/api/stream` → the file, with pacing and an optional lighter copy ([playback-and-cache.md](playback-and-cache.md)) |
-| Play a YouTube song | App → Armonia → yt-dlp resolves the audio URL → Armonia relays it in ranged chunks |
-| Count a listen | App → Armonia (durable outbox) → the user's Koito |
-| Recommendations | Aurral reads top artists from port 8001 → Armonia builds playlists from Aurral's results ([recommendations.md](recommendations.md)) |
-| Save a song | Armonia downloads or receives the file → writes it into the user's library folder → asks Navidrome to scan ([library.md](library.md)) |
+| Browse the library, playlists, favourites | App → Requiem → Navidrome (Subsonic) |
+| Play a library song | App → Requiem `/api/stream` → the file, with pacing and an optional lighter copy ([playback-and-cache.md](playback-and-cache.md)) |
+| Play a YouTube song | App → Requiem → yt-dlp resolves the audio URL → Requiem relays it in ranged chunks |
+| Count a listen | App → Requiem (durable outbox) → the user's Koito |
+| Recommendations | Aurral reads top artists from port 8001 → Requiem builds playlists from Aurral's results ([recommendations.md](recommendations.md)) |
+| Save a song | Requiem downloads or receives the file → writes it into the user's library folder → asks Navidrome to scan ([library.md](library.md)) |

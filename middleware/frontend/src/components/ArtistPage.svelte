@@ -75,7 +75,7 @@
   <button
     data-phone-back aria-label="Volver"
     on:click={() => dispatch('back')}
-    class="flex items-center gap-2 text-armonia-muted hover:text-armonia-text transition-colors mb-6 group"
+    class="flex items-center gap-2 text-requiem-muted hover:text-requiem-text transition-colors mb-6 group"
   >
     <i class="ph ph-arrow-left text-lg group-hover:-translate-x-0.5 transition-transform"></i>
     <span class="text-sm font-medium">Volver</span>
@@ -102,14 +102,14 @@
           referrerpolicy="no-referrer"
         />
       {:else}
-        <div class="w-24 h-24 rounded-full bg-armonia-surface flex items-center justify-center shrink-0">
-          <i class="ph ph-user text-3xl text-armonia-muted"></i>
+        <div class="w-24 h-24 rounded-full bg-requiem-surface flex items-center justify-center shrink-0">
+          <i class="ph ph-user text-3xl text-requiem-muted"></i>
         </div>
       {/if}
       <div>
-        <h2 class="text-4xl font-bold text-armonia-text leading-tight">{artist.name}</h2>
+        <h2 class="text-4xl font-bold text-requiem-text leading-tight">{artist.name}</h2>
         {#if artist.description}
-          <p class="text-sm text-armonia-muted mt-1 line-clamp-2 max-w-lg">{artist.description}</p>
+          <p class="text-sm text-requiem-muted mt-1 line-clamp-2 max-w-lg">{artist.description}</p>
         {/if}
       </div>
     </div>
@@ -137,16 +137,16 @@
                 </div>
               </div>
               <div class="flex-1 min-w-0 pr-2">
-                <Marquee text={song.title} cls="text-sm font-medium text-armonia-text" />
+                <Marquee text={song.title} cls="text-sm font-medium text-requiem-text" />
                 {#if song.album}
-                  <p class="text-xs text-armonia-muted truncate">{song.album}</p>
+                  <p class="text-xs text-requiem-muted truncate">{song.album}</p>
                 {/if}
               </div>
               {#if song.duration}
-                <span class="text-xs text-armonia-muted tabular-nums shrink-0">{fmtDuration(song.duration)}</span>
+                <span class="text-xs text-requiem-muted tabular-nums shrink-0">{fmtDuration(song.duration)}</span>
               {/if}
               <button
-                class="w-8 h-8 rounded-full flex items-center justify-center {mobile ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} hover:bg-white/10 transition-all text-armonia-muted hover:text-white shrink-0"
+                class="w-8 h-8 rounded-full flex items-center justify-center {mobile ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} hover:bg-white/10 transition-all text-requiem-muted hover:text-white shrink-0"
                 disabled={mobile && downloadRow($serverDownloads[song.videoId]).disabled}
                 title={mobile ? downloadRow($serverDownloads[song.videoId]).label : 'Descargar'}
                 aria-label={mobile ? downloadRow($serverDownloads[song.videoId]).label+' '+song.title : 'Descargar '+song.title}
@@ -159,7 +159,7 @@
         </div>
         {#if !allSongs}
           <button
-            class="mt-3 ml-1 text-sm font-medium text-armonia-muted hover:text-armonia-text transition-colors flex items-center gap-1.5 disabled:opacity-50"
+            class="mt-3 ml-1 text-sm font-medium text-requiem-muted hover:text-requiem-text transition-colors flex items-center gap-1.5 disabled:opacity-50"
             on:click={showMoreSongs}
             disabled={loadingMore}
           >
@@ -182,7 +182,7 @@
         <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
           {#each artist.albums as album}
             <button
-              class="group text-left bg-armonia-surface hover:bg-white/5 rounded-xl p-3 transition-all"
+              class="group text-left bg-requiem-surface hover:bg-white/5 rounded-xl p-3 transition-all"
               on:click={() => dispatch('album', { browseId: album.browseId, title: album.title })}
             >
               <div class="relative aspect-square rounded-lg overflow-hidden mb-3">
@@ -190,15 +190,15 @@
                   <img src={album.thumbnail} alt={album.title} class="w-full h-full object-cover" referrerpolicy="no-referrer">
                 {:else}
                   <div class="w-full h-full bg-white/5 flex items-center justify-center">
-                    <i class="ph ph-vinyl-record text-3xl text-armonia-muted"></i>
+                    <i class="ph ph-vinyl-record text-3xl text-requiem-muted"></i>
                   </div>
                 {/if}
                 <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity rounded-lg">
                   <i class="ph-fill ph-play text-white text-2xl"></i>
                 </div>
               </div>
-              <p class="text-sm font-medium text-armonia-text truncate">{album.title}</p>
-              <p class="text-xs text-armonia-muted">{album.year}</p>
+              <p class="text-sm font-medium text-requiem-text truncate">{album.title}</p>
+              <p class="text-xs text-requiem-muted">{album.year}</p>
             </button>
           {/each}
         </div>
@@ -212,7 +212,7 @@
         <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
           {#each artist.singles as single}
             <button
-              class="group text-left bg-armonia-surface hover:bg-white/5 rounded-xl p-3 transition-all"
+              class="group text-left bg-requiem-surface hover:bg-white/5 rounded-xl p-3 transition-all"
               on:click={() => dispatch('album', { browseId: single.browseId, title: single.title })}
             >
               <div class="relative aspect-square rounded-lg overflow-hidden mb-3">
@@ -220,15 +220,15 @@
                   <img src={single.thumbnail} alt={single.title} class="w-full h-full object-cover" referrerpolicy="no-referrer">
                 {:else}
                   <div class="w-full h-full bg-white/5 flex items-center justify-center">
-                    <i class="ph ph-music-note text-3xl text-armonia-muted"></i>
+                    <i class="ph ph-music-note text-3xl text-requiem-muted"></i>
                   </div>
                 {/if}
                 <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity rounded-lg">
                   <i class="ph-fill ph-play text-white text-2xl"></i>
                 </div>
               </div>
-              <p class="text-sm font-medium text-armonia-text truncate">{single.title}</p>
-              <p class="text-xs text-armonia-muted">{single.year}</p>
+              <p class="text-sm font-medium text-requiem-text truncate">{single.title}</p>
+              <p class="text-xs text-requiem-muted">{single.year}</p>
             </button>
           {/each}
         </div>

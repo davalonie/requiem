@@ -13,13 +13,13 @@
   --font-sans: Inter, system-ui, -apple-system, sans-serif;
   --font-london: system-ui, sans-serif;
 
-  --color-armonia-bg: #121015;
-  --color-armonia-surface: #211c29;
-  --color-armonia-accent: #c4a3ff;
-  --color-armonia-accentHover: #ddc7ff;
-  --color-armonia-success: #2ec4b6;
-  --color-armonia-text: #ffffff;
-  --color-armonia-muted: #b3b3b3;
+  --color-requiem-bg: #121015;
+  --color-requiem-surface: #211c29;
+  --color-requiem-accent: #c4a3ff;
+  --color-requiem-accentHover: #ddc7ff;
+  --color-requiem-success: #2ec4b6;
+  --color-requiem-text: #ffffff;
+  --color-requiem-muted: #b3b3b3;
 
   --animate-spin-slow: spin 1.5s linear infinite;
   --animate-slide-up: slideUp 0.3s ease-out forwards;
@@ -138,7 +138,7 @@
 .music-page button {border:1px solid #ffffff25;border-radius:.75rem;padding:.55rem .85rem;background:#ffffff09;cursor:pointer;text-align:left;}
 .music-page button:hover {background:#ffffff18;}
 .music-page button:disabled {opacity:.4;cursor:default;}
-.music-page button[aria-pressed=true] {border-color:var(--color-armonia-accent);}
+.music-page button[aria-pressed=true] {border-color:var(--color-requiem-accent);}
 .music-page label {display:inline-flex;flex-direction:column;gap:.35rem;margin:.4rem .6rem .4rem 0;}
 .music-page input,.music-page select {border:1px solid #ffffff30;border-radius:.6rem;padding:.65rem;background:#141c26;max-width:100%;}
 .music-page .music-row {display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.7rem 0;border-bottom:1px solid #ffffff10;}
@@ -153,7 +153,7 @@
 
 /* Android's embedded frontend follows the Compose dimensions in dp. WebView
    reports its system bar insets in CSS pixels on the account-local origin. */
-.capacitor{--font-sans:'Armonia Inter',sans-serif;--mob-nav-h:80px;--mob-mini-h:62px;--color-armonia-text:#eee;background:#121015;color-scheme:dark}
+.capacitor{--font-sans:'Requiem Inter',sans-serif;--mob-nav-h:80px;--mob-mini-h:62px;--color-requiem-text:#eee;background:#121015;color-scheme:dark}
 /* Chromium rounds the WebView's width in CSS px up (720 px at density 1.625: 443.08 laid out as 444.31, that
    is 722 px) and the last 2 px fall off the screen. --page-w is the real width (LibraryActivity): the page is
    laid out to it, and so is everything fixed in it (containment makes body their containing block). Modal
@@ -227,7 +227,7 @@
 .capacitor .expanded-player .player-cover{container-type:size}
 .capacitor .expanded-player .player-cover .cover-frame{width:min(100cqw,100cqh);height:min(100cqw,100cqh);border-radius:14px;background:#171719;box-shadow:none}
 .capacitor .expanded-player .player-cover+div{margin:0 0 20px}
-.capacitor .expanded-player button.bg-white{background:var(--color-armonia-accent)}
+.capacitor .expanded-player button.bg-white{background:var(--color-requiem-accent)}
 .capacitor .expanded-player button[aria-label="Cancion anterior"],.capacitor .expanded-player button[aria-label="Cancion siguiente"]{color:#fff}
 
 .capacitor .expanded-player .cover-frame img{width:100%;height:100%;border-radius:inherit;box-shadow:none}

@@ -34,8 +34,8 @@ async def library_proxy(
         raise HTTPException(status_code=400, detail="invalid library path")
     if subpath.split('.')[0].lower() in {'stream', 'download'}:
         raise HTTPException(400, "use the dedicated authenticated audio endpoint")
-    if subpath in {"armoniaArtists", "armoniaArtist"}:
-        ident = None if subpath == "armoniaArtists" else request.query_params.get("id", "")
+    if subpath in {"requiemArtists", "requiemArtist"}:
+        ident = None if subpath == "requiemArtists" else request.query_params.get("id", "")
         result = await library_artists.browse(sess, ident)
         return {"subsonic-response": {"status": "ok", **result}}
     # Strip our auth params from forwarded query; auth_params() wins
@@ -49,7 +49,7 @@ async def library_proxy(
     # a few hundred bytes instead of the image). Song covers ("mf-<id>") keep their name when they change.
     cover = verb == "getCoverArt"
     cover_id = request.query_params.get("id", "")
-    if cover and cover_id.startswith("armonia-art-"):
+    if cover and cover_id.startswith("requiem-art-"):
         with store.connection() as c:
             row = c.execute("SELECT kind,id,owner,image FROM playlist_covers WHERE token=?", (cover_id,)).fetchone()
         if not row:
@@ -78,7 +78,7 @@ async def library_proxy(
                     content.extend(chunk)
                     if len(content) > 8 * 1024**2:
                         raise HTTPException(502, "library response exceeds metadata limit; reduce page size")
-    if verb == "getAlbumList2" and upstream.status_code == 200 and request.headers.get("x-armonia-albums") == "1":
+    if verb == "getAlbumList2" and upstream.status_code == 200 and request.headers.get("x-requiem-albums") == "1":
         try:
             result = json.loads(content)
             page = result["subsonic-response"].get("albumList2")

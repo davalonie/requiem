@@ -11,7 +11,7 @@ from fastapi import HTTPException
 from config import DATA_DIR
 from services.credentials import cipher
 
-DB_PATH = Path(DATA_DIR) / "armonia.db"
+DB_PATH = Path(DATA_DIR) / "requiem.db"
 
 
 def init_db() -> None:

@@ -1,12 +1,12 @@
-# Armonia
+# Requiem
 
-Armonia is a self-hosted music stack with a web app and an Android app (with Android Auto). It puts four
+Requiem is a self-hosted music stack with a web app and an Android app (with Android Auto). It puts four
 services behind one interface:
 
 - **Navidrome** keeps the accounts and the music libraries.
 - **Koito** keeps each user's listening history (one private instance per user).
 - **Aurral** suggests music: a weekly list and artist mixes built from what you listen to.
-- **Armonia** (this repository) is the server and the interface that brings them together, plus imports
+- **Requiem** (this repository) is the server and the interface that brings them together, plus imports
   from Spotify playlists and YouTube.
 
 ![Library in the web app, with the lab's fictitious albums](docs/screenshots/biblioteca.png)
@@ -23,7 +23,7 @@ services behind one interface:
 - On Android: offline downloads, a song cache that fills on Wi-Fi with what you play most, data saving on mobile
   networks, and playback from Android Auto.
 
-The interface is in Spanish for now ([#17](https://github.com/davalonie/armonia/issues/17) tracks the English one).
+The interface is in Spanish for now ([#17](https://github.com/davalonie/requiem/issues/17) tracks the English one).
 
 ![Home in the web app](docs/screenshots/inicio.png)
 
@@ -31,12 +31,12 @@ The interface is in Spanish for now ([#17](https://github.com/davalonie/armonia/
 
 ```text
  Web browser ─┐                        ┌─ Navidrome   accounts, libraries, playlists (Subsonic API)
-              ├─ HTTPS ─ Armonia ──────┼─ Koito ×N    listening history, one private instance per user
+              ├─ HTTPS ─ Requiem ──────┼─ Koito ×N    listening history, one private instance per user
  Android app ─┘   (server + web UI)    ├─ Aurral      recommendations (weekly flow, similar artists)
                                        └─ YouTube, Spotify, Last.fm (optional, via yt-dlp and a metadata proxy)
 ```
 
-Only Armonia is published; the other services live on internal Docker networks. See
+Only Requiem is published; the other services live on internal Docker networks. See
 [Architecture](docs/architecture.md).
 
 ## Quick start
@@ -48,7 +48,7 @@ cp -n .env.example .env
 python3 scripts/prepare.py                       # creates the missing secrets, keeps existing ones
 docker compose up --build -d --wait
 python3.12 -m venv .venv && .venv/bin/python -m pip install -c middleware/requirements.lock httpx
-.venv/bin/python scripts/bootstrap.py --project armonia-stack --users alice bob
+.venv/bin/python scripts/bootstrap.py --project requiem-stack --users alice bob
 ```
 
 Open `http://localhost:8000` and sign in with one of the generated accounts (their passwords are in
@@ -84,7 +84,7 @@ phone or caching them ([terms](https://developers.soundcloud.com/docs/api/terms-
 
 ## Credits
 
-Armonia is a derivative work of Kobser, by Stefan Muri and contributors, distributed under GPL-3.0. Armonia's
+Requiem is a derivative work of Kobser, by Stefan Muri and contributors, distributed under GPL-3.0. Requiem's
 changes started in November 2026. [Original project](https://github.com/stefan-muri/kobser).
 
 CSV import accepts Spotify playlists exported with [Exportify](https://github.com/watsonbox/exportify), by
@@ -92,4 +92,4 @@ watsonbox.
 
 ## License
 
-Armonia is distributed under GPL-3.0. [License text](LICENSE).
+Requiem is distributed under GPL-3.0. [License text](LICENSE).

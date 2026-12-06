@@ -19,7 +19,7 @@ C = "dc4d5a7d-dfd8-4f0e-97bb-311f7e3a7edc"
 
 @pytest.fixture
 def lab(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, "DB_PATH", tmp_path / "armonia.db")
+    monkeypatch.setattr(db, "DB_PATH", tmp_path / "requiem.db")
     store.init()
     d.init()
     monkeypatch.delenv("MUSIC_DISCOVERY_QUARANTINE_FILE", raising=False)

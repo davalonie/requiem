@@ -36,7 +36,7 @@
   .cover.liked i{font-size:38cqw;color:#fff}
   .tint{position:absolute;inset:0;background:linear-gradient(180deg,hsl(var(--hue) 70% 45% / .25),hsl(var(--hue) 75% 22% / .92) 78%)}
   .cover.weekly:not(:has(img)),.cover.mix:not(:has(img)){background:linear-gradient(140deg,hsl(var(--hue) 70% 50%),hsl(var(--hue) 60% 18%))}
-  .band{position:absolute;left:8cqw;right:30cqw;bottom:8cqw;display:flex;flex-direction:column;gap:1cqw;text-align:left;color:#fff;border-left:2cqw solid var(--color-armonia-accent);padding-left:5cqw}
+  .band{position:absolute;left:8cqw;right:30cqw;bottom:8cqw;display:flex;flex-direction:column;gap:1cqw;text-align:left;color:#fff;border-left:2cqw solid var(--color-requiem-accent);padding-left:5cqw}
   .band small{font-size:max(6cqw,7px);letter-spacing:.08em;text-transform:uppercase;opacity:.85;font-weight:600}
   .band b{font-size:max(10.5cqw,9px);line-height:1.1;font-weight:800;display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .spark{display:none;position:relative;font-size:46cqw;color:#fff}
