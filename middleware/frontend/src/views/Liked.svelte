@@ -122,7 +122,8 @@
   {/if}
 
   {/if}
-  {#if loading}
+  <!-- Only the first load shows the spinner: a refresh keeps the list, and its selection, on screen. -->
+  {#if loading && !songs.length}
     <div class="flex items-center justify-center py-20 opacity-50">
       <i class="ph ph-circle-notch text-4xl animate-spin-slow"></i>
     </div>

@@ -24,6 +24,7 @@
   import Marquee from './Marquee.svelte';
   import MaterialIcon from './MaterialIcon.svelte';
   import {matchesSearch} from '../lib/textSearch.js';
+  import {deleteConfirm, deleteEach, deleteSummary, pendingPositions} from '../lib/bulkDelete.js';
 
   export let songs = [];
   export let allStarred = false;
@@ -54,9 +55,17 @@
   let selected = new Set();
   let starredOverrides = {};
 
-  // Reset selection when songs list changes
-  $: songs, resetSelect();
-  function resetSelect() { selectMode = false; selected = new Set(); }
+  // A new list clears the selection, except the songs a bulk delete could not remove: found again by id.
+  let pendingIds = null, deleteProblem = '', deleting = false;
+  $: songs, songsChanged();
+  function songsChanged() {
+    if (pendingIds) {
+      const again = pendingPositions(songs, pendingIds);
+      if (again.size) { selectMode = true; selected = again; return; }
+    }
+    resetSelect();
+  }
+  function resetSelect() { selectMode = false; selected = new Set(); pendingIds = null; deleteProblem = ''; }
 
   function isStarred(song) {
     return song.id in starredOverrides ? starredOverrides[song.id] : (allStarred || !!song.starred);
@@ -101,20 +110,24 @@
     selectMode = true;
     selected = i !== null ? new Set([i]) : new Set();
   }
-  function exitSelectMode() { selectMode = false; selected = new Set(); }
+  function exitSelectMode() { resetSelect(); }
 
-  function getSelectedIds() { return [...selected].map(i => songs[i].id); }
 
-  async function bulkDelete() {
-    const ids = getSelectedIds();
-    if (!ids.length || !confirm(`Delete ${ids.length} track${ids.length > 1 ? 's' : ''}? This cannot be undone.`)) return;
-    const indices = [...selected];
-    for (const idx of indices) {
-      try { await apiDeleteTrack(songs[idx].id); } catch {}
+  // Says what went and keeps the failed songs selected; Reintentar sends only those again.
+  async function bulkDelete(targets = songs.filter((_, i) => selected.has(i))) {
+    if (!targets.length || deleting || !confirm(deleteConfirm(new Set(targets.map(s => s.id)).size))) return;
+    deleting = true;
+    const result = await deleteEach(targets, apiDeleteTrack);
+    deleting = false;
+    if (!result.failed.length) { exitSelectMode(); showToast(deleteSummary(result), 'success'); }
+    else {
+      pendingIds = new Set(result.failed.map(f => f.song.id));
+      deleteProblem = deleteSummary(result);
+      selected = pendingPositions(songs, pendingIds);
     }
-    exitSelectMode();
-    onRefresh?.();
+    if (result.deleted.length) onRefresh?.();
   }
+  const retryDelete = () => bulkDelete(songs.filter(song => pendingIds?.has(song.id)));
 
   async function removePositions(indices){
     try{await replaceLocal(playlistId,songs.map(s=>s.id),songs.filter((_,i)=>!indices.has(i)).map(s=>s.id));exitSelectMode();onRefresh?.();}
@@ -164,13 +177,13 @@
 
 {#if selectMode}
   <div class="flex items-center gap-2 pb-2 px-1 overflow-x-auto no-scrollbar flex-nowrap">
-    <span class="text-sm text-requiem-muted mr-1">{selected.size} selected</span>
+    <span class="text-sm text-requiem-muted mr-1">{selected.size} {selected.size === 1 ? 'seleccionada' : 'seleccionadas'}</span>
     <button
       on:click={() => showPlaylistPicker(songs.filter((_,i)=>selected.has(i)), exitSelectMode)}
       disabled={selected.size === 0}
       class="flex items-center gap-1.5 px-3 py-1.5 bg-white/10 hover:bg-white/20 rounded-lg text-xs font-medium transition-colors disabled:opacity-40"
     >
-      <i aria-hidden="true" class="ph ph-music-notes-plus text-sm"></i> Add to playlist
+      <i aria-hidden="true" class="ph ph-music-notes-plus text-sm"></i> Añadir a playlist
     </button>
     {#if playlistId}
       <button
@@ -178,21 +191,28 @@
         disabled={selected.size === 0}
         class="flex items-center gap-1.5 px-3 py-1.5 bg-white/10 hover:bg-white/20 rounded-lg text-xs font-medium transition-colors disabled:opacity-40"
       >
-        <i aria-hidden="true" class="ph ph-minus-circle text-sm"></i> Remove selected
+        <i aria-hidden="true" class="ph ph-minus-circle text-sm"></i> Quitar de la playlist
       </button>
     {/if}
     <button
-      on:click={bulkDelete}
-      disabled={selected.size === 0}
+      on:click={() => bulkDelete()}
+      disabled={selected.size === 0 || deleting}
+      title="Borra los archivos de la biblioteca" 
       class="flex items-center gap-1.5 px-3 py-1.5 bg-red-500/20 hover:bg-red-500/30 text-red-400 rounded-lg text-xs font-medium transition-colors disabled:opacity-40"
     >
-      <i aria-hidden="true" class="ph ph-trash text-sm"></i> Eliminar
+      <i aria-hidden="true" class="ph ph-trash text-sm"></i> {deleting ? 'Eliminando…' : 'Eliminar archivos'}
     </button>
     <button
       on:click={exitSelectMode}
       class="ml-auto flex items-center gap-1.5 px-3 py-1.5 bg-white/5 hover:bg-white/10 rounded-lg text-xs font-medium transition-colors"
     >Cancelar</button>
   </div>
+  {#if deleteProblem}
+    <div role="alert" class="flex items-start gap-3 mb-2 mx-1 p-3 rounded-lg bg-red-500/10 text-sm text-red-200">
+      <p class="flex-1">{deleteProblem}</p>
+      <button on:click={retryDelete} disabled={deleting} class="shrink-0 px-3 py-1.5 bg-white/10 hover:bg-white/20 rounded-lg text-xs font-medium text-white transition-colors disabled:opacity-40">Reintentar</button>
+    </div>
+  {/if}
 {/if}
 
 <!-- Track rows -->
