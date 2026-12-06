@@ -74,7 +74,7 @@
 
 <div use:pullRefresh={load} class="phone-tracks likes-pane w-full max-w-5xl mx-auto p-4 md:p-8">
   {#if mobile}
-    <header class="phone-toolbar"><button class="phone-back" data-phone-back aria-label="Volver" on:click={leave}><img src="/armonia.svg" width="32" height="32" alt=""></button><h1>Favoritos</h1><button class="phone-back" aria-label="Buscar en favoritos" on:click={()=>searching=!searching}><MaterialIcon name="search" /></button></header>
+    <header class="phone-toolbar"><button class="phone-back" data-phone-back aria-label="Volver" on:click={leave}><img src="/requiem-192.png" width="32" height="32" alt=""></button><h1>Favoritos</h1><button class="phone-back" aria-label="Buscar en favoritos" on:click={()=>searching=!searching}><MaterialIcon name="search" /></button></header>
     {#if songs.length || searching}<PhoneSongControls bind:filterQuery bind:sortKey songs={sorted} placeholder="Buscar en favoritos…" search={searching}/>{/if}
   {:else}
   <h2 class="font-london text-3xl pl-1 mb-4">Favoritos</h2>

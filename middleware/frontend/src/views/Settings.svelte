@@ -68,7 +68,7 @@
 
 <section class="settings">
   <header>
-    <img src="/armonia.svg" alt="" class="logo" draggable="false">
+    <img src="/requiem-192.png" alt="" class="logo" draggable="false">
     <h1>Ajustes</h1>
     <button class="icon" aria-label="Actualizar" title="Actualizar" on:click={refreshAll}><i aria-hidden="true" class="ph ph-arrows-clockwise"></i></button>
   </header>
@@ -136,7 +136,7 @@
   </div>
 
   <footer>
-    <img src="/armonia.svg" alt="" draggable="false">
+    <img src="/requiem-192.png" alt="" draggable="false">
     <b>{APP_NAME}</b>
   </footer>
 </section>

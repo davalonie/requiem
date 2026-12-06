@@ -1,7 +1,7 @@
 # Stage 1: build frontend (Vite + Svelte + Tailwind)
 FROM node:24-alpine@sha256:a34ab6d7f6f4813f4d0c5469d74685604b962fbdbf5793a7bc7b4998ecb867c8 AS assets
 WORKDIR /assets
-ARG MUSIC_APP_NAME=Armonia
+ARG MUSIC_APP_NAME=Requiem
 ENV VITE_APP_NAME=$MUSIC_APP_NAME
 
 # Install exactly what the lockfile pins (the versions Dependabot audits),
@@ -60,7 +60,7 @@ ARG ARMONIA_VERSION=dev
 LABEL org.opencontainers.image.revision=$ARMONIA_COMMIT \
       org.opencontainers.image.version=$ARMONIA_VERSION \
       org.opencontainers.image.source=https://github.com/davalonie/armonia \
-      org.opencontainers.image.title=Armonia \
+      org.opencontainers.image.title=Requiem \
       org.opencontainers.image.description="Self-hosted music server and web app on top of Navidrome, Koito and Aurral" \
       org.opencontainers.image.licenses=GPL-3.0-only
 

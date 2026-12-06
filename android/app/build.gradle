@@ -4,11 +4,11 @@ plugins {
     id 'com.google.dagger.hilt.android'
 }
 
-// Armonia for Android: the web interface (middleware/frontend, built in `capacitor` mode) bundled in a
+// Requiem for Android: the web interface (middleware/frontend, built in `capacitor` mode) bundled in a
 // Capacitor WebView, on top of a Kotlin core (src/main/java) that does playback (Media3), downloads,
 // cache, session and Android Auto.
 
-def musicName = providers.gradleProperty('musicAppName').orElse('Armonia').get()
+def musicName = providers.gradleProperty('musicAppName').orElse('Requiem').get()
 if (!(musicName ==~ /[\p{L}\p{N} ._-]{1,50}/)) throw new GradleException('Invalid musicAppName')
 
 // ── Signing ──────────────────────────────────────────────────────────────────
@@ -146,5 +146,5 @@ tasks.named('preBuild') { dependsOn bundleWeb }
 
 // Never accidentally distribute an unsigned release. Debug is a separate app.
 tasks.matching { it.name == 'preReleaseBuild' }.configureEach {
-    doFirst { if (!hasSigningKey) throw new GradleException('Configure a stable Armonia signing key before release') }
+    doFirst { if (!hasSigningKey) throw new GradleException('Configure a stable Requiem signing key before release') }
 }

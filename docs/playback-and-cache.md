@@ -2,11 +2,11 @@
 
 ## How a song reaches the player
 
-A library song is streamed by Armonia from the file in `/music` (`GET /api/stream/{id}`). Armonia sends the start of
+A library song is streamed by Requiem from the file in `/music` (`GET /api/stream/{id}`). Requiem sends the start of
 the song at once and the rest at a steady pace, faster than it plays, so a slow or mobile network is not flooded
 with data the listener may skip. Offline downloads are sent whole, without pacing.
 
-A YouTube song is played without saving it: yt-dlp resolves the audio URL, and Armonia relays it in ranged
+A YouTube song is played without saving it: yt-dlp resolves the audio URL, and Requiem relays it in ranged
 chunks (YouTube throttles single un-ranged requests to about real time) with byte-range support, so the player can
 seek.
 
@@ -57,5 +57,5 @@ teléfono** lists everything playable without connection.
 ## Listens
 
 A listen counts when you played at least half of the song or 4 minutes, whichever is less; songs shorter than 30 s
-never count. The app and the web keep each listen in a durable queue and Armonia delivers it to the user's Koito,
+never count. The app and the web keep each listen in a durable queue and Requiem delivers it to the user's Koito,
 also when the phone was offline at the time. See [recommendations.md](recommendations.md).

@@ -1,4 +1,4 @@
-"""Laboratorio aislado para la revision de interfaz: Navidrome 0.64.2 propio + Armonia real.
+"""Laboratorio aislado para la revision de interfaz: Navidrome 0.64.2 propio + Requiem real.
 
 Todo es ficticio (nombres, portadas, tonos generados con ffmpeg). Solo escucha en 127.0.0.1,
 usa contenedor, datos y puertos propios y no comparte nada con la instalacion en uso.
@@ -6,7 +6,7 @@ usa contenedor, datos y puertos propios y no comparte nada con la instalacion en
     python lab.py fixtures     # genera la musica de prueba (etiquetada como lo hacia la importacion)
     python lab.py up           # arranca Navidrome de laboratorio y crea la usuaria «ana»
     python lab.py seed         # playlist, favoritas y reproducciones de referencia
-    python lab.py server       # Armonia (uvicorn) contra ese Navidrome, en primer plano
+    python lab.py server       # Requiem (uvicorn) contra ese Navidrome, en primer plano
     python lab.py down         # para y borra el contenedor de laboratorio
 """
 import hashlib

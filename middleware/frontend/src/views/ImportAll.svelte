@@ -118,7 +118,7 @@
         {#if clientId&&!editingId}
           <button class="primary" disabled={!!busy} on:click={connect}>Conectar con Spotify</button>
           {#if !fixed}<button class="link" on:click={()=>{editingId=true;draftId=clientId;}}>Cambiar identificador</button>{/if}
-          <p class="hint">El inicio de sesion ocurre en la pagina de Spotify. Armonia no recibe tu contraseña ni guarda el acceso.</p>
+          <p class="hint">El inicio de sesion ocurre en la pagina de Spotify. Requiem no recibe tu contraseña ni guarda el acceso.</p>
         {:else}
           <label class="field">Client ID de tu aplicacion de Spotify
             <input bind:value={draftId} autocomplete="off" spellcheck="false" placeholder="32 letras y numeros" /></label>

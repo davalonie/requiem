@@ -1,8 +1,8 @@
-"""Laboratorio: cuanto tarda en empezar a llegar una cancion directa de Navidrome frente a pasando por Armonia.
+"""Laboratorio: cuanto tarda en empezar a llegar una cancion directa de Navidrome frente a pasando por Requiem.
 
 Mismo codigo que r14, mismo Navidrome 0.64.2, cuenta ficticia «ana» y seis canciones ficticias de
 4 min 20 s a 128 kbps (unos 4,2 MB, como las reales). Todo en 127.0.0.1: la red no interviene, asi que
-la diferencia es solo lo que añade Armonia.
+la diferencia es solo lo que añade Requiem.
 
 «Fria» = el archivo se saca antes de la cache de disco del sistema (posix_fadvise DONTNEED), como una
 cancion que no se ha tocado hace tiempo. Cada medicion abre una conexion nueva, como el primer toque.

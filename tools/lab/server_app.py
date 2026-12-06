@@ -1,4 +1,4 @@
-"""Armonia real con los proveedores externos simulados (solo laboratorio).
+"""Requiem real con los proveedores externos simulados (solo laboratorio).
 
 Cualquier enlace de playlist devuelve una lista ficticia y las busquedas externas devuelven
 candidatos ficticios: no se contacta con Spotify ni con YouTube.

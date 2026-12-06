@@ -37,7 +37,7 @@
       title={collapsed ? 'Mostrar el menu' : 'Plegar el menu'}
       aria-label={collapsed ? 'Mostrar el menu' : 'Plegar el menu'}
     >
-      <img src="/armonia.svg" alt="" class="w-8 h-8" draggable="false">
+      <img src="/requiem-192.png" alt="" class="w-8 h-8" draggable="false">
     </button>
     <h1
       class="font-london text-3xl whitespace-nowrap overflow-hidden"

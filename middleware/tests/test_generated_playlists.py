@@ -115,7 +115,7 @@ def test_weekly_becomes_an_ordered_persistent_private_playlist(lab):
     weekly = g.detail("alice", "weekly")
     # Library first, then the exact external version; the live take and the unmatched song are left out.
     assert ids(weekly) == ["nd1", video(2)]
-    assert weekly["name"] == "Armonia semanal" and weekly["state"] == "ready" and weekly["updated"]
+    assert weekly["name"] == "Requiem semanal" and weekly["state"] == "ready" and weekly["updated"]
     assert weekly["items"][1]["cover"] == "https://img/dos"
     # Similar artists without a single available song do not produce an empty mix.
     assert [p["key"] for p in g.summaries("alice")] == ["weekly"]
@@ -152,7 +152,7 @@ def test_saved_copy_is_independent_of_later_refreshes(lab):
     activate("alice")
     run("alice", alice)
     copy = g.save_copy("alice", "weekly")
-    assert copy["name"].startswith("Armonia semanal · ")
+    assert copy["name"].startswith("Requiem semanal · ")
     lab.flow = [{"title": "Uno", "artist": "Ana", "album": "", "duration": 200.0}]
     run("alice", alice, force=True)
     assert ids(g.detail("alice", "weekly")) == ["nd1"]
@@ -233,7 +233,7 @@ def test_generated_playlist_enters_recents_only_for_its_owner(lab):
     run("alice", alice)
     asyncio.run(remember_playlist(RecentPlaylist(kind="generated", id="weekly"), alice))
     recent = recent_playlists(alice, "web")["playlists"]
-    assert recent[0]["name"] == "Armonia semanal" and recent[0]["covers"][0]["source_id"] == "nd1"
+    assert recent[0]["name"] == "Requiem semanal" and recent[0]["covers"][0]["source_id"] == "nd1"
     assert recent_playlists(bob, "web") == {"playlists": []}
     assert recent_playlists(alice, None) == {"playlists": []}  # Older Android client: unknown kind withheld.
     assert recent_playlists(alice, None, "generated")["playlists"][0]["id"] == "weekly"

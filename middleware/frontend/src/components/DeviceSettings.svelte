@@ -51,7 +51,7 @@
       {#each [['no','No'],['datos','Con datos'],['siempre','Siempre']] as [v,label]}<button class:on={state.saver===v} aria-pressed={state.saver===v} disabled={busy} on:click={()=>change('saver',v)}>{label}</button>{/each}
     </div>
     <p class="muted">Las canciones llegan a 64 kbps, la mitad de datos. Con mala conexion se usa siempre. Lo que ya esta en el telefono suena desde ahi, sin gastar nada.</p>
-    {#if state.mobileBytes!=null}<p>Este mes Armonia ha gastado {fmtBytes(state.mobileBytes)} de datos moviles y {fmtBytes(state.wifiBytes)} de Wi‑Fi.</p>{/if}
+    {#if state.mobileBytes!=null}<p>Este mes Requiem ha gastado {fmtBytes(state.mobileBytes)} de datos moviles y {fmtBytes(state.wifiBytes)} de Wi‑Fi.</p>{/if}
   </div>
   <h2>Android Auto</h2>
   <div class="card pad">

@@ -39,7 +39,7 @@ services:
       context: ./middleware
       args:
         ARMONIA_COMMIT: ${ARMONIA_COMMIT:-}
-        MUSIC_APP_NAME: ${MUSIC_APP_NAME:-Armonia}
+        MUSIC_APP_NAME: ${MUSIC_APP_NAME:-Requiem}
     ports: ["${MUSIC_BIND:-127.0.0.1}:${MUSIC_PORT:-8000}:8000"]
     networks: [entry, library, recommendations, history_alice, history_bob, history_carol]
     environment:

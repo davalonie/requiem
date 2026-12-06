@@ -9,7 +9,7 @@ cannot do well:
 | Part | Where | What it does |
 | --- | --- | --- |
 | Interface | `middleware/frontend/src` (shared with the web; phone-only bits behind `mobile` / `.capacitor`) | Every screen, including sign-in |
-| Bridge | `android/app/src/main/java/com/armonia/app/web/` | The activities (`LaunchActivity`, `LoginActivity`, `LibraryActivity`) and the Capacitor plugins the page calls (`Armonia`, `ArmoniaLogin`, `ArmoniaImport`) |
+| Bridge | `android/app/src/main/java/com/armonia/app/web/` | The activities (`LaunchActivity`, `LoginActivity`, `LibraryActivity`) and the Capacitor plugins the page calls (`Requiem`, `ArmoniaLogin`, `ArmoniaImport`) |
 | Playback | `…/playback/` | Media3 player and `MediaLibraryService`: queue, shuffle, notification and lock-screen controls, data saving, listens |
 | Offline | `…/offline/` | Song cache, Wi-Fi prefill, downloads (Media3 `DownloadService`) |
 | Session and data | `…/security/`, `…/data/`, `…/homelab/` | Sign-in, session in Android Keystore, server API clients |
@@ -68,7 +68,7 @@ itself with `npm run build -- --mode capacitor` (run `npm ci` in `middleware/fro
 | Gradle property | Default | Meaning |
 | --- | --- | --- |
 | `musicApplicationId` | `io.github.davalonie.armonia` | Application ID (debug adds `.debug`) |
-| `musicAppName` | `Armonia` | Name under the icon |
+| `musicAppName` | `Requiem` | Name under the icon |
 | `musicVersionCode` | `10080` (0.8.0) | Version code |
 | `musicPrebuiltWeb` | — | Folder with an already built web |
 

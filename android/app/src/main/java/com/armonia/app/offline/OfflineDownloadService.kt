@@ -59,7 +59,7 @@ class OfflineDownloadService : DownloadService(
             else -> getString(R.string.offline_downloads_progress, downloads.size)
         }
         return notificationHelper.buildProgressNotification(
-            this, R.drawable.ic_armonia_notification, open, message, downloads, notMetRequirements,
+            this, R.drawable.ic_requiem_notification, open, message, downloads, notMetRequirements,
         )
     }
 

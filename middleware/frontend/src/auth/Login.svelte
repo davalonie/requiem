@@ -79,7 +79,7 @@
 <div class="fixed inset-0 bg-armonia-bg flex items-center justify-center p-4 z-50">
   <div class="w-full max-w-sm">
     <div class="flex items-center gap-3 justify-center mb-10">
-      <img src="/armonia.svg" alt="" class="w-10 h-10 rounded-xl" draggable="false">
+      <img src="/requiem-192.png" alt="" class="w-10 h-10 rounded-xl" draggable="false">
       <h1 class="font-london text-3xl text-armonia-text">{APP_NAME}</h1>
     </div>
     <div class="bg-armonia-surface rounded-2xl p-8 border border-white/5 shadow-2xl">

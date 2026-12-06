@@ -1,4 +1,4 @@
-"""Arranca la imagen local de Armonia sin red y verifica el arranque real."""
+"""Arranca la imagen local de Requiem sin red y verifica el arranque real."""
 import argparse
 import os
 from pathlib import Path

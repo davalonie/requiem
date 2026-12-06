@@ -6,7 +6,7 @@ services:
       MUSIC_OIDC_SECRET_FILE: /run/secrets/oidc_client_secret
       MUSIC_ANDROID_APPLICATION_ID: ${MUSIC_ANDROID_APPLICATION_ID:-io.github.davalonie.armonia}
       MUSIC_OIDC_GROUP: ${MUSIC_OIDC_GROUP:-}
-      MUSIC_PUBLIC_ORIGIN: ${MUSIC_PUBLIC_ORIGIN:?Indica el origen publico de Armonia}
+      MUSIC_PUBLIC_ORIGIN: ${MUSIC_PUBLIC_ORIGIN:?Indica el origen publico de Requiem}
     networks:
       library:
         ipv4_address: ${MUSIC_PROXY_IP:-10.253.248.2}

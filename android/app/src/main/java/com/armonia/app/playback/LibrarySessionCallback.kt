@@ -99,7 +99,7 @@ class LibrarySessionCallback @Inject constructor(
                 controller.uid, android.os.Process.myUid(), controller.isTrusted)) {
             return MediaSession.ConnectionResult.reject()
         }
-        // Diagnostics for "Android Auto sometimes doesn't show Armonia" (see Settings).
+        // Diagnostics for "Android Auto sometimes doesn't show Requiem" (see Settings).
         if (controller.packageName != context.packageName) {
             connectionLog.record(controller.packageName, "connected")
         }

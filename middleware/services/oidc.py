@@ -118,7 +118,7 @@ async def session_for(issuer, subject):
         row = c.execute("SELECT user_id,credential FROM oidc_links WHERE issuer=? AND subject=?",
                         (issuer, subject)).fetchone()
     if not row:
-        raise HTTPException(403, "La cuenta de Authentik todavía no está vinculada a Armonia.")
+        raise HTTPException(403, "La cuenta de Authentik todavía no está vinculada a Requiem.")
     uid, credential = row
     grant = unseal(credential)
     username = grant["username"]

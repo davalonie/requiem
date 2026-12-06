@@ -59,13 +59,13 @@ python3 tools/android/build_android.py :app:testDebugUnitTest :app:assembleDebug
 
 ## The lab
 
-The lab is an isolated install with fictitious data: its own Navidrome 0.64.2, the real Armonia server, generated
+The lab is an isolated install with fictitious data: its own Navidrome 0.64.2, the real Requiem server, generated
 tracks and covers, and the fictitious user `ana`. It only listens on 127.0.0.1 and never touches a real install.
 
 ```sh
 python tools/lab/lab.py up       # start the lab's Navidrome
 python tools/lab/lab.py seed     # library, playlists and favourites for «ana»
-python tools/lab/lab.py server   # Armonia on 127.0.0.1:18480, in the foreground
+python tools/lab/lab.py server   # Requiem on 127.0.0.1:18480, in the foreground
 ```
 
 In another terminal, `python tools/web/web.py tools/web/recorrido.py` signs in with Chromium, visits Inicio and

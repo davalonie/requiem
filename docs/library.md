@@ -1,6 +1,6 @@
 # Library: when a song is saved into Navidrome
 
-Navidrome only knows the files in its library folders. Armonia can also play songs that are not there (YouTube,
+Navidrome only knows the files in its library folders. Requiem can also play songs that are not there (YouTube,
 administrator-authorized HTTP sources), so it matters when a song becomes a real file in your library and when it
 does not.
 
@@ -14,16 +14,16 @@ does not.
 | **An administrator-authorized HTTP source** with the `persist` permission (`config/sources.json`) | Saved like a YouTube recording |
 
 Every saved file is tagged with title, artists and album. With the metadata Compose file, when a YouTube Music
-track only names itself as its album (or has none), Armonia asks Apple's public catalogue and uses an album edition
+track only names itself as its album (or has none), Requiem asks Apple's public catalogue and uses an album edition
 only when title, full credits and duration match a single candidate. The file is written to a temporary folder,
-checked again and moved into the folder Navidrome assigns to your account. Armonia records each saved source, so
+checked again and moved into the folder Navidrome assigns to your account. Requiem records each saved source, so
 the same recording is not saved twice.
 
 ## A song is *not* saved when
 
 - **You play it.** Listening to a YouTube song, however many times, never writes it into the library. There is no
   rule that saves a song after a number of listens.
-- **It is in a mixed playlist** (*lista mixta*). Mixed playlists live in Armonia's own database and can hold library
+- **It is in a mixed playlist** (*lista mixta*). Mixed playlists live in Requiem's own database and can hold library
   songs and external references side by side; the external ones stay external.
 - **It is in a generated playlist** (the weekly list, the artist mixes). They are references resolved to your library
   first and to an authorized external source otherwise; nothing is downloaded. *Guardar una copia en tu biblioteca*

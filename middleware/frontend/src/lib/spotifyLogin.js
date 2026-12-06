@@ -1,6 +1,6 @@
 // The owner's own Spotify sign-in, entirely in this browser (authorization code + PKCE):
 // no client secret exists, the password is typed on Spotify's page, and the short-lived
-// access token stays in memory and is never sent to the Armonia server.
+// access token stays in memory and is never sent to the Requiem server.
 const AUTHORIZE = 'https://accounts.spotify.com/authorize';
 const TOKEN = 'https://accounts.spotify.com/api/token';
 const API = 'https://api.spotify.com/v1';

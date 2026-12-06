@@ -100,7 +100,7 @@ class PlaybackService : MediaLibraryService() {
         super.onCreate()
 
         val notificationProvider = DefaultMediaNotificationProvider(this)
-        notificationProvider.setSmallIcon(R.drawable.ic_armonia_notification)
+        notificationProvider.setSmallIcon(R.drawable.ic_requiem_notification)
         setMediaNotificationProvider(notificationProvider)
 
         val player = ExoPlayer.Builder(this)
@@ -409,7 +409,7 @@ class PlaybackService : MediaLibraryService() {
         getSystemService(NotificationManager::class.java)
             .createNotificationChannel(NotificationChannel(channelId, channelName, NotificationManager.IMPORTANCE_LOW))
         val notification = Notification.Builder(this, channelId)
-            .setSmallIcon(R.drawable.ic_armonia_notification)
+            .setSmallIcon(R.drawable.ic_requiem_notification)
             .setContentTitle(session.player.mediaMetadata.title ?: getString(R.string.app_name))
             .setContentIntent(session.sessionActivity)
             .setStyle(Notification.MediaStyle().setMediaSession(session.platformToken))
