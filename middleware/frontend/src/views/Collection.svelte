@@ -5,7 +5,7 @@
   import PhoneDownloads from '../components/PhoneDownloads.svelte';
   import PhoneAlbum from '../components/PhoneAlbum.svelte';
   import PhonePlaylist from '../components/PhonePlaylist.svelte';
-  import {albumList} from '../lib/albums.js';
+  import {allAlbums} from '../lib/albums.js';
   import FastScroll from '../components/FastScroll.svelte';
   import {scrollInitial,scrollMonth} from '../lib/fastScroll.js';
   // Biblioteca, as in the app: «Nueva playlist» and «Importar playlist» on top, then the chips Playlists · Albumes ·
@@ -30,7 +30,8 @@
   async function loadAlbums(){
     if(albums)return;
     error='';
-    try{albums=await albumList({type:'alphabeticalByName',size:500});}catch(e){error=e.message;}
+    // The whole collection, not only the first 500: search and order cover every album.
+    try{albums=await allAlbums({type:'alphabeticalByName'});}catch(e){error=e.message;}
   }
   async function openAlbum(a){
     if(mobile){phoneAlbum=a;return;}

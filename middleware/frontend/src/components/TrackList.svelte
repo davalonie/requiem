@@ -49,6 +49,20 @@
   let touchStart=null;
   // One statement for search and order, so going back to the list's own order really restores it.
   $: rows=sortRows(songs.map((song,i)=>({song,i})).filter(({song})=>matchesSearch(filter,song.title,song.artist,song.album)),sort);
+  // Rows are drawn in steps of 300 as the end comes near: a library of thousands opens at once instead of
+  // building every row first. A new search or order starts again from the top; songs still arriving only add.
+  const ROW_STEP = 300;
+  let shownRows = ROW_STEP;
+  $: filter, sort, shownRows = ROW_STEP;
+  $: drawn = rows.length > shownRows ? rows.slice(0, shownRows) : rows;
+  const revealRow = index => { if (index >= shownRows) shownRows = index + ROW_STEP; };
+  function nearEnd(node) {
+    if (typeof IntersectionObserver === 'undefined') { shownRows = Infinity; return {}; }
+    const watch = new IntersectionObserver(entries => { if (entries.some(e => e.isIntersecting)) shownRows += ROW_STEP; },
+      {root: document.getElementById('view'), rootMargin: '1500px 0px'});
+    watch.observe(node);
+    return {destroy: () => watch.disconnect()};
+  }
   function sortRows(list,key){return key==='original'?list:[...list].sort((a,b)=>String(a.song[key]||'').localeCompare(String(b.song[key]||'')));}
   function reveal(e){if(touchStart!==null && e.changedTouches[0].clientY-touchStart>55)toolsOpen=true;touchStart=null;}
   let selectMode = false;
@@ -216,9 +230,9 @@
 {/if}
 
 <!-- Track rows -->
-<FastScroll {labels} list={listEl} />
+<FastScroll {labels} list={listEl} reveal={revealRow} />
 <div class="flex flex-col gap-1" bind:this={listEl}>
-  {#each rows as {song,i} (i)}
+  {#each drawn as {song,i} (i)}
     {@const isActive = $currentTrack?.id === song.id}
     {@const starred = song.id in starredOverrides ? starredOverrides[song.id] : (allStarred || !!song.starred)}
     <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
@@ -295,6 +309,8 @@
     </div>
   {/each}
 </div>
+<!-- Outside the list, whose children are only rows: re-made at every step so it fires again if still in view. -->
+{#if rows.length > shownRows}{#key shownRows}<div use:nearEnd aria-hidden="true" class="h-px"></div>{/key}{/if}
 
 <style>
 .phone-dots{width:48px;height:48px;margin:-4px -8px -4px 0;display:grid;place-items:center;flex:none;border-radius:50%;color:#eeeeee99}

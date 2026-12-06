@@ -8,6 +8,7 @@
   import { playList } from '../lib/stores/playerStore.js';
   import ShuffleToggle from '../components/ShuffleToggle.svelte';
   import TrackList from '../components/TrackList.svelte';
+  import {readPages, appendUnique} from '../lib/songPages.js';
 
   const SORT_OPTIONS = [
     { key: 'added-desc', label: 'Añadidas recientemente' },
@@ -46,27 +47,58 @@
     return s;
   }
 
+  // The web reads the library a page at a time. On the first load each page shows as it arrives, so the first songs
+  // can be played at once; search, order and Play cover the whole collection once the rest is in. A refresh keeps the
+  // list on screen (and its selection) until the new one is whole. The app has its own native list.
+  let loadingMore = false, moreError = '', resumeAt = null, generation = 0, whole = Promise.resolve();
+  const fetchPage = async (offset, size) =>
+    (await libApi('search3', { query: ' ', songCount: size, songOffset: offset, artistCount: 0, albumCount: 0 })).searchResult3?.song || [];
+
   async function load(refresh=false) {
-    loading = true;
-    error = '';
-    try { allSongs = await fetchAll(refresh === true); }
-    catch (e) { error = e.message; }
-    finally { loading = false; }
+    const mine = ++generation;
+    error = ''; moreError = ''; resumeAt = null;
+    if (mobile) {
+      loading = true;
+      try { allSongs = (await mobile.librarySongs({refresh: refresh === true})).songs; }
+      catch (e) { error = e.message; }
+      finally { loading = false; }
+      return;
+    }
+    const progressive = !allSongs.length;
+    loading = progressive; loadingMore = false;
+    let fresh = [];
+    whole = readPages(fetchPage, {alive: () => mine === generation, onPage: batch => {
+      fresh = appendUnique(fresh, batch);
+      if (progressive) { allSongs = fresh; loading = false; loadingMore = true; }
+    }}).then(result => {
+      if (result.cancelled) return;
+      loading = false; loadingMore = false;
+      if (!result.error) { allSongs = fresh; return; }
+      if (!progressive) { moreError = `No se pudo actualizar la lista. ${result.error.message}`; return; }
+      if (!fresh.length) { error = result.error.message; return; }
+      moreError = `Faltan canciones por cargar (${fresh.length} cargadas). ${result.error.message}`; resumeAt = result.offset;
+    });
+    return whole;
   }
 
-  async function fetchAll(refresh) {
-    if (mobile) return (await mobile.librarySongs({refresh})).songs;
-    const all = [];
-    const pageSize = 500;
-    let offset = 0;
-    while (true) {
-      const r = await libApi('search3', { query: ' ', songCount: pageSize, songOffset: offset, artistCount: 0, albumCount: 0 });
-      const batch = r.searchResult3?.song || [];
-      all.push(...batch);
-      if (batch.length < pageSize) break;
-      offset += pageSize;
-    }
-    return all;
+  // Goes on from the page that failed, adding to the songs already shown.
+  function resume() {
+    if (resumeAt === null) return load();
+    const mine = ++generation, from = resumeAt;
+    moreError = ''; resumeAt = null; loadingMore = true;
+    whole = readPages(fetchPage, {from, alive: () => mine === generation, onPage: batch => { allSongs = appendUnique(allSongs, batch); }})
+      .then(result => {
+        if (result.cancelled) return;
+        loadingMore = false;
+        if (result.error) { moreError = `Faltan canciones por cargar (${allSongs.length} cargadas). ${result.error.message}`; resumeAt = result.offset; }
+      });
+  }
+
+  // Play (and shuffle) take the whole collection: while it is still loading they wait for it.
+  let waitingToPlay = false;
+  async function playAll() {
+    if (loadingMore) { waitingToPlay = true; await whole; waitingToPlay = false; }
+    playList(sorted);
   }
 
   load();
@@ -94,8 +126,8 @@
       >
     </div>
     {#if sorted.length}
-      <button on:click={() => playList(sorted)} class="shrink-0 flex items-center gap-1.5 px-4 py-2 bg-requiem-accent hover:bg-requiem-accentHover text-requiem-bg text-sm font-semibold rounded-xl transition-colors">
-        <i class="ph-fill ph-play text-sm"></i> Reproducir
+      <button on:click={playAll} disabled={waitingToPlay} class="shrink-0 flex items-center gap-1.5 px-4 py-2 bg-requiem-accent hover:bg-requiem-accentHover text-requiem-bg text-sm font-semibold rounded-xl transition-colors">
+        <i class="ph-fill ph-play text-sm"></i> {waitingToPlay ? 'Cargando…' : 'Reproducir'}
       </button>
       <ShuffleToggle />
     {/if}
@@ -123,6 +155,13 @@
     {/each}
   </div>
 
+  {/if}
+  {#if loadingMore}<p class="px-1 mb-2 text-xs text-requiem-muted" role="status">Cargando canciones… {allSongs.length} por ahora. La búsqueda y el orden abarcan toda la biblioteca al terminar.</p>{/if}
+  {#if moreError}
+    <div class="flex items-start gap-3 mb-3 p-3 rounded-lg bg-red-500/10 text-sm text-red-200" role="alert">
+      <p class="flex-1">{moreError}</p>
+      <button on:click={resume} class="shrink-0 px-3 py-1.5 bg-white/10 hover:bg-white/20 rounded-lg text-xs font-medium text-white transition-colors">Reintentar</button>
+    </div>
   {/if}
   <!-- Only the first load shows the spinner: a refresh keeps the list, and its selection, on screen. -->
   {#if loading && !allSongs.length}
