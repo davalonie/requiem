@@ -3,9 +3,13 @@
   import { onMount } from 'svelte';
   import { activeJobs, trackJob } from '../lib/jobs.js';
   import { listDownloads, deleteDownload, cancelJob, retryDownload } from '../lib/api.js';
+  import {downloadsError} from '../lib/libraryStatus.js';
 
   let dbDownloads = [];
   let loading = true;
+  // Three answers kept apart: downloads, an empty history, and a load that failed (with Reintentar). A failed
+  // refresh keeps the list already shown.
+  let loadError = '', loaded = false;
 
   onMount(async () => {
     await loadDb();
@@ -16,7 +20,8 @@
     try {
       const r = await listDownloads();
       dbDownloads = r.downloads || [];
-    } catch {}
+      loadError = ''; loaded = true;
+    } catch (e) { loadError = downloadsError(e.message, loaded); }
     finally { loading = false; }
   }
 
@@ -89,16 +94,22 @@
 <div use:pullRefresh={loadDb} class="w-full max-w-3xl mx-auto p-4 md:p-8">
   <h2 class="font-london text-3xl mb-8 pl-2">Descargas</h2>
 
-  {#if loading && !all.length}
+  {#if loadError}
+    <div class="flex items-start gap-3 mb-4 p-3 rounded-lg bg-red-500/10 text-sm text-red-200" role="alert">
+      <p class="flex-1">{loadError}</p>
+      <button on:click={loadDb} disabled={loading} class="shrink-0 px-3 py-1.5 bg-white/10 hover:bg-white/20 rounded-lg text-xs font-medium text-white transition-colors disabled:opacity-40">Reintentar</button>
+    </div>
+  {/if}
+  {#if loading && !all.length && !loadError}
     <div class="flex items-center justify-center py-20 opacity-50">
       <i class="ph ph-circle-notch text-4xl animate-spin-slow"></i>
     </div>
-  {:else if !all.length}
+  {:else if !all.length && !loadError}
     <div class="flex flex-col items-center justify-center py-20 opacity-50">
       <i class="ph ph-download-simple text-6xl mb-4"></i>
       <p class="text-lg">Todavia no hay descargas. Busca una cancion y descargala desde Buscar.</p>
     </div>
-  {:else}
+  {:else if all.length}
     <div class="flex flex-col gap-1">
       {#each all as job (job.id)}
         {@const isActive = ACTIVE_STATUSES.has(job.status)}

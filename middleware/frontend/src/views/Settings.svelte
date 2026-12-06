@@ -5,6 +5,7 @@
   import {mobile} from '../lib/native.js';
   import {onMount} from 'svelte';
   import {getSession,setSession,logout,rescan as requestRescan,library as libApi,getStats} from '../lib/api.js';
+  import {rescanResult,rescanFailure} from '../lib/libraryStatus.js';
   import {api} from '../lib/homelab.js';
   import {closePlayer,continueSimilar,saveContinueSimilar} from '../lib/stores/playerStore.js';
   import {SEARCH_SOURCE_KEY,searchSource as readSource} from '../lib/searchSource.js';
@@ -29,11 +30,12 @@
   async function loadStats(){statsLoading=true;statsError='';try{stats=await getStats();}catch(e){statsError=e.message;}finally{statsLoading=false;}}
   const refreshAll=()=>Promise.all([checkStatus(),loadStats()]);
 
+  // «Biblioteca escaneada» only when Navidrome confirmed it; a failure says why and offers Reintentar.
   let rescanMsg='',rescanOk=false,rescanLoading=false;
   async function rescan(){
     rescanLoading=true;rescanMsg='';
-    try{await requestRescan();rescanMsg='Biblioteca escaneada.';rescanOk=true;}
-    catch{rescanMsg='No se pudo escanear la biblioteca.';rescanOk=false;}
+    try{({text:rescanMsg,ok:rescanOk}=rescanResult(await requestRescan()));}
+    catch(e){rescanMsg=rescanFailure(e);rescanOk=false;}
     finally{rescanLoading=false;}
   }
 
@@ -113,7 +115,7 @@
   <div class="card pad">
     <p class="muted">Lanza un escaneo de la biblioteca de Navidrome para incorporar las canciones recien descargadas.</p>
     <button class="primary" disabled={rescanLoading} on:click={rescan}>{#if rescanLoading}<i aria-hidden="true" class="ph ph-circle-notch spin"></i>{/if} Escanear biblioteca</button>
-    {#if rescanMsg}<p class:ok={rescanOk} class:error={!rescanOk} role="status">{rescanMsg}</p>{/if}
+    {#if rescanMsg}<p class:ok={rescanOk} class:error={!rescanOk} role={rescanOk?'status':'alert'}>{rescanMsg}{#if !rescanOk}{' '}<button class="link" disabled={rescanLoading} on:click={rescan}>Reintentar</button>{/if}</p>{/if}
   </div>
 
   {#if mobile}<DeviceSettings {fmtBytes} />{/if}
