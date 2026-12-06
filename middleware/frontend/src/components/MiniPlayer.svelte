@@ -7,6 +7,7 @@
   } from '../lib/stores/playerStore.js';
   import { expandedPlayerOpen, queuePanelOpen } from '../lib/stores/uiStore.js';
   import { fmtTime } from '../lib/util.js';
+  import {seekKeydown, seekValueText} from '../lib/seekKeys.js';
   import Marquee from './Marquee.svelte';
   import SaveButton from './SaveButton.svelte';
   import {trackSwipe} from '../lib/trackSwipe.js';
@@ -31,10 +32,13 @@
   class="fixed bottom-0 w-full h-[64px] md:h-[90px] bg-requiem-surface border-t border-white/5 z-50 items-center px-4 md:px-6 gap-4 shadow-[0_-10px_30px_rgba(0,0,0,0.5)] user-select-none {visible ? 'flex' : 'hidden'}"
 >
   <!-- Progress bar -->
-  <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
-  <div class="mini-progress absolute bottom-0 md:bottom-auto md:top-0 left-0 w-full h-[3px] md:h-1 bg-requiem-bg group cursor-pointer" on:click={handleProgressClick}>
+  <div class="mini-progress absolute bottom-0 md:bottom-auto md:top-0 left-0 w-full h-[3px] md:h-1 bg-requiem-bg group cursor-pointer outline-none focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2"
+    role="slider" tabindex="0" aria-label="Posicion en la cancion"
+    aria-valuemin="0" aria-valuemax={Math.round($playbackProgress.duration || 0)} aria-valuenow={Math.round($playbackProgress.currentTime || 0)}
+    aria-valuetext={seekValueText($playbackProgress.currentTime, $playbackProgress.duration)}
+    on:click={handleProgressClick} on:keydown={e => seekKeydown(e, $playbackProgress, seekFraction)}>
     <div class="h-full bg-requiem-accent group-hover:bg-requiem-accentHover transition-colors relative" style:width="{progress}%">
-      <div class="absolute right-0 top-1/2 -translate-y-1/2 w-3 h-3 bg-white rounded-full opacity-0 group-hover:opacity-100 shadow-md"></div>
+      <div class="absolute right-0 top-1/2 -translate-y-1/2 w-3 h-3 bg-white rounded-full opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 shadow-md"></div>
     </div>
   </div>
 

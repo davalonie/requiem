@@ -467,6 +467,8 @@ export function seekFraction(fraction) {
   if (mobile) return command('seek', {fraction});
   if (_audio && _audio.duration) {
     _audio.currentTime = fraction * _audio.duration;
+    // The new position at once, not at the next timeupdate: a held arrow key adds up its jumps.
+    playbackProgress.update(p => ({...p, currentTime: _audio.currentTime, duration: _audio.duration}));
   }
 }
 

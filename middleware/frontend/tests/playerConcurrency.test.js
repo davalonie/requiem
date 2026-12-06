@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {get} from 'svelte/store';
 import {setSession} from '../src/lib/api.js';
 import * as player from '../src/lib/stores/playerStore.js';
+import {seekKeydown} from '../src/lib/seekKeys.js';
 
 const values=new Map();
 globalThis.localStorage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k),key:i=>[...values.keys()][i],get length(){return values.size;}};
@@ -178,4 +179,12 @@ test('pausing during a pending reconnection is respected and unavailable songs a
   audio.dispatchEvent(new Event('error'));
   assert.equal(get(player.playbackState),'error');
  } finally {player._setRecoveryDelaysForTest([1500,4000]);}
+});
+test('held arrow keys on the progress bar add up their jumps before the next timeupdate, and pause stays',()=>{
+ const audio=setup();player.playQueue([song('a')]);audio.pause();audio.currentTime=60;
+ player.playbackProgress.set({currentTime:60,duration:200});
+ const press=key=>seekKeydown({key,preventDefault(){}},get(player.playbackProgress),player.seekFraction);
+ press('ArrowRight');press('ArrowRight');press('ArrowRight');
+ assert.equal(audio.currentTime,75);assert.equal(get(player.playbackProgress).currentTime,75);assert.equal(audio.paused,true);
+ press('Home');press('ArrowLeft');assert.equal(audio.currentTime,0);
 });

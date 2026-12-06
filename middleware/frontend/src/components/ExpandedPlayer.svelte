@@ -13,6 +13,7 @@
   import { deleteTrack } from '../lib/api.js';
   import { command } from '../lib/stores/nativePlayback.js';
   import { fmtTime } from '../lib/util.js';
+  import {seekKeydown, seekValueText} from '../lib/seekKeys.js';
   import Marquee from './Marquee.svelte';
   import {openLibraryArtist} from '../lib/stores/viewStore.js';
   import DownloadDialog from './DownloadDialog.svelte';
@@ -180,16 +181,18 @@
           <span class="seek-thumb" style:left="{progress}%"></span>
         </div>
       {:else}
-      <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
       <div
-        class="w-full h-1.5 bg-white/15 rounded-full cursor-pointer group mb-2"
-        on:click={handleProgressClick}
+        class="w-full h-1.5 bg-white/15 rounded-full cursor-pointer group mb-2 outline-none focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-4"
+        role="slider" tabindex="0" aria-label="Posicion en la cancion"
+        aria-valuemin="0" aria-valuemax={Math.round($playbackProgress.duration || 0)} aria-valuenow={Math.round($playbackProgress.currentTime || 0)}
+        aria-valuetext={seekValueText($playbackProgress.currentTime, $playbackProgress.duration)}
+        on:click={handleProgressClick} on:keydown={e => seekKeydown(e, $playbackProgress, seekFraction)}
       >
         <div
           class="h-full bg-requiem-accent rounded-full relative group-hover:bg-requiem-accentHover transition-colors"
           style:width="{progress}%"
         >
-          <div class="absolute right-0 top-1/2 -translate-y-1/2 -mr-2 w-4 h-4 bg-white rounded-full shadow-sm opacity-0 group-hover:opacity-100 transition-opacity"></div>
+          <div class="absolute right-0 top-1/2 -translate-y-1/2 -mr-2 w-4 h-4 bg-white rounded-full shadow-sm opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity"></div>
         </div>
       </div>
       {/if}
