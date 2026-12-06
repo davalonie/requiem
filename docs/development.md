@@ -34,12 +34,12 @@ before it is placed in the Gradle cache.
 | Variable | Use | Default |
 | --- | --- | --- |
 | `PYTHON` | Interpreter that creates the venv | `python3.12` |
-| `ARMONIA_VENV` | Absolute path of the Python environment | `.venv` in the clone |
+| `REQUIEM_VENV` | Absolute path of the Python environment | `.venv` in the clone |
 | `JAVA_HOME` | JDK for the Android build | required |
 | `ANDROID_HOME` | Local SDK | `runtime/android-sdk` |
 | `GRADLE_USER_HOME` | Gradle cache | `runtime/android/gradle-cache` |
 | `PLAYWRIGHT_BROWSERS_PATH` | Browser cache | `runtime/browsers` |
-| `ARMONIA_CHROMIUM` | Alternative Chromium for the web driver | Playwright's |
+| `REQUIEM_CHROMIUM` | Alternative Chromium for the web driver | Playwright's |
 | `DOCKER_CONFIG` | Docker configuration for the lab and the release tools | `runtime/docker-config` |
 
 Validated versions (22-11-2026): Android platform 37.0, build-tools 36.0.0, platform-tools 37.0.1, emulator 37.3.8

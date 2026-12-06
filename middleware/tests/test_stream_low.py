@@ -104,10 +104,10 @@ def test_copies_unused_for_four_days_go_even_if_nobody_asks(tmp_path):
 
 
 def test_the_copies_of_before_are_removed(tmp_path):
-    before = tmp_path / "armonia-baja"
+    before = tmp_path / "requiem-baja"
     before.mkdir()
     (before / "abc-96k-v1.m4a").write_bytes(b"x")
-    store = LowStore(tmp_path / "armonia-ahorro", convert=fake_convert(b"x", []))
+    store = LowStore(tmp_path / "requiem-ahorro", convert=fake_convert(b"x", []))
     run(store.get("t", 3, fetcher(b"abc")))
     assert list(before.iterdir()) == []
 
@@ -227,20 +227,20 @@ def _app(monkeypatch, tmp_path, data, bitrate=256, convert=None, light_fails=Fal
     return TestClient(app), seen, calls, converted
 
 
-LOW = {"X-Armonia-Variante": "ahorro"}
+LOW = {"X-Requiem-Variante": "ahorro"}
 
 
 def test_the_saving_copy_is_sent_complete_whole_and_by_ranges(monkeypatch, tmp_path):
     data, _, _ = song()
     c, seen, calls, converted = _app(monkeypatch, tmp_path, data, bitrate=128)
     with c:
-        first = c.get("/api/stream/t", headers={**LOW, "X-Armonia-Ritmo": "400"})
+        first = c.get("/api/stream/t", headers={**LOW, "X-Requiem-Ritmo": "400"})
         assert first.status_code == 200 and first.content == LOW_BYTES
-        assert first.headers["x-armonia-variante"] == "ahorro" and first.headers["content-type"] == "audio/mp4"
+        assert first.headers["x-requiem-variante"] == "ahorro" and first.headers["content-type"] == "audio/mp4"
         # Complete, with its length, even the first time: the player knows the duration and can seek.
         assert first.headers["content-length"] == str(len(LOW_BYTES))
         # Paced for a 64 kbit/s song on a slow path: 1.5x it (at least 192), probing at twice the measure.
-        assert first.headers["x-armonia-ritmo"] == "rapido=1000; sostenido=192"
+        assert first.headers["x-requiem-ritmo"] == "rapido=1000; sostenido=192"
         whole = c.get("/api/stream/t", headers=LOW)
         assert whole.content == LOW_BYTES and whole.headers["content-length"] == str(len(LOW_BYTES))
         for rng, a, b in (("bytes=10-99", 10, 99), ("bytes=5000-", 5000, len(LOW_BYTES) - 1),
@@ -267,7 +267,7 @@ def test_the_retired_low_copy_is_never_other_bytes(monkeypatch, tmp_path):
     c, _, _, converted = _app(monkeypatch, tmp_path, data, bitrate=256)
     with c:
         # An app from before asks for "baja": not available now, so it plays its light copy instead.
-        assert c.get("/api/stream/t", headers={"X-Armonia-Variante": "baja"}).status_code == 503
+        assert c.get("/api/stream/t", headers={"X-Requiem-Variante": "baja"}).status_code == 503
     assert converted == []
 
 
@@ -283,17 +283,17 @@ def test_a_variant_that_cannot_be_made_now_is_an_error_never_another_variant(mon
     # under the light copy's name (the phone would mix both files in one song).
     c, _, _, _ = _app(monkeypatch, tmp_path, data, light_fails=True)
     with c:
-        assert c.get("/api/stream/t", headers={"X-Armonia-Variante": "ligera"}).status_code == 503
-        assert c.get("/api/stream/t", headers={"X-Armonia-Variante": "original"}).content == data
+        assert c.get("/api/stream/t", headers={"X-Requiem-Variante": "ligera"}).status_code == 503
+        assert c.get("/api/stream/t", headers={"X-Requiem-Variante": "original"}).content == data
 
 
 def test_downloads_and_unknown_variants_get_the_original(monkeypatch, tmp_path):
     data, _, _ = song()
     c, _, _, converted = _app(monkeypatch, tmp_path, data)
     with c:
-        download = c.get("/api/stream/t", headers={**LOW, "X-Armonia-Transfer": "download"})
-        assert download.content == data and download.headers["x-armonia-variante"] == "original"
-        assert c.get("/api/stream/t", headers={"X-Armonia-Variante": "otra"}).content == data
+        download = c.get("/api/stream/t", headers={**LOW, "X-Requiem-Transfer": "download"})
+        assert download.content == data and download.headers["x-requiem-variante"] == "original"
+        assert c.get("/api/stream/t", headers={"X-Requiem-Variante": "otra"}).content == data
     assert converted == []
 
 
@@ -302,7 +302,7 @@ def test_the_app_can_ask_for_the_next_songs_to_be_ready(monkeypatch, tmp_path):
     c, _, _, converted = _app(monkeypatch, tmp_path, data)
     with c:
         answer = c.post("/api/stream/preparar", json={"ids": ["t", "t"]})
-        assert answer.status_code == 202 and answer.headers["x-armonia-preparadas"] == "1"
+        assert answer.status_code == 202 and answer.headers["x-requiem-preparadas"] == "1"
         assert c.post("/api/stream/preparar", json={"ids": ["a", "b", "c", "d"]}).status_code == 422  # at most 3
         for _ in range(100):
             if stream._low.ready("t", len(data)):

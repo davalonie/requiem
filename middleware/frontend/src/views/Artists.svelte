@@ -58,14 +58,14 @@
   }
 
   async function loadArtists() {
-    const r = await libApi('armoniaArtists');
+    const r = await libApi('requiemArtists');
     artists = (r.artists?.index || []).flatMap(i => i.artist || []);
     artistFilter = '';
     noPicture = new Set();
   }
 
   async function loadArtist(id) {
-    const r = await libApi('armoniaArtist', { id });
+    const r = await libApi('requiemArtist', { id });
     albums = r.artist?.album || [];
     songs = r.artist?.song || [];
   }
@@ -86,14 +86,14 @@
   {#if mobile && top.type==='artist'}
     <header class="phone-toolbar"><button class="phone-back" data-phone-back aria-label="Volver" on:click={()=>goTo(stack.length-2)}><i class="ph ph-arrow-left"></i></button><h1>{top.label}</h1></header>
   {:else if !mobile && stack.length > 1}
-    <div class="flex items-center gap-2 text-sm text-armonia-muted mb-6 flex-wrap">
+    <div class="flex items-center gap-2 text-sm text-requiem-muted mb-6 flex-wrap">
       {#each stack as crumb, i}
         {#if i < stack.length - 1}
           <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
-          <span class="cursor-pointer hover:text-armonia-text transition-colors" on:click={() => goTo(i)} role="link" tabindex="0">{crumb.label}</span>
+          <span class="cursor-pointer hover:text-requiem-text transition-colors" on:click={() => goTo(i)} role="link" tabindex="0">{crumb.label}</span>
           <i class="ph ph-caret-right text-xs"></i>
         {:else}
-          <span class="text-armonia-text font-medium">{crumb.label}</span>
+          <span class="text-requiem-text font-medium">{crumb.label}</span>
         {/if}
       {/each}
     </div>
@@ -115,19 +115,19 @@
       </div>
     {:else}
       <div class="relative mb-4">
-        <span aria-hidden="true" class="absolute left-4 top-1/2 -translate-y-1/2 text-armonia-muted"><MaterialIcon name="search" size={20} /></span>
+        <span aria-hidden="true" class="absolute left-4 top-1/2 -translate-y-1/2 text-requiem-muted"><MaterialIcon name="search" size={20} /></span>
         <input type="search" bind:value={artistFilter} placeholder="Buscar en tus artistas" aria-label="Buscar en tus artistas"
-          class="w-full bg-armonia-surface text-armonia-text placeholder-armonia-muted rounded-xl py-2.5 pl-11 pr-4 focus:outline-hidden focus:ring-2 focus:ring-armonia-accent/50 border border-white/10 text-sm">
+          class="w-full bg-requiem-surface text-requiem-text placeholder-requiem-muted rounded-xl py-2.5 pl-11 pr-4 focus:outline-hidden focus:ring-2 focus:ring-requiem-accent/50 border border-white/10 text-sm">
       </div>
       <div class="artist-filters flex items-center gap-2 mb-3 text-sm flex-wrap">
-        <span class="text-armonia-muted mr-auto" role="status">{count(filteredArtists.length, 'artista', 'artistas')}</span>
+        <span class="text-requiem-muted mr-auto" role="status">{count(filteredArtists.length, 'artista', 'artistas')}</span>
         {#each [['name', 'Nombre'], ['albums', 'Mas albumes']] as [id, label]}
           <button type="button" aria-pressed={artistSort === id} on:click={() => artistSort = id}
-            class="px-3 py-1.5 rounded-lg border border-white/10 {artistSort === id ? 'bg-white/10 text-armonia-text' : 'text-armonia-muted'}">{label}</button>
+            class="px-3 py-1.5 rounded-lg border border-white/10 {artistSort === id ? 'bg-white/10 text-requiem-text' : 'text-requiem-muted'}">{label}</button>
         {/each}
       </div>
       {#if !filteredArtists.length}
-        <p class="text-center py-10 text-armonia-muted text-sm">Ningun artista coincide con «{artistFilter}».</p>
+        <p class="text-center py-10 text-requiem-muted text-sm">Ningun artista coincide con «{artistFilter}».</p>
       {:else}
         <FastScroll labels={artistLabels} list={artistList} />
         <div class="flex flex-col gap-1" bind:this={artistList}>
@@ -139,17 +139,17 @@
               role="button"
             >
               {#if artist.coverArt && !noPicture.has(artist.id)}
-                <img class="w-12 h-12 rounded-full object-cover shrink-0 bg-armonia-surface"
+                <img class="w-12 h-12 rounded-full object-cover shrink-0 bg-requiem-surface"
                      src={coverArtUrl(artist.coverArt, artSize(56, 96, 300))} alt="" loading="lazy"
                      on:error={() => noPicture = new Set(noPicture).add(artist.id)}>
               {:else}
-                <span style:background={mobile?avatar(artist.name||''):undefined} class="artist-avatar w-12 h-12 rounded-full shrink-0 bg-armonia-surface flex items-center justify-center font-semibold text-armonia-muted" aria-hidden="true">{(artist.name || '?').trim().charAt(0).toUpperCase()}</span>
+                <span style:background={mobile?avatar(artist.name||''):undefined} class="artist-avatar w-12 h-12 rounded-full shrink-0 bg-requiem-surface flex items-center justify-center font-semibold text-requiem-muted" aria-hidden="true">{(artist.name || '?').trim().charAt(0).toUpperCase()}</span>
               {/if}
               <div class="flex-1 min-w-0">
                 <p class="font-medium truncate">{artist.name}</p>
-                <p class="text-sm text-armonia-muted">{count(artist.albumCount || 0, 'album', 'albumes')}</p>
+                <p class="text-sm text-requiem-muted">{count(artist.albumCount || 0, 'album', 'albumes')}</p>
               </div>
-              <i class="ph ph-caret-right text-armonia-muted opacity-0 group-hover:opacity-100 transition-opacity"></i>
+              <i class="ph ph-caret-right text-requiem-muted opacity-0 group-hover:opacity-100 transition-opacity"></i>
             </div>
           {/each}
         </div>
@@ -163,30 +163,30 @@
   {:else if top.type === 'artist'}
     {#if songs.length}<TrackList {songs} onRefresh={() => loadArtist(top.id)} />{/if}
     {#if !albums.length}
-      <p class="text-center py-12 text-armonia-muted">Este artista no tiene albumes propios en tu biblioteca.</p>
+      <p class="text-center py-12 text-requiem-muted">Este artista no tiene albumes propios en tu biblioteca.</p>
     {:else}
       <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
         {#each albums as album}
           <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
           <div class="group cursor-pointer" on:click={() => push({ type: 'album', id: album.id, label: album.name })} tabindex="0" on:keydown={e=>{if(e.target===e.currentTarget && (e.key==='Enter'||e.key===' ')){e.preventDefault();push({ type: 'album', id: album.id, label: album.name });}}} role="button">
-            <div class="relative w-full aspect-square rounded-xl overflow-hidden mb-3 shadow-lg bg-armonia-surface">
+            <div class="relative w-full aspect-square rounded-xl overflow-hidden mb-3 shadow-lg bg-requiem-surface">
               <img src={coverArtUrl(album.coverArt, 300)} alt="" loading="lazy"
                    class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105">
               <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                <div class="w-12 h-12 bg-armonia-accent rounded-full flex items-center justify-center shadow-xl translate-y-2 group-hover:translate-y-0 transition-transform">
-                  <i class="ph-fill ph-play text-armonia-bg text-xl"></i>
+                <div class="w-12 h-12 bg-requiem-accent rounded-full flex items-center justify-center shadow-xl translate-y-2 group-hover:translate-y-0 transition-transform">
+                  <i class="ph-fill ph-play text-requiem-bg text-xl"></i>
                 </div>
               </div>
             </div>
             <p class="font-medium truncate text-sm">{album.name}</p>
-            <p class="text-xs text-armonia-muted">{count(album.songCount || 0, 'cancion', 'canciones')}</p>
+            <p class="text-xs text-requiem-muted">{count(album.songCount || 0, 'cancion', 'canciones')}</p>
           </div>
         {/each}
       </div>
     {/if}
   {:else if top.type === 'album'}
     {#if !songs.length}
-      <p class="text-center py-12 text-armonia-muted">Este album no tiene canciones.</p>
+      <p class="text-center py-12 text-requiem-muted">Este album no tiene canciones.</p>
     {:else}
       <TrackList {songs} onRefresh={() => loadAlbum(top.id)} />
     {/if}

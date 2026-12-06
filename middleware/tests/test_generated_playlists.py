@@ -40,7 +40,7 @@ class Lab:
 
 @pytest.fixture
 def lab(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, "DB_PATH", tmp_path / "armonia.db")
+    monkeypatch.setattr(db, "DB_PATH", tmp_path / "requiem.db")
     monkeypatch.setenv("MUSIC_YOUTUBE_CAPABILITIES", "stream")
     monkeypatch.delenv("MUSIC_SOURCES_FILE", raising=False)
     db.init_db()

@@ -24,11 +24,11 @@
   }
 </script>
 
-<nav aria-label="Navegación principal" data-no-ripple class:phone={mobile} class="mobile-nav md:hidden fixed bottom-0 inset-x-0 z-40 bg-armonia-bg backdrop-blur-md border-t border-white/5 user-select-none" style="padding-bottom:env(safe-area-inset-bottom,0px)">
+<nav aria-label="Navegación principal" data-no-ripple class:phone={mobile} class="mobile-nav md:hidden fixed bottom-0 inset-x-0 z-40 bg-requiem-bg backdrop-blur-md border-t border-white/5 user-select-none" style="padding-bottom:env(safe-area-inset-bottom,0px)">
   <div class="flex items-stretch h-[60px]">
     {#each tabs as tab}
       {@const active = tab.view==='more' ? isMoreView($currentView) : $currentView===tab.view || (tab.view==='library' && $currentView==='import-all')}
-      <button aria-current={active?'page':undefined} on:click={()=>navigate(tab.view)} class="flex flex-col items-center justify-center gap-0.5 flex-1 transition-colors {active?'text-armonia-accent':'text-armonia-muted'}">
+      <button aria-current={active?'page':undefined} on:click={()=>navigate(tab.view)} class="flex flex-col items-center justify-center gap-0.5 flex-1 transition-colors {active?'text-requiem-accent':'text-requiem-muted'}">
         {#if mobile}<span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={tab.path}/></svg></span>
         {:else}<i aria-hidden="true" class="{active && tab.view!=='more'?'ph-fill':'ph'} {tab.icon} text-xl"></i>{/if}
         <span class="text-xs font-medium">{tab.label}</span>

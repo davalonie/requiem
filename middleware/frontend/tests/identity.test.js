@@ -7,7 +7,7 @@ test('a stale tab cannot silently adopt another tabs cookie identity',async()=>{
   const values=new Map();
   globalThis.localStorage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
   setSession({username:'alice',userId:'alice-id'});
-  localStorage.setItem('armonia.session',JSON.stringify({userId:'bob-id'}));
+  localStorage.setItem('requiem.session',JSON.stringify({userId:'bob-id'}));
   globalThis.fetch=async(path,opts)=>{
     assert.equal(opts.headers['X-Music-Owner'],'alice-id');
     return {ok:false,status:409,text:async()=> 'account changed'};

@@ -89,9 +89,9 @@
   <DownloadDialog open={true} videoId={downloadTrack._musicTrack.source_id} artist={downloadTrack.artist} title={downloadTrack.title} album={downloadTrack.album || ''} source={searchSource()} on:close={()=>downloadTrack=null} on:download={e=>trackJob(e.detail.jobId,e.detail.artist,e.detail.title)} />
 {/if}
 {#if mobile}
-  <dialog bind:this={timerDialog} class="bg-armonia-surface text-armonia-text rounded-2xl p-5 w-72 backdrop:bg-black/70" aria-label="Temporizador de apagado">
+  <dialog bind:this={timerDialog} class="bg-requiem-surface text-requiem-text rounded-2xl p-5 w-72 backdrop:bg-black/70" aria-label="Temporizador de apagado">
     <h2 class="font-semibold">Temporizador de apagado</h2>
-    <p class="text-sm text-armonia-muted my-2">{$sleepTimer.atEnd?'Se detendrá al terminar esta canción.':$sleepTimer.endsAt?'Se detendrá a las '+new Date($sleepTimer.endsAt).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}):'Detener la reproducción tras'}</p>
+    <p class="text-sm text-requiem-muted my-2">{$sleepTimer.atEnd?'Se detendrá al terminar esta canción.':$sleepTimer.endsAt?'Se detendrá a las '+new Date($sleepTimer.endsAt).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}):'Detener la reproducción tras'}</p>
     {#each [15,30,45,60] as minutes}<button class="block p-2" on:click={()=>setTimer(minutes)}>{minutes} minutos</button>{/each}
     <button class="block p-2" on:click={()=>setTimer(null)}>Al terminar esta canción</button>
     {#if $sleepTimer.atEnd || $sleepTimer.endsAt}<button class="block p-2" on:click={()=>setTimer(0)}>Desactivar</button>{/if}
@@ -125,7 +125,7 @@
       <button
         aria-label="Cerrar reproductor ampliado"
         on:click={() => expandedPlayerOpen.set(false)}
-        class="w-10 h-10 flex items-center justify-center text-armonia-muted hover:text-white transition-colors rounded-full hover:bg-white/10"
+        class="w-10 h-10 flex items-center justify-center text-requiem-muted hover:text-white transition-colors rounded-full hover:bg-white/10"
       >
         <i class="ph ph-caret-down text-2xl"></i>
       </button>
@@ -137,7 +137,7 @@
         aria-label="Opciones de la cancion"
         bind:this={dotsBtn}
         on:click={openDots}
-        class="w-10 h-10 flex items-center justify-center text-armonia-muted hover:text-white transition-colors rounded-full hover:bg-white/10"
+        class="w-10 h-10 flex items-center justify-center text-requiem-muted hover:text-white transition-colors rounded-full hover:bg-white/10"
       >
         <MaterialIcon name="more_vert" />
       </button>
@@ -186,14 +186,14 @@
         on:click={handleProgressClick}
       >
         <div
-          class="h-full bg-armonia-accent rounded-full relative group-hover:bg-armonia-accentHover transition-colors"
+          class="h-full bg-requiem-accent rounded-full relative group-hover:bg-requiem-accentHover transition-colors"
           style:width="{progress}%"
         >
           <div class="absolute right-0 top-1/2 -translate-y-1/2 -mr-2 w-4 h-4 bg-white rounded-full shadow-sm opacity-0 group-hover:opacity-100 transition-opacity"></div>
         </div>
       </div>
       {/if}
-      <div class="flex justify-between text-xs text-armonia-muted" class:seek-times={mobile}>
+      <div class="flex justify-between text-xs text-requiem-muted" class:seek-times={mobile}>
         <span>{fmtTime($playbackProgress.currentTime)}</span>
         <span>{fmtTime($playbackProgress.duration)}</span>
       </div>
@@ -204,28 +204,28 @@
       <button
         aria-label="Reproduccion aleatoria" aria-pressed={$shuffleOn}
         on:click={toggleShuffle}
-        class="w-11 h-11 flex items-center justify-center transition-colors rounded-full hover:bg-white/10 {$shuffleOn ? 'text-armonia-accent' : 'text-armonia-muted hover:text-white'}"
+        class="w-11 h-11 flex items-center justify-center transition-colors rounded-full hover:bg-white/10 {$shuffleOn ? 'text-requiem-accent' : 'text-requiem-muted hover:text-white'}"
       >
         <i class="ph ph-shuffle text-2xl"></i>
       </button>
-      <button aria-label="Cancion anterior" on:click={prev} class="w-11 h-11 flex items-center justify-center text-armonia-muted hover:text-white transition-colors">
+      <button aria-label="Cancion anterior" on:click={prev} class="w-11 h-11 flex items-center justify-center text-requiem-muted hover:text-white transition-colors">
         <i class="ph-fill ph-skip-back text-3xl"></i>
       </button>
       <button
         aria-label={$playing ? 'Pausar' : 'Reproducir audio'}
         on:click={togglePlayPause}
-        class="w-[72px] h-[72px] rounded-full bg-white text-armonia-bg flex items-center justify-center hover:scale-105 transition-transform shadow-xl"
+        class="w-[72px] h-[72px] rounded-full bg-white text-requiem-bg flex items-center justify-center hover:scale-105 transition-transform shadow-xl"
       >
         {#if $playbackState === 'loading'}<i class="ph ph-circle-notch text-3xl animate-spin" aria-label="Cargando"></i>
         {:else}<i class="ph-fill {$playing ? 'ph-pause' : 'ph-play'} text-3xl"></i>{/if}
       </button>
-      <button aria-label="Cancion siguiente" on:click={next} class="w-11 h-11 flex items-center justify-center text-armonia-muted hover:text-white transition-colors">
+      <button aria-label="Cancion siguiente" on:click={next} class="w-11 h-11 flex items-center justify-center text-requiem-muted hover:text-white transition-colors">
         <i class="ph-fill ph-skip-forward text-3xl"></i>
       </button>
       <button
         aria-label={repeatLabels[$repeatMode]} title={repeatLabels[$repeatMode]}
         on:click={toggleRepeat}
-        class="w-11 h-11 flex items-center justify-center transition-colors rounded-full hover:bg-white/10 {$repeatMode !== 'off' ? 'text-armonia-accent' : 'text-armonia-muted hover:text-white'}"
+        class="w-11 h-11 flex items-center justify-center transition-colors rounded-full hover:bg-white/10 {$repeatMode !== 'off' ? 'text-requiem-accent' : 'text-requiem-muted hover:text-white'}"
       >
         <i class="ph {$repeatMode === 'one' ? 'ph-repeat-once' : 'ph-repeat'} text-2xl"></i>
       </button>

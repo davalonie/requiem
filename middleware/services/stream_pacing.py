@@ -25,31 +25,31 @@ import struct
 import time
 
 # Minimum and maximum of step 2, and the audio sent after the header.
-START_BYTES = int(os.getenv("ARMONIA_STREAM_BURST_KB", "128")) * 1024
-START_MAX_BYTES = int(os.getenv("ARMONIA_STREAM_START_MAX_KB", "1536")) * 1024
+START_BYTES = int(os.getenv("REQUIEM_STREAM_BURST_KB", "128")) * 1024
+START_MAX_BYTES = int(os.getenv("REQUIEM_STREAM_START_MAX_KB", "1536")) * 1024
 AUDIO_AFTER_HEADER = 96 * 1024
 # Step 2 rate, kilobits per second (about 2 MB/s).
-FAST_KBPS = int(os.getenv("ARMONIA_STREAM_FAST_KBPS", "16000"))
+FAST_KBPS = int(os.getenv("REQUIEM_STREAM_FAST_KBPS", "16000"))
 # Step 3 rate when the app has not measured its path (older apps): 3x a 256 kbps song. 0 turns pacing off.
-RATE_KBPS = int(os.getenv("ARMONIA_STREAM_RATE_KBPS", "768"))
+RATE_KBPS = int(os.getenv("REQUIEM_STREAM_RATE_KBPS", "768"))
 # Ceiling of step 3 when the app reports a fast path (8x a 256 kbps song).
-RATE_MAX_KBPS = int(os.getenv("ARMONIA_STREAM_RATE_MAX_KBPS", "2048"))
+RATE_MAX_KBPS = int(os.getenv("REQUIEM_STREAM_RATE_MAX_KBPS", "2048"))
 # Pieces small enough not to overflow a queue on the way (about 12 packets each).
 PIECE_BYTES = 16 * 1024
 # On mobile data, seconds of song sent ahead of playback at most (the listener's choice, 18-11-2026).
-AHEAD_SECONDS = int(os.getenv("ARMONIA_STREAM_DATA_AHEAD_S", "30"))
+AHEAD_SECONDS = int(os.getenv("REQUIEM_STREAM_DATA_AHEAD_S", "30"))
 # The app on mobile data (or another metered network).
-DATA_HEADER = "x-armonia-datos"
+DATA_HEADER = "x-requiem-datos"
 
-DOWNLOAD_HEADER = "x-armonia-transfer"
+DOWNLOAD_HEADER = "x-requiem-transfer"
 # The app's measure of what reaches it on its current network, kbit/s (see rates()).
-RATE_HEADER = "x-armonia-ritmo"
+RATE_HEADER = "x-requiem-ritmo"
 # Which file the app keeps for this song: "ligera" (the original without the cover embedded in its header,
 # services/mp4_light.py), "ahorro" (Opus 64 kbit/s to save data and for bad connections,
 # services/low_quality.py) or the original. "baja" (the 96 kbit/s AAC of before) is retired: always
 # "not available now". The app stores each under its own key, so a variant must always be the same bytes:
 # when one cannot be made this time the answer is an error, never another variant in its place.
-LIGHT_HEADER = "x-armonia-variante"
+LIGHT_HEADER = "x-requiem-variante"
 VARIANTS = ("original", "ligera", "ahorro", "baja")
 
 
@@ -78,7 +78,7 @@ def path_hint(headers) -> int | None:
 # Below this the app's measure is a slow path (the app's PathRate.SLOW_KBPS).
 SLOW_HINT_KBPS = 2000
 # The app keeping the start of a song it may play next (NextSongPreload): never in a hurry.
-PRELOAD_HEADER = "x-armonia-precarga"
+PRELOAD_HEADER = "x-requiem-precarga"
 
 
 def is_preload(headers) -> bool:

@@ -76,21 +76,21 @@
   }
 </script>
 
-<div class="fixed inset-0 bg-armonia-bg flex items-center justify-center p-4 z-50">
+<div class="fixed inset-0 bg-requiem-bg flex items-center justify-center p-4 z-50">
   <div class="w-full max-w-sm">
     <div class="flex items-center gap-3 justify-center mb-10">
       <img src="/requiem-192.png" alt="" class="w-10 h-10 rounded-xl" draggable="false">
-      <h1 class="font-london text-3xl text-armonia-text">{APP_NAME}</h1>
+      <h1 class="font-london text-3xl text-requiem-text">{APP_NAME}</h1>
     </div>
-    <div class="bg-armonia-surface rounded-2xl p-8 border border-white/5 shadow-2xl">
-      <h2 class="text-xl font-semibold mb-6 text-armonia-text">Iniciar sesion</h2>
+    <div class="bg-requiem-surface rounded-2xl p-8 border border-white/5 shadow-2xl">
+      <h2 class="text-xl font-semibold mb-6 text-requiem-text">Iniciar sesion</h2>
       {#if error}
         <div class="mb-4 p-3 rounded-xl bg-red-500/10 text-red-400 text-sm">{error}</div>
       {/if}
       <form on:submit|preventDefault={doLogin}>
         {#if mobileLogin}
           <label class="block mb-4">
-            <span class="block text-sm text-armonia-muted mb-1.5 font-medium">URL del servidor (p. ej. http://192.168.1.50:8000)</span>
+            <span class="block text-sm text-requiem-muted mb-1.5 font-medium">URL del servidor (p. ej. http://192.168.1.50:8000)</span>
             <input
               type="url"
               bind:value={server}
@@ -98,12 +98,12 @@
               autocapitalize="off"
               spellcheck="false"
               placeholder="https://"
-              class="w-full bg-armonia-bg text-armonia-text placeholder-armonia-muted rounded-xl py-3 px-4 focus:outline-hidden focus:ring-2 focus:ring-armonia-accent/50 transition-all border border-white/10"
+              class="w-full bg-requiem-bg text-requiem-text placeholder-requiem-muted rounded-xl py-3 px-4 focus:outline-hidden focus:ring-2 focus:ring-requiem-accent/50 transition-all border border-white/10"
             >
           </label>
         {/if}
         <label class="block mb-4">
-          <span class="block text-sm text-armonia-muted mb-1.5 font-medium">Usuario</span>
+          <span class="block text-sm text-requiem-muted mb-1.5 font-medium">Usuario</span>
           <input
             type="text"
             bind:value={username}
@@ -111,23 +111,23 @@
             placeholder="Usuario"
             autofocus
             on:keydown={e => { if (e.key === 'Enter') passEl?.focus(); }}
-            class="w-full bg-armonia-bg text-armonia-text placeholder-armonia-muted rounded-xl py-3 px-4 focus:outline-hidden focus:ring-2 focus:ring-armonia-accent/50 transition-all border border-white/10"
+            class="w-full bg-requiem-bg text-requiem-text placeholder-requiem-muted rounded-xl py-3 px-4 focus:outline-hidden focus:ring-2 focus:ring-requiem-accent/50 transition-all border border-white/10"
           >
         </label>
         <label class="block mb-6">
-          <span class="block text-sm text-armonia-muted mb-1.5 font-medium">Contraseña</span>
+          <span class="block text-sm text-requiem-muted mb-1.5 font-medium">Contraseña</span>
           <input
             type="password"
             bind:value={password}
             bind:this={passEl}
             autocomplete="current-password"
-            class="w-full bg-armonia-bg text-armonia-text placeholder-armonia-muted rounded-xl py-3 px-4 focus:outline-hidden focus:ring-2 focus:ring-armonia-accent/50 transition-all border border-white/10"
+            class="w-full bg-requiem-bg text-requiem-text placeholder-requiem-muted rounded-xl py-3 px-4 focus:outline-hidden focus:ring-2 focus:ring-requiem-accent/50 transition-all border border-white/10"
           >
         </label>
         <button
           type="submit"
           disabled={loading}
-          class="w-full py-3 bg-armonia-accent hover:bg-armonia-accentHover text-armonia-bg font-semibold rounded-xl transition-colors disabled:opacity-70"
+          class="w-full py-3 bg-requiem-accent hover:bg-requiem-accentHover text-requiem-bg font-semibold rounded-xl transition-colors disabled:opacity-70"
         >
           {#if loading}
             <i class="ph ph-circle-notch animate-spin-slow mr-2"></i>Entrando…
@@ -141,6 +141,6 @@
           on:click={signInWithAuthentik}>Entrar con Authentik</button>
       {/if}
     </div>
-    <p class="text-center text-sm text-armonia-muted mt-6">Usa tu usuario y contraseña de Navidrome</p>
+    <p class="text-center text-sm text-requiem-muted mt-6">Usa tu usuario y contraseña de Navidrome</p>
   </div>
 </div>

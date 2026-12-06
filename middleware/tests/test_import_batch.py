@@ -27,7 +27,7 @@ def archive(files):
 
 @pytest.fixture
 def lab(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, "DB_PATH", tmp_path / "armonia.db")
+    monkeypatch.setattr(db, "DB_PATH", tmp_path / "requiem.db")
     db.init_db()
     sess = db.get_session(db.create_session("alice", "salt", "token", str(tmp_path), library_id=1, user_id="alice-id"))
     other = db.get_session(db.create_session("bob", "salt", "token", str(tmp_path), library_id=1, user_id="bob-id"))

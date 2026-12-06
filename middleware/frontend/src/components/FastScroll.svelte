@@ -52,6 +52,6 @@
   .fast.visible{opacity:1;pointer-events:auto}
   .thumb{position:absolute;right:0;width:36px;height:44px;display:flex;align-items:center;justify-content:flex-end;cursor:grab;touch-action:none}
   .thumb:active{cursor:grabbing}
-  .bar{width:7px;height:100%;border-radius:4px;background:var(--color-armonia-accent)}
+  .bar{width:7px;height:100%;border-radius:4px;background:var(--color-requiem-accent)}
   .bubble{position:absolute;right:44px;white-space:nowrap;padding:4px 10px;border-radius:8px;background:#2c2537;color:#fff;font-size:.9rem;font-weight:700;box-shadow:0 4px 14px #0008}
 </style>

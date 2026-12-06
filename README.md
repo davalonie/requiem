@@ -23,7 +23,7 @@ services behind one interface:
 - On Android: offline downloads, a song cache that fills on Wi-Fi with what you play most, data saving on mobile
   networks, and playback from Android Auto.
 
-The interface is in Spanish for now ([#17](https://github.com/davalonie/armonia/issues/17) tracks the English one).
+The interface is in Spanish for now ([#17](https://github.com/davalonie/requiem/issues/17) tracks the English one).
 
 ![Home in the web app](docs/screenshots/inicio.png)
 
@@ -48,7 +48,7 @@ cp -n .env.example .env
 python3 scripts/prepare.py                       # creates the missing secrets, keeps existing ones
 docker compose up --build -d --wait
 python3.12 -m venv .venv && .venv/bin/python -m pip install -c middleware/requirements.lock httpx
-.venv/bin/python scripts/bootstrap.py --project armonia-stack --users alice bob
+.venv/bin/python scripts/bootstrap.py --project requiem-stack --users alice bob
 ```
 
 Open `http://localhost:8000` and sign in with one of the generated accounts (their passwords are in

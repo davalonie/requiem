@@ -5,7 +5,7 @@ const AUTHORIZE = 'https://accounts.spotify.com/authorize';
 const TOKEN = 'https://accounts.spotify.com/api/token';
 const API = 'https://api.spotify.com/v1';
 const SCOPES = 'playlist-read-private playlist-read-collaborative user-library-read';
-const PENDING = 'armonia.spotify-login';
+const PENDING = 'requiem.spotify-login';
 export const PLAYLIST_LIMIT = 5000;  // the server's limit for one imported playlist
 
 const base64url = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');

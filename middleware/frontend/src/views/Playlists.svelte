@@ -234,20 +234,20 @@
 
   <!-- Breadcrumb -->
   {#if !mobile && stack.length > 1}
-    <div class="flex items-center gap-2 text-sm text-armonia-muted mb-6 flex-wrap">
+    <div class="flex items-center gap-2 text-sm text-requiem-muted mb-6 flex-wrap">
       {#each stack as crumb, i}
         {#if i < stack.length - 1}
           <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
-          <span class="cursor-pointer hover:text-armonia-text transition-colors" on:click={() => goTo(i)} on:keydown={e=>{if(e.key==='Enter')goTo(i);}} role="link" tabindex="0">{crumb.label}</span>
+          <span class="cursor-pointer hover:text-requiem-text transition-colors" on:click={() => goTo(i)} on:keydown={e=>{if(e.key==='Enter')goTo(i);}} role="link" tabindex="0">{crumb.label}</span>
           <i class="ph ph-caret-right text-xs"></i>
         {:else}
-          <span class="text-armonia-text font-medium">{crumb.label}</span>
+          <span class="text-requiem-text font-medium">{crumb.label}</span>
         {/if}
       {/each}
     </div>
   {/if}
 
-  {#if stale}<p role="status" class="text-sm text-armonia-muted">Copia guardada en el teléfono <button class="p-2" on:click={loadCurrent}>Actualizar</button></p>{/if}
+  {#if stale}<p role="status" class="text-sm text-requiem-muted">Copia guardada en el teléfono <button class="p-2" on:click={loadCurrent}>Actualizar</button></p>{/if}
   {#if loading}
     <div class="flex items-center justify-center py-20 opacity-50">
       <i class="ph ph-circle-notch text-4xl animate-spin-slow"></i>
@@ -299,7 +299,7 @@
         <button class="add-song" on:click={()=>openSongPicker(top.id,top.label)}><i class="ph ph-plus"></i>Añadir a esta lista</button>
       </PhonePlaylist>
     {:else}
-    {#if detailCover?.startsWith('armonia-art-')}<img src={coverArtUrl(detailCover,256)} alt={`Portada de ${top.label}`} width="96" height="96">{/if}
+    {#if detailCover?.startsWith('requiem-art-')}<img src={coverArtUrl(detailCover,256)} alt={`Portada de ${top.label}`} width="96" height="96">{/if}
     <div class="flex justify-end mb-2">
       <button on:click={() => openSongPicker(top.id, top.label)}
         class="flex items-center gap-2 px-4 py-2 bg-white/5 hover:bg-white/10 text-sm font-medium rounded-xl transition-colors">
@@ -307,7 +307,7 @@
       </button>
     </div>
     {#if !songs.length}
-      <p class="text-center py-12 text-armonia-muted">Esta playlist no tiene canciones todavia.</p>
+      <p class="text-center py-12 text-requiem-muted">Esta playlist no tiene canciones todavia.</p>
     {:else}
       <details class="mb-4"><summary>Reordenar canciones</summary>{#each songs as song,i}<div class="flex items-center gap-3 p-2"><span class="flex-1 truncate">{i+1}. {song.title}</span><button aria-label={`Subir ${song.title}`} disabled={i===0} on:click={()=>moveSong(i,-1)}>↑</button><button aria-label={`Bajar ${song.title}`} disabled={i===songs.length-1} on:click={()=>moveSong(i,1)}>↓</button></div>{/each}</details>
       <TrackList {songs} playlistName={top.label} playlistId={top.id} onRefresh={() => loadPlaylist(top.id)} />
@@ -318,29 +318,29 @@
 
 <!-- Create playlist dialog -->
 <dialog bind:this={createDialogEl} on:close={() => { createOpen = false; }}
-  class="bg-armonia-surface text-armonia-text border border-white/10 rounded-2xl p-6 min-w-[320px] max-w-[90vw] shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-xs">
+  class="bg-requiem-surface text-requiem-text border border-white/10 rounded-2xl p-6 min-w-[320px] max-w-[90vw] shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-xs">
   <h3 class="text-lg font-semibold mb-4 flex items-center gap-2">
-    <i class="ph-fill ph-playlist text-armonia-accent"></i> Nueva playlist
+    <i class="ph-fill ph-playlist text-requiem-accent"></i> Nueva playlist
   </h3>
   <input type="text" bind:value={createName} placeholder="Nombre de la playlist" autofocus
     on:keydown={e => { if (e.key === 'Enter') createPlaylist(); }}
-    class="w-full bg-armonia-bg text-armonia-text placeholder-armonia-muted rounded-xl py-3 px-4 mb-5 focus:outline-hidden focus:ring-2 focus:ring-armonia-accent/50 border border-white/10">
+    class="w-full bg-requiem-bg text-requiem-text placeholder-requiem-muted rounded-xl py-3 px-4 mb-5 focus:outline-hidden focus:ring-2 focus:ring-requiem-accent/50 border border-white/10">
   <div class="flex gap-3 justify-end">
     <button on:click={() => createDialogEl?.close()} class="px-5 py-2.5 bg-white/5 hover:bg-white/10 rounded-xl text-sm font-medium transition-colors">Cancelar</button>
-    <button on:click={createPlaylist} class="px-5 py-2.5 bg-armonia-accent hover:bg-armonia-accentHover text-armonia-bg rounded-xl text-sm font-semibold transition-colors">Crear</button>
+    <button on:click={createPlaylist} class="px-5 py-2.5 bg-requiem-accent hover:bg-requiem-accentHover text-requiem-bg rounded-xl text-sm font-semibold transition-colors">Crear</button>
   </div>
 </dialog>
 
 <!-- Rename dialog -->
 <dialog bind:this={renameDialogEl} on:close={() => { renameOpen = false; }}
-  class="bg-armonia-surface text-armonia-text border border-white/10 rounded-2xl p-6 min-w-[320px] max-w-[90vw] shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-xs">
+  class="bg-requiem-surface text-requiem-text border border-white/10 rounded-2xl p-6 min-w-[320px] max-w-[90vw] shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-xs">
   <h3 class="text-lg font-semibold mb-4">Cambiar nombre</h3>
   <input type="text" bind:value={renameName}
     on:keydown={e => { if (e.key === 'Enter') renamePlaylist(); }}
-    class="w-full bg-armonia-bg text-armonia-text placeholder-armonia-muted rounded-xl py-3 px-4 mb-5 focus:outline-hidden focus:ring-2 focus:ring-armonia-accent/50 border border-white/10">
+    class="w-full bg-requiem-bg text-requiem-text placeholder-requiem-muted rounded-xl py-3 px-4 mb-5 focus:outline-hidden focus:ring-2 focus:ring-requiem-accent/50 border border-white/10">
   <div class="flex gap-3 justify-end">
     <button on:click={() => renameDialogEl?.close()} class="px-5 py-2.5 bg-white/5 hover:bg-white/10 rounded-xl text-sm font-medium transition-colors">Cancelar</button>
-    <button on:click={renamePlaylist} class="px-5 py-2.5 bg-armonia-accent hover:bg-armonia-accentHover text-armonia-bg rounded-xl text-sm font-semibold transition-colors">Guardar</button>
+    <button on:click={renamePlaylist} class="px-5 py-2.5 bg-requiem-accent hover:bg-requiem-accentHover text-requiem-bg rounded-xl text-sm font-semibold transition-colors">Guardar</button>
   </div>
 </dialog>
 
@@ -348,7 +348,7 @@
 
 <!-- Song picker dialog -->
 <dialog bind:this={spDialogEl} on:close={() => { songPickerOpen = false; }}
-  class="bg-armonia-surface text-armonia-text border border-white/10 rounded-2xl p-0 w-[90vw] max-w-lg shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-xs overflow-hidden">
+  class="bg-requiem-surface text-requiem-text border border-white/10 rounded-2xl p-0 w-[90vw] max-w-lg shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-xs overflow-hidden">
   <div class="p-4"><h3>Añadir canciones a {songPickerPlaylistName}</h3>{#key songPickerPlaylistId}<PlaylistSearch localOnly={true} onAdd={addLocal} />{/key}<button class="p-3" on:click={()=>spDialogEl?.close()}>Cerrar</button></div>
 </dialog>
 
@@ -366,15 +366,15 @@
 
 <!-- New mixed list (web only: lists with external songs are made here) -->
 <dialog bind:this={mixedDialogEl}
-  class="bg-armonia-surface text-armonia-text border border-white/10 rounded-2xl p-6 min-w-[320px] max-w-[90vw] shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-xs">
+  class="bg-requiem-surface text-requiem-text border border-white/10 rounded-2xl p-6 min-w-[320px] max-w-[90vw] shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-xs">
   <form on:submit|preventDefault={createMixed}>
     <h3 class="text-lg font-semibold mb-4">Nueva lista con canciones externas</h3>
     <input type="text" bind:value={mixedName} required maxlength="150" placeholder="Nombre de la lista" aria-label="Nombre de la lista"
-      class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm mb-4 focus:outline-hidden focus:border-armonia-accent/50">
+      class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm mb-4 focus:outline-hidden focus:border-requiem-accent/50">
     {#if mixedError}<p class="text-red-400 text-sm mb-3" role="alert">{mixedError}</p>{/if}
     <div class="flex gap-3 justify-end">
       <button type="button" on:click={()=>mixedDialogEl?.close()} class="px-5 py-2.5 bg-white/5 hover:bg-white/10 rounded-xl text-sm font-medium">Cancelar</button>
-      <button disabled={!mixedName.trim()} class="px-5 py-2.5 bg-armonia-accent text-armonia-bg rounded-xl text-sm font-semibold disabled:opacity-50">Crear</button>
+      <button disabled={!mixedName.trim()} class="px-5 py-2.5 bg-requiem-accent text-requiem-bg rounded-xl text-sm font-semibold disabled:opacity-50">Crear</button>
     </div>
   </form>
 </dialog>
@@ -382,12 +382,12 @@
 <!-- Re-entry pill: shows while an import is tracked but the dialog is closed -->
 {#if $activeImport && importWorkState($activeImport).pending && !importOpen}
   <button on:click={reopenImport}
-    class="fixed bottom-24 right-6 z-40 flex items-center gap-2 px-4 py-3 rounded-full bg-armonia-surface border border-white/10 shadow-2xl hover:bg-white/10 transition-colors">
+    class="fixed bottom-24 right-6 z-40 flex items-center gap-2 px-4 py-3 rounded-full bg-requiem-surface border border-white/10 shadow-2xl hover:bg-white/10 transition-colors">
     {#if $activeImport.status === 'running'}
-      <i aria-hidden="true" class="ph ph-circle-notch text-armonia-accent animate-spin-slow"></i>
+      <i aria-hidden="true" class="ph ph-circle-notch text-requiem-accent animate-spin-slow"></i>
       <span class="text-sm font-medium">Importando {$activeImport.current}/{$activeImport.total}</span>
     {:else}
-      <i aria-hidden="true" class="ph ph-clock-countdown text-armonia-accent"></i>
+      <i aria-hidden="true" class="ph ph-clock-countdown text-requiem-accent"></i>
       <span class="text-sm font-medium">{importWorkState($activeImport).label}</span>
     {/if}
   </button>
@@ -395,10 +395,10 @@
 
 <style>
   .toolbar{display:flex;gap:8px;align-items:center;margin-bottom:10px}
-  .filter{flex:1;min-width:0;display:flex;align-items:center;gap:8px;background:#ffffff14;border-radius:8px;padding:0 12px;height:42px;color:var(--color-armonia-muted)}
-  .filter input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:var(--color-armonia-text);font-size:.95rem}
-  .filter:focus-within{outline:2px solid var(--color-armonia-accent)}
-  .sort{display:inline-flex;align-items:center;gap:6px;color:var(--color-armonia-text);font-size:.9rem;font-weight:600;margin:4px 0 6px}
+  .filter{flex:1;min-width:0;display:flex;align-items:center;gap:8px;background:#ffffff14;border-radius:8px;padding:0 12px;height:42px;color:var(--color-requiem-muted)}
+  .filter input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:var(--color-requiem-text);font-size:.95rem}
+  .filter:focus-within{outline:2px solid var(--color-requiem-accent)}
+  .sort{display:inline-flex;align-items:center;gap:6px;color:var(--color-requiem-text);font-size:.9rem;font-weight:600;margin:4px 0 6px}
   .sort select{background:transparent;border:0;color:inherit;font:inherit;padding:6px 2px}
   .sort option{background:#1f1c26}
   .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
@@ -407,15 +407,15 @@
   .list{flex:1;min-width:0;display:flex;align-items:center;gap:14px;padding:7px 6px;border-radius:8px;text-align:left}
   .list:hover,.list:focus-visible{background:#ffffff0d}
   .art{width:60px;height:60px;flex-shrink:0;display:block}
-  .art.mixed{display:grid;place-items:center;border-radius:8px;background:#ffffff14;color:var(--color-armonia-muted);font-size:1.7rem}
+  .art.mixed{display:grid;place-items:center;border-radius:8px;background:#ffffff14;color:var(--color-requiem-muted);font-size:1.7rem}
   .text{flex:1;min-width:0;display:flex;flex-direction:column}
   .text b{font-weight:500;font-size:1.02rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .text small{color:var(--color-armonia-muted);font-size:.85rem}
-  .chevron{color:var(--color-armonia-muted)}
-  .more{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;color:var(--color-armonia-muted);font-size:1.3rem;flex-shrink:0}
+  .text small{color:var(--color-requiem-muted);font-size:.85rem}
+  .chevron{color:var(--color-requiem-muted)}
+  .more{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;color:var(--color-requiem-muted);font-size:1.3rem;flex-shrink:0}
   .more:hover{color:#fff;background:#ffffff14}
-  .none{color:var(--color-armonia-muted);padding:32px 8px;text-align:center}
-  .import-dialog{margin:0;padding:0;border:0;width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;background:var(--color-armonia-bg,#121015);color:var(--color-armonia-text);display:none;flex-direction:column}
+  .none{color:var(--color-requiem-muted);padding:32px 8px;text-align:center}
+  .import-dialog{margin:0;padding:0;border:0;width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;background:var(--color-requiem-bg,#121015);color:var(--color-requiem-text);display:none;flex-direction:column}
   .import-dialog[open]{display:flex}
   .import-dialog::backdrop{background:#000b}
   @media(min-width:768px){.import-dialog{margin:auto;width:min(640px,92vw);height:auto;max-height:88vh;border-radius:20px;background:#1a1720;border:1px solid #ffffff1a;box-shadow:0 20px 60px #000a}}

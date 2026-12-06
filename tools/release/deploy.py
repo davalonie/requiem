@@ -16,7 +16,7 @@ import time
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 ROOT = Path(__file__).resolve().parents[2]
-MAGIC = b"ARMONIA-APP-BACKUP-v1\n"
+MAGIC = b"REQUIEM-APP-BACKUP-v1\n"
 
 
 def capture(args, cwd, env=None):
@@ -27,7 +27,7 @@ def capture(args, cwd, env=None):
 
 
 def check_idle(stack):
-    with sqlite3.connect((stack / "runtime/music-app/armonia.db").as_uri() + "?mode=ro", uri=True) as db:
+    with sqlite3.connect((stack / "runtime/music-app/requiem.db").as_uri() + "?mode=ro", uri=True) as db:
         downloads = db.execute("SELECT 1 FROM downloads WHERE status IN "
                                "('pending','queued','downloading','running','processing','tagging','scanning') LIMIT 1").fetchone()
         imports = db.execute("SELECT 1 FROM playlist_imports WHERE json_extract(payload,'$.status')='running' LIMIT 1").fetchone()
@@ -57,7 +57,7 @@ def archive_before_upgrade(stack, files):
     nonce = os.urandom(12)
     folder = stack / "backups"
     folder.mkdir(mode=0o700, exist_ok=True)
-    path = folder / f"armonia-previa-{time.time_ns()}.agcm"
+    path = folder / f"requiem-previa-{time.time_ns()}.agcm"
     with path.open("xb") as out:
         out.write(MAGIC + nonce + cipher.encrypt(nonce, buf.getvalue(), MAGIC))
         out.flush()

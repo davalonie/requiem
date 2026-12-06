@@ -71,7 +71,7 @@
 </section>
 <style>
   .phone-playlist{padding:0 16px 24px}
-  .hero{margin:0 -16px 6px;padding:8px 16px 12px;background:linear-gradient(180deg,#3c3550 0%,#201b2a 62%,var(--color-armonia-bg,#121015) 100%)}
+  .hero{margin:0 -16px 6px;padding:8px 16px 12px;background:linear-gradient(180deg,#3c3550 0%,#201b2a 62%,var(--color-requiem-bg,#121015) 100%)}
   .bar{display:flex;gap:8px;align-items:center;height:48px}
   .bar>:first-child{margin-right:auto}
   .hero-btn{width:40px;height:40px;border-radius:50%;background:#0000004d;display:grid;place-items:center;color:#fff}

@@ -79,13 +79,13 @@ songs = [s for s in lab.subsonic("search3", query="Pista larga", songCount=20, a
 assert len(songs) == 6, len(songs)
 paths = {s["id"]: lab.MUSIC / "Medición" / f"{s['title']}.m4a" for s in songs}
 session = httpx.post(f"{APP}/api/login", json={"username": lab.USER, "password": lab.PASSWORD}, timeout=30).json()["sessionId"]
-armonia_headers = {"X-Session-Id": session}
+requiem_headers = {"X-Session-Id": session}
 
-results = {(way, temp): [] for way in ("directo", "armonia") for temp in ("fria", "caliente")}
+results = {(way, temp): [] for way in ("directo", "requiem") for temp in ("fria", "caliente")}
 for round_ in range(ROUNDS):
     for n, song in enumerate(songs):
         # Alternate who goes first so neither always gets the warm disk.
-        order = ("directo", "armonia") if (round_ + n) % 2 == 0 else ("armonia", "directo")
+        order = ("directo", "requiem") if (round_ + n) % 2 == 0 else ("requiem", "directo")
         for way in order:
             for temp in ("fria", "caliente"):
                 if temp == "fria":
@@ -93,7 +93,7 @@ for round_ in range(ROUNDS):
                 if way == "directo":
                     sample = timed(f"{lab.ND}/rest/stream", params={"id": song["id"], **subsonic_params()})
                 else:
-                    sample = timed(f"{APP}/api/stream/{song['id']}", headers=armonia_headers)
+                    sample = timed(f"{APP}/api/stream/{song['id']}", headers=requiem_headers)
                 assert sample[3] > 4_000_000, sample
                 results[(way, temp)].append(sample)
 
@@ -105,5 +105,5 @@ for (way, temp), samples in results.items():
         return f"{statistics.median(values):7.1f} (p90 {values[int(len(values) * 0.9) - 1]:5.1f})"
     print(f"{way:9} {temp:9} {cell(0):>14} {cell(1):>16} {cell(2):>19}")
 for temp in ("fria", "caliente"):
-    extra = statistics.median(s[1] for s in results[("armonia", temp)]) - statistics.median(s[1] for s in results[("directo", temp)])
-    print(f"\nArmonia añade al primer byte ({temp}): {extra:+.1f} ms")
+    extra = statistics.median(s[1] for s in results[("requiem", temp)]) - statistics.median(s[1] for s in results[("directo", temp)])
+    print(f"\nRequiem añade al primer byte ({temp}): {extra:+.1f} ms")

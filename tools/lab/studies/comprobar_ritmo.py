@@ -59,7 +59,7 @@ try:
                             marks[mark] = time.perf_counter() - start
         return size, marks, time.perf_counter() - start
 
-    for label, extra in (("reproduccion", None), ("descarga sin conexion", {"X-Armonia-Transfer": "download"})):
+    for label, extra in (("reproduccion", None), ("descarga sin conexion", {"X-Requiem-Transfer": "download"})):
         size, marks, total = fetch(extra)
         print(f"{label:22} {size / 1e6:.2f} MB  cabecera+96 KB en {marks[HEADER] * 1000:5.0f} ms  64 KB en {marks[65536] * 1000:5.0f} ms"
               f"  512 KB en {marks[524288]:5.2f} s  1 MB en {marks[1048576]:5.2f} s  entera en {total:5.2f} s")

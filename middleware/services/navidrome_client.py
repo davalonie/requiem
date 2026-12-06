@@ -54,7 +54,7 @@ def _norm(s: str) -> str:
     s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode()
     return re.sub(r"[^a-z0-9]", "", s.lower())
 
-CLIENT_ID = "armonia"
+CLIENT_ID = "requiem"
 API_VERSION = "1.16.1"
 
 

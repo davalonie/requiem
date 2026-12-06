@@ -28,12 +28,12 @@
 
 <div
   id="mini-player" use:trackSwipe style:touch-action="pan-y"
-  class="fixed bottom-0 w-full h-[64px] md:h-[90px] bg-armonia-surface border-t border-white/5 z-50 items-center px-4 md:px-6 gap-4 shadow-[0_-10px_30px_rgba(0,0,0,0.5)] user-select-none {visible ? 'flex' : 'hidden'}"
+  class="fixed bottom-0 w-full h-[64px] md:h-[90px] bg-requiem-surface border-t border-white/5 z-50 items-center px-4 md:px-6 gap-4 shadow-[0_-10px_30px_rgba(0,0,0,0.5)] user-select-none {visible ? 'flex' : 'hidden'}"
 >
   <!-- Progress bar -->
   <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
-  <div class="mini-progress absolute bottom-0 md:bottom-auto md:top-0 left-0 w-full h-[3px] md:h-1 bg-armonia-bg group cursor-pointer" on:click={handleProgressClick}>
-    <div class="h-full bg-armonia-accent group-hover:bg-armonia-accentHover transition-colors relative" style:width="{progress}%">
+  <div class="mini-progress absolute bottom-0 md:bottom-auto md:top-0 left-0 w-full h-[3px] md:h-1 bg-requiem-bg group cursor-pointer" on:click={handleProgressClick}>
+    <div class="h-full bg-requiem-accent group-hover:bg-requiem-accentHover transition-colors relative" style:width="{progress}%">
       <div class="absolute right-0 top-1/2 -translate-y-1/2 w-3 h-3 bg-white rounded-full opacity-0 group-hover:opacity-100 shadow-md"></div>
     </div>
   </div>
@@ -63,38 +63,38 @@
   <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
   <div class="flex-1 min-w-0 cursor-pointer touch-pan-y" on:click={openExpanded}>
     <Marquee text={track?.title ?? 'Sin reproduccion'} cls="text-sm font-semibold text-white" />
-    <Marquee text={track?.artist ?? 'Elige una cancion'} cls="text-xs text-armonia-muted" />
+    <Marquee text={track?.artist ?? 'Elige una cancion'} cls="text-xs text-requiem-muted" />
   </div>
 
   <!-- Controls -->
   <div class="flex items-center gap-3 shrink-0">
     <SaveButton {track} />
-    <button aria-label="Cancion anterior" on:click={prev} class="hidden md:block text-armonia-muted hover:text-white transition-colors">
+    <button aria-label="Cancion anterior" on:click={prev} class="hidden md:block text-requiem-muted hover:text-white transition-colors">
       <i class="ph-fill ph-skip-back text-xl"></i>
     </button>
     <button aria-label={$playing ? 'Pausar' : 'Reproducir audio'} on:click={togglePlayPause} class="play-btn rounded-full flex items-center justify-center">
       <!-- The Material PlayArrow / Pause icons of the Kotlin mini player: an icon only, no ring. -->
       <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d={$playing ? 'M6 19h4V5H6v14zm8-14v14h4V5h-4z' : 'M8 5v14l11-7z'} fill="currentColor"/></svg>
     </button>
-    <button aria-label="Cancion siguiente" on:click={next} class="hidden md:block text-armonia-muted hover:text-white transition-colors">
+    <button aria-label="Cancion siguiente" on:click={next} class="hidden md:block text-requiem-muted hover:text-white transition-colors">
       <i class="ph-fill ph-skip-forward text-xl"></i>
     </button>
     <button aria-label="Reproduccion aleatoria" aria-pressed={$shuffleOn} on:click={toggleShuffle}
-      class="hidden md:flex transition-colors {$shuffleOn ? 'text-armonia-accent' : 'text-armonia-muted hover:text-white'}">
+      class="hidden md:flex transition-colors {$shuffleOn ? 'text-requiem-accent' : 'text-requiem-muted hover:text-white'}">
       <i class="ph ph-shuffle text-xl"></i>
     </button>
     <button aria-label={`Repetir: ${$repeatMode}`} on:click={toggleRepeat}
-      class="hidden md:flex transition-colors {$repeatMode !== 'off' ? 'text-armonia-accent' : 'text-armonia-muted hover:text-white'}">
+      class="hidden md:flex transition-colors {$repeatMode !== 'off' ? 'text-requiem-accent' : 'text-requiem-muted hover:text-white'}">
       <i class="ph {$repeatMode === 'one' ? 'ph-repeat-once' : 'ph-repeat'} text-xl"></i>
     </button>
     <button aria-label="Abrir cola" on:click={() => queuePanelOpen.set(true)}
-      class="hidden md:flex text-armonia-muted hover:text-white transition-colors">
+      class="hidden md:flex text-requiem-muted hover:text-white transition-colors">
       <i class="ph ph-list text-xl"></i>
     </button>
-    <span class="hidden md:inline text-sm text-armonia-muted tabular-nums">
+    <span class="hidden md:inline text-sm text-requiem-muted tabular-nums">
       {fmtTime($playbackProgress.currentTime)} / {fmtTime($playbackProgress.duration)}
     </span>
-    <button aria-label="Cerrar reproductor" on:click={closePlayer} class="hidden md:block text-armonia-muted hover:text-white transition-colors shrink-0">
+    <button aria-label="Cerrar reproductor" on:click={closePlayer} class="hidden md:block text-requiem-muted hover:text-white transition-colors shrink-0">
       <i class="ph ph-x text-xl"></i>
     </button>
   </div>

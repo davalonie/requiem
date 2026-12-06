@@ -6,15 +6,15 @@ opens the sign-in page in an external browser.
 
 ## Provider and group
 
-1. In the Authentik admin, create the group `armonia` in **Directory → Groups** and add the users who may enter.
-2. In **Applications → Applications → Create with Provider**, create the Requiem application, slug `armonia`, with an
+1. In the Authentik admin, create the group `requiem` in **Directory → Groups** and add the users who may enter.
+2. In **Applications → Applications → Create with Provider**, create the Requiem application, slug `requiem`, with an
    OAuth2/OpenID provider. Choose a **confidential** client, the **Authorization Code** grant, a per-application
    issuer and an RSA signing key for **RS256**. Keep the client ID and store its secret on the server.
 3. Select the **openid** and **profile** mappings and include the claims in the ID token. The profile mapping must
    emit `groups` as a list of names. For a new install, choose **User UUID** as the subject mode, and keep the
    chosen mode once users are linked.
 4. Register the **strict** redirect URI `https://music.example/api/oidc/callback`. In the application, open
-   **Policy / Group / User Bindings**, bind the group `armonia` and check the result with one user in the group and
+   **Policy / Group / User Bindings**, bind the group `requiem` and check the result with one user in the group and
    one without access. [Authentik OAuth2 provider](https://docs.goauthentik.io/add-secure-apps/providers/oauth2/)
 
 ## Server configuration
@@ -26,9 +26,9 @@ the install's `.env`:
 COMPOSE_FILE=docker-compose.yml:compose.authentik.yaml
 MUSIC_PUBLIC_ORIGIN=https://music.example
 MUSIC_COOKIE_SECURE=true
-MUSIC_OIDC_ISSUER=https://identity.example/application/o/armonia/
-MUSIC_OIDC_CLIENT_ID=armonia
-MUSIC_OIDC_GROUP=armonia
+MUSIC_OIDC_ISSUER=https://identity.example/application/o/requiem/
+MUSIC_OIDC_CLIENT_ID=requiem
+MUSIC_OIDC_GROUP=requiem
 ```
 
 Use the exact `issuer` value of the discovery document, including the trailing slash if it has one. The server
@@ -39,7 +39,7 @@ the same issuer. If you already use `compose.metadata.yaml`, keep it in `COMPOSE
 The [overlay](../compose.authentik.yaml) mounts the secret through `MUSIC_OIDC_SECRET_FILE` and reserves
 `10.253.248.2/32` as Navidrome's trusted source on the private `library` network. If that subnet is taken, choose a
 free one with `MUSIC_LIBRARY_SUBNET` and an address in it with `MUSIC_PROXY_IP`. With an external Navidrome, set
-`ExtAuth.UserHeader=X-Armonia-User` and limit `ExtAuth.TrustedSources` to the address Requiem connects from. The
+`ExtAuth.UserHeader=X-Requiem-User` and limit `ExtAuth.TrustedSources` to the address Requiem connects from. The
 entry proxy must keep the public Host header.
 [Navidrome external authentication](https://www.navidrome.org/docs/usage/integration/authentication/)
 
@@ -74,7 +74,7 @@ the music password changes; run the link command again to renew it.
 | --- | --- |
 | Authentik to Requiem (all clients) | `https://music.example/api/oidc/callback` |
 | Web, after the code is accepted | `https://music.example/?oidc=done` |
-| Android release / debug | `io.github.davalonie.armonia://oidc/callback` / `io.github.davalonie.armonia.debug://oidc/callback` |
+| Android release / debug | `io.github.davalonie.requiem://oidc/callback` / `io.github.davalonie.requiem.debug://oidc/callback` |
 
 Only the HTTPS return to the server is registered in Authentik. The transaction lasts ten minutes and uses state,
 nonce, PKCE S256 and a temporary HttpOnly SameSite=Lax cookie bound to the browser. The web session stays in an

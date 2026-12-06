@@ -124,7 +124,7 @@ async def test_scan_errors_never_propagate(monkeypatch):
 
 class TestLibraryIdColumn:
     def test_migration_adds_column_and_session_round_trips_it(self, tmp_path, monkeypatch):
-        monkeypatch.setattr(db, "DB_PATH", tmp_path / "armonia.db")
+        monkeypatch.setattr(db, "DB_PATH", tmp_path / "requiem.db")
         db.init_db()
         sid = db.create_session("alice", "s", "t", "/music", library_id=4)
         assert db.get_session(sid)["library_id"] == 4
@@ -132,7 +132,7 @@ class TestLibraryIdColumn:
         assert db.get_session(old)["library_id"] is None
 
     def test_existing_db_without_column_is_migrated(self, tmp_path, monkeypatch):
-        monkeypatch.setattr(db, "DB_PATH", tmp_path / "armonia.db")
+        monkeypatch.setattr(db, "DB_PATH", tmp_path / "requiem.db")
         with sqlite3.connect(db.DB_PATH) as conn:
             conn.execute(
                 "CREATE TABLE sessions (id TEXT PRIMARY KEY, username TEXT NOT NULL, salt TEXT NOT NULL,"

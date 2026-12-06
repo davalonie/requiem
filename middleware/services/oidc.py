@@ -125,7 +125,7 @@ async def session_for(issuer, subject):
     # Native user lookup checks the immutable ID and returns today's assigned paths.
     # The UI bootstrap endpoint can auto-create users. Never use it for this lookup.
     async with httpx.AsyncClient(timeout=10, trust_env=False) as client:
-        r = await client.get(f"{NAVIDROME_URL}/api/user/{quote(uid, safe='')}", headers={"X-Armonia-User": username})
+        r = await client.get(f"{NAVIDROME_URL}/api/user/{quote(uid, safe='')}", headers={"X-Requiem-User": username})
         if r.status_code in (401, 403, 404):
             raise HTTPException(403, "Vinculación o proxy de Navidrome no válido")
         r.raise_for_status()

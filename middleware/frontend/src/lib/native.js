@@ -4,8 +4,8 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 const android = import.meta.env?.MODE === 'capacitor';
 
 // The sign-in page runs in its own activity, whose only plugin is the sign-in one: there is no account there yet.
-export const mobileLogin = android && Capacitor.isPluginAvailable('ArmoniaLogin') ? registerPlugin('ArmoniaLogin') : null;
+export const mobileLogin = android && Capacitor.isPluginAvailable('RequiemLogin') ? registerPlugin('RequiemLogin') : null;
 
-export const mobile = android && !mobileLogin ? registerPlugin('Armonia') : null;
+export const mobile = android && !mobileLogin ? registerPlugin('Requiem') : null;
 
-export const mobileImport = android && !mobileLogin ? registerPlugin('ArmoniaImport') : null;
+export const mobileImport = android && !mobileLogin ? registerPlugin('RequiemImport') : null;

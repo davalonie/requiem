@@ -98,5 +98,5 @@
   .open{flex:1;min-width:0;display:flex;align-items:center;gap:8px;text-align:left;font-size:13px;line-height:16px;font-weight:700}
   .art{width:56px;flex:none}
   small{display:block;color:#aaa;font-weight:400}
-  .quick-play{min-height:0;flex:none;width:32px;height:32px;border-radius:50%;margin:0 8px 0 4px;background:var(--color-armonia-accent);color:#1a1126;display:grid;place-items:center;font-size:.95rem}
+  .quick-play{min-height:0;flex:none;width:32px;height:32px;border-radius:50%;margin:0 8px 0 4px;background:var(--color-requiem-accent);color:#1a1126;display:grid;place-items:center;font-size:.95rem}
 </style>

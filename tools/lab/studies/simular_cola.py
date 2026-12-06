@@ -25,7 +25,7 @@ PATH_BYTES_PER_S = 50_000  # 400 kbit/s, lo que llegaba al movil a las 19:53 (25
 SKIP_AT_S = 30
 NEED = 128 * 1024
 
-os.environ.update({"NAVIDROME_URL": lab.ND, "MUSIC_DIR": str(lab.MUSIC), "ARMONIA_DATA_DIR": str(lab.APP_DATA),
+os.environ.update({"NAVIDROME_URL": lab.ND, "MUSIC_DIR": str(lab.MUSIC), "REQUIEM_DATA_DIR": str(lab.APP_DATA),
                    "MUSIC_CACHE_DIR": str(lab.APP_DATA / "cache"), "MUSIC_COOKIE_SECURE": "false",
                    "MUSIC_DELETE_USERS": "", "MUSIC_PUBLIC_ORIGIN": f"http://127.0.0.1:{APP_PORT}"})
 os.chdir(lab.ROOT / "middleware")
@@ -85,7 +85,7 @@ async def scenario(song_a, song_b, session, label):
     neck = Bottleneck()
     drainer = asyncio.create_task(neck.drain())
     proxy = await asyncio.start_server(neck.handle, "127.0.0.1", PROXY_PORT)
-    headers = f"X-Session-Id: {session}\r\nX-Armonia-Variante: ligera\r\nX-Armonia-Ritmo: 1000\r\n"
+    headers = f"X-Session-Id: {session}\r\nX-Requiem-Variante: ligera\r\nX-Requiem-Ritmo: 1000\r\n"
 
     async def request(song):
         r, w = await asyncio.open_connection("127.0.0.1", PROXY_PORT)

@@ -38,7 +38,7 @@ docker compose config --quiet
 docker compose up --build -d --wait
 ```
 
-To use a published image instead of building, set `MUSIC_IMAGE=ghcr.io/davalonie/armonia:<version>` in `.env`
+To use a published image instead of building, set `MUSIC_IMAGE=ghcr.io/davalonie/requiem:<version>` in `.env`
 and run `docker compose up -d --wait`.
 
 ## 4. Create and link the accounts
@@ -50,7 +50,7 @@ the order if you run it again.
 ```sh
 python3.12 -m venv .venv
 .venv/bin/python -m pip install -c middleware/requirements.lock httpx
-.venv/bin/python scripts/bootstrap.py --project armonia-stack --users alice bob
+.venv/bin/python scripts/bootstrap.py --project requiem-stack --users alice bob
 ```
 
 The generated passwords are stored in the private file `secrets/bootstrap-users.json`. Open
@@ -69,7 +69,7 @@ The Android app only talks to an HTTPS origin. Put an HTTPS reverse proxy (or `t
 | --- | --- | --- |
 | `MUSIC_BIND`, `MUSIC_PORT` | `127.0.0.1`, `8000` | Where Requiem listens on the host |
 | `MUSIC_UID`, `MUSIC_GID` | `1000` | Owner of the files the containers write |
-| `MUSIC_IMAGE` | `armonia:local` | Image of the `music` service |
+| `MUSIC_IMAGE` | `requiem:local` | Image of the `music` service |
 | `MUSIC_APP_NAME` | `Requiem` | Name shown in the web app (applied when the image is built) |
 | `MUSIC_PUBLIC_ORIGIN` | empty | The HTTPS origin users open |
 | `MUSIC_YOUTUBE_CAPABILITIES` | empty (YouTube off) | Any of `stream,offline,persist`; see [library.md](library.md#youtube-permissions) |

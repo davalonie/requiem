@@ -25,7 +25,7 @@ def jpeg(data):
 
 
 def save(kind, key, user, data):
-    token = "armonia-art-" + hashlib.sha256(f"{kind}/{key}/{user}/".encode() + data).hexdigest()
+    token = "requiem-art-" + hashlib.sha256(f"{kind}/{key}/{user}/".encode() + data).hexdigest()
     with store.connection(write=True) as c:
         if kind == "mixed" and not c.execute(
             "SELECT 1 FROM playlists WHERE id=? AND owner=?", (key, user)

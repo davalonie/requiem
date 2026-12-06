@@ -3,7 +3,7 @@
   import { onMount } from 'svelte';
   import { currentView, showView, isMoreView } from '../lib/stores/viewStore.js';
 
-  const COLLAPSED_KEY = 'armonia:sidebar-collapsed';
+  const COLLAPSED_KEY = 'requiem:sidebar-collapsed';
 
   let collapsed = localStorage.getItem(COLLAPSED_KEY) === '1';
   let mounted = false;
@@ -25,7 +25,7 @@
 </script>
 
 <aside
-  class="hidden md:flex flex-col bg-armonia-bg border-r border-white/5 h-full pt-8 pb-28 user-select-none overflow-hidden"
+  class="hidden md:flex flex-col bg-requiem-bg border-r border-white/5 h-full pt-8 pb-28 user-select-none overflow-hidden"
   style:width={collapsed ? '64px' : '256px'}
   style:transition={mounted ? 'width 200ms ease-in-out' : 'none'}
 >
@@ -53,7 +53,7 @@
       <button
         aria-label={item.label}
         on:click={() => showView(item.view)}
-        class="flex items-center gap-4 px-3 py-3 rounded-xl transition-all text-left font-medium min-w-0 hover:bg-white/5 hover:text-armonia-text {$currentView === item.view || (item.view === 'library' && $currentView === 'import-all') || (item.view === 'more' && isMoreView($currentView)) ? 'text-armonia-text bg-white/5' : 'text-armonia-muted'}"
+        class="flex items-center gap-4 px-3 py-3 rounded-xl transition-all text-left font-medium min-w-0 hover:bg-white/5 hover:text-requiem-text {$currentView === item.view || (item.view === 'library' && $currentView === 'import-all') || (item.view === 'more' && isMoreView($currentView)) ? 'text-requiem-text bg-white/5' : 'text-requiem-muted'}"
       >
         <i aria-hidden="true" class="ph {item.icon} text-2xl shrink-0"></i>
         <span
@@ -71,7 +71,7 @@
       <button
         aria-label={item.label}
         on:click={() => showView(item.view)}
-        class="flex items-center gap-4 px-3 py-3 rounded-xl transition-all text-left font-medium min-w-0 hover:bg-white/5 hover:text-armonia-text {$currentView === item.view ? 'text-armonia-text bg-white/5' : 'text-armonia-muted'}"
+        class="flex items-center gap-4 px-3 py-3 rounded-xl transition-all text-left font-medium min-w-0 hover:bg-white/5 hover:text-requiem-text {$currentView === item.view ? 'text-requiem-text bg-white/5' : 'text-requiem-muted'}"
       >
         <i aria-hidden="true" class="ph {item.icon} text-2xl shrink-0"></i>
         <span

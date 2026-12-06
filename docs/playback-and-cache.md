@@ -29,13 +29,13 @@ the next one.
 On mobile data the player stops loading once 30 s of the song are buffered ahead, and goes on as it plays down.
 
 The data-saving copies are kept on the server for later requests and removed after four days without use or
-when they pass 500 MB in total (`ARMONIA_LOW_MAX_DAYS`, `ARMONIA_LOW_MAX_MB`). Nothing is converted in advance.
+when they pass 500 MB in total (`REQUIEM_LOW_MAX_DAYS`, `REQUIEM_LOW_MAX_MB`). Nothing is converted in advance.
 
 ## Server caches
 
 | Cache | Contents | Limits |
 | --- | --- | --- |
-| `runtime/cache/armonia-ahorro/` | Data-saving copies | 4 days unused / 500 MB |
+| `runtime/cache/requiem-ahorro/` | Data-saving copies | 4 days unused / 500 MB |
 | `runtime/cache/` (audio cache) | Audio from administrator-authorized HTTP sources (`config/sources.json`) | 256 MB, one day (`MUSIC_CACHE_MAX_BYTES`, `MUSIC_CACHE_TTL_SECONDS`) |
 | In the browser / app | Covers, sent with long-lived cache headers (versioned covers: one year) | — |
 

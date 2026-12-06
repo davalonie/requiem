@@ -21,7 +21,7 @@ The full stack mounts each service's secrets one by one, and the minimal Compose
 
 ```sh
 chmod 700 firma-android
-keytool -genkeypair -v -keystore firma-android/test-signing.jks -alias armonia \
+keytool -genkeypair -v -keystore firma-android/test-signing.jks -alias requiem \
   -keyalg RSA -keysize 4096 -validity 10000
 # write the chosen password on a single line, with an editor so it stays out of the shell history
 chmod 600 firma-android/*
@@ -32,7 +32,7 @@ chmod 600 firma-android/*
 ```sh
 export MUSIC_KEYSTORE_FILE="$PWD/firma-android/test-signing.jks"
 export MUSIC_KEYSTORE_PASSWORD_FILE="$PWD/firma-android/test-signing.password"
-export MUSIC_KEY_ALIAS=armonia            # the alias you chose when creating it
+export MUSIC_KEY_ALIAS=requiem            # the alias you chose when creating it
 python3 tools/android/build_android.py :app:assembleRelease
 ```
 

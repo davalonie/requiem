@@ -12,5 +12,5 @@
 </span>
 
 <style>
-  .mark{position:absolute;inset:0;display:grid;place-items:center;border-radius:inherit;color:var(--color-armonia-accent);pointer-events:none}
+  .mark{position:absolute;inset:0;display:grid;place-items:center;border-radius:inherit;color:var(--color-requiem-accent);pointer-events:none}
 </style>

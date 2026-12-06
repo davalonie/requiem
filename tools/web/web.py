@@ -20,7 +20,7 @@ SHOTS.mkdir(parents=True, exist_ok=True)
 
 def main(script):
     with sync_playwright() as p:
-        browser = p.chromium.launch(executable_path=os.environ.get("ARMONIA_CHROMIUM"))
+        browser = p.chromium.launch(executable_path=os.environ.get("REQUIEM_CHROMIUM"))
         contexts = {}
 
         def page(width=390, height=844):

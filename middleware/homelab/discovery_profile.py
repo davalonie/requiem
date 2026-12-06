@@ -21,7 +21,7 @@ from fastapi import HTTPException
 
 from homelab import artist_ids, integrations, matcher, store
 
-METADATA_USER_AGENT = "ArmoniaHomelab/0.1 (private artist identity adapter)"
+METADATA_USER_AGENT = "RequiemHomelab/0.1 (private artist identity adapter)"
 VERSION = 1
 MAX_SEEDS = 5
 # MusicBrainz sheds load with 503 + Retry-After on about a third of requests (measured 25-11-2026, at any

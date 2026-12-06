@@ -86,10 +86,10 @@ Build the image from a clean checkout of the commit you deploy:
 
 ```sh
 REVISION=$(git rev-parse HEAD)
-docker build --build-arg ARMONIA_COMMIT=$REVISION --build-arg ARMONIA_VERSION=0.8.0 \
-  -t armonia:local-${REVISION:0:12} middleware
-python tools/release/smoke.py armonia:local-${REVISION:0:12}
+docker build --build-arg REQUIEM_COMMIT=$REVISION --build-arg REQUIEM_VERSION=0.8.0 \
+  -t requiem:local-${REVISION:0:12} middleware
+python tools/release/smoke.py requiem:local-${REVISION:0:12}
 ```
 
-Published images are on the GitHub Container Registry as `ghcr.io/davalonie/armonia:<version>`, and signed APKs are
-attached to the [GitHub releases](https://github.com/davalonie/armonia/releases).
+Published images are on the GitHub Container Registry as `ghcr.io/davalonie/requiem:<version>`, and signed APKs are
+attached to the [GitHub releases](https://github.com/davalonie/requiem/releases).

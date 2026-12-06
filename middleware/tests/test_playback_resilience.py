@@ -20,7 +20,7 @@ from services.session_stream import Observation, guarded
 
 @pytest.fixture
 def session(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, 'DB_PATH', tmp_path / 'armonia.db')
+    monkeypatch.setattr(db, 'DB_PATH', tmp_path / 'requiem.db')
     db.init_db()
     return db.get_session(db.create_session('fixture-user', 's', 't', None, user_id='fixture-id'))
 

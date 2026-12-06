@@ -98,7 +98,7 @@ def _cookiefile():
     if not (src.is_file() and src.stat().st_size > 0):
         yield None
         return
-    fd, tmp = tempfile.mkstemp(prefix="armonia_cookies_", suffix=".txt")
+    fd, tmp = tempfile.mkstemp(prefix="requiem_cookies_", suffix=".txt")
     os.close(fd)
     try:
         shutil.copyfile(src, tmp)

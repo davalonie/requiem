@@ -27,35 +27,35 @@ def _write(tmp_path, text):
 
 
 def test_loads_simple_pairs(tmp_path):
-    os.environ.pop("ARMONIA_TEST_A", None)
-    _load_dotenv(_write(tmp_path, "ARMONIA_TEST_A=hello\n"))
-    assert os.environ["ARMONIA_TEST_A"] == "hello"
+    os.environ.pop("REQUIEM_TEST_A", None)
+    _load_dotenv(_write(tmp_path, "REQUIEM_TEST_A=hello\n"))
+    assert os.environ["REQUIEM_TEST_A"] == "hello"
 
 
 def test_existing_env_wins(tmp_path):
-    os.environ["ARMONIA_TEST_B"] = "from-env"
-    _load_dotenv(_write(tmp_path, "ARMONIA_TEST_B=from-file\n"))
-    assert os.environ["ARMONIA_TEST_B"] == "from-env"
+    os.environ["REQUIEM_TEST_B"] = "from-env"
+    _load_dotenv(_write(tmp_path, "REQUIEM_TEST_B=from-file\n"))
+    assert os.environ["REQUIEM_TEST_B"] == "from-env"
 
 
 def test_ignores_comments_and_blanks(tmp_path):
-    os.environ.pop("ARMONIA_TEST_C", None)
-    _load_dotenv(_write(tmp_path, "# a comment\n\n   \nARMONIA_TEST_C=ok\n"))
-    assert os.environ["ARMONIA_TEST_C"] == "ok"
+    os.environ.pop("REQUIEM_TEST_C", None)
+    _load_dotenv(_write(tmp_path, "# a comment\n\n   \nREQUIEM_TEST_C=ok\n"))
+    assert os.environ["REQUIEM_TEST_C"] == "ok"
 
 
 def test_strips_surrounding_quotes(tmp_path):
-    os.environ.pop("ARMONIA_TEST_D", None)
-    os.environ.pop("ARMONIA_TEST_E", None)
-    _load_dotenv(_write(tmp_path, 'ARMONIA_TEST_D="quoted"\nARMONIA_TEST_E=\'single\'\n'))
-    assert os.environ["ARMONIA_TEST_D"] == "quoted"
-    assert os.environ["ARMONIA_TEST_E"] == "single"
+    os.environ.pop("REQUIEM_TEST_D", None)
+    os.environ.pop("REQUIEM_TEST_E", None)
+    _load_dotenv(_write(tmp_path, 'REQUIEM_TEST_D="quoted"\nREQUIEM_TEST_E=\'single\'\n'))
+    assert os.environ["REQUIEM_TEST_D"] == "quoted"
+    assert os.environ["REQUIEM_TEST_E"] == "single"
 
 
 def test_value_may_contain_equals(tmp_path):
-    os.environ.pop("ARMONIA_TEST_F", None)
-    _load_dotenv(_write(tmp_path, "ARMONIA_TEST_F=http://host:4533/path?a=b\n"))
-    assert os.environ["ARMONIA_TEST_F"] == "http://host:4533/path?a=b"
+    os.environ.pop("REQUIEM_TEST_F", None)
+    _load_dotenv(_write(tmp_path, "REQUIEM_TEST_F=http://host:4533/path?a=b\n"))
+    assert os.environ["REQUIEM_TEST_F"] == "http://host:4533/path?a=b"
 
 
 def test_missing_file_is_noop(tmp_path):

@@ -20,7 +20,7 @@ from services import safe_files
 
 @pytest.fixture
 def lab(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, "DB_PATH", tmp_path / "armonia.db")
+    monkeypatch.setattr(db, "DB_PATH", tmp_path / "requiem.db")
     db.init_db()
     store.init()
     music = tmp_path / "music"
@@ -151,7 +151,7 @@ def test_ambiguous_new_index_ids_remain_pending(lab):
 
 def test_concurrent_identical_metadata_with_other_marker_cannot_claim_our_file(lab):
     lab.calls["songs"] = [{"id": "concurrent-other", "title": "Tone", "artist": "Fixture",
-                            "comment": "armonia-manual:other-upload"}]
+                            "comment": "requiem-manual:other-upload"}]
     lab.calls["indexed"] = []
     result = post_file(lab).json()
     assert result["status"] == "saved" and result["songId"] is None and result["error"] == "index_pending"
@@ -159,7 +159,7 @@ def test_concurrent_identical_metadata_with_other_marker_cannot_claim_our_file(l
 
 def test_exact_file_marker_wins_over_concurrent_metadata_match(lab):
     lab.calls["songs"] = [{"id": "concurrent-other", "title": "Tone", "artist": "Fixture",
-                            "comment": "armonia-manual:other-upload"}]
+                            "comment": "requiem-manual:other-upload"}]
     result = post_file(lab).json()
     assert result["songId"] == "new-song" and result["error"] is None
 
@@ -176,7 +176,7 @@ def test_receipt_recovers_crash_after_publication_without_duplicate(lab, monkeyp
     assert post_file(lab).status_code == 503
     assert len(list(lab.root.rglob("*.mp3"))) == 1
     marker = inbox.owned(lab.item["id"], lab.sess)["uploadMarker"]
-    assert marker.startswith("armonia-manual:")
+    assert marker.startswith("requiem-manual:")
     monkeypatch.setattr(inbox, "update", original)
     lab.item = lab.client.get("/api/manual-inbox").json()["items"][0]
     assert lab.item["status"] == "pending"

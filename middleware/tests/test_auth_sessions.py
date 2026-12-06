@@ -32,7 +32,7 @@ class TestMakeCredentials:
 
 class TestSessionStore:
     def _db(self, tmp_path, monkeypatch):
-        monkeypatch.setattr(db, "DB_PATH", tmp_path / "armonia.db")
+        monkeypatch.setattr(db, "DB_PATH", tmp_path / "requiem.db")
         db.init_db()
 
     def test_roundtrip_stores_no_password(self, tmp_path, monkeypatch):
@@ -61,7 +61,7 @@ class TestSessionStore:
         assert db.get_session(live) is not None
 
     def test_migration_purges_plaintext_password_table(self, tmp_path, monkeypatch):
-        path = tmp_path / "armonia.db"
+        path = tmp_path / "requiem.db"
         monkeypatch.setattr(db, "DB_PATH", path)
         # Simulate a pre-token DB: old schema with a cleartext password + a row.
         with sqlite3.connect(path) as c:
@@ -86,7 +86,7 @@ class TestSessionStore:
 
 class TestSlidingExpiry:
     def _db(self, tmp_path, monkeypatch):
-        monkeypatch.setattr(db, "DB_PATH", tmp_path / "armonia.db")
+        monkeypatch.setattr(db, "DB_PATH", tmp_path / "requiem.db")
         db.init_db()
 
     def _expires(self, sid):

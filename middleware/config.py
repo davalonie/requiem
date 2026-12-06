@@ -32,7 +32,7 @@ _load_dotenv()
 NAVIDROME_URL = os.environ.get("NAVIDROME_URL", "http://navidrome:4533")
 YTDLP_COOKIES_FILE = os.environ.get("YTDLP_COOKIES_FILE", "")
 MUSIC_DIR = os.environ.get("MUSIC_DIR", "/music")
-DATA_DIR = os.environ.get("ARMONIA_DATA_DIR", "/app/data")
+DATA_DIR = os.environ.get("REQUIEM_DATA_DIR", "/app/data")
 COOKIE_SECURE = os.environ.get("MUSIC_COOKIE_SECURE", "true").lower() == "true"
 # Explicit administrator grants; library visibility is never a delete grant.
 DELETE_USERS = frozenset(u.strip() for u in os.environ.get("MUSIC_DELETE_USERS", "").split(",") if u.strip())

@@ -52,7 +52,7 @@ port 443. TLS stays end to end.
 | Path on the host | Contents |
 | --- | --- |
 | `runtime/music/` | The music files (mounted in Navidrome and in `music` as `/music`) |
-| `runtime/music-app/` | Requiem's SQLite database `armonia.db` (sessions, imports, listens outbox, generated playlists) |
+| `runtime/music-app/` | Requiem's SQLite database `requiem.db` (sessions, imports, listens outbox, generated playlists) |
 | `runtime/cache/` | Server caches (authorized HTTP audio, data-saving copies) |
 | `runtime/navidrome/`, `runtime/koito-*/`, `runtime/aurral/` | Each upstream service's own data |
 | `secrets/` | Keys, tokens and generated passwords; never in git |

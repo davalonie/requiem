@@ -4,7 +4,7 @@ import {webcrypto} from 'node:crypto';
 import {beginLogin,completeLogin,readLibrary,toTrack,hasPendingLogin,PLAYLIST_LIMIT} from '../src/lib/spotifyLogin.js';
 
 const CLIENT='0123456789abcdef0123456789abcdef';
-const location={origin:'https://armonia.example'};
+const location={origin:'https://requiem.example'};
 const memory=()=>{const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};};
 const json=(body,status=200,headers={})=>({ok:status>=200&&status<300,status,json:async()=>body,headers:{get:k=>headers[k]??null}});
 
@@ -12,12 +12,12 @@ test('sign-in uses PKCE, read-only scopes and the exact return address; nothing 
   const storage=memory();
   const url=new URL(await beginLogin(CLIENT,{location,storage,crypto:webcrypto}));
   assert.equal(url.origin+url.pathname,'https://accounts.spotify.com/authorize');
-  assert.equal(url.searchParams.get('redirect_uri'),'https://armonia.example/');
+  assert.equal(url.searchParams.get('redirect_uri'),'https://requiem.example/');
   assert.equal(url.searchParams.get('code_challenge_method'),'S256');
   assert.equal(url.searchParams.get('scope'),'playlist-read-private playlist-read-collaborative user-library-read');
   assert.equal(url.searchParams.has('client_secret'),false);
   assert.ok(hasPendingLogin(storage));
-  const pending=JSON.parse(storage.getItem('armonia.spotify-login'));
+  const pending=JSON.parse(storage.getItem('requiem.spotify-login'));
   const digest=Buffer.from(await webcrypto.subtle.digest('SHA-256',new TextEncoder().encode(pending.verifier))).toString('base64url');
   assert.equal(url.searchParams.get('code_challenge'),digest);
   await assert.rejects(beginLogin('secret-or-garbage',{location,storage,crypto:webcrypto}),/no es valido/);
@@ -42,10 +42,10 @@ test('a return that is not ours, was refused or has another state never yields a
   await assert.rejects(completeLogin({search:'?code=x&state=forged',location,storage,fetch:never}),/no corresponde/);
   assert.equal(hasPendingLogin(storage),false);
   await beginLogin(CLIENT,{location,storage,crypto:webcrypto});
-  const state=JSON.parse(storage.getItem('armonia.spotify-login')).state;
+  const state=JSON.parse(storage.getItem('requiem.spotify-login')).state;
   await assert.rejects(completeLogin({search:`?error=access_denied&state=${state}`,location,storage,fetch:never}),/No has dado permiso/);
   await beginLogin(CLIENT,{location,storage,crypto:webcrypto});
-  const again=JSON.parse(storage.getItem('armonia.spotify-login')).state;
+  const again=JSON.parse(storage.getItem('requiem.spotify-login')).state;
   await assert.rejects(completeLogin({search:`?code=x&state=${again}`,location,storage,fetch:async()=>json({},400)}),/rechazo/);
 });
 

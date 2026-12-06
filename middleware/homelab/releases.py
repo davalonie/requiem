@@ -31,7 +31,7 @@ _TYPES = {"Album": "Album", "EP": "EP", "Single": "Single"}
 _DZ_TYPES = {"album": "Album", "ep": "EP", "single": "Single"}
 _RECORDS = ("Album", "\u00c1lbum", "EP")
 # Fixed namespace: a Deezer release gets the same UUID every day and in every client. The app only sends its
-# session with release covers whose id has the 36 characters of a UUID (ArmoniaApplication, 0.6.1).
+# session with release covers whose id has the 36 characters of a UUID (RequiemApplication, 0.6.1).
 _DEEZER_IDS = UUID("7d6b0f0e-5a51-4c1b-9b1e-3f0c2a9d4e61")
 _dz_lock = asyncio.Lock()
 _next_dz = 0.0

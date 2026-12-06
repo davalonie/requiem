@@ -134,7 +134,7 @@
 </dialog>
 
 <style>
-  .add-songs{position:fixed;inset:0;z-index:250;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;background:var(--color-armonia-bg,#121212);color:inherit;display:flex;flex-direction:column}
+  .add-songs{position:fixed;inset:0;z-index:250;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;background:var(--color-requiem-bg,#121212);color:inherit;display:flex;flex-direction:column}
   .add-songs:not([open]){display:none}
   /* imePadding, as AddSongsScreen: the list ends where the keyboard starts (--ime from LibraryActivity). */
   :global(.capacitor.ime-open) .add-songs{padding-bottom:var(--ime)}

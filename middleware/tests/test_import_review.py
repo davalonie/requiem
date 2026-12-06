@@ -16,7 +16,7 @@ _real_import_playlist_request = imp.navidrome_client.import_playlist_request
 
 @pytest.fixture
 def lab(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, "DB_PATH", tmp_path / "armonia.db")
+    monkeypatch.setattr(db, "DB_PATH", tmp_path / "requiem.db")
     db.init_db()
     sid = db.create_session("alice", "salt", "token", str(tmp_path), library_id=1, user_id="alice-id")
     sess = db.get_session(sid)
