@@ -8,6 +8,8 @@
   import { expandedPlayerOpen, queuePanelOpen } from '../lib/stores/uiStore.js';
   import { fmtTime } from '../lib/util.js';
   import {seekKeydown, seekValueText} from '../lib/seekKeys.js';
+  import {mobile} from '../lib/native.js';
+  import {volume, setLevel, toggleMute, silent, shownLevel, volumeIcon} from '../lib/volume.js';
   import Marquee from './Marquee.svelte';
   import SaveButton from './SaveButton.svelte';
   import {trackSwipe} from '../lib/trackSwipe.js';
@@ -95,6 +97,18 @@
       class="hidden md:flex text-requiem-muted hover:text-white transition-colors">
       <i class="ph ph-list text-xl"></i>
     </button>
+    {#if !mobile}
+      <!-- Requiem's own volume, as a desktop player's bar: the speaker mutes and restores; the slider shows from lg up. -->
+      <div class="hidden md:flex items-center gap-2 shrink-0">
+        <button aria-label="Silenciar" aria-pressed={silent($volume)} title={silent($volume) ? 'Activar sonido' : 'Silenciar'}
+          on:click={() => volume.update(toggleMute)} class="flex text-requiem-muted hover:text-white transition-colors">
+          <i class="ph {volumeIcon($volume)} text-xl"></i>
+        </button>
+        <input type="range" min="0" max="100" step="5" aria-label="Volumen" aria-valuetext="{shownLevel($volume)} %"
+          value={shownLevel($volume)} on:input={e => volume.update(s => setLevel(s, e.currentTarget.valueAsNumber / 100))}
+          class="volume hidden lg:block w-24 accent-requiem-accent cursor-pointer">
+      </div>
+    {/if}
     <span class="hidden md:inline text-sm text-requiem-muted tabular-nums">
       {fmtTime($playbackProgress.currentTime)} / {fmtTime($playbackProgress.duration)}
     </span>

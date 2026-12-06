@@ -9,6 +9,7 @@ import { createContinuation, withoutKnown } from '../continuation.js';
 import { createTrackPreparation } from '../trackPreparation.js';
 import { showToast as toast } from './toastStore.js';
 import {connectMediaSession,mediaMetadata} from '../mediaSession.js';
+import {bindVolume} from '../volume.js';
 
 const lastTrackKey = () => `music:last-track:${accountKey()}`;
 let listen=null;
@@ -41,6 +42,7 @@ export const currentTrack = derived(
 
 let _audio = null;
 let mediaCleanup=()=>{};
+let volumeCleanup=()=>{};
 let _shuffledQueue = [];
 let _shufflePos = -1;
 
@@ -98,6 +100,8 @@ export function initAudio(audioEl) {
   preparation.reset();
   sourceCleanup(); clearTimeout(previewTimer); previewState.set(null); previewSnapshot=null;
   _audio = audioEl;
+  // The level chosen in the bar applies to every song and preview: they all play through this one element.
+  volumeCleanup(); volumeCleanup=bindVolume(_audio,typeof localStorage==='undefined'?null:localStorage);
 
   // Lock screen, notification and headset buttons. A preview is not announced as the queue.
   const nav=typeof navigator==='undefined'?null:navigator;
