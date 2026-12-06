@@ -8,20 +8,22 @@ function storage(){
  setSession({userId:'alice'});return values;
 }
 const response=(status,detail)=>({ok:status<400,status,text:async()=>JSON.stringify({detail})});
-test('corrupt offline listens are preserved and never replaced by a new event', async()=>{
- const values=storage();values.set('music:listens:alice','incomplete JSON');
- assert.equal(retainListen('alice',{id:'new'}),false);await flushListens();
- assert.equal(values.get('music:listens:alice'),'incomplete JSON');
+test('the single queue of older builds is no longer read, sent or touched',async()=>{
+ const values=storage();const old=JSON.stringify([{id:'first'}]);values.set('music:listens:alice',old);values.set('music:listens:alice:rejected','[{"id":"x"}]');
+ let sent=0;globalThis.fetch=async()=>{sent++;return response(202);};
+ assert.equal(retainListen('alice',{id:'new'}),true);await flushListens();await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(sent,1);assert.equal(values.get('music:listens:alice'),old);assert.equal(rejectedListens(),0);
 });
-test('legacy queue migrates without changing payload and another tab appending during delivery is preserved',async()=>{
- const values=storage();values.set('music:listens:alice',JSON.stringify([{id:'first',started_at:100}]));
- globalThis.fetch=async(path,opts)=>{
-  assert.deepEqual(JSON.parse(opts.body),{id:'first',started_at:100});
-  values.set('music:listens:alice:event:second',JSON.stringify({id:'second'}));
-  return response(202);
- };
- await flushListens();assert.equal(values.has('music:listens:alice'),false);assert.equal(values.has('music:listens:alice:event:first'),false);
- assert.deepEqual(JSON.parse(values.get('music:listens:alice:event:second')),{id:'second'});
+test('a listen kept while offline is sent once after reconnecting, for its own account',async()=>{
+ const values=storage();const bodies=[],owners=[];
+ globalThis.fetch=async()=>{throw new TypeError('offline');};
+ assert.equal(retainListen('alice',{id:'e1',started_at:5}),true);await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(values.has('music:listens:alice:event:e1'),true);
+ globalThis.fetch=async(path,opts)=>{bodies.push(JSON.parse(opts.body));owners.push(opts.headers['X-Music-Owner']);return response(202);};
+ await flushListens();await flushListens();
+ assert.deepEqual(bodies,[{id:'e1',started_at:5}]);assert.deepEqual(owners,['alice']);
+ assert.equal(values.has('music:listens:alice:event:e1'),false);
+ assert.equal(retainListen('bob',{id:'e2'}),false);
 });
 test('account mismatch and temporary upstream failures retain the pending event',async()=>{
  const values=storage();values.set('music:listens:alice:event:one',JSON.stringify({id:'one'}));
@@ -35,15 +37,10 @@ test('only invalid payloads or explicit event conflicts are quarantined without 
  globalThis.fetch=async(path,opts)=>JSON.parse(opts.body).id==='bad'?response(409,'event id already used with different content'):response(202);
  await flushListens();assert.equal(rejectedListens(),1);assert.equal(values.has('music:listens:alice:event:good'),false);
 });
-test('storage failure during migration leaves original array intact',async()=>{
- const values=storage();const raw=JSON.stringify([{id:'one'}]);values.set('music:listens:alice',raw);
- localStorage.setItem=()=>{throw new Error('quota');};await flushListens();assert.equal(values.get('music:listens:alice'),raw);
-});
-test('an interleaved other-tab retention survives a simultaneous local write',async()=>{
- const values=storage();const read=localStorage.getItem;let interleave=true,finish;
- localStorage.getItem=key=>{const value=read(key);if(key==='music:listens:alice'&&interleave){interleave=false;values.set('music:listens:alice:event:other',JSON.stringify({id:'other'}));}return value;};
- globalThis.fetch=()=>new Promise(resolve=>{finish=resolve;});
+test('another tab writing its own event while this one keeps a listen loses neither',async()=>{
+ const values=storage();const write=localStorage.setItem;
+ localStorage.setItem=(k,v)=>{if(k==='music:listens:alice:event:mine')values.set('music:listens:alice:event:other',JSON.stringify({id:'other'}));write(k,v);};
+ globalThis.fetch=()=>new Promise(()=>{});
  assert.equal(retainListen('alice',{id:'mine'}),true);
  assert.equal(values.has('music:listens:alice:event:other'),true);assert.equal(values.has('music:listens:alice:event:mine'),true);
- globalThis.fetch=async()=>response(202);finish(response(202));await new Promise(resolve=>setImmediate(resolve));
 });

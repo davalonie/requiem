@@ -41,6 +41,7 @@
 
   import Home from './views/Home.svelte';
   import Collection from './views/Collection.svelte';
+  import ApiNotice from './components/ApiNotice.svelte';
   import ManualInbox from './views/ManualInbox.svelte';
   import PhoneImport from './views/PhoneImport.svelte';
   import ImportAll from './views/ImportAll.svelte';
@@ -165,6 +166,7 @@
     <PlaylistPicker />
     <SaveSheet />
 
+    {#if mobile}<ApiNotice />{/if}
     {#if mobile}<PhoneSnackbar />{:else}
     <div id="toast-container" class="fixed top-4 right-4 z-300 flex flex-col gap-2 pointer-events-none">
       <Toasts />

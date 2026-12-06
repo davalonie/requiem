@@ -14,6 +14,7 @@ import com.requiem.app.data.repository.DownloadEvent
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.conflate
+import com.requiem.app.data.api.ApiCompat
 import com.requiem.app.data.api.Song
 import com.requiem.app.data.repository.AuthSnapshot
 import com.requiem.app.homelab.asMusicTrack
@@ -93,6 +94,16 @@ class MusicPlugin : Plugin() {
             } catch (_: Exception) {
                 call.reject("No se pudo completar la operación en esta cuenta.")
             }
+        }
+    }
+
+    /** Whether this app and the signed-in server speak the same API; when not, which one to update. */
+    @PluginMethod fun compat(call: PluginCall) = perform(call, checkAfter = false) {
+        when (val result = ApiCompat.check(screen.auth().serverUrl)) {
+            ApiCompat.Check.Ok -> JSObject().put("ok", true)
+            is ApiCompat.Check.Outdated -> JSObject().put("ok", false).put("message", result.message)
+                .put("update", if (result.update == ApiCompat.Update.APP) "app" else "server").put("releases", ApiCompat.RELEASES)
+            is ApiCompat.Check.Unreachable -> JSObject().put("ok", false).put("offline", true).put("message", result.message)
         }
     }
 

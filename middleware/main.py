@@ -167,5 +167,19 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+# The API contract this server speaks and the oldest app contract it still serves. The app and the server are
+# updated separately: the app compares these with its own (frontend/src/lib/apiVersion.js) and tells the person
+# whether the app or the server needs updating. Raise API_VERSION when a response changes shape, and
+# MIN_CLIENT_API when an older app can no longer work with this server.
+API_VERSION = 1
+MIN_CLIENT_API = 1
+
+
+@app.get("/api/version")
+def api_version() -> dict[str, int]:
+    """Without a session: the app asks before signing in."""
+    return {"api": API_VERSION, "min_client_api": MIN_CLIENT_API}
+
+
 # Static SPA last so /api/* and /health win the route table.
 app.mount("/", StaticFiles(directory="frontend/dist", html=True), name="static")

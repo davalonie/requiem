@@ -2,6 +2,7 @@ package com.requiem.app.web
 
 import androidx.lifecycle.lifecycleScope
 import com.requiem.app.security.BrowserLogin
+import com.requiem.app.data.api.ApiCompat
 import com.requiem.app.security.PasswordLogin
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
@@ -40,8 +41,14 @@ class LoginPlugin : Plugin() {
 
     @PluginMethod fun browserSignIn(call: PluginCall) {
         screen.lifecycleScope.launch {
+            val server = call.getString("server").orEmpty()
+            when (val compat = ApiCompat.check(server)) {
+                is ApiCompat.Check.Outdated -> { call.reject(compat.message); return@launch }
+                is ApiCompat.Check.Unreachable -> { call.reject(compat.message); return@launch }
+                ApiCompat.Check.Ok -> Unit
+            }
             try {
-                BrowserLogin.start(screen, call.getString("server").orEmpty(), screen.prefs)
+                BrowserLogin.start(screen, server, screen.prefs)
                 call.resolve()
             } catch (_: Exception) { call.reject("No se ha podido abrir el navegador") }
         }

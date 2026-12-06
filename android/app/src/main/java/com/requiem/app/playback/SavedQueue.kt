@@ -20,9 +20,8 @@ data class SavedQueue(
         gson.toJson(Payload(songs = songs, currentIndex = currentIndex, positionMs = positionMs,
             handPicked = handPicked.sorted()))
 
-    // Serialised shape. Older builds saved a single `song`; keep reading that.
+    // Serialised shape: the queue of this beta. The single `song` of older builds is no longer read.
     private data class Payload(
-        val song: Song? = null,
         val songs: List<Song>? = null,
         val currentIndex: Int = 0,
         val positionMs: Long = 0,
@@ -38,9 +37,7 @@ data class SavedQueue(
             } catch (_: Exception) {
                 null
             } ?: return null
-            val songs = payload.songs?.takeIf { it.isNotEmpty() }
-                ?: payload.song?.let { listOf(it) }
-                ?: return null
+            val songs = payload.songs?.takeIf { it.isNotEmpty() } ?: return null
             return SavedQueue(
                 songs = songs,
                 currentIndex = payload.currentIndex.coerceIn(0, songs.size - 1),

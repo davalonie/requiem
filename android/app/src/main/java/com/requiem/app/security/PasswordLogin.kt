@@ -1,5 +1,6 @@
 package com.requiem.app.security
 
+import com.requiem.app.data.api.ApiCompat
 import com.requiem.app.data.api.RequiemApi
 import com.requiem.app.data.api.LoginRequest
 import com.requiem.app.data.repository.PreferencesRepository
@@ -11,6 +12,12 @@ object PasswordLogin {
         val url = server.trim()
         if (url.isEmpty()) return "Falta la URL del servidor"
         if (BrowserLogin.origin(url) == null) return "Introduce el origen del servidor con HTTPS (HTTP disponible en debug)"
+        // The app and the server must speak the same API: otherwise say which one to update, before signing in.
+        when (val compat = ApiCompat.check(url)) {
+            is ApiCompat.Check.Outdated -> return compat.message
+            is ApiCompat.Check.Unreachable -> return compat.message
+            ApiCompat.Check.Ok -> Unit
+        }
         return try {
             prefs.saveServerUrl(url)
             val response = api.login(LoginRequest(username, password))
