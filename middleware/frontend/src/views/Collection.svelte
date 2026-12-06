@@ -21,20 +21,28 @@
   import PlaylistDetail from '../components/PlaylistDetail.svelte';
   import {coverArtUrl} from '../lib/api.js';
   import {loaders,albumEntry,count} from '../lib/lists.js';
+  import {library} from '../lib/api.js';
+  import {onMount} from 'svelte';
+  import {showView,currentView} from '../lib/stores/viewStore.js';
+  import {ALBUM_GRID,albumHash,parseAlbumRoute} from '../lib/albumRoute.js';
   const TABS=[['playlists','Playlists'],['albums','Albumes'],['artists','Artistas'],['songs','Canciones'],...(mobile?[['offline','En el telefono']]:[])];
   const TAB_KEY='requiem:biblioteca';
   const savedTab=()=>{try{const t=localStorage.getItem(TAB_KEY);return TABS.some(([id])=>id===t)?t:'playlists';}catch{return 'playlists';}};
   let insidePlaylist=false,insideArtist=false,phone=null,phoneAlbum=null;
   let tab=savedTab(),playlistsPane,albums=null,error='',albumFilter='',albumSort='name',detail=null,token=0;
-  $: if ($libraryArtist) {tab='artists';phone=null;phoneAlbum=null;detail=null;}
+  $: if ($libraryArtist) {tab='artists';phone=null;phoneAlbum=null;detail=null;setAddress('');}
   async function loadAlbums(){
     if(albums)return;
     error='';
     // The whole collection, not only the first 500: search and order cover every album.
     try{albums=await allAlbums({type:'alphabeticalByName'});}catch(e){error=e.message;}
   }
-  async function openAlbum(a){
+  // Web addresses: the grid and each album have their own (albumRoute.js); opening an album is a history entry,
+  // so Back returns to the grid and Forward to the album. The app keeps its own back handling.
+  const setAddress=(hash,push=false)=>{if(mobile||location.hash===hash)return;history[push?'pushState':'replaceState'](push?{requiemAlbum:true}:history.state,'',hash||location.pathname+location.search);};
+  async function openAlbum(a,push=true){
     if(mobile){phoneAlbum=a;return;}
+    setAddress(albumHash(a.id),push);
     const mine=++token,entry=albumEntry(a);
     detail={entry,rows:[],loading:true,notice:''};
     try{const data=await loaders.album(entry);if(mine===token)detail={...detail,rows:data.rows,loading:false,meta:count(data.rows.length)};}
@@ -46,7 +54,39 @@
       :albumSort==='recent'&&mobile?(b.year||0)-(a.year||0)||a.name.localeCompare(b.name,'es'):albumSort==='recent'?String(b.created||'').localeCompare(String(a.created||'')):a.name.localeCompare(b.name,'es'));
   let albumGrid;
   $: albumLabels=albumSort==='recent'?shownAlbums.map(a=>scrollMonth(a.created)):shownAlbums.map(a=>scrollInitial(albumSort==='artist'?a.artist:a.name));
-  function select(id){tab=id;detail=null;insideArtist=false;if(id==='albums')void loadAlbums();if(id!=='liked')try{localStorage.setItem(TAB_KEY,id);}catch{}}
+  // By its id alone (reload, new tab, Forward): the album's name and cover come from the server.
+  async function openAlbumById(id){
+    const known=albums?.find(a=>a.id===id);
+    if(known)return openAlbum(known,false);
+    const mine=++token;
+    detail={entry:{...albumEntry({id,name:''}),title:'Album'},rows:[],loading:true,notice:''};
+    try{const album=(await library('getAlbum',{id})).album;if(mine===token)await openAlbum(album,false);}
+    catch(e){if(mine===token)detail={...detail,loading:false,notice:e.message};}
+  }
+  function closeAlbum(){
+    if(history.state?.requiemAlbum){history.back();return;}
+    token++;detail=null;setAddress(ALBUM_GRID);
+  }
+  function followAddress(){
+    const route=parseAlbumRoute(location.hash);
+    if(!route){if(detail){token++;detail=null;}return;}
+    showView('library');tab='albums';void loadAlbums();
+    if(route.album){if(detail?.entry.id!==route.album)void openAlbumById(route.album);}
+    else{token++;detail=null;}
+  }
+  onMount(()=>{
+    if(mobile)return;
+    const route=parseAlbumRoute(location.hash);
+    // An album opened from its address in a new tab gets the grid under it, so Back still returns to the grid.
+    // A reload keeps its history: the entry is already ours and the grid is already below it.
+    if(route?.album){if(!history.state?.requiemAlbum){history.replaceState(null,'',ALBUM_GRID);history.pushState({requiemAlbum:true},'',albumHash(route.album));}followAddress();}
+    else if(tab==='albums')setAddress(ALBUM_GRID);
+    addEventListener('popstate',followAddress);
+    return()=>removeEventListener('popstate',followAddress);
+  });
+  // Back in Biblioteca from another section: the address is the grid's or the open album's again.
+  $: if(!mobile&&$currentView==='library'&&!location.hash&&tab==='albums')setAddress(detail?albumHash(detail.entry.id):ALBUM_GRID);
+  function select(id){tab=id;detail=null;insideArtist=false;setAddress(id==='albums'?ALBUM_GRID:'');if(id==='albums')void loadAlbums();if(id!=='liked')try{localStorage.setItem(TAB_KEY,id);}catch{}}
   if(tab==='albums')void loadAlbums();
   // The two actions live in the Playlists pane (its dialogs); open it first when another chip is chosen.
   async function playlistAction(name){if(tab!=='playlists'){select('playlists');await tick();}playlistsPane?.[name]();}
@@ -59,7 +99,7 @@
 {:else if detail}
   <PlaylistDetail title={detail.entry.title} eyebrow="Album" description={detail.entry.description||''} meta={detail.meta||''}
     covers={detail.entry.covers} variant="plain" rows={detail.rows} loading={detail.loading} notice={detail.notice}
-    on:back={()=>{token++;detail=null;}}><div slot="empty"><p>Este album no tiene canciones disponibles.</p></div></PlaylistDetail>
+    on:back={closeAlbum}><div slot="empty"><p>Este album no tiene canciones disponibles.</p></div></PlaylistDetail>
 {:else}
 <section class="collection" hidden={mobile && (insidePlaylist && tab==='playlists' || insideArtist && tab==='artists' || tab==='liked')}>
   <div class="heading"><h1>Biblioteca</h1></div>
