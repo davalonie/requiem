@@ -10,6 +10,8 @@
 
   export let id;
   export let name = '';
+  // The same artist found in YouTube Music (Buscar): a way to its catalogue from this page.
+  export let external = null;
   const dispatch = createEventDispatcher();
   let artist = null, songs = [], albums = [], loading = true, error = '', noPicture = false;
 
@@ -42,6 +44,7 @@
         <p class="eyebrow">Artista</p>
         <h1>{shown}</h1>
         {#if artist}<p class="meta">{artistSummary(songs.length, albums.length)}</p>{/if}
+        {#if external}<button class="catalogue" on:click={() => dispatch('external', external)}>Ver en YouTube Music</button>{/if}
       </div>
     </div>
   </header>
@@ -80,6 +83,7 @@
   .eyebrow{font-size:.75rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#ffffffa0}
   h1{font-size:clamp(1.5rem,6vw,2.6rem);font-weight:800;line-height:1.15;overflow-wrap:anywhere}
   .meta{color:#ffffff99;font-size:.85rem;margin-top:.25rem}
+  .catalogue{margin-top:8px;padding:6px 14px;border-radius:16px;border:1px solid #ffffff33;font-size:.85rem;font-weight:500}
   h2{font-size:1.1rem;font-weight:700;margin:20px 0 8px}
   .hint{color:#b3b3b3;padding:24px 0;text-align:center}
   .albums{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:16px}

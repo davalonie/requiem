@@ -22,6 +22,9 @@
   import Cover from '../components/Cover.svelte';
   import PlaylistDetail from '../components/PlaylistDetail.svelte';
   import LocalArtist from '../components/LocalArtist.svelte';
+  import TrackList from '../components/TrackList.svelte';
+  import {swipeRow} from '../lib/swipeRow.js';
+  import {artistCards,matchingPlaylists} from '../lib/searchResults.js';
   import DownloadDialog from '../components/DownloadDialog.svelte';
   import ArtistPage from '../components/ArtistPage.svelte';
   import AlbumPage from '../components/AlbumPage.svelte';
@@ -118,7 +121,7 @@
         if(mine===run)external={...external,artists:r.artists||[]};
       }),
       loadOwnPlaylists(signal).then(rows=>{
-        if(mine===run)playlists=rows.filter(p=>fold(p.name).includes(fold(q))).slice(0,8);
+        if(mine===run)playlists=matchingPlaylists(rows,q);
       })]);
     if(mine!==run)return;
     loading=false;
@@ -179,7 +182,8 @@
 
   // Dragging a song row to the right queues it right after the current song, without interrupting it.
   let drag=null,suppressClickUntil=0;
-  function dragStart(e,key){if(e.target.closest('button.icon'))return;drag={key,x:e.clientX,y:e.clientY,dx:0};}
+  // On the phone the rows use the app's shared gesture (swipeRow), as in every other list.
+  function dragStart(e,key){if(mobile||e.target.closest('button.icon'))return;drag={key,x:e.clientX,y:e.clientY,dx:0};}
   function dragMove(e){
     if(!drag)return;
     const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
@@ -205,7 +209,8 @@
     }catch(e){if(mine===token)stack=stack.map(p=>p.entry===entry?{...p,loading:false,notice:e.message}:p);}
   }
   // The same page as Biblioteca → Artistas: its songs and albums.
-  function openLocalArtist(artist){stack=[...stack,{kind:'artist',artist}];}
+  function openLocalArtist(artist,external=null){stack=[...stack,{kind:'artist',artist,external}];}
+  $: cards=artistCards(local.artists,external.artists,local.songs,external.songs);
   const back=()=>{const page=stack.at(-1);token++;stack=stack.slice(0,-1);if(page?.returnTo)showView(page.returnTo);};
 </script>
 
@@ -216,7 +221,7 @@
       covers={top.entry.covers||[]} variant="plain" rows={top.rows} context={context(top.entry)} loading={top.loading} notice={top.notice}
       on:back={back}><div slot="empty"><p>Esta lista no tiene canciones todavia.</p></div></PlaylistDetail>
   {:else if top.kind==='artist'}
-    <div class="search subpage">{#key top.artist.id}<LocalArtist id={top.artist.id} name={top.artist.name} on:back={back} on:album={e=>openList(albumEntry(e.detail))} />{/key}</div>
+    <div class="search subpage">{#key top.artist.id}<LocalArtist id={top.artist.id} name={top.artist.name} external={top.external} on:back={back} on:album={e=>openList(albumEntry(e.detail))} on:external={e=>stack=[...stack,{kind:'ytartist',id:e.detail.channelId}]} />{/key}</div>
   {:else if top.kind==='ytartist'}
     <div class="search subpage"><ArtistPage channelId={top.id} source="youtube_music" on:back={back} on:album={e=>stack=[...stack,{kind:'ytalbum',id:e.detail.browseId}]} /></div>
   {:else}
@@ -280,33 +285,17 @@
 
     {#if shown.songs&&local.songs.length}
       <section><h2>Canciones en tu biblioteca</h2>
-        <ul class="rows">{#each local.songs.slice(0,limit) as s,i (s.id)}
-          {@const active=$currentTrack?.id===s.id}
-          <li class="swipe" class:dragging={drag?.key==='l'+s.id}>
-            <span class="swipe-hint" aria-hidden="true"><i class="ph ph-queue"></i>{mobile?' Añadir a la cola':' A continuacion'}</span>
-            <!-- svelte-ignore a11y-no-static-element-interactions -->
-            <div class="row-wrap" style:transform={drag?.key==='l'+s.id?`translateX(${drag.dx}px)`:''}
-              on:pointerdown={e=>dragStart(e,'l'+s.id)} on:pointermove={dragMove} on:pointerup={()=>dragEnd(s)} on:pointercancel={()=>drag=null} on:dragstart|preventDefault>
-              <button class="row" aria-label={`Reproducir ${s.title}`} on:click={guarded(()=>playLocal(i))}>
-                <span class="art"><Cover covers={s.coverArt?[coverArtUrl(s.coverArt,artSize(48,96,300))]:[]} size={96} />{#if active}{#if mobile}<NowPlayingMark playing={$playing} />{:else}<span class="now" aria-hidden="true"><i class="ph-fill {$playing?'ph-speaker-high':'ph-pause'}"></i></span>{/if}{/if}</span>
-                <span class="text"><b class:playing={active}>{s.title}</b><small>Cancion · {s.artist}</small></span></button>
-              {#if mobile}<button class="icon" disabled={savingStar[s.id]} aria-pressed={!!s.starred} aria-label={(!!s.starred?'Quitar de favoritos: ':'Añadir a favoritos: ')+s.title} on:click={()=>star(s)}><i class={!!s.starred?'ph-fill ph-heart text-requiem-accent':'ph ph-heart'}></i></button>{/if}
-              <button class="icon" aria-label={`Opciones de ${s.title}`} on:click={e=>songMenu(e.currentTarget,s,{onChange:()=>updateStar(s)})}><MaterialIcon name="more_vert" /></button>
-            </div></li>
-        {/each}</ul>
+        <div class="song-rows"><TrackList songs={local.songs.slice(0,limit)} tools={false} onPlay={(_,i)=>playLocal(i)} onRefresh={()=>{}} /></div>
       </section>
     {/if}
 
-    {#if shown.artists&&(local.artists.length||external.artists.length)}
+    {#if shown.artists&&cards.length}
       <section><h2>Artistas</h2>
         <div class="shelf">
-          {#each local.artists as a (a.id)}
-            <button class="artist" aria-label={`Abrir ${a.name}`} on:click={()=>openLocalArtist(a)}>
-              <Cover covers={a.coverArt?[coverArtUrl(a.coverArt,200)]:[]} variant="artist" size={200} /><b>{a.name}</b><small>En tu biblioteca</small></button>
-          {/each}
-          {#each external.artists as a (a.channelId)}
-            <button class="artist" aria-label={`Abrir ${a.name}`} on:click={()=>stack=[...stack,{kind:'ytartist',id:a.channelId}]}>
-              <Cover covers={a.thumbnail?[a.thumbnail]:[]} variant="artist" size={200} /><b>{a.name}</b><small>Artista</small></button>
+          {#each cards as c (c.key)}
+            {@const art=c.local?.coverArt?[coverArtUrl(c.local.coverArt,200)]:c.external?.thumbnail?[c.external.thumbnail]:[]}
+            <button class="artist" aria-label={`Abrir ${c.name}`} on:click={()=>c.local?openLocalArtist(c.local,c.external):stack=[...stack,{kind:'ytartist',id:c.external.channelId}]}>
+              <Cover covers={art} variant="artist" size={200} /><b>{c.name}</b><small>{c.local&&c.external?'En tu biblioteca y en YouTube Music':c.local?'En tu biblioteca':'Artista'}</small></button>
           {/each}
         </div>
       </section>
@@ -339,7 +328,7 @@
           {@const song=externalSong(r)}
           {@const downloadState=downloadRow($serverDownloads[r.videoId])}
           {@const active=$currentTrack?.id===song.id || ($currentTrack?._musicTrack?.source==='youtube' && $currentTrack._musicTrack.source_id===r.videoId)}
-          <li class="swipe" class:dragging={drag?.key==='e'+r.videoId}>
+          <li class="swipe" class:dragging={drag?.key==='e'+r.videoId} use:swipeRow={{enabled:!!mobile,commit:()=>enqueue(song)}}>
             <span class="swipe-hint" aria-hidden="true"><i class="ph ph-queue"></i>{mobile?' Añadir a la cola':' A continuacion'}</span>
             <!-- svelte-ignore a11y-no-static-element-interactions -->
             <div class="row-wrap" style:transform={drag?.key==='e'+r.videoId?`translateX(${drag.dx}px)`:''}

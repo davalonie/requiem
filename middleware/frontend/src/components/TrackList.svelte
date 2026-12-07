@@ -6,6 +6,8 @@
   export let artLeast = 128;
   // An album shows its cover once in its header: its rows carry the track number instead of a thumbnail.
   export let thumbs = true;
+  // What pressing a row plays, when it is not the list from that song (Buscar plays only the song pressed).
+  export let onPlay = null;
   import {swipeRow} from '../lib/swipeRow.js';
   import {addToQueue,undoPlayNext,songDownloads} from '../lib/stores/playerStore.js';
   import {queuedNotice} from '../lib/queueNotice.js';
@@ -110,6 +112,7 @@
       toggleSelect(i);
       return;
     }
+    if (onPlay) { onPlay(song, i); return; }
     if ($currentTrack?.id === song.id && $currentIndex === i && $queue.length === songs.length && $queue.every((t,n)=>t.id===songs[n].id) && (!playlistId || $currentTrack?._playlist?.id===playlistId)) {
       togglePlayPause();
       return;
