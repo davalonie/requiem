@@ -69,7 +69,7 @@ itself with `npm run build -- --mode capacitor` (run `npm ci` in `middleware/fro
 | --- | --- | --- |
 | `musicApplicationId` | `io.github.davalonie.requiem` | Application ID (debug adds `.debug`) |
 | `musicAppName` | `Requiem` | Name under the icon |
-| `musicVersionCode` | `10090` (0.9.0) | Version code |
+| `musicVersionCode` | `10091` (0.9.1) | Version code |
 | `musicPrebuiltWeb` | — | Folder with an already built web |
 
 ## Installing and updating

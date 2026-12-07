@@ -13,7 +13,7 @@ Download the files of the version you install into an empty folder and start it:
 
 ```sh
 mkdir requiem && cd requiem
-V=0.9.0   # the version you install
+V=0.9.1   # the version you install
 for f in compose.yaml compose.metadata.yaml compose.authentik.yaml; do
   curl -fLO "https://github.com/davalonie/requiem/releases/download/v$V/$f"
 done
@@ -30,7 +30,8 @@ a service fails during the setup, press **Crear cuenta** again with the same nam
 same account.
 
 `compose.yaml` works without a `.env` file and without preparing any key by hand. Add your music to your library
-folder (`runtime/music/<your id>/`, or the folder of `MUSIC_DIR`) or download it from the app.
+folder (`runtime/music/<your id>/`, or the folder of `MUSIC_DIR`) or download it from the app. The paths below use
+the default `runtime/`; with `MUSIC_RUNTIME_DIR` they are under that folder.
 
 ## 2. Choose the options
 
@@ -40,7 +41,8 @@ All options go in a `.env` file next to `compose.yaml` and are optional:
 | --- | --- | --- |
 | `MUSIC_PUBLIC_ORIGIN` | empty | The HTTPS origin people open, for example `https://musica.ejemplo.es` (needed for the Android app) |
 | `MUSIC_BIND`, `MUSIC_PORT` | `127.0.0.1`, `8000` | Interface and port where Requiem listens on the host |
-| `MUSIC_DIR` | `./runtime/music` | Folder with the music on the host: each song once in `.store/`, and a subfolder per account linking its songs. Keep it on one filesystem (hard links) |
+| `MUSIC_RUNTIME_DIR` | `./runtime` | Folder for the data, keys, databases and cache, for example on another disk. Set it before the first start |
+| `MUSIC_DIR` | `$MUSIC_RUNTIME_DIR/music` | Folder with the music on the host: each song once in `.store/`, and a subfolder per account linking its songs. Keep it on one filesystem (hard links) |
 | `MUSIC_UID`, `MUSIC_GID` | `1000` | Owner of the files the containers write (`id -u`, `id -g`) |
 | `COMPOSE_FILE` | `compose.yaml` | Add-ons to enable, separated by `:` (see below) |
 | `MUSIC_YOUTUBE_CAPABILITIES` | empty (YouTube off) | Any of `stream,offline,persist`; see [library.md](library.md#youtube-permissions) |
@@ -160,39 +162,12 @@ Data and keys in `runtime/` stay. During the beta a new version may change the d
 `tools/release/deploy.py` updates only the `music` service with an encrypted backup first; see
 [tools.md](tools.md#release).
 
-### Updating an install made before `compose.yaml`
+### Installs older than 0.9.0
 
-Installs started with `docker-compose.yml` and `scripts/prepare.py` keep their Navidrome users and their usual
-sign-in: Requiem only manages accounts (and shows **Crear cuenta de administrador**) on installs the `init` service
-created from scratch. Before the first start with the new files:
-
-1. Copy the database folder: `cp -a runtime/music-app runtime/music-app.before-0.9`.
-2. In `.env`, replace `docker-compose.yml` with `compose.yaml` in `COMPOSE_FILE`, and keep your `MUSIC_IMAGE`.
-3. Keep Aurral's keys and the gateway's: `init` never replaces a key that exists.
-
-   ```sh
-   install -d -m 700 runtime/keys
-   cp -p secrets/aurral-admin.password secrets/aurral.key secrets/metadata-proxy.key runtime/keys/ 2>/dev/null
-   ```
-
-4. Keep Requiem's encryption key and the linked accounts where they were, with a local Compose file
-   `compose.local.yaml` added at the end of `COMPOSE_FILE`:
-
-   ```yaml
-   services:
-     music:
-       environment:
-         MUSIC_SECRET_KEY_FILE: /run/secrets/credential_key
-         MUSIC_INTEGRATIONS_FILE: /run/secrets/integrations.json
-       secrets:
-         - credential_key
-         - {source: integrations, target: integrations.json}
-   secrets:
-     credential_key: {file: ./secrets/credential.key}
-     integrations: {file: ./secrets/integrations.json}
-   ```
-
-If the encryption key is not found, Requiem refuses to start instead of making a new one.
+0.9.0 starts a new data layout: each song stored once for every library, accounts managed by Requiem and a new
+database. It does not carry over the data of an earlier install (Armonia, or Requiem before 0.9.0). Install it from
+scratch in a new folder, or with a new `MUSIC_RUNTIME_DIR`, and keep the old folder as a copy until you no longer
+need it. Stop the old stack first (`docker compose down` in its folder), because it uses the same port.
 
 ## Older installs and an external Navidrome
 
