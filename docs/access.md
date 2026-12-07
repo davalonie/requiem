@@ -4,6 +4,34 @@ Requiem signs accounts in through Navidrome (or Authentik, see [authentik.md](au
 its library in Navidrome before importing music. Requiem and Navidrome must see the same files at their own
 mount points (`/music` in both containers of the main Compose file).
 
+## Accounts
+
+On the main Compose file Requiem manages the accounts itself. The administrator created on the first start (see
+[installation.md](installation.md#4-create-the-administrator-account)) finds **Cuentas** in **Más → Ajustes y
+cuenta**, on the web and in the app:
+
+- **Dar de alta**: user name and password. The person gets an ordinary Navidrome user, a private folder
+  `runtime/music/<id>` with its own library, and an Aurral account linked to their history. If a service fails,
+  the row says what is pending: **Reintentar** finishes the recommendations, and sending the same name and password
+  again completes a library left halfway.
+- **Restablecer acceso**: a new password; the account keeps its identity, library and history, and its open
+  sessions are closed.
+- **Desactivar**: closes its sessions and refuses new sign-ins; its music and history stay. **Activar** gives
+  access back.
+
+Every operation is checked on the server: an ordinary account cannot use them. Navidrome itself is not published.
+
+### If the only administrator forgets the password
+
+From the server's console, in the directory of the install:
+
+```sh
+docker compose exec music python -m homelab.accounts reset-password NAME
+```
+
+It asks for the new password twice without showing it, keeps the same account (library, history and
+administrator role) and closes its open sessions.
+
 ## Writing and deleting files
 
 Requiem writes downloaded files to a temporary directory and checks the permissions again before moving them into

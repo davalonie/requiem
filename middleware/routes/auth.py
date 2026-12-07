@@ -104,6 +104,7 @@ async def login(body: LoginRequest, request: Request, response: Response):
     library_path = libs[0]["path"] if libs else None
     library_id = libs[0].get("id") if libs else None
 
+    accounts.check_active(context["id"])
     # Persist the role for operations requiring an explicit administrator grant.
     admin = await get_is_admin(body.username, salt, token)
 

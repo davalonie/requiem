@@ -13,6 +13,7 @@ import db
 from db import init_db
 from homelab import accounts, audio_cache, releases
 from homelab import store as music_store
+from routes import admin as admin_routes
 from routes import (
     artist,
     discover,
@@ -143,6 +144,7 @@ app.add_middleware(SecurityHeadersMiddleware)
 
 app.include_router(auth_routes.router)
 app.include_router(setup_routes.router)
+app.include_router(admin_routes.router)
 app.include_router(oidc.router)
 app.include_router(mixed_playlists.router)
 app.include_router(discover.router)

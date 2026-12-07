@@ -8,6 +8,7 @@ class LoginErrorsTest {
     @Test
     fun `maps the statuses the backend actually returns`() {
         assertEquals("Usuario o contraseña incorrectos", loginErrorMessage(401))
+        assertTrue(loginErrorMessage(403).contains("desactivada"))
         assertTrue(loginErrorMessage(429).contains("Demasiados intentos"))
         assertTrue(loginErrorMessage(502).contains("servidor de musica"))
     }

@@ -2,9 +2,10 @@
   // Ajustes y cuenta, in the same order as the app: Reproduccion, Servidor, Buscar, Biblioteca, Cuenta. The phone-only
   // sections of the app (cache, data saving, music on the phone, Android Auto) have nothing to set in a browser.
   import DeviceSettings from '../components/DeviceSettings.svelte';
+  import AccountsPanel from '../components/AccountsPanel.svelte';
   import {mobile} from '../lib/native.js';
   import {onMount} from 'svelte';
-  import {getSession,setSession,logout,rescan as requestRescan,library as libApi,getStats} from '../lib/api.js';
+  import {getSession,setSession,logout,me,rescan as requestRescan,library as libApi,getStats} from '../lib/api.js';
   import {rescanResult,rescanFailure} from '../lib/libraryStatus.js';
   import {api} from '../lib/homelab.js';
   import {closePlayer,continueSimilar,saveContinueSimilar} from '../lib/stores/playerStore.js';
@@ -65,7 +66,9 @@
     return `${v.toFixed(i>1?1:0).replace('.',',')} ${units[i]}`;
   }
   $: bars=stats?[bar('Disco',stats.disk.used,stats.disk.total),bar('RAM',stats.ram.used,stats.ram.total)]:[];
-  onMount(()=>{void refreshAll();void refreshLink();});
+  // Requiem's administrator role (#21) shows «Cuentas»; the server checks it again on every operation.
+  let admin=false,myName='';
+  onMount(()=>{void refreshAll();void refreshLink();me().then(r=>{admin=r.admin===true;myName=r.username;}).catch(()=>{});});
 </script>
 
 <section class="settings">
@@ -119,6 +122,7 @@
   </div>
 
   {#if mobile}<DeviceSettings {fmtBytes} />{/if}
+  {#if admin}<AccountsPanel me={myName} />{/if}
   <h2>Cuenta</h2>
   <div class="card pad">
     <p class="status"><i aria-hidden="true" class="ph-fill ph-user-circle user"></i><span><b>{session?.username??'—'}</b><small>Cuenta de Navidrome</small></span></p>

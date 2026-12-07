@@ -78,6 +78,7 @@
       dispatch('success');
     } catch (e) {
       error = e.status===401 ? 'Usuario o contraseña incorrectos.'
+        : e.status===403 && !setup ? 'Esta cuenta esta desactivada: habla con quien administra el servidor.'
         : e.status===409 && setup ? 'Ya se ha creado la cuenta de administrador. Inicia sesion.'
         : (e.message || 'No se pudo conectar. Intentalo de nuevo.');
       if (e.status===409 && setup) setup = false;

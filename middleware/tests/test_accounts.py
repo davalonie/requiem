@@ -175,3 +175,83 @@ def test_aurral_down_leaves_recommendations_pending_and_retrying_finishes_them(s
     asyncio.run(accounts.finish_recommendations("bea"))
     again = accounts.row(username="bea")
     assert (again["aurral"], again["error"]) == ("ready", None) and len(upstream.aurral) == 1
+
+
+# ── #21: the administrator's panel ───────────────────────────────────────────
+
+def signed_in(username, user_id):
+    return db.create_session(username, "s", "t", None, user_id=user_id)
+
+
+@pytest.fixture
+def panel(stack):
+    from routes import admin as admin_routes
+    upstream = stack[0]
+    accounts.claim_setup("ana")
+    ana = asyncio.run(accounts.provision("ana", "clave-ana-1", role="admin"))
+    app = FastAPI()
+    app.include_router(admin_routes.router)
+    client = TestClient(app)
+    client.headers["X-Session-Id"] = signed_in("ana", ana["user_id"])
+    return client, upstream, ana
+
+
+def test_an_administrator_adds_a_fourth_person_while_running_and_an_ordinary_account_cannot(panel):
+    client, upstream, _ = panel
+    for name in ("bea", "carla", "dani"):
+        assert client.post("/api/admin/accounts", json={"username": name, "password": "clave-" + name}).status_code == 200
+    rows = client.get("/api/admin/accounts").json()["accounts"]
+    assert [r["username"] for r in rows] == ["ana", "bea", "carla", "dani"]
+    assert all(r["aurral"] == "ready" and r["library_id"] for r in rows)
+    assert len({r["library_id"] for r in rows}) == 4 and not any(u["isAdmin"] for u in upstream.users.values())
+    dani = next(r for r in rows if r["username"] == "dani")
+    ordinary = TestClient(client.app, headers={"X-Session-Id": signed_in("dani", dani["user_id"])})
+    assert ordinary.get("/api/admin/accounts").status_code == 403
+    assert ordinary.post("/api/admin/accounts", json={"username": "eva", "password": "clave-eva1"}).status_code == 403
+    assert ordinary.post("/api/admin/accounts/bea/disable").status_code == 403
+
+
+def test_disabling_cuts_access_and_sessions_but_keeps_the_music(panel):
+    client, upstream, _ = panel
+    bea = client.post("/api/admin/accounts", json={"username": "bea", "password": "clave-bea1"}).json()
+    sid = signed_in("bea", bea["user_id"])
+    assert client.post("/api/admin/accounts/bea/disable").json()["state"] == "disabled"
+    assert db.get_session(sid) is None
+    with pytest.raises(HTTPException, match="disabled"):
+        accounts.check_active(bea["user_id"])
+    assert bea["user_id"] in upstream.users and accounts.row(username="bea")["library_id"] == bea["library_id"]
+    assert client.post("/api/admin/accounts/bea/enable").json()["state"] == "active"
+    accounts.check_active(bea["user_id"])
+    assert client.post("/api/admin/accounts/ana/disable").status_code == 409   # never yourself
+
+
+def test_resetting_access_keeps_identity_and_library_and_closes_sessions(panel):
+    client, upstream, _ = panel
+    bea = client.post("/api/admin/accounts", json={"username": "bea", "password": "clave-bea1"}).json()
+    sid = signed_in("bea", bea["user_id"])
+    assert client.post("/api/admin/accounts/bea/password", json={"password": "nueva-clave"}).status_code == 200
+    assert upstream.users[bea["user_id"]]["password"] == "nueva-clave" and db.get_session(sid) is None
+    after = accounts.row(username="bea")
+    assert (after["user_id"], after["library_id"], after["aurral"]) == (bea["user_id"], bea["library_id"], "ready")
+
+
+def test_the_panel_retries_pending_recommendations(panel):
+    client, upstream, _ = panel
+    upstream.fail.add("/api/users/")
+    assert client.post("/api/admin/accounts", json={"username": "bea", "password": "clave-bea1"}).json()["aurral"] == "pending"
+    upstream.fail.clear()
+    assert client.post("/api/admin/accounts/bea/retry").json()["aurral"] == "ready"
+
+
+def test_the_console_resets_the_only_administrator(panel, monkeypatch, capsys):
+    _, upstream, ana = panel
+    answers = iter(["otra-clave-1", "otra-clave-1"])
+    monkeypatch.setattr(accounts.getpass, "getpass", lambda prompt: next(answers))
+    assert accounts.main(["accounts", "reset-password", "ana"]) == 0
+    assert upstream.users[ana["user_id"]]["password"] == "otra-clave-1"
+    assert accounts.is_admin(ana["user_id"]) and accounts.row(username="ana")["library_id"] == ana["library_id"]
+    assert "otra-clave" not in capsys.readouterr().out
+    mismatch = iter(["una-clave-1", "distinta-1"])
+    monkeypatch.setattr(accounts.getpass, "getpass", lambda prompt: next(mismatch))
+    assert accounts.main(["accounts", "reset-password", "ana"]) == 1
+    assert upstream.users[ana["user_id"]]["password"] == "otra-clave-1"

@@ -7,8 +7,10 @@ Creating an account is a sequence of steps that can each fail (Navidrome, the fo
 what an earlier attempt left, so trying again completes the same account and library instead of making new ones.
 """
 import asyncio
+import getpass
 import os
 import secrets
+import sys
 import time
 from pathlib import Path
 
@@ -61,8 +63,21 @@ def listing():
                                            "FROM accounts ORDER BY created")]
 
 
+def set_state(username, state):
+    with store.connection(write=True) as c:
+        c.execute("UPDATE accounts SET state=? WHERE username=?", (state, username))
+
+
+def check_active(user_id):
+    """Refuse signing in to an account an administrator disabled (#21)."""
+    # Installs that do not manage their accounts (no MUSIC_KEYS_DIR) have none to disable.
+    found = row(user_id=str(user_id)) if user_id and keys_dir() else None
+    if found and found["state"] == "disabled":
+        raise HTTPException(403, "this account is disabled")
+
+
 def is_admin(user_id):
-    found = row(user_id=str(user_id)) if user_id else None
+    found = row(user_id=str(user_id)) if user_id and keys_dir() else None
     return bool(found and found["role"] == "admin" and found["state"] == "active")
 
 
@@ -157,8 +172,8 @@ def _aurral_password(user_id, new=None):
     box = cipher(db.DB_PATH.parent)
     with store.connection(write=True) as c:
         if new is not None:
-            c.execute("INSERT INTO credentials VALUES (?, 'aurral_password', '', ?) ON CONFLICT(owner,service) "
-                      "DO UPDATE SET token=excluded.token", (user_id, box.encrypt(new.encode()).decode()))
+            c.execute("INSERT INTO credentials VALUES (?, 'aurral_password', ?, ?) ON CONFLICT(owner,service) "
+                      "DO UPDATE SET token=excluded.token", (user_id, user_id, box.encrypt(new.encode()).decode()))
             return new
         found = c.execute("SELECT token FROM credentials WHERE owner=? AND service='aurral_password'", (user_id,)).fetchone()
     return box.decrypt(found[0].encode()).decode() if found else None
@@ -243,3 +258,27 @@ async def finish_recommendations(username):
     except (HTTPException, httpx.HTTPError, KeyError, ValueError) as exc:
         detail = exc.detail if isinstance(exc, HTTPException) else type(exc).__name__
         _save(username, aurral="pending", error=str(detail))
+
+
+def main(argv):
+    """From the server's console, for whoever runs the homelab (#21):
+    docker compose exec music python -m homelab.accounts reset-password NAME
+    The new password is asked privately; the account keeps its identity, library, history and role."""
+    if len(argv) != 3 or argv[1] != "reset-password":
+        print("Uso: python -m homelab.accounts reset-password USUARIO", file=sys.stderr)
+        return 2
+    account = row(username=argv[2])
+    if not account or not account["user_id"]:
+        print(f"No existe la cuenta {argv[2]}.", file=sys.stderr)
+        return 1
+    password = getpass.getpass("Nueva contraseña: ")
+    if len(password) < 8 or password != getpass.getpass("Repite la contraseña: "):
+        print("Las contraseñas no coinciden o tienen menos de 8 caracteres; no se ha cambiado nada.", file=sys.stderr)
+        return 1
+    asyncio.run(set_password(account["user_id"], password))
+    print(f"Contraseña de {account['username']} cambiada; sus sesiones abiertas se han cerrado.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
