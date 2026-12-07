@@ -4,6 +4,7 @@
   import {currentView,showView} from '../lib/stores/viewStore.js';
   import {getSession,listDownloads} from '../lib/api.js';
   import {loadManualInbox} from '../lib/manualInbox.js';
+  import {t} from '../lib/i18n.js';
   export let asSheet=false;
   const dispatch=createEventDispatcher();
   function navigate(view){dispatch('navigate');showView(view);}
@@ -19,34 +20,34 @@
 </script>
 
 <section class="more" class:sheet={asSheet}>
-  <header><h1>Mas</h1>{#if account}<p><i aria-hidden="true" class="ph ph-user-circle"></i> {account}</p>{/if}</header>
+  <header><h1>{$t('nav.more')}</h1>{#if account}<p><i aria-hidden="true" class="ph ph-user-circle"></i> {account}</p>{/if}</header>
 
-  <h2>Tu actividad</h2>
+  <h2>{$t('more.activity')}</h2>
   <div class="group">
     <button class="item" on:click={()=>navigate('listening')}>
       <i aria-hidden="true" class="ph ph-chart-bar lead"></i>
-      <span><b>Historial y estadisticas</b><small>Lo que has escuchado, tus artistas y canciones principales</small></span>
+      <span><b>{$t('more.listening')}</b><small>{$t('more.listeningHint')}</small></span>
       <i aria-hidden="true" class="ph ph-caret-right go"></i>
     </button>
     <button class="item" on:click={()=>navigate('manual-inbox')}>
       <i aria-hidden="true" class="ph ph-plus lead"></i>
-      <span><b>Pendientes de añadir</b><small>{pending?`${pending} ${pending===1?'cancion espera':'canciones esperan'} a que la añadas a mano`:'Canciones de tus importaciones que no se encontraron'}</small></span>
+      <span><b>{$t('more.pending')}</b><small>{pending?$t('more.pendingCount',{count:pending}):$t('more.pendingNone')}</small></span>
       <i aria-hidden="true" class="ph ph-caret-right go"></i>
     </button>
     {#if failures}
       <button class="item" on:click={()=>navigate('jobs')}>
         <i aria-hidden="true" class="ph ph-download-simple lead warn"></i>
-        <span><b>{failures===1?'1 descarga ha fallado':`${failures} descargas han fallado`}</b><small>Abrelas para volver a intentarlo</small></span>
+        <span><b>{$t('more.failed',{count:failures})}</b><small>{$t('more.failedHint')}</small></span>
         <i aria-hidden="true" class="ph ph-caret-right go"></i>
       </button>
     {/if}
   </div>
 
-  <h2>Cuenta y ajustes</h2>
+  <h2>{$t('more.accountSettings')}</h2>
   <div class="group">
     <button class="item" on:click={()=>navigate('settings')}>
       <i aria-hidden="true" class="ph ph-gear lead"></i>
-      <span><b>Ajustes y cuenta</b><small>Reproduccion, servidor, busqueda, recomendaciones y sesion</small></span>
+      <span><b>{$t('more.settings')}</b><small>{$t('more.settingsHint')}</small></span>
       <i aria-hidden="true" class="ph ph-caret-right go"></i>
     </button>
   </div>

@@ -1,0 +1,6 @@
+<resources>
+    <string name="offline_downloads_channel">Offline downloads</string>
+    <string name="offline_downloads_progress">Downloading %1$d songs for offline listening</string>
+    <string name="offline_downloads_waiting_network">Waiting for a connection</string>
+    <string name="offline_downloads_waiting_wifi">Waiting for Wi‑Fi to download</string>
+</resources>

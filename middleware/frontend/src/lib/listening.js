@@ -1,4 +1,5 @@
 // Formats of «Historial y estadisticas», the same as the app's ListeningScreen.
+import {locale, tr} from './i18n.js';
 
 /** «45 min» or «3 h 12 min». */
 export function listenTime(seconds) {
@@ -18,7 +19,7 @@ export function chartDate(iso, period) {
   if (!date) return '';
   const options = period === 'week' || period === 'month' ? {day: 'numeric', month: 'short'}
     : period === 'year' ? {day: 'numeric', month: 'short', year: 'numeric'} : {month: 'short', year: 'numeric'};
-  return clean(date.toLocaleDateString('es-ES', options));
+  return clean(date.toLocaleDateString(locale(), options));
 }
 
 /** «hoy 18:05», «ayer 09:30» or «12 nov». `at` in seconds. */
@@ -26,10 +27,10 @@ export function whenHeard(at, now = new Date()) {
   const date = new Date(at * 1000);
   const day = d => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
   const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-  const time = date.toLocaleTimeString('es-ES', {hour: '2-digit', minute: '2-digit', hour12: false});
-  if (day(date) === day(now)) return `hoy ${time}`;
-  if (day(date) === day(yesterday)) return `ayer ${time}`;
-  return clean(date.toLocaleDateString('es-ES', {day: 'numeric', month: 'short'}));
+  const time = date.toLocaleTimeString(locale(), {hour: '2-digit', minute: '2-digit', hour12: false});
+  if (day(date) === day(now)) return tr('stats.today', {time});
+  if (day(date) === day(yesterday)) return tr('stats.yesterday', {time});
+  return clean(date.toLocaleDateString(locale(), {day: 'numeric', month: 'short'}));
 }
 
 /** This device's IANA time zone («Europe/Madrid»), so the server starts each day at the local midnight. */

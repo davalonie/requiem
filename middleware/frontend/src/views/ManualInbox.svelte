@@ -1,4 +1,5 @@
 <script>
+  import {t,tr} from '../lib/i18n.js';
   import {mobile,mobileImport} from '../lib/native.js';
   import {onMount} from 'svelte';
   import {getSession} from '../lib/api.js';
@@ -20,7 +21,7 @@
     try {
       const result=await loadManualInbox({signal:request.signal});
       if(alive&&epoch===generation&&getSession()===session) items=result.items||[];
-    } catch(e) {if(alive&&epoch===generation&&getSession()===session)error=e.name==='AbortError'?'No se pudo cargar la bandeja a tiempo. Actualiza para reintentarlo.':manualInboxError(e);}
+    } catch(e) {if(alive&&epoch===generation&&getSession()===session)error=e.name==='AbortError'?tr('inbox.loadTimeout'):manualInboxError(e);}
     finally {clearTimeout(timer);if(loadController===request)loadController=null;if(alive&&epoch===generation)loading=false;}
   }
   onMount(()=>{
@@ -36,7 +37,7 @@
   }
   async function act(item,action) {
     if(busy)return;
-    if(action==='delete'&&!confirm(`¿Quitar «${item.track.title}» de Pendientes de añadir? Los archivos que ya hayas guardado en la biblioteca se conservan.`))return;
+    if(action==='delete'&&!confirm(tr('inbox.removeConfirm',{title:item.track.title})))return;
     const session=getSession();generation++;loadController?.abort();busy=item.id;error='';notice='';rowErrors={...rowErrors,[item.id]:''};
     controller=new AbortController();
     const timer=setTimeout(()=>controller?.abort(),360000);
@@ -50,7 +51,7 @@
       else await deleteManualPending(item,opts);
       if(!alive||getSession()!==session)return;
       files={...files,[item.id]:null};
-      notice=action==='delete'?'Pendiente eliminado. Tu biblioteca se conserva.':action==='upload'?'Archivo guardado. La bandeja muestra si ya esta disponible en la biblioteca.':'Estado actualizado.';
+      notice=tr(action==='delete'?'inbox.removed':action==='upload'?'inbox.uploaded':'inbox.updated');
     } catch(e) {
       if(alive&&getSession()===session)rowErrors={...rowErrors,[item.id]:mobile&&action==='upload'?e.message:manualInboxError(e)};
     } finally {
@@ -61,36 +62,36 @@
 </script>
 
 <section class="inbox music-page">
-  <button class="back" data-phone-back on:click={()=>showView('library')}>← Biblioteca</button>
-  <div class="heading"><h1>Pendientes de añadir</h1>{#if !mobile}<button disabled={loading||!!busy} on:click={load}>Actualizar</button>{/if}</div>
-  <p class="intro">Aqui guardas las canciones que has omitido al importar. Puedes terminar tus playlists y recuperar estas canciones mas adelante.</p>
-  <p class="intro">Aporta un MP3 que tengas permiso para guardar. Se añadira a tu biblioteca; despues puedes incluirlo en cualquier playlist desde Biblioteca.</p>
-  <p class="intro">Se guardara una copia MP3 a 192 kb/s; el archivo original de tu dispositivo se conserva.</p>
-  {#if mobile}<small>MP3 de hasta 64 MiB.</small><button class="refresh" disabled={loading||!!busy} on:click={load}>Actualizar</button>{/if}
-  {#if !mobile || items.length}<label class="filter">Buscar pendientes<input type="search" bind:value={query} placeholder="Cancion, artista o playlist" /></label>{/if}
+  <button class="back" data-phone-back on:click={()=>showView('library')}>{$t('all.back')}</button>
+  <div class="heading"><h1>{$t('more.pending')}</h1>{#if !mobile}<button disabled={loading||!!busy} on:click={load}>{$t('playlists.refresh')}</button>{/if}</div>
+  <p class="intro">{$t('inbox.intro1')}</p>
+  <p class="intro">{$t('inbox.intro2')}</p>
+  <p class="intro">{$t('inbox.intro3')}</p>
+  {#if mobile}<small>{$t('inbox.limit')}</small><button class="refresh" disabled={loading||!!busy} on:click={load}>{$t('playlists.refresh')}</button>{/if}
+  {#if !mobile || items.length}<label class="filter">{$t('inbox.search')}<input type="search" bind:value={query} placeholder={$t('inbox.searchPlaceholder')} /></label>{/if}
   {#if error}<p role="alert">{error}</p>{/if}
   {#if notice}<p role="status">{notice}</p>{/if}
-  {#if loading && !items.length}<p role="status">Cargando pendientes…</p>
-  {:else if !items.length && !error}<p class="empty">No tienes canciones pendientes. {#if !mobile}«Ninguna coincide» las guarda aqui para que puedas continuar con la importacion.{/if}</p>
-  {:else if !shown.length}<p class="empty">No hay pendientes que coincidan con tu busqueda.</p>
+  {#if loading && !items.length}<p role="status">{$t('inbox.loading')}</p>
+  {:else if !items.length && !error}<p class="empty">{$t('inbox.none')} {#if !mobile}{$t('inbox.noneHint')}{/if}</p>
+  {:else if !shown.length}<p class="empty">{$t('inbox.noMatch')}</p>
   {:else}
     <div class="entries">{#each shown as item (item.id)}
       <article class="entry" data-pending-id={item.id} aria-labelledby={`pending-${item.id}`}>
-        <div class="entry-heading"><span class="art" aria-hidden="true">♫</span><div><h2 id={`pending-${item.id}`}>{item.track.title}</h2><p>{item.track.artist}</p><small>De {item.originName}{item.originIndex!=null?` · posicion ${item.originIndex+1}`:''}</small></div></div>
+        <div class="entry-heading"><span class="art" aria-hidden="true">♫</span><div><h2 id={`pending-${item.id}`}>{item.track.title}</h2><p>{item.track.artist}</p><small>{item.originIndex!=null?$t('inbox.fromAt',{name:item.originName,position:item.originIndex+1}):$t('inbox.from',{name:item.originName})}</small></div></div>
         <p class="state">{pendingAudioLabel(item)}</p>
         {#if rowErrors[item.id]}<p role="alert">{rowErrors[item.id]}</p>{/if}
         {#if item.status==='saved'}
-          {#if !item.songId}<p>El archivo ya esta guardado. Puedes volver a consultar su indexacion sin subirlo de nuevo.</p><button disabled={!!busy} on:click={()=>act(item,'refresh')}>Comprobar biblioteca</button>
-          {:else}<button class="primary" on:click={()=>showView('library')}>Ir a Biblioteca</button>{/if}
+          {#if !item.songId}<p>{$t('inbox.alreadySaved')}</p><button disabled={!!busy} on:click={()=>act(item,'refresh')}>{$t('review.checkLibrary')}</button>
+          {:else}<button class="primary" on:click={()=>showView('library')}>{$t('inbox.goLibrary')}</button>{/if}
         {:else}
-          {#if mobile}<button class="primary" disabled={!!busy} on:click={()=>act(item,'upload')}>Elegir MP3</button>
-          {:else}<label class="file">Elegir MP3 para {item.track.title}<input type="file" accept=".mp3,audio/mpeg" disabled={!!busy} on:change={event=>pick(item,event)} /></label>
+          {#if mobile}<button class="primary" disabled={!!busy} on:click={()=>act(item,'upload')}>{$t('inbox.pick')}</button>
+          {:else}<label class="file">{$t('inbox.pickFor',{title:item.track.title})}<input type="file" accept=".mp3,audio/mpeg" disabled={!!busy} on:change={event=>pick(item,event)} /></label>
           {#if files[item.id]}<p class="filename">{files[item.id].name} · {(files[item.id].size/1024/1024).toFixed(1)} MiB</p>{/if}
           {#if fileErrors[item.id]}<p role="alert">{fileErrors[item.id]}</p>{/if}
-          <button class="primary" disabled={!!busy||!files[item.id]} on:click={()=>act(item,'upload')}>Guardar MP3 en biblioteca</button>{/if}
+          <button class="primary" disabled={!!busy||!files[item.id]} on:click={()=>act(item,'upload')}>{$t('inbox.save')}</button>{/if}
         {/if}
-        <button class="remove" disabled={!!busy} on:click={()=>act(item,'delete')}>Quitar de pendientes</button>
-        {#if busy===item.id}<p role="status">Guardando cambios…</p>{/if}
+        <button class="remove" disabled={!!busy} on:click={()=>act(item,'delete')}>{$t('inbox.remove')}</button>
+        {#if busy===item.id}<p role="status">{$t('inbox.saving')}</p>{/if}
       </article>
     {/each}</div>
   {/if}

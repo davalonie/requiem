@@ -1,5 +1,6 @@
 package com.requiem.app.web
 
+import com.requiem.app.t
 import androidx.lifecycle.lifecycleScope
 import com.requiem.app.security.BrowserLogin
 import com.requiem.app.data.api.ApiCompat
@@ -58,7 +59,7 @@ class LoginPlugin : Plugin() {
             try {
                 BrowserLogin.start(screen, server, screen.prefs)
                 call.resolve()
-            } catch (_: Exception) { call.reject("No se ha podido abrir el navegador") }
+            } catch (_: Exception) { call.reject(t("No se ha podido abrir el navegador", "Could not open the browser")) }
         }
     }
 }

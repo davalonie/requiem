@@ -1,3 +1,4 @@
+import {tr} from './i18n.js';
 const choiceStates = new Set(['review', 'not_found', 'search_failed']);
 const decisionStates = new Set(['review', 'not_found', 'search_failed', 'download_failed', 'source_unavailable', 'skipped']);
 
@@ -35,12 +36,12 @@ export function showImportItem(item, status, manualInboxAvailable = false) {
 }
 
 export function importItemTitle(item) {
-  if (item.state === 'source_unavailable') return 'Elemento no recuperado de la fuente';
-  if (item.state === 'skipped') return `Omitida: “${item.track.title}”`;
-  if (item.state === 'download_failed') return `Descarga pendiente de reintento: “${item.track.title}”`;
-  if (item.state === 'indexing') return `Esperando la biblioteca: “${item.track.title}”`;
-  if (needsImportChoice(item)) return `Revisar coincidencia de “${item.track.title}”`;
-  return `Procesamiento interrumpido: “${item.track.title}”`;
+  if (item.state === 'source_unavailable') return tr('progress.notRetrieved');
+  if (item.state === 'skipped') return tr('progress.skipped', {title: item.track.title});
+  if (item.state === 'download_failed') return tr('progress.downloadFailed', {title: item.track.title});
+  if (item.state === 'indexing') return tr('progress.indexing', {title: item.track.title});
+  if (needsImportChoice(item)) return tr('progress.choose', {title: item.track.title});
+  return tr('progress.interrupted', {title: item.track.title});
 }
 
 export function reviewImportItems(job, localFailures = {}) {
@@ -56,20 +57,20 @@ export function reviewImportItems(job, localFailures = {}) {
 }
 
 export function importItemFailure(item) {
-  if (item.state === 'indexing' && item.reason === 'index_pending') return 'El audio esta guardado, pero la biblioteca aun no lo encuentra. Reintentar vuelve a consultar sin descargarlo de nuevo.';
-  if (item.reviewOrder > 0 && item.reason === 'service_unavailable' && ['pending', 'searching', 'downloading'].includes(item.state)) return 'Se interrumpio el procesamiento. Puedes reintentar.';
+  if (item.state === 'indexing' && item.reason === 'index_pending') return tr('progress.indexPending');
+  if (item.reviewOrder > 0 && item.reason === 'service_unavailable' && ['pending', 'searching', 'downloading'].includes(item.state)) return tr('progress.serviceDown');
   if (item.state === 'download_failed') return item.reason === 'permission'
-    ? 'No se pudo descargar con los permisos actuales. Revisa la sesion o los permisos antes de reintentar.'
-    : 'No se pudo descargar esta eleccion. Puedes reintentar o buscar otra fuente.';
-  if (item.state === 'search_failed') return 'La busqueda no pudo completarse. Puedes reintentarlo.';
+    ? tr('progress.permissions')
+    : tr('progress.downloadError');
+  if (item.state === 'search_failed') return tr('progress.searchFailed');
   return '';
 }
 
 export function importPhaseLabel(job, stages) {
   // With concurrent workers the last written phase describes one operation,
   // not the whole job. Keep the exact phase only for batch/final operations.
-  if (job.status === 'running' && ((job.queued || 0) + (job.inProgress || 0) > 0)) return 'Importando canciones';
-  return stages[job.phase] || 'Preparando';
+  if (job.status === 'running' && ((job.queued || 0) + (job.inProgress || 0) > 0)) return tr('progress.importing');
+  return stages[job.phase] || tr('progress.preparing');
 }
 
 /**

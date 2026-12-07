@@ -1,4 +1,5 @@
 import { mobile } from '../native.js';
+import {tr} from '../i18n.js';
 import { command, observeNativePlayer, holdPlaying, nativeSteps } from './nativePlayback.js';
 import { webStepIndex } from '../stepTarget.js';
 import { writable, derived, get } from 'svelte/store';
@@ -73,7 +74,7 @@ function _maybeScrobble(currentTime, duration) {
     started_at:listen.started,listened_seconds:listen.clock.seconds});
   if (!retained) {
     listen.clock.submitted=false; // Retry the same event if local storage recovers.
-    if (!listen.storageError) toast('No se pudo guardar la escucha en este navegador.', 'error');
+    if (!listen.storageError) toast(tr('player.listenStorage'), 'error');
     listen.storageError=true;
   }
   if (_scrobbleId && !_scrobbled) { _scrobbled=true; _scrobble(_scrobbleId,true); }
@@ -140,7 +141,7 @@ export function initAudio(audioEl) {
       const epoch=generation,at=_audio.currentTime,track=get(currentTrack);
       recovery.at=at;
       playbackState.set('loading');
-      if(!recovery.attempts)toast('Se perdio la conexion con el servidor. Reintentando…');
+      if(!recovery.attempts)toast(tr('player.reconnecting'));
       recovery.timer=setTimeout(()=>{
         if(epoch!==generation||!track||get(currentTrack)!==track)return;
         if(at>0)_audio.addEventListener('loadedmetadata',()=>{if(epoch===generation)_audio.currentTime=at;},{once:true});
@@ -150,7 +151,7 @@ export function initAudio(audioEl) {
       return;
     }
     playbackTiming.update(t=>t?{...t,error:true}:t);playing.set(false);playbackState.set('error');
-    toast(lost?'Se perdio la conexion con el servidor. Pulsa reproducir para reintentar.':'Cancion no disponible. Puedes saltar a la siguiente.','error');
+    toast(tr(lost?'player.lost':'player.unavailable'),'error');
   });
   _audio.addEventListener('pause', () => {
     clearTimeout(recovery.timer); // Pausing (or unplugging headphones) wins over a pending reconnection.
@@ -242,7 +243,7 @@ async function continueSimilarly(){
     const fresh=withoutKnown(items,[...get(queue).map(trackKey),...dismissed]);
     if(!fresh.length)return;
     const start=get(queue).length;
-    queue.update(q=>[...q,...fresh.map(i=>({...toQueueTrack(i.track,i.cover),_auto:true,_from:'Musica similar'}))]);
+    queue.update(q=>[...q,...fresh.map(i=>({...toQueueTrack(i.track,i.cover),_auto:true,_from:tr('player.similar')}))]);
     if(get(shuffleOn))_shuffledQueue.push(...fresh.map((_,n)=>start+n));
     next();
   }finally{continuing=false;}
@@ -288,7 +289,7 @@ function _load(autoplay=true) {
   heard.push(trackKey(track)); if(heard.length>300)heard.shift();
   _audio.src = sourceUrl(track);
   playbackState.set(autoplay?'loading':'');
-  if(autoplay) _audio.play().catch(()=>toast('Pulsa reproducir para iniciar el audio.'));
+  if(autoplay) _audio.play().catch(()=>toast(tr('player.pressPlay')));
   else _audio.pause();
   _onTrackStarted(track);
   saveLastTrack();
@@ -350,14 +351,14 @@ export function audition(track, resumeAfter = false) {
   if(!previewSnapshot) previewSnapshot={time:_audio.currentTime,listen,scrobbleId:_scrobbleId,scrobbled:_scrobbled};
   sourceCleanup(); clearTimeout(previewTimer); const epoch=++generation;
   _audio.pause(); listen=null; beginTiming(true);
-  previewState.set({track,status:'loading',note:'Fragmento central · 10 segundos'});
+  previewState.set({track,status:'loading',note:tr('player.previewNote')});
   const url=isPreview(track)?track._previewUrl:streamUrl(track.id);
   const ready=()=>{
     if(epoch!==generation || !get(previewState))return;
     const duration=Number.isFinite(_audio.duration)?_audio.duration:track.duration;
     const middle=duration>10?Math.max(0,duration/2-5):0;
     previewEnd=Math.min(duration||10,middle+10);
-    try{_audio.currentTime=middle;}catch{previewEnd=10;previewState.update(p=>({...p,note:'Esta fuente solo permite escuchar desde el inicio'}));}
+    try{_audio.currentTime=middle;}catch{previewEnd=10;previewState.update(p=>({...p,note:tr('player.previewFromStart')}));}
     _audio.play().catch(()=>{if(epoch===generation)previewState.update(p=>p?{...p,status:'paused'}:p);});
   };
   _audio.addEventListener('loadedmetadata',ready,{once:true});

@@ -1,4 +1,5 @@
 <script>
+  import {t} from '../lib/i18n.js';
   import { contextMenuState,closeContextMenu } from '../lib/stores/contextMenuStore.js';
   import {tick} from 'svelte';
   import {cubicOut} from 'svelte/easing';
@@ -57,9 +58,9 @@
 </script>
 
 {#if mode==='popup'}
-  <button class="scrim" aria-label="Cerrar menu" tabindex="-1" on:click={closeContextMenu}></button>
+  <button class="scrim" aria-label={$t('menu.close')} tabindex="-1" on:click={closeContextMenu}></button>
   <!-- svelte-ignore a11y-click-events-have-key-events -->
-  <div bind:this={menu} class="popup" role="menu" tabindex="-1" aria-label={state.header?`Acciones de ${state.header.title}`:'Acciones'}
+  <div bind:this={menu} class="popup" role="menu" tabindex="-1" aria-label={state.header?$t('menu.actionsOf',{title:state.header.title}):$t('menu.actions')}
     use:place={state.rect} in:popIn out:popOut on:keydown={keys} on:click|stopPropagation>
     {#if state.header}
       <div class="p-head"><b>{state.header.title}</b>{#if state.header.subtitle}<small>{state.header.subtitle}</small>{/if}</div>
@@ -69,10 +70,10 @@
       {#if item === null}
         <div class="p-divider"></div>
       {:else if item.type==='rating'}
-        <div class="p-stars" role="group" aria-label="Valoracion">
+        <div class="p-stars" role="group" aria-label={$t('menu.rating')}>
           {#each [1,2,3,4,5] as n}
             <button class="star" class:on={n<=item.value} aria-pressed={n===item.value}
-              aria-label={n===item.value?`Quitar valoracion de ${n} estrellas`:`Valorar con ${n} ${n===1?'estrella':'estrellas'}`}
+              aria-label={n===item.value?$t('menu.unrate',{count:n}):$t('menu.rate',{count:n})}
               on:click={()=>rate(item,n)}><MaterialIcon name={n<=item.value?'star':'star_border'} /></button>
           {/each}
         </div>
@@ -85,10 +86,10 @@
     {/each}
   </div>
 {:else if mode}
-  {#if mode==='sheet'}<button class="scrim dim" aria-label="Cerrar menu" tabindex="-1" on:click={closeContextMenu} transition:fade={{duration:200}}></button>{/if}
+  {#if mode==='sheet'}<button class="scrim dim" aria-label={$t('menu.close')} tabindex="-1" on:click={closeContextMenu} transition:fade={{duration:200}}></button>{/if}
   <!-- svelte-ignore a11y-click-events-have-key-events -->
   <div
-    bind:this={menu} role="menu" aria-label={state.header?`Acciones de ${state.header.title}`:'Acciones'} tabindex="-1"
+    bind:this={menu} role="menu" aria-label={state.header?$t('menu.actionsOf',{title:state.header.title}):$t('menu.actions')} tabindex="-1"
     on:keydown={keys} on:click|stopPropagation
     class="song-menu fixed z-200 bg-requiem-surface border border-white/10 rounded-xl shadow-2xl py-1 min-w-[240px]"
     class:sheet={mode==='sheet'}
@@ -108,12 +109,12 @@
       {#if item === null}
         <div class="border-t border-white/5 my-1"></div>
       {:else if item.type==='rating'}
-        <div class="rating" role="group" aria-label="Valoracion">
-          <i aria-hidden="true" class="ph ph-star text-base shrink-0"></i><span class="label">Valoracion</span>
+        <div class="rating" role="group" aria-label={$t('menu.rating')}>
+          <i aria-hidden="true" class="ph ph-star text-base shrink-0"></i><span class="label">{$t('menu.rating')}</span>
           <span class="stars">
             {#each [1,2,3,4,5] as n}
               <button class="star" class:on={n<=item.value} aria-pressed={n===item.value}
-                aria-label={n===item.value?`Quitar valoracion de ${n} estrellas`:`Valorar con ${n} ${n===1?'estrella':'estrellas'}`}
+                aria-label={n===item.value?$t('menu.unrate',{count:n}):$t('menu.rate',{count:n})}
                 on:click={()=>rate(item,n)}><i aria-hidden="true" class="{n<=item.value?'ph-fill':'ph'} ph-star"></i></button>
             {/each}
           </span>

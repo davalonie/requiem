@@ -1,5 +1,6 @@
 package com.requiem.app.offline
 
+import com.requiem.app.t
 import android.content.Context
 import android.util.AtomicFile
 import android.net.Uri
@@ -136,7 +137,7 @@ class OfflineManager @Inject constructor(
                     catalogWritable = true
                     value
                 } catch (_:Exception) {
-                    _persistenceProblem.value = "No se puede leer el catalogo offline. Se conserva el archivo y se bloquean cambios para evitar perdida de datos."
+                    _persistenceProblem.value = t("No se puede leer el catálogo sin conexión. Se conserva el archivo y se bloquean cambios para evitar pérdida de datos.", "The offline catalogue cannot be read. The file is kept and changes are blocked to avoid data loss.")
                     OfflineCatalog()
                 }
                 _progress.value = emptyMap()
@@ -276,7 +277,7 @@ class OfflineManager @Inject constructor(
             _persistenceProblem.value = null
             true
         } catch (_:Exception) {
-            _persistenceProblem.value = "No se pudo guardar el catalogo offline. Comprueba el almacenamiento; no se han eliminado descargas."
+            _persistenceProblem.value = t("No se pudo guardar el catálogo sin conexión. Comprueba el almacenamiento; no se han eliminado descargas.", "Could not save the offline catalogue. Check the storage; no downloads were removed.")
             false
         }
     }

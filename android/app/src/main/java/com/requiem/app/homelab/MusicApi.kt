@@ -1,5 +1,6 @@
 package com.requiem.app.homelab
 
+import com.requiem.app.t
 import com.google.gson.JsonObject
 import com.google.gson.annotations.SerializedName
 import com.requiem.app.data.api.Song
@@ -160,11 +161,11 @@ suspend fun MusicApi.canKeepOffline(tracks: List<MusicTrack>, auth: com.requiem.
 
 fun <T> Response<T>.checked(): T {
     if(!isSuccessful) throw IllegalStateException(when(code()) {
-        401->"Sesion caducada";403->"Accion no autorizada";404->"Recurso no disponible";
-        409->"Ha cambiado la cuenta o la playlist. Recarga antes de guardar.";
-        424->"Vincula tu cuenta de recomendaciones";else->"Servicio no disponible (HTTP ${code()})"
+        401->t("Sesión caducada", "Session expired");403->t("Acción no autorizada", "Action not allowed");404->t("Recurso no disponible", "Resource unavailable");
+        409->t("Ha cambiado la cuenta o la playlist. Recarga antes de guardar.", "The account or the playlist changed. Reload before saving.");
+        424->t("Vincula tu cuenta de recomendaciones", "Link your recommendations account");else->t("Servicio no disponible (HTTP ${code()})", "Service unavailable (HTTP ${code()})")
     })
-    return body() ?: throw IllegalStateException("Respuesta vacia")
+    return body() ?: throw IllegalStateException(t("Respuesta vacía", "Empty answer"))
 }
 
 data class ListenRank(val name: String, val seconds: Double, val count: Int, val track: MusicTrack)

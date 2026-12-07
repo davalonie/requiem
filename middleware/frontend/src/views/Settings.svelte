@@ -11,18 +11,27 @@
   import {closePlayer,continueSimilar,saveContinueSimilar} from '../lib/stores/playerStore.js';
   import {SEARCH_SOURCE_KEY,searchSource as readSource} from '../lib/searchSource.js';
   import {APP_NAME} from '../lib/brand.js';
+  import {choice,choose,locale,t,tr,useSystemLanguages} from '../lib/i18n.js';
+  import {markReopenSettings} from '../lib/stores/viewStore.js';
+  // The phone's own texts (notifications, Android Auto) follow the same choice.
+  async function setLanguage(value){
+    choose(value);
+    if(mobile)markReopenSettings();
+    const result=await mobile?.changeDeviceSetting({setting:'language',value}).catch(()=>null);
+    if(result?.system)useSystemLanguages([result.system]);
+  }
   const session=getSession();
   let source=readSource();
   async function setSource(s){
     try { if(mobile) await mobile.changeDeviceSetting({setting:'searchSource',value:s}); source=s;localStorage.setItem(SEARCH_SOURCE_KEY,s); }
-    catch { similarError='No se pudo guardar la fuente de búsqueda.'; }
+    catch { similarError=tr('settings.sourceError'); }
   }
 
   let savingSimilar=false,similarError='';
   async function toggleSimilar(){
     if(savingSimilar)return;savingSimilar=true;similarError='';
     try{await saveContinueSimilar(!$continueSimilar);}
-    catch{similarError='No se pudo guardar el ajuste. Se mantiene como estaba.';}
+    catch{similarError=tr('settings.similarError');}
     finally{savingSimilar=false;}
   }
 
@@ -52,10 +61,10 @@
 
   let logoutError='';
   async function doLogout(){
-    if(!confirm(`¿Cerrar sesion? Tendras que volver a iniciar sesion para usar ${APP_NAME}.`))return;
+    if(!confirm(tr('settings.logoutConfirm',{app:APP_NAME})))return;
     closePlayer();logoutError='';
     try{await logout();setSession(null);location.reload();}
-    catch{logoutError='No se pudo cerrar la sesion en el servidor. Reintenta cuando vuelva la conexion.';}
+    catch{logoutError=tr('settings.logoutError');}
   }
 
   function bar(label,used,total){const pct=total>0?used/total*100:0;return {label,used,total,pct,warn:pct>85};}
@@ -63,9 +72,9 @@
     if(!bytes)return '0 B';
     const units=['B','KB','MB','GB','TB'];let i=0,v=bytes;
     while(v>=1024&&i<units.length-1){v/=1024;i++;}
-    return `${v.toFixed(i>1?1:0).replace('.',',')} ${units[i]}`;
+    return `${v.toLocaleString(locale(),{minimumFractionDigits:i>1?1:0,maximumFractionDigits:i>1?1:0})} ${units[i]}`;
   }
-  $: bars=stats?[bar('Disco',stats.disk.used,stats.disk.total),bar('RAM',stats.ram.used,stats.ram.total)]:[];
+  $: bars=stats?[bar($t('settings.disk'),stats.disk.used,stats.disk.total),bar($t('settings.ram'),stats.ram.used,stats.ram.total)]:[];
   // Requiem's administrator role (#21) shows «Cuentas»; the server checks it again on every operation.
   let admin=false,myName='';
   onMount(()=>{void refreshAll();void refreshLink();me().then(r=>{admin=r.admin===true;myName=r.username;}).catch(()=>{});});
@@ -74,70 +83,79 @@
 <section class="settings">
   <header>
     <img src="/requiem-192.png" alt="" class="logo" draggable="false">
-    <h1>Ajustes</h1>
-    <button class="icon" aria-label="Actualizar" title="Actualizar" on:click={refreshAll}><i aria-hidden="true" class="ph ph-arrows-clockwise"></i></button>
+    <h1>{$t('settings.title')}</h1>
+    <button class="icon" aria-label={$t('common.refresh')} title={$t('common.refresh')} on:click={refreshAll}><i aria-hidden="true" class="ph ph-arrows-clockwise"></i></button>
   </header>
 
-  <h2>Reproduccion</h2>
+  <h2>{$t('settings.playback')}</h2>
   <div class="card">
     <button class="row" role="switch" aria-checked={$continueSimilar} disabled={savingSimilar} on:click={toggleSimilar}>
-      <span><b>Continuar con musica similar</b>
-        <small>{$continueSimilar?'Cuando termina lo que has elegido, siguen sonando canciones relacionadas.':'Desactivado: la reproduccion se detiene al terminar la cola.'}</small>
+      <span><b>{$t('settings.similar')}</b>
+        <small>{$t($continueSimilar?'settings.similarOn':'settings.similarOff')}</small>
         {#if similarError}<small class="error" role="alert">{similarError}</small>{/if}</span>
       <span class="switch" class:on={$continueSimilar} aria-hidden="true"><span></span></span>
     </button>
   </div>
 
-  <h2>Servidor</h2>
+  <h2>{$t('settings.language')}</h2>
+  <div class="card pad">
+    <div class="segmented" role="radiogroup" aria-label={$t('settings.language')}>
+      {#each [['system',$t('settings.languageSystem')],['es','Español'],['en','English']] as [value,label]}
+        <button role="radio" aria-checked={$choice===value} class:on={$choice===value} on:click={()=>setLanguage(value)}>{label}</button>
+      {/each}
+    </div>
+  </div>
+
+  <h2>{$t('settings.server')}</h2>
   <div class="card pad">
     {#if !mobile}<p class="status"><span class="dot" class:ok={serverStatus==='ok'} class:bad={serverStatus==='error'}></span>
-      <span><b>Navidrome</b><small>{serverStatus==='loading'?'Comprobando…':serverStatus==='ok'?`Conectado · v${serverVersion}`:'Sin conexion'}</small></span></p>{/if}
-    {#if statsLoading}<p class="muted" role="status">Cargando…</p>
-    {:else if statsError}<p class="error" role="alert">No se pudieron leer los datos del servidor: {statsError}</p>
+      <span><b>Navidrome</b><small>{serverStatus==='loading'?$t('settings.checking'):serverStatus==='ok'?$t('settings.connected',{version:serverVersion}):$t('settings.offline')}</small></span></p>{/if}
+    {#if statsLoading}<p class="muted" role="status">{$t('common.loading')}</p>
+    {:else if statsError}<p class="error" role="alert">{$t('settings.statsError',{error:statsError})}</p>
     {:else if stats}
       {#each bars as b}
-        <div class="meter"><p><span>{b.label}</span><span>{fmtBytes(b.used)} de {fmtBytes(b.total)}</span></p>
+        <div class="meter"><p><span>{b.label}</span><span>{$t('settings.of',{used:fmtBytes(b.used),total:fmtBytes(b.total)})}</span></p>
           <div class="track"><div class:warn={b.warn} style:width="{b.pct.toFixed(1)}%"></div></div></div>
       {/each}
-      <div class="meter"><p><span>CPU</span><span>{stats.cpu_percent.toFixed(1).replace('.',',')} %</span></p>
+      <div class="meter"><p><span>{$t('settings.cpu')}</span><span>{($t,stats.cpu_percent.toLocaleString(locale(),{minimumFractionDigits:1,maximumFractionDigits:1}))} %</span></p>
         <div class="track"><div class:warn={stats.cpu_percent>80} style:width="{Math.min(stats.cpu_percent,100).toFixed(1)}%"></div></div></div>
     {/if}
   </div>
 
-  <h2>Buscar</h2>
+  <h2>{$t('settings.search')}</h2>
   <div class="card pad">
-    <p class="muted">Donde buscar y de donde descargar musica.</p>
-    <div class="segmented" role="radiogroup" aria-label="Fuente de busqueda">
+    <p class="muted">{$t('settings.searchHint')}</p>
+    <div class="segmented" role="radiogroup" aria-label={$t('settings.searchSource')}>
       {#each [['youtube_music','YouTube Music'],['youtube','YouTube']] as [value,label]}
         <button role="radio" aria-checked={source===value} class:on={source===value} on:click={()=>setSource(value)}>{label}</button>
       {/each}
     </div>
   </div>
 
-  <h2>Biblioteca</h2>
+  <h2>{$t('settings.library')}</h2>
   <div class="card pad">
-    <p class="muted">Lanza un escaneo de la biblioteca de Navidrome para incorporar las canciones recien descargadas.</p>
-    <button class="primary" disabled={rescanLoading} on:click={rescan}>{#if rescanLoading}<i aria-hidden="true" class="ph ph-circle-notch spin"></i>{/if} Escanear biblioteca</button>
-    {#if rescanMsg}<p class:ok={rescanOk} class:error={!rescanOk} role={rescanOk?'status':'alert'}>{rescanMsg}{#if !rescanOk}{' '}<button class="link" disabled={rescanLoading} on:click={rescan}>Reintentar</button>{/if}</p>{/if}
+    <p class="muted">{$t('settings.scanHint')}</p>
+    <button class="primary" disabled={rescanLoading} on:click={rescan}>{#if rescanLoading}<i aria-hidden="true" class="ph ph-circle-notch spin"></i>{/if} {$t('settings.scan')}</button>
+    {#if rescanMsg}<p class:ok={rescanOk} class:error={!rescanOk} role={rescanOk?'status':'alert'}>{rescanMsg}{#if !rescanOk}{' '}<button class="link" disabled={rescanLoading} on:click={rescan}>{$t('common.retry')}</button>{/if}</p>{/if}
   </div>
 
   {#if mobile}<DeviceSettings {fmtBytes} />{/if}
   {#if admin}<AccountsPanel me={myName} />{/if}
-  <h2>Cuenta</h2>
+  <h2>{$t('settings.account')}</h2>
   <div class="card pad">
-    <p class="status"><i aria-hidden="true" class="ph-fill ph-user-circle user"></i><span><b>{session?.username??'—'}</b><small>Cuenta de Navidrome</small></span></p>
-    {#if linked===true}<p>Recomendaciones: vinculadas</p>
+    <p class="status"><i aria-hidden="true" class="ph-fill ph-user-circle user"></i><span><b>{session?.username??'—'}</b><small>{$t('settings.navidromeAccount')}</small></span></p>
+    {#if linked===true}<p>{$t('settings.linked')}</p>
     {:else if linked===false}
       <form on:submit|preventDefault={link}>
-        <p class="muted">Vincula tu cuenta de Aurral para recibir recomendaciones.</p>
-        <label>Usuario Aurral<input bind:value={aurralUser} autocomplete="username" required></label>
-        <label>Contraseña Aurral<input type="password" bind:value={aurralPassword} autocomplete="current-password" required></label>
-        <button class="primary" disabled={linking||!aurralUser.trim()||!aurralPassword}>Vincular</button>
-        {#if linkError}<p class="error" role="alert">No se pudo vincular la cuenta</p>{/if}
+        <p class="muted">{$t('settings.linkHint')}</p>
+        <label>{$t('settings.aurralUser')}<input bind:value={aurralUser} autocomplete="username" required></label>
+        <label>{$t('settings.aurralPassword')}<input type="password" bind:value={aurralPassword} autocomplete="current-password" required></label>
+        <button class="primary" disabled={linking||!aurralUser.trim()||!aurralPassword}>{$t('settings.link')}</button>
+        {#if linkError}<p class="error" role="alert">{$t('settings.linkError')}</p>{/if}
       </form>
-    {:else if linkError}<button class="link" on:click={refreshLink}>Reintentar consulta de recomendaciones</button>
-    {:else}<p class="muted" role="status">Consultando recomendaciones…</p>{/if}
-    <button class="danger" on:click={doLogout}>Cerrar sesion</button>
+    {:else if linkError}<button class="link" on:click={refreshLink}>{$t('settings.linkRetry')}</button>
+    {:else}<p class="muted" role="status">{$t('settings.linkChecking')}</p>{/if}
+    <button class="danger" on:click={doLogout}>{$t('settings.logout')}</button>
     {#if logoutError}<p class="error" role="alert">{logoutError}</p>{/if}
   </div>
 

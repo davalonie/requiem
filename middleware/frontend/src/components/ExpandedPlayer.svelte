@@ -1,4 +1,5 @@
 <script>
+  import {locale,t,tr} from '../lib/i18n.js';
   import MaterialIcon from './MaterialIcon.svelte';
   import {mobile} from '../lib/native.js';
   import {
@@ -59,47 +60,47 @@
     if (!track) return;
     const selected = track;
     const deleteFile = async () => {
-      if (!confirm(`¿Eliminar el archivo de «${selected.title}» de la biblioteca? No se puede deshacer.`)) return;
+      if (!confirm(tr('player.deleteConfirm', {title: selected.title}))) return;
       // On the phone the native player is closed first, as the Kotlin app did: it must not keep playing a deleted file.
       if (mobile) { await command('close'); expandedPlayerOpen.set(false); }
       try { await deleteTrack(selected.id); expandedPlayerOpen.set(false); }
-      catch (err) { showToast(`No se pudo eliminar: ${err.message}`, 'error'); }
+      catch (err) { showToast(tr('player.deleteFailed', {error: err.message}), 'error'); }
     };
-    const timer = 'Temporizador de apagado'+($sleepTimer.atEnd || $sleepTimer.endsAt?' (activo)':'');
+    const timer = tr($sleepTimer.atEnd || $sleepTimer.endsAt ? 'player.timerOn' : 'player.timer');
     const download = selected._musicTrack?.source==='youtube';
     if (mobile) return phoneMenu(selected, deleteFile, timer, download);
     void songMenu(dotsBtn, selected, {extra: [
-      { label: 'Ver la cola', icon: 'ph ph-list', action: () => queuePanelOpen.set(true) },
-      ...(preview ? [] : [null, { label: 'Eliminar archivo de la biblioteca', icon: 'ph ph-trash', danger: true, action: deleteFile }]),
+      { label: tr('player.viewQueue'), icon: 'ph ph-list', action: () => queuePanelOpen.set(true) },
+      ...(preview ? [] : [null, { label: tr('player.deleteFile'), icon: 'ph ph-trash', danger: true, action: deleteFile }]),
     ]});
   }
   // The app's player menu (ExpandedPlayerScreen): its own short list, without the song's name or stars.
   function phoneMenu(selected, deleteFile, timer, download) {
     const canSave = !String(selected.id).startsWith('external|');
     showContextMenu(dotsBtn, [
-      {label: 'Ver la cola', micon: 'queue_music', action: () => queuePanelOpen.set(true)},
-      ...(canSave ? [{label: 'Añadir a una playlist', micon: 'playlist_add', action: () => addToPlaylist(selected)}] : []),
-      ...(!preview && selected.artistId ? [{label: 'Ver artista', micon: 'person', action: () => {expandedPlayerOpen.set(false); openLibraryArtist(selected.artistId, selected.artist);}}] : []),
-      ...(download ? [{label: 'Descargar a la biblioteca', micon: 'download', action: () => downloadTrack = selected}] : []),
-      ...(!preview ? [phoneDownloadItem(selected, {DOWNLOADING: 'Descargando en el telefono… (toca para cancelar)'})] : []),
+      {label: tr('player.viewQueue'), micon: 'queue_music', action: () => queuePanelOpen.set(true)},
+      ...(canSave ? [{label: tr('track.addAPlaylist'), micon: 'playlist_add', action: () => addToPlaylist(selected)}] : []),
+      ...(!preview && selected.artistId ? [{label: tr('player.viewArtist'), micon: 'person', action: () => {expandedPlayerOpen.set(false); openLibraryArtist(selected.artistId, selected.artist);}}] : []),
+      ...(download ? [{label: tr('search.download'), micon: 'download', action: () => downloadTrack = selected}] : []),
+      ...(!preview ? [phoneDownloadItem(selected, {DOWNLOADING: 'phone.downloadingHere'})] : []),
       {label: timer, micon: 'bedtime', action: () => timerDialog.showModal()},
-      ...(!preview ? [{label: 'Eliminar archivo de la biblioteca', micon: 'delete', action: deleteFile}] : []),
+      ...(!preview ? [{label: tr('player.deleteFile'), micon: 'delete', action: deleteFile}] : []),
     ]);
   }
-  const repeatLabels = {off: 'Repeticion desactivada', all: 'Repetir la cola', one: 'Repetir esta cancion'};
+  $: repeatLabels = {off: $t('player.repeatOff'), all: $t('player.repeatAll'), one: $t('player.repeatOne')};
 </script>
 
 {#if downloadTrack}
   <DownloadDialog open={true} videoId={downloadTrack._musicTrack.source_id} artist={downloadTrack.artist} title={downloadTrack.title} album={downloadTrack.album || ''} source={searchSource()} on:close={()=>downloadTrack=null} on:download={e=>trackJob(e.detail.jobId,e.detail.artist,e.detail.title)} />
 {/if}
 {#if mobile}
-  <dialog bind:this={timerDialog} class="bg-requiem-surface text-requiem-text rounded-2xl p-5 w-72 backdrop:bg-black/70" aria-label="Temporizador de apagado">
-    <h2 class="font-semibold">Temporizador de apagado</h2>
-    <p class="text-sm text-requiem-muted my-2">{$sleepTimer.atEnd?'Se detendrá al terminar esta canción.':$sleepTimer.endsAt?'Se detendrá a las '+new Date($sleepTimer.endsAt).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}):'Detener la reproducción tras'}</p>
-    {#each [15,30,45,60] as minutes}<button class="block p-2" on:click={()=>setTimer(minutes)}>{minutes} minutos</button>{/each}
-    <button class="block p-2" on:click={()=>setTimer(null)}>Al terminar esta canción</button>
-    {#if $sleepTimer.atEnd || $sleepTimer.endsAt}<button class="block p-2" on:click={()=>setTimer(0)}>Desactivar</button>{/if}
-    <button class="block p-2" on:click={()=>timerDialog.close()}>Cerrar</button>
+  <dialog bind:this={timerDialog} class="bg-requiem-surface text-requiem-text rounded-2xl p-5 w-72 backdrop:bg-black/70" aria-label={$t('player.timer')}>
+    <h2 class="font-semibold">{$t('player.timer')}</h2>
+    <p class="text-sm text-requiem-muted my-2">{$sleepTimer.atEnd?$t('player.stopsAtEnd'):$sleepTimer.endsAt?$t('player.stopsAt',{time:new Date($sleepTimer.endsAt).toLocaleTimeString(locale(), {hour:'2-digit',minute:'2-digit'})}):$t('player.stopAfter')}</p>
+    {#each [15,30,45,60] as minutes}<button class="block p-2" on:click={()=>setTimer(minutes)}>{$t('player.minutes',{count:minutes})}</button>{/each}
+    <button class="block p-2" on:click={()=>setTimer(null)}>{$t('player.atEnd')}</button>
+    {#if $sleepTimer.atEnd || $sleepTimer.endsAt}<button class="block p-2" on:click={()=>setTimer(0)}>{$t('player.disable')}</button>{/if}
+    <button class="block p-2" on:click={()=>timerDialog.close()}>{$t('common.close')}</button>
   </dialog>
 {/if}
 
@@ -113,7 +114,7 @@
   style:isolation="isolate"
   inert={!$expandedPlayerOpen}
   role="region"
-  aria-label="Reproductor ampliado"
+  aria-label={$t('player.expanded')}
 >
   <!-- Opaque base, then the cover as a dark colour wash: the page below never shows through. -->
   <div class="absolute inset-0 z-0" style="background:#121015"></div>
@@ -127,18 +128,18 @@
     <!-- Top bar -->
     <div class="flex items-center justify-between py-5 shrink-0">
       <button
-        aria-label="Cerrar reproductor ampliado"
+        aria-label={$t('player.closeExpanded')}
         on:click={() => expandedPlayerOpen.set(false)}
         class="w-10 h-10 flex items-center justify-center text-requiem-muted hover:text-white transition-colors rounded-full hover:bg-white/10"
       >
         <i class="ph ph-caret-down text-2xl"></i>
       </button>
       <p class="flex flex-col items-center min-w-0 px-2 text-center" aria-live="polite">
-        <span class="text-[11px] tracking-widest text-white/70 uppercase">{track?._auto ? 'Continuacion automatica' : track?._from ? 'Reproduciendo desde' : 'Reproduciendo'}</span>
-        {#if track?._auto || track?._from}<span class="text-sm font-semibold truncate max-w-[60vw]">{track._auto ? 'Musica similar' : track._from}</span>{/if}
+        <span class="text-[11px] tracking-widest text-white/70 uppercase">{$t(track?._auto ? 'player.autoContinue' : track?._from ? 'player.playingFrom' : 'player.playing')}</span>
+        {#if track?._auto || track?._from}<span class="text-sm font-semibold truncate max-w-[60vw]">{track._auto ? $t('player.similar') : track._from}</span>{/if}
       </p>
       <button
-        aria-label="Opciones de la cancion"
+        aria-label={$t('player.songOptions')}
         bind:this={dotsBtn}
         on:click={openDots}
         class="w-10 h-10 flex items-center justify-center text-requiem-muted hover:text-white transition-colors rounded-full hover:bg-white/10"
@@ -172,7 +173,7 @@
         <div class="mt-1">
           <Marquee text={track?.artist ?? '—'} cls="text-white/70 text-lg" />
         </div>
-        {#if $playbackState === 'error'}<p class="text-sm text-red-300 mt-1" role="alert">No se puede reproducir esta cancion. Puedes pasar a la siguiente.</p>{/if}
+        {#if $playbackState === 'error'}<p class="text-sm text-red-300 mt-1" role="alert">{$t('player.cannotPlay')}</p>{/if}
       </div>
       <SaveButton {track} size="lg" />
     </div>
@@ -182,7 +183,7 @@
       {#if mobile}
         <!-- The app's SeekBar: a 4 dp line in three layers (white 22 %, loaded 38 %, played) and a 12 dp thumb. -->
         <!-- svelte-ignore a11y-click-events-have-key-events -->
-        <div class="seek" role="slider" tabindex="-1" aria-label="Posicion en la cancion" aria-valuemin="0" aria-valuemax="100"
+        <div class="seek" role="slider" tabindex="-1" aria-label={$t('player.position')} aria-valuemin="0" aria-valuemax="100"
           aria-valuenow={Math.round(progress)} on:click={handleProgressClick}>
           <span class="seek-track">
             {#if buffered > progress}<span class="seek-loaded" style:width="{buffered}%"></span>{/if}
@@ -193,7 +194,7 @@
       {:else}
       <div
         class="w-full h-1.5 bg-white/15 rounded-full cursor-pointer group mb-2 outline-none focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-4"
-        role="slider" tabindex="0" aria-label="Posicion en la cancion"
+        role="slider" tabindex="0" aria-label={$t('player.position')}
         aria-valuemin="0" aria-valuemax={Math.round($playbackProgress.duration || 0)} aria-valuenow={Math.round($playbackProgress.currentTime || 0)}
         aria-valuetext={seekValueText($playbackProgress.currentTime, $playbackProgress.duration)}
         on:click={handleProgressClick} on:keydown={e => seekKeydown(e, $playbackProgress, seekFraction)}
@@ -215,24 +216,24 @@
     <!-- Controls -->
     <div class="flex items-center justify-between shrink-0 mt-5 mb-4">
       <button
-        aria-label="Reproduccion aleatoria" aria-pressed={$shuffleOn}
+        aria-label={$t('player.shuffle')} aria-pressed={$shuffleOn}
         on:click={toggleShuffle}
         class="w-11 h-11 flex items-center justify-center transition-colors rounded-full hover:bg-white/10 {$shuffleOn ? 'text-requiem-accent' : 'text-requiem-muted hover:text-white'}"
       >
         <i class="ph ph-shuffle text-2xl"></i>
       </button>
-      <button aria-label="Cancion anterior" on:click={prev} class="w-11 h-11 flex items-center justify-center text-requiem-muted hover:text-white transition-colors">
+      <button aria-label={$t('player.previous')} on:click={prev} class="w-11 h-11 flex items-center justify-center text-requiem-muted hover:text-white transition-colors">
         <i class="ph-fill ph-skip-back text-3xl"></i>
       </button>
       <button
-        aria-label={$playing ? 'Pausar' : 'Reproducir audio'}
+        aria-label={$t($playing ? 'player.pause' : 'player.playAudio')}
         on:click={togglePlayPause}
         class="w-[72px] h-[72px] rounded-full bg-white text-requiem-bg flex items-center justify-center hover:scale-105 transition-transform shadow-xl"
       >
-        {#if $playbackState === 'loading'}<i class="ph ph-circle-notch text-3xl animate-spin" aria-label="Cargando"></i>
+        {#if $playbackState === 'loading'}<i class="ph ph-circle-notch text-3xl animate-spin" aria-label={$t('player.loading')}></i>
         {:else}<i class="ph-fill {$playing ? 'ph-pause' : 'ph-play'} text-3xl"></i>{/if}
       </button>
-      <button aria-label="Cancion siguiente" on:click={next} class="w-11 h-11 flex items-center justify-center text-requiem-muted hover:text-white transition-colors">
+      <button aria-label={$t('player.next')} on:click={next} class="w-11 h-11 flex items-center justify-center text-requiem-muted hover:text-white transition-colors">
         <i class="ph-fill ph-skip-forward text-3xl"></i>
       </button>
       <button
@@ -244,9 +245,9 @@
       </button>
     </div>
     <div class="flex items-center justify-end shrink-0 mb-6" style="padding-bottom: env(safe-area-inset-bottom, 0px)">
-      <button aria-label="Ver la cola" on:click={() => queuePanelOpen.set(true)}
+      <button aria-label={$t('player.viewQueue')} on:click={() => queuePanelOpen.set(true)}
         class="h-11 px-3 flex items-center gap-2 text-white/80 hover:text-white rounded-full hover:bg-white/10 transition-colors">
-        <i class="ph ph-list text-2xl"></i><span class="text-sm">Cola</span>
+        <i class="ph ph-list text-2xl"></i><span class="text-sm">{$t('player.queue')}</span>
       </button>
     </div>
   </div>

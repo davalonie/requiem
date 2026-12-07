@@ -60,7 +60,7 @@ test('«Deshacer» runs its action once and the next notice shows', () => {
 test('the queue notices name the song, as MainScreen does', () => {
   assert.equal(queuedMessage('Espuma', 'add'), '«Espuma» añadida a la cola');
   assert.equal(queuedMessage('Espuma', 'end'), '«Espuma» añadida al final de la cola');
-  assert.equal(queuedMessage('Espuma', 'next'), '«Espuma» sonara a continuacion');
+  assert.equal(queuedMessage('Espuma', 'next'), '«Espuma» sonará a continuación');
 });
 
 // When a spring that starts at rest is within 0.01 of its target for good.

@@ -10,11 +10,11 @@ class LoginErrorsTest {
         assertEquals("Usuario o contraseña incorrectos", loginErrorMessage(401))
         assertTrue(loginErrorMessage(403).contains("desactivada"))
         assertTrue(loginErrorMessage(429).contains("Demasiados intentos"))
-        assertTrue(loginErrorMessage(502).contains("servidor de musica"))
+        assertTrue(loginErrorMessage(502).contains("servidor de música"))
     }
 
     @Test
     fun `unknown codes keep the number visible`() {
-        assertEquals("No se pudo iniciar sesion (HTTP 500)", loginErrorMessage(500))
+        assertEquals("No se pudo iniciar sesión (HTTP 500)", loginErrorMessage(500))
     }
 }

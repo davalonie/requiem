@@ -1,4 +1,5 @@
 <script>
+  import {t,tr} from '../lib/i18n.js';
   import {playlistPickerState,closePlaylistPicker} from '../lib/stores/playlistPickerStore.js';
   import {library,getSession,coverArtUrl,artSize} from '../lib/api.js';
   import {api,fromQueueTrack} from '../lib/homelab.js';
@@ -43,7 +44,7 @@
           selected=new Set([...selected].filter(k=>k!==key(p)));membership={...membership,[key(p)]:'included'};
         }catch(e){failures.push(`${p.name}: ${e.message}`);}
       }
-      if(added)showToast(`${added} canciones añadidas`);
+      if(added)showToast(tr('picker.added',{count:added}));
       $playlistPickerState.onDone?.();
       if(failures.length)error=failures.join(' · ');else dialogEl.close();
     }finally{busy=false;}
@@ -55,29 +56,29 @@
       if(kind==='local'&&!external)p={...(await library('createPlaylist',{name:name.trim()})).playlist,kind:'local'};
       else p={...await api.save({name:name.trim(),revision:0,items:[]}),kind:'mixed'};
       playlists=[...playlists,p];selected=new Set([...selected,key(p)]);name='';
-      showToast('Playlist creada. Pulsa Hecho para añadir las canciones.');
+      showToast(tr('picker.created'));
     }catch(e){error=e.message;}finally{busy=false;}
   }
 </script>
 <dialog bind:this={dialogEl} on:cancel={e=>{if(busy)e.preventDefault();}} on:close={()=>{generation++;closePlaylistPicker();}} aria-labelledby="picker-title" class="bg-requiem-surface text-requiem-text border border-white/10 rounded-2xl p-5 w-[92vw] max-w-lg backdrop:bg-black/70">
-  <header class="flex items-center justify-between gap-3"><button disabled={busy} on:click={()=>dialogEl.close()}>Cancelar</button><h3 id="picker-title" class="text-lg font-semibold">Añadir a playlist</h3><button disabled={busy||!selected.size} on:click={confirm}>Hecho</button></header>
+  <header class="flex items-center justify-between gap-3"><button disabled={busy} on:click={()=>dialogEl.close()}>{$t('common.cancel')}</button><h3 id="picker-title" class="text-lg font-semibold">{$t('track.addPlaylist')}</h3><button disabled={busy||!selected.size} on:click={confirm}>{$t('picker.done')}</button></header>
   {#if error}<p role="alert" class="text-red-300 my-3">{error}</p>{/if}
-  {#if loading}<p role="status">Cargando playlists…</p>{:else}
-    <p class="text-sm my-3">{tracks.length} canciones · {selected.size} playlists seleccionadas. Las canciones ya incluidas se conservan.</p>
-    <input aria-label="Filtrar playlists" bind:value={filter} placeholder="Buscar playlist" class="w-full bg-black/20 p-3 rounded-lg">
-    <label>Ordenar <select bind:value={sort}><option value="name">Nombre</option><option value="count">Numero de canciones</option></select></label>
+  {#if loading}<p role="status">{$t('picker.loading')}</p>{:else}
+    <p class="text-sm my-3">{$t('picker.summary',{songs:$t('common.songs',{count:tracks.length}),count:selected.size})}</p>
+    <input aria-label={$t('picker.filter')} bind:value={filter} placeholder={$t('save.search')} class="w-full bg-black/20 p-3 rounded-lg">
+    <label>{$t('tracks.sort')} <select bind:value={sort}><option value="name">{$t('playlists.byName')}</option><option value="count">{$t('playlists.bySize')}</option></select></label>
     <div class="max-h-72 overflow-auto my-3">
       {#each visible as p (key(p))}<label class="picker-row">
         {#if p.coverArt}<img src={coverArtUrl(p.coverArt,artSize(48,96))} alt="" loading="lazy">{:else}<span class="cover" aria-hidden="true">♫</span>{/if}
-        <span class="name">{p.name}<small>{p.songCount??p.item_count??p.items?.length??0} canciones · {membership[key(p)]==='included'?'Ya incluida':membership[key(p)]==='unknown'?'Se comprobara al guardar':p.kind==='mixed'?'Admite fuentes externas':'Biblioteca'}</small></span>
-        <input type="checkbox" checked={selected.has(key(p))||membership[key(p)]==='included'} disabled={busy||membership[key(p)]==='included'||(external&&p.kind==='local')} on:change={()=>toggle(p)} aria-label={`Seleccionar ${p.name}`}>
+        <span class="name">{p.name}<small>{$t('common.songs',{count:p.songCount??p.item_count??p.items?.length??0})} · {$t(membership[key(p)]==='included'?'picker.included':membership[key(p)]==='unknown'?'picker.unknown':p.kind==='mixed'?'picker.external':'picker.library')}</small></span>
+        <input type="checkbox" checked={selected.has(key(p))||membership[key(p)]==='included'} disabled={busy||membership[key(p)]==='included'||(external&&p.kind==='local')} on:change={()=>toggle(p)} aria-label={$t('picker.select',{name:p.name})}>
       </label>{/each}
-      {#if !visible.length}<p>No hay playlists con ese nombre.</p>{/if}
+      {#if !visible.length}<p>{$t('picker.noMatch')}</p>{/if}
     </div>
     <form on:submit|preventDefault={create} class="border-t border-white/10 pt-3">
-      <label>Nueva playlist<input bind:value={name} maxlength="150" required class="w-full bg-black/20 p-2 rounded-lg"></label>
-      {#if !external}<label>Contenido<select bind:value={kind}><option value="mixed">Biblioteca y fuentes externas</option><option value="local">Solo biblioteca</option></select></label>{/if}
-      <button disabled={busy} class="p-3">Crear playlist</button>
+      <label>{$t('playlists.new')}<input bind:value={name} maxlength="150" required class="w-full bg-black/20 p-2 rounded-lg"></label>
+      {#if !external}<label>{$t('picker.content')}<select bind:value={kind}><option value="mixed">{$t('picker.mixed')}</option><option value="local">{$t('picker.local')}</option></select></label>{/if}
+      <button disabled={busy} class="p-3">{$t('mixed.create')}</button>
     </form>
   {/if}
 </dialog>

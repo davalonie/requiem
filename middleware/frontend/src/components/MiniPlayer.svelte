@@ -1,4 +1,5 @@
 <script>
+  import {t} from '../lib/i18n.js';
   import {artSize} from '../lib/api.js';
   import {
     currentTrack, currentIndex, playing, shuffleOn, repeatMode, playbackProgress,
@@ -38,7 +39,7 @@
 >
   <!-- Progress bar -->
   <div class="mini-progress absolute bottom-0 md:bottom-auto md:top-0 left-0 w-full h-[3px] md:h-1 bg-requiem-bg group cursor-pointer outline-none focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2"
-    role="slider" tabindex="0" aria-label="Posicion en la cancion"
+    role="slider" tabindex="0" aria-label={$t('player.position')}
     aria-valuemin="0" aria-valuemax={Math.round($playbackProgress.duration || 0)} aria-valuenow={Math.round($playbackProgress.currentTime || 0)}
     aria-valuetext={seekValueText($playbackProgress.currentTime, $playbackProgress.duration)}
     on:click={handleProgressClick} on:keydown={e => seekKeydown(e, $playbackProgress, seekFraction)}>
@@ -48,10 +49,10 @@
   </div>
 
   <!-- Vinyl record + tonearm -->
-  <button aria-label="Abrir reproductor ampliado" class="md:hidden shrink-0 w-12 h-12 rounded-md overflow-hidden bg-white/5" on:click={() => expandedPlayerOpen.set(true)}>
+  <button aria-label={$t('player.openExpanded')} class="md:hidden shrink-0 w-12 h-12 rounded-md overflow-hidden bg-white/5" on:click={() => expandedPlayerOpen.set(true)}>
     {#if track && trackArtUrl(track,96)}<img src={trackArtUrl(track, artSize(48, 96))} alt="" on:error={e=>e.currentTarget.style.visibility='hidden'} class="w-full h-full object-cover">{/if}
   </button>
-  <button aria-label="Abrir reproductor ampliado" class="vinyl-wrap shrink-0 relative cursor-pointer hidden md:block" on:click={() => expandedPlayerOpen.set(true)}>
+  <button aria-label={$t('player.openExpanded')} class="vinyl-wrap shrink-0 relative cursor-pointer hidden md:block" on:click={() => expandedPlayerOpen.set(true)}>
     <!-- Disc -->
     <div class="vinyl-disc" class:spinning={$playing}>
       <!-- Album art label -->
@@ -71,43 +72,43 @@
   <!-- Track info -->
   <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
   <div class="flex-1 min-w-0 cursor-pointer touch-pan-y" on:click={openExpanded}>
-    <Marquee text={track?.title ?? 'Sin reproduccion'} cls="text-sm font-semibold text-white" />
-    <Marquee text={track?.artist ?? 'Elige una cancion'} cls="text-xs text-requiem-muted" />
+    <Marquee text={track?.title ?? $t('player.nothing')} cls="text-sm font-semibold text-white" />
+    <Marquee text={track?.artist ?? $t('player.pick')} cls="text-xs text-requiem-muted" />
   </div>
 
   <!-- Controls -->
   <div class="flex items-center gap-3 shrink-0">
     <SaveButton {track} />
-    <button aria-label="Cancion anterior" on:click={prev} class="hidden md:block text-requiem-muted hover:text-white transition-colors">
+    <button aria-label={$t('player.previous')} on:click={prev} class="hidden md:block text-requiem-muted hover:text-white transition-colors">
       <i class="ph-fill ph-skip-back text-xl"></i>
     </button>
-    <button aria-label={$playing ? 'Pausar' : 'Reproducir audio'} on:click={togglePlayPause} class="play-btn rounded-full flex items-center justify-center">
+    <button aria-label={$t($playing ? 'player.pause' : 'player.playAudio')} on:click={togglePlayPause} class="play-btn rounded-full flex items-center justify-center">
       <!-- The Material PlayArrow / Pause icons of the Kotlin mini player: an icon only, no ring. -->
       <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d={$playing ? 'M6 19h4V5H6v14zm8-14v14h4V5h-4z' : 'M8 5v14l11-7z'} fill="currentColor"/></svg>
     </button>
-    <button aria-label="Cancion siguiente" on:click={next} class="hidden md:block text-requiem-muted hover:text-white transition-colors">
+    <button aria-label={$t('player.next')} on:click={next} class="hidden md:block text-requiem-muted hover:text-white transition-colors">
       <i class="ph-fill ph-skip-forward text-xl"></i>
     </button>
-    <button aria-label="Reproduccion aleatoria" aria-pressed={$shuffleOn} on:click={toggleShuffle}
+    <button aria-label={$t('player.shuffle')} aria-pressed={$shuffleOn} on:click={toggleShuffle}
       class="hidden md:flex transition-colors {$shuffleOn ? 'text-requiem-accent' : 'text-requiem-muted hover:text-white'}">
       <i class="ph ph-shuffle text-xl"></i>
     </button>
-    <button aria-label={`Repetir: ${$repeatMode}`} on:click={toggleRepeat}
+    <button aria-label={$t('player.repeat',{mode:$repeatMode})} on:click={toggleRepeat}
       class="hidden md:flex transition-colors {$repeatMode !== 'off' ? 'text-requiem-accent' : 'text-requiem-muted hover:text-white'}">
       <i class="ph {$repeatMode === 'one' ? 'ph-repeat-once' : 'ph-repeat'} text-xl"></i>
     </button>
-    <button aria-label="Abrir cola" on:click={() => queuePanelOpen.set(true)}
+    <button aria-label={$t('player.openQueue')} on:click={() => queuePanelOpen.set(true)}
       class="hidden md:flex text-requiem-muted hover:text-white transition-colors">
       <i class="ph ph-list text-xl"></i>
     </button>
     {#if !mobile}
       <!-- Requiem's own volume, as a desktop player's bar: the speaker mutes and restores; the slider shows from lg up. -->
       <div class="hidden md:flex items-center gap-2 shrink-0">
-        <button aria-label="Silenciar" aria-pressed={silent($volume)} title={silent($volume) ? 'Activar sonido' : 'Silenciar'}
+        <button aria-label={$t('player.mute')} aria-pressed={silent($volume)} title={$t(silent($volume) ? 'player.unmute' : 'player.mute')}
           on:click={() => volume.update(toggleMute)} class="flex text-requiem-muted hover:text-white transition-colors">
           <i class="ph {volumeIcon($volume)} text-xl"></i>
         </button>
-        <input type="range" min="0" max="100" step="5" aria-label="Volumen" aria-valuetext="{shownLevel($volume)} %"
+        <input type="range" min="0" max="100" step="5" aria-label={$t('player.volume')} aria-valuetext="{shownLevel($volume)} %"
           value={shownLevel($volume)} on:input={e => volume.update(s => setLevel(s, e.currentTarget.valueAsNumber / 100))}
           class="volume hidden lg:block w-24 accent-requiem-accent cursor-pointer">
       </div>
@@ -115,7 +116,7 @@
     <span class="hidden md:inline text-sm text-requiem-muted tabular-nums">
       {fmtTime($playbackProgress.currentTime)} / {fmtTime($playbackProgress.duration)}
     </span>
-    <button aria-label="Cerrar reproductor" on:click={closePlayer} class="hidden md:block text-requiem-muted hover:text-white transition-colors shrink-0">
+    <button aria-label={$t('player.close')} on:click={closePlayer} class="hidden md:block text-requiem-muted hover:text-white transition-colors shrink-0">
       <i class="ph ph-x text-xl"></i>
     </button>
   </div>

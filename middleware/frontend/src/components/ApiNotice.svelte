@@ -1,4 +1,5 @@
 <script>
+  import {t} from '../lib/i18n.js';
   // The app and the server are updated separately. When the signed-in server and this app no longer speak the same
   // API, say which one to update (the phone asks GET /api/version: ApiCompat.kt). Without connection the app's own
   // offline notices apply, so nothing is shown here.
@@ -15,8 +16,8 @@
   <div class="api-notice" role="alert">
     <p>{notice.message}</p>
     <div>
-      {#if notice.update === 'app'}<a href={notice.releases} target="_blank" rel="noopener noreferrer">Descargar la app</a>{/if}
-      <button on:click={() => notice = null}>Entendido</button>
+      {#if notice.update === 'app'}<a href={notice.releases} target="_blank" rel="noopener noreferrer">{$t('notice.downloadApp')}</a>{/if}
+      <button on:click={() => notice = null}>{$t('notice.ok')}</button>
     </div>
   </div>
 {/if}

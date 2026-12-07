@@ -1,4 +1,5 @@
 <script>
+  import {t} from '../lib/i18n.js';
   import MaterialIcon from './MaterialIcon.svelte';
   import {playList} from '../lib/stores/playerStore.js';
   import ShuffleToggle from './ShuffleToggle.svelte';
@@ -9,8 +10,8 @@
   <label class="phone-song-filter"><MaterialIcon name="search" /><input type="search" bind:value={filterQuery} aria-label={placeholder} {placeholder}></label>
 {/if}
 <div class="song-actions">
-  <label>Orden: <select bind:value={sortKey} aria-label="Ordenar canciones">
-    {#each [['added-desc','Añadidas recientemente'],['artist-asc','Artista A → Z'],['artist-desc','Artista Z → A'],['title-asc','A → Z'],['title-desc','Z → A'],['duration-asc','Mas cortas'],['duration-desc','Mas largas']] as [id,label]}<option value={id}>{label}</option>{/each}
+  <label>{$t('songs.sortLabel')} <select bind:value={sortKey} aria-label={$t('songs.sort')}>
+    {#each [['added-desc','songs.recent'],['artist-asc','songs.artistAZ'],['artist-desc','songs.artistZA'],['title-asc','songs.az'],['title-desc','songs.za'],['duration-asc','songs.shortest'],['duration-desc','songs.longest']] as [id,label]}<option value={id}>{$t(label)}</option>{/each}
   </select></label>
-  <ShuffleToggle/><PhonePlayButton disabled={!songs.length} label="Reproducir todo" on:click={()=>playList(songs)} />
+  <ShuffleToggle/><PhonePlayButton disabled={!songs.length} label={$t('offline.playAll')} on:click={()=>playList(songs)} />
 </div>

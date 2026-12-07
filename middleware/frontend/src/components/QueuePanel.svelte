@@ -1,4 +1,5 @@
 <script>
+  import {t} from '../lib/i18n.js';
   import {mobile} from '../lib/native.js';
   import {swipeRow} from '../lib/swipeRow.js';
   import {pullDismiss} from '../lib/pullDismiss.js';
@@ -117,20 +118,20 @@
   style:transition={mobile ? (pullY ? 'none' : 'transform 300ms cubic-bezier(.4,0,.2,1)') : null}
   inert={!$queuePanelOpen}
   role="region"
-  aria-label="Cola de reproduccion"
+  aria-label={$t('queue.panel')}
 >
   {#if mobile}
     <div class="q-top" use:pullDismiss={{enabled: $queuePanelOpen, onPull: y => pullY = y, onDismiss: closeByPull}}>
-      <button class="queue-handle" aria-label="Cerrar hoja de cola" on:click={()=>queuePanelOpen.set(false)}><span></span></button>
+      <button class="queue-handle" aria-label={$t('queue.closeSheet')} on:click={()=>queuePanelOpen.set(false)}><span></span></button>
       <div class="q-head">
-        <h2>Cola</h2>
-        <button class="q-clear" disabled={!(currentPos >= 0 && currentPos < rows.length - 1)} on:click={clearUpcoming}>Vaciar</button>
+        <h2>{$t('player.queue')}</h2>
+        <button class="q-clear" disabled={!(currentPos >= 0 && currentPos < rows.length - 1)} on:click={clearUpcoming}>{$t('queue.clear')}</button>
       </div>
-      <p class="q-note">{$shuffleOn?'Aleatorio activado: se muestra el orden real. Arrastra para reordenar':'Arrastra para reordenar'}</p>
+      <p class="q-note">{$t($shuffleOn?'queue.shuffleNote':'queue.drag')}</p>
       <hr>
     </div>
     {#if !$queue.length}
-      <p class="q-empty">La cola esta vacia</p>
+      <p class="q-empty">{$t('queue.empty')}</p>
     {:else}
       <div class="q-list" bind:this={listEl} role="list">
         {#each rows as row, position (row.key)}
@@ -144,7 +145,7 @@
             style:transition={settling || (drag && !drag.dropped && drag.from === position) ? 'none' : null}
             use:swipeRow={{enabled: !drag, both: true, commit: () => removeFromQueue(row.index)}}
             on:click={() => command('jump', {index: row.index})}>
-              <span class="q-grip" data-drag-handle role="button" tabindex="-1" aria-label="Arrastra para reordenar"
+              <span class="q-grip" data-drag-handle role="button" tabindex="-1" aria-label={$t('queue.drag')}
                 on:pointerdown={e => grab(e, position)} on:pointermove={moveGrab}
                 on:pointerup={dropGrab} on:pointercancel={e => dropGrab(e, true)} on:click|stopPropagation>
                 <MaterialIcon name="drag_handle" size={28} />
@@ -155,7 +156,7 @@
             </span>
             <span class="q-text">
               <b>{track.title ?? '—'}</b>
-              <small>{#if picked.has(row.index) && position > currentPos && !auto}<span class="q-mine" role="img" aria-label="Añadida por ti"><MaterialIcon name="queue_music" size={15} /></span>{/if}<span class="q-artist">{auto ? `Musica similar · ${track.artist ?? '—'}` : track.artist ?? '—'}</span></small>
+              <small>{#if picked.has(row.index) && position > currentPos && !auto}<span class="q-mine" role="img" aria-label={$t('queue.mine')}><MaterialIcon name="queue_music" size={15} /></span>{/if}<span class="q-artist">{auto ? $t('queue.similar',{artist:track.artist ?? '—'}) : track.artist ?? '—'}</span></small>
             </span>
           </div>
         {/each}
@@ -163,10 +164,10 @@
     {/if}
   {:else}
   <div class="queue-head flex items-center justify-between px-5 py-4 border-b border-white/10 shrink-0">
-    <h2 class="text-base font-semibold">Cola</h2>
+    <h2 class="text-base font-semibold">{$t('player.queue')}</h2>
     <button
       on:click={() => queuePanelOpen.set(false)}
-      aria-label="Cerrar cola"
+      aria-label={$t('queue.close')}
       class="w-9 h-9 flex items-center justify-center text-requiem-muted hover:text-white transition-colors rounded-full hover:bg-white/10"
     >
       <i class="ph ph-x text-lg"></i>
@@ -176,7 +177,7 @@
   <div class="flex-1 overflow-y-auto pb-6">
     {#if current}
       <div class="queue-current px-4 pt-5 pb-3">
-        <p class="text-[10px] font-semibold text-requiem-muted uppercase tracking-widest mb-3">{current._auto?'Sonando · continuacion automatica':'Sonando'}</p>
+        <p class="text-[10px] font-semibold text-requiem-muted uppercase tracking-widest mb-3">{$t(current._auto?'queue.nowAuto':'queue.now')}</p>
         <div class="flex items-center gap-3 p-2 rounded-xl bg-white/5">
           <img on:load={e=>e.currentTarget.style.opacity=1} on:error={e=>{if(mobile)e.currentTarget.style.opacity=0;}} src={trackArtUrl(current, 64)} alt="" class="w-10 h-10 rounded-md object-cover shrink-0 bg-requiem-bg">
           <div class="flex-1 min-w-0">
@@ -190,7 +191,7 @@
     {#if upcoming.length}
       <div class="px-4 pb-4">
         <div class="queue-upcoming flex items-center justify-between mb-3">
-          <p class="text-[10px] font-semibold text-requiem-muted uppercase tracking-widest">A continuacion</p>
+          <p class="text-[10px] font-semibold text-requiem-muted uppercase tracking-widest">{$t('queue.next')}</p>
           <button on:click={clearUpcoming} class="text-xs text-requiem-muted hover:text-red-400 transition-colors">Vaciar</button>
         </div>
         <div class="flex flex-col gap-0.5">
@@ -213,11 +214,11 @@
               <i class="ph ph-dots-six-vertical text-requiem-muted text-lg shrink-0 cursor-grab opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none"></i>
               <img on:load={e=>e.currentTarget.style.opacity=1} on:error={e=>{if(mobile)e.currentTarget.style.opacity=0;}} src={trackArtUrl(track, 64)} alt="" class="w-10 h-10 rounded-md object-cover shrink-0 bg-requiem-bg pointer-events-none">
               <div class="flex-1 min-w-0" class:pointer-events-none={!mobile}>
-                <button class="block text-left text-sm font-medium truncate w-full rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-white" aria-label={`Reproducir ${track.title ?? 'cancion'}`} on:click|stopPropagation={() => jumpTo(qIdx)}>{track.title ?? '—'}</button>
-                <p class="text-xs text-requiem-muted truncate">{#if mobile && $nativeQueueOrder.handPicked?.includes(qIdx)}Añadida por ti · {/if}{#if track._auto || $nativeQueueOrder.automatic?.includes(track.id)}<i aria-hidden="true" class="ph ph-infinity text-requiem-accent"></i> Musica similar · {/if}{track.artist ?? '—'}</p>
+                <button class="block text-left text-sm font-medium truncate w-full rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-white" aria-label={$t('queue.play',{title:track.title ?? $t('track.fileName')})} on:click|stopPropagation={() => jumpTo(qIdx)}>{track.title ?? '—'}</button>
+                <p class="text-xs text-requiem-muted truncate">{#if mobile && $nativeQueueOrder.handPicked?.includes(qIdx)}{$t('queue.mineShort')}{/if}{#if track._auto || $nativeQueueOrder.automatic?.includes(track.id)}<i aria-hidden="true" class="ph ph-infinity text-requiem-accent"></i> {$t('queue.similarShort')}{/if}{track.artist ?? '—'}</p>
               </div>
               <button
-                aria-label={`Quitar ${track.title} de la cola`}
+                aria-label={$t('queue.remove',{title:track.title})}
                 class="w-8 h-8 flex items-center justify-center text-requiem-muted hover:text-white rounded-full hover:bg-white/10 transition-all sm:opacity-0 sm:group-hover:opacity-100 shrink-0"
                 on:click|stopPropagation={() => removeFromQueue(qIdx)}
               >
@@ -230,7 +231,7 @@
     {:else if !current}
       <div class="flex flex-col items-center justify-center h-full gap-3 opacity-40 p-8 text-center">
         <i class="ph ph-list text-5xl"></i>
-        <p class="text-sm">La cola esta vacia</p>
+        <p class="text-sm">{$t('queue.empty')}</p>
       </div>
     {/if}
   </div>

@@ -1,4 +1,5 @@
 <script>
+  import {locale,t,tr} from '../lib/i18n.js';
   import {pullRefresh} from '../lib/pullRefresh.js';
   import { onMount } from 'svelte';
   import { activeJobs, trackJob } from '../lib/jobs.js';
@@ -38,14 +39,14 @@
       await deleteDownload(id);
       dbDownloads = dbDownloads.filter(d => d.id !== id);
       activeJobs.update(jobs => jobs.filter(j => j.id !== id));
-    } catch (err) { alert(`Delete failed: ${err.message}`); }
+    } catch (err) { alert(tr('downloads.deleteFailed', {error: err.message})); }
   }
 
   async function cancel(id) {
     try {
       await cancelJob(id);
       activeJobs.update(jobs => jobs.map(j => j.id === id ? { ...j, status: 'cancelled' } : j));
-    } catch (err) { alert(`Cancel failed: ${err.message}`); }
+    } catch (err) { alert(tr('downloads.cancelFailed', {error: err.message})); }
   }
 
   async function retry(job) {
@@ -55,7 +56,7 @@
       dbDownloads = dbDownloads.filter(d => d.id !== job.id);
       activeJobs.update(jobs => jobs.filter(j => j.id !== job.id));
       trackJob(jobId, job.artist, job.title);
-    } catch (err) { alert(`Retry failed: ${err.message}`); }
+    } catch (err) { alert(tr('downloads.retryFailed', {error: err.message})); }
   }
 
   const ACTIVE_STATUSES = new Set(['pending','downloading','tagging','scanning']);
@@ -73,7 +74,7 @@
   }
 
   function fmtDate(ts) {
-    return new Date(ts * 1000).toLocaleDateString(undefined, {
+    return new Date(ts * 1000).toLocaleDateString(locale(), {
       month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
     });
   }
@@ -92,12 +93,12 @@
 </script>
 
 <div use:pullRefresh={loadDb} class="w-full max-w-3xl mx-auto p-4 md:p-8">
-  <h2 class="font-london text-3xl mb-8 pl-2">Descargas</h2>
+  <h2 class="font-london text-3xl mb-8 pl-2">{$t('downloads.title')}</h2>
 
   {#if loadError}
     <div class="flex items-start gap-3 mb-4 p-3 rounded-lg bg-red-500/10 text-sm text-red-200" role="alert">
       <p class="flex-1">{loadError}</p>
-      <button on:click={loadDb} disabled={loading} class="shrink-0 px-3 py-1.5 bg-white/10 hover:bg-white/20 rounded-lg text-xs font-medium text-white transition-colors disabled:opacity-40">Reintentar</button>
+      <button on:click={loadDb} disabled={loading} class="shrink-0 px-3 py-1.5 bg-white/10 hover:bg-white/20 rounded-lg text-xs font-medium text-white transition-colors disabled:opacity-40">{$t('common.retry')}</button>
     </div>
   {/if}
   {#if loading && !all.length && !loadError}
@@ -107,7 +108,7 @@
   {:else if !all.length && !loadError}
     <div class="flex flex-col items-center justify-center py-20 opacity-50">
       <i class="ph ph-download-simple text-6xl mb-4"></i>
-      <p class="text-lg">Todavia no hay descargas. Busca una cancion y descargala desde Buscar.</p>
+      <p class="text-lg">{$t('downloads.none')}</p>
     </div>
   {:else if all.length}
     <div class="flex flex-col gap-1">
@@ -130,18 +131,18 @@
             <button
               on:click={() => cancel(job.id)}
               class="px-3 py-1 rounded-lg text-xs font-medium text-requiem-muted hover:text-red-400 hover:bg-red-500/10 transition-colors shrink-0"
-            >Cancelar</button>
+            >{$t('common.cancel')}</button>
           {:else}
             {#if job.status === 'error' || job.status === 'cancelled'}
               <button
                 on:click={() => retry(job)}
                 class="px-3 py-1 rounded-lg text-xs font-medium text-requiem-muted hover:text-requiem-accent hover:bg-requiem-accent/10 transition-colors shrink-0"
-              >Reintentar</button>
+              >{$t('common.retry')}</button>
             {/if}
             <button
               on:click={() => remove(job.id)}
               class="w-8 h-8 rounded-full flex items-center justify-center text-requiem-muted hover:text-red-400 hover:bg-red-500/10 transition-colors shrink-0"
-              title="Quitar"
+              title={$t('downloads.remove')}
             >
               <i class="ph ph-trash text-sm pointer-events-none"></i>
             </button>

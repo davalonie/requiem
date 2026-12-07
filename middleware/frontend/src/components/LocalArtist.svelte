@@ -1,4 +1,5 @@
 <script>
+  import {t,tr} from '../lib/i18n.js';
   // The page of an artist of the library, the same from Biblioteca, Buscar and Estadisticas: portrait and name,
   // then the songs the library credits to them and their albums.
   import {createEventDispatcher, onMount} from 'svelte';
@@ -33,7 +34,7 @@
 
 <section use:pullRefresh={load} class="local-artist" class:phone-artist={mobile}>
   <header class="head">
-    <button class="back" data-phone-back aria-label="Volver" on:click={() => dispatch('back')}><i aria-hidden="true" class="ph ph-arrow-left"></i></button>
+    <button class="back" data-phone-back data-back aria-label={$t('common.return')} on:click={() => dispatch('back')}><i aria-hidden="true" class="ph ph-arrow-left"></i></button>
     <div class="who">
       {#if artist?.coverArt && !noPicture}
         <img class="portrait" src={coverArtUrl(artist.coverArt, artSize(96, 128, 300))} alt="" on:error={() => noPicture = true}>
@@ -41,29 +42,29 @@
         <span class="portrait initial" style:background={artistColor(shown)} aria-hidden="true">{artistInitial(shown)}</span>
       {/if}
       <div class="names">
-        <p class="eyebrow">Artista</p>
+        <p class="eyebrow">{$t('search.artist')}</p>
         <h1>{shown}</h1>
         {#if artist}<p class="meta">{artistSummary(songs.length, albums.length)}</p>{/if}
-        {#if external}<button class="catalogue" on:click={() => dispatch('external', external)}>Ver en YouTube Music</button>{/if}
+        {#if external}<button class="catalogue" on:click={() => dispatch('external', external)}>{$t('artist.youtube')}</button>{/if}
       </div>
     </div>
   </header>
 
-  {#if loading}<p class="hint" role="status">Cargando…</p>
-  {:else if error}<p class="hint" role="alert">{error} <button class="link" on:click={load}>Reintentar</button></p>
-  {:else if !songs.length && !albums.length}<p class="hint">No hay musica de este artista en tu biblioteca.</p>
+  {#if loading}<p class="hint" role="status">{$t('songs.loading')}</p>
+  {:else if error}<p class="hint" role="alert">{error} <button class="link" on:click={load}>{$t('common.retry')}</button></p>
+  {:else if !songs.length && !albums.length}<p class="hint">{$t('artist.none')}</p>
   {:else}
     {#if songs.length}
-      <h2>Canciones</h2>
+      <h2>{$t('search.songs')}</h2>
       <TrackList {songs} tools={!mobile} onRefresh={load} />
     {/if}
     {#if albums.length}
-      <h2>Albumes</h2>
+      <h2>{$t('search.albums')}</h2>
       <ul class="albums">
         {#each albums as a (a.id)}
-          <li><button class="album" aria-label={`Abrir ${a.name}`} on:click={() => dispatch('album', a)}>
+          <li><button class="album" aria-label={$t('home.open',{name:a.name})} on:click={() => dispatch('album', a)}>
             <span class="cover">{#if a.coverArt}<img src={coverArtUrl(a.coverArt, artSize(160, 200, 300))} alt="" loading="lazy" on:error={e => e.currentTarget.hidden = true}>{/if}</span>
-            <b>{a.name}</b><small>{a.year ? a.year : 'Album'}</small>
+            <b>{a.name}</b><small>{a.year ? a.year : $t('collection.album')}</small>
           </button></li>
         {/each}
       </ul>

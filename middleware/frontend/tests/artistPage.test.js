@@ -9,9 +9,9 @@ test('the initial and its colour are stable for a name, also without a name', ()
 });
 
 test('the summary names what the library has: a collaborator with one song and no albums', () => {
-  assert.equal(artistSummary(1, 0), '1 cancion');
-  assert.equal(artistSummary(7, 2), '7 canciones · 2 albumes');
-  assert.equal(artistSummary(0, 1), '1 album');
+  assert.equal(artistSummary(1, 0), '1 canción');
+  assert.equal(artistSummary(7, 2), '7 canciones · 2 álbumes');
+  assert.equal(artistSummary(0, 1), '1 álbum');
 });
 
 test('names find their library artist, whatever the case or spacing, and homonyms find none', async () => {

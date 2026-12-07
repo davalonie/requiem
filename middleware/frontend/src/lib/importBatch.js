@@ -1,52 +1,39 @@
 import {call} from './api.js';
+import {tr} from './i18n.js';
 
 export const MAX_ZIP_BYTES = 8 * 1024 * 1024;
 
 export function validateArchive(file) {
-  if (!file || !/\.zip$/i.test(file.name || '')) throw new Error('Elige el archivo ZIP que descarga «Exportar todo» en Exportify.');
-  if (!Number.isFinite(file.size) || file.size <= 0) throw new Error('El archivo esta vacio.');
-  if (file.size > MAX_ZIP_BYTES) throw new Error('El archivo supera el limite de 8 MiB.');
+  if (!file || !/\.zip$/i.test(file.name || '')) throw new Error(tr('batch.zipOnly'));
+  if (!Number.isFinite(file.size) || file.size <= 0) throw new Error(tr('batch.empty'));
+  if (file.size > MAX_ZIP_BYTES) throw new Error(tr('batch.tooBig'));
 }
 
 export function batchError(error) {
-  const messages = {
-    401: 'Tu sesion ha caducado. Inicia sesion de nuevo.',
-    404: 'Esta importacion ya no existe. Vuelve a empezar.',
-    409: 'Esta importacion ya se habia iniciado. Actualiza para ver su estado.',
-    413: 'El archivo es demasiado grande o contiene demasiadas playlists.',
-    422: 'No se han encontrado playlists que se puedan importar en ese archivo.',
-  };
-  return messages[error?.status] || error?.message || 'No se pudo completar la operacion. Vuelve a intentarlo.';
+  if ([401, 404, 409, 413, 422].includes(error?.status)) return tr(`batch.${error.status}`);
+  return error?.message || tr('batch.failed');
 }
 
-const NOTES = {
-  unreadable: 'Vacia o ilegible', too_large: 'Demasiado grande', empty: 'Sin canciones',
-  resource_limit: 'Solo las primeras 5000 canciones',
-};
-export const noteLabel = note => NOTES[note] || '';
+const NOTES = ['unreadable', 'too_large', 'empty', 'resource_limit'];
+export const noteLabel = note => NOTES.includes(note) ? tr(`batch.note.${note}`) : '';
 export const importable = playlist => playlist.total > 0 && !['unreadable', 'too_large', 'empty'].includes(playlist.note);
 
 /** What one row of a started batch shows, from the queue state and its own import. */
 export function playlistProgress(playlist) {
   const job = playlist.import;
-  if (playlist.state === 'skipped') return {label: 'No seleccionada', tone: 'muted'};
-  if (playlist.state === 'waiting') return {label: 'En espera', tone: 'muted'};
-  if (playlist.state === 'failed') return {label: 'No se pudo iniciar', tone: 'error'};
-  if (!job) return {label: 'Historial eliminado', tone: 'muted'};
-  if (job.status === 'running') return {label: `Importando ${job.current}/${job.total}`, tone: 'active'};
+  if (playlist.state === 'skipped') return {label: tr('batch.skipped'), tone: 'muted'};
+  if (playlist.state === 'waiting') return {label: tr('batch.waiting'), tone: 'muted'};
+  if (playlist.state === 'failed') return {label: tr('batch.failedStart'), tone: 'error'};
+  if (!job) return {label: tr('batch.historyGone'), tone: 'muted'};
+  if (job.status === 'running') return {label: tr('batch.importing', {current: job.current, total: job.total}), tone: 'active'};
   if (job.status === 'done') return job.review
-    ? {label: `Importada · ${job.review} por revisar`, tone: 'review'}
-    : {label: 'Importada', tone: 'done'};
-  return {label: job.review ? `Detenida · ${job.review} por revisar` : 'Detenida: continuala desde Importaciones', tone: 'review'};
+    ? {label: tr('batch.importedReview', {count: job.review}), tone: 'review'}
+    : {label: tr('batch.imported'), tone: 'done'};
+  return {label: job.review ? tr('batch.stoppedReview', {count: job.review}) : tr('batch.stopped'), tone: 'review'};
 }
 
-const REASONS = {
-  user: 'En pausa. La playlist en curso termina; las siguientes esperan.',
-  busy: 'Hay otra importacion tuya en marcha. Continua cuando termine.',
-  session: 'La sesion caduco durante la importacion. Continua para seguir con las que faltan.',
-  interrupted: 'El servidor se reinicio. Continua para seguir con las que faltan.',
-};
-export const pauseReason = reason => REASONS[reason] || 'En pausa.';
+const REASONS = ['user', 'busy', 'session', 'interrupted'];
+export const pauseReason = reason => tr(REASONS.includes(reason) ? `batch.reason.${reason}` : 'batch.paused');
 
 export const loadBatch = opts => call('/api/import-batch', opts);
 export const batchStatus = (id, opts) => call(`/api/import-batch/${encodeURIComponent(id)}`, opts);

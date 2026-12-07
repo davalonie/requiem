@@ -20,7 +20,7 @@ test('sign-in uses PKCE, read-only scopes and the exact return address; nothing 
   const pending=JSON.parse(storage.getItem('requiem.spotify-login'));
   const digest=Buffer.from(await webcrypto.subtle.digest('SHA-256',new TextEncoder().encode(pending.verifier))).toString('base64url');
   assert.equal(url.searchParams.get('code_challenge'),digest);
-  await assert.rejects(beginLogin('secret-or-garbage',{location,storage,crypto:webcrypto}),/no es valido/);
+  await assert.rejects(beginLogin('secret-or-garbage',{location,storage,crypto:webcrypto}),/no es válido/);
 
   const requests=[];
   const fetch=async(address,options)=>{requests.push({address,body:new URLSearchParams(options.body)});return json({access_token:'fictional-access'});};
@@ -46,7 +46,7 @@ test('a return that is not ours, was refused or has another state never yields a
   await assert.rejects(completeLogin({search:`?error=access_denied&state=${state}`,location,storage,fetch:never}),/No has dado permiso/);
   await beginLogin(CLIENT,{location,storage,crypto:webcrypto});
   const again=JSON.parse(storage.getItem('requiem.spotify-login')).state;
-  await assert.rejects(completeLogin({search:`?code=x&state=${again}`,location,storage,fetch:async()=>json({},400)}),/rechazo/);
+  await assert.rejects(completeLogin({search:`?code=x&state=${again}`,location,storage,fetch:async()=>json({},400)}),/rechazó/);
 });
 
 const song=(n,extra={})=>({type:'track',name:`Song ${n}`,uri:`spotify:track:${n}`,duration_ms:200000,artists:[{name:'Uno'},{name:'Dos'}],album:{name:'Disco'},external_ids:{isrc:`ES${n}`},...extra});

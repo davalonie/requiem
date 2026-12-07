@@ -1,6 +1,7 @@
 // The owner's own Spotify sign-in, entirely in this browser (authorization code + PKCE):
 // no client secret exists, the password is typed on Spotify's page, and the short-lived
 // access token stays in memory and is never sent to the Requiem server.
+import {tr} from './i18n.js';
 const AUTHORIZE = 'https://accounts.spotify.com/authorize';
 const TOKEN = 'https://accounts.spotify.com/api/token';
 const API = 'https://api.spotify.com/v1';
@@ -20,7 +21,7 @@ export function hasPendingLogin(storage = globalThis.sessionStorage) {
 
 /** Remembers the verifier for this tab and returns Spotify's sign-in address to navigate to. */
 export async function beginLogin(clientId, {location = globalThis.location, storage = globalThis.sessionStorage, crypto = globalThis.crypto} = {}) {
-  if (!/^[0-9a-f]{32}$/.test(clientId || '')) throw new Error('El identificador de la aplicacion de Spotify no es valido.');
+  if (!/^[0-9a-f]{32}$/.test(clientId || '')) throw new Error(tr('spotify.badId'));
   const verifier = base64url(crypto.getRandomValues(new Uint8Array(64)));
   const state = base64url(crypto.getRandomValues(new Uint8Array(16)));
   const challenge = base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
@@ -43,8 +44,8 @@ export async function completeLogin({search = globalThis.location.search, locati
   try { pending = JSON.parse(storage.getItem(PENDING)); } catch { /* Treated as no sign-in in progress. */ }
   storage.removeItem(PENDING);
   if (!pending) return null;
-  if (params.get('state') !== pending.state) throw new Error('La respuesta de Spotify no corresponde a este inicio de sesion. Vuelve a intentarlo.');
-  if (params.has('error')) throw new Error(params.get('error') === 'access_denied' ? 'No has dado permiso en Spotify.' : 'Spotify no completo el inicio de sesion.');
+  if (params.get('state') !== pending.state) throw new Error(tr('spotify.stateMismatch'));
+  if (params.has('error')) throw new Error(tr(params.get('error') === 'access_denied' ? 'spotify.denied' : 'spotify.incomplete'));
   const response = await fetch(TOKEN, {
     method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'},
     body: new URLSearchParams({
@@ -52,19 +53,14 @@ export async function completeLogin({search = globalThis.location.search, locati
       client_id: pending.clientId, code_verifier: pending.verifier,
     }),
   });
-  if (!response.ok) throw new Error('Spotify rechazo el inicio de sesion. Comprueba el identificador y la direccion de retorno de tu aplicacion.');
+  if (!response.ok) throw new Error(tr('spotify.rejected'));
   const token = (await response.json()).access_token;
-  if (!token) throw new Error('Spotify no entrego acceso.');
+  if (!token) throw new Error(tr('spotify.noToken'));
   return token;
 }
 
 function failure(status) {
-  const messages = {
-    401: 'El acceso de Spotify ha caducado. Vuelve a conectar.',
-    403: 'Spotify no permite el acceso a esta aplicacion: su dueño necesita Premium activo y tu cuenta debe estar autorizada en ella.',
-    429: 'Spotify esta limitando las peticiones. Espera unos minutos y vuelve a intentarlo.',
-  };
-  const error = new Error(messages[status] || 'Spotify no esta disponible ahora. Vuelve a intentarlo.');
+  const error = new Error(tr([401, 403, 429].includes(status) ? `spotify.${status}` : 'spotify.down'));
   error.status = status;
   return error;
 }
@@ -128,10 +124,10 @@ export async function readLibrary(token, {fetch = globalThis.fetch, wait = ms =>
   const me = await get(`${API}/me`, token, io);
   const playlists = [], unreadable = [];
 
-  onProgress('Canciones que te gustan');
+  onProgress(tr('spotify.liked'));
   const liked = [];
   await pages(`${API}/me/tracks?limit=50`, token, io, entry => liked.push(toTrack(entry.track)));
-  if (liked.length) playlists.push(...chunks('Canciones que te gustan', liked));
+  if (liked.length) playlists.push(...chunks(tr('spotify.liked'), liked));
 
   onProgress('Albumes guardados');
   const albums = [];
@@ -146,7 +142,7 @@ export async function readLibrary(token, {fetch = globalThis.fetch, wait = ms =>
   const listed = [];
   await pages(`${API}/me/playlists?limit=50`, token, io, p => { if (p) listed.push(p); });
   for (const playlist of listed) {
-    const name = (playlist.name || 'Playlist sin nombre').slice(0, 150);
+    const name = (playlist.name || tr('spotify.unnamed')).slice(0, 150);
     if (playlist.owner?.id !== me.id && !playlist.collaborative) {
       unreadable.push({name, owner: playlist.owner?.display_name || playlist.owner?.id || '', total: (playlist.items || playlist.tracks)?.total ?? null});
       continue;

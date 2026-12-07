@@ -1,5 +1,6 @@
 package com.requiem.app.homelab
 
+import com.requiem.app.t
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -21,7 +22,7 @@ class DurableListenQueue(
             check(it == pending) { "Listening event ID reused with different data" }
             return@withLock
         }
-        check(events.size < 5000) { "La cola de escuchas esta llena" }
+        check(events.size < 5000) { t("La cola de escuchas está llena", "The listen queue is full") }
         write(account, events + pending)
     }
 

@@ -1,5 +1,7 @@
 package com.requiem.app.web
 
+import com.requiem.app.Texts
+import com.requiem.app.t
 import android.app.ActivityManager
 import android.content.Intent
 import android.net.Uri
@@ -55,8 +57,8 @@ class MusicPlugin : Plugin() {
             screen.downloadTracker.events.collect { event ->
                 if (screen.prefs.accountNamespace == screen.account) {
                     val message = when(event) {
-                        is DownloadEvent.Added -> "«${event.title}» ya está en tu biblioteca"
-                        is DownloadEvent.Failed -> "No se pudo descargar «${event.title}»: ${event.reason}"
+                        is DownloadEvent.Added -> t("«${event.title}» ya está en tu biblioteca", "«${event.title}» is now in your library")
+                        is DownloadEvent.Failed -> t("No se pudo descargar «${event.title}»: ${event.reason}", "Could not download «${event.title}»: ${event.reason}")
                     }
                     // As MainScreen: a finished download for a moment (Short), a failed one for longer (Long).
                     notifyListeners("notice", JSObject().put("message", message).put("libraryChanged", event is DownloadEvent.Added)
@@ -92,7 +94,7 @@ class MusicPlugin : Plugin() {
                 if (checkAfter) screen.auth()
                 call.resolve(result)
             } catch (_: Exception) {
-                call.reject("No se pudo completar la operación en esta cuenta.")
+                call.reject(t("No se pudo completar la operación en esta cuenta.", "Could not complete the operation on this account."))
             }
         }
     }
@@ -316,8 +318,15 @@ class MusicPlugin : Plugin() {
         result
     }
 
+    /** The interface language as Android keeps it, which the page adopts on start (#17): it may have been changed
+     *  in the phone's own settings for the app. */
+    @PluginMethod fun language(call: PluginCall) = perform(call) {
+        JSObject().put("choice", Texts.choice()).put("system", Texts.system())
+    }
+
     @PluginMethod fun changeDeviceSetting(call: PluginCall) = perform(call) {
         val host = screen
+        val result = JSObject()
         when (call.getString("setting")) {
             "cacheMb" -> {
                 val limit = requireNotNull(call.getInt("value")).toLong()
@@ -331,13 +340,21 @@ class MusicPlugin : Plugin() {
                 host.prefs.saveSearchSource(source)
             }
             "saver" -> host.prefs.saveDataSaver(DataSaver.entries.first { it.pref == call.getString("value") })
+            // As on the web: "system", "es" or "en". Android keeps it and applies it to notifications and Android Auto.
+            "language" -> {
+                val choice = requireNotNull(call.getString("value"))
+                require(choice in setOf("system", "es", "en"))
+                host.runOnUiThread { Texts.apply(choice) }
+                // The WebView keeps the language it started with: the page needs the phone's own for «system».
+                result.put("system", Texts.system())
+            }
             "clearCache" -> host.streamCache.clear()
             "removeOffline" -> host.offline.removeAll()
             "appSettings" -> host.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                 Uri.fromParts("package", host.packageName, null)))
             else -> error("Ajuste desconocido")
         }
-        JSObject()
+        result
     }
 
     @PluginMethod fun downloads(call: PluginCall) = perform(call) {
@@ -434,9 +451,9 @@ class MusicPlugin : Plugin() {
         require(songs.isNotEmpty())
         val id = requireNotNull(call.getString("id"))
         val (key, label) = when (call.getString("kind", "playlist")) {
-            "album" -> OfflineCollection.albumKey(id) to "Album"
+            "album" -> OfflineCollection.albumKey(id) to t("Álbum", "Album")
             "playlist" -> OfflineCollection.playlistKey(id) to "Playlist"
-            "mixed" -> "mixed:$id" to "Playlist mixta"
+            "mixed" -> "mixed:$id" to t("Playlist mixta", "Mixed playlist")
             else -> error("Tipo de colección desconocido")
         }
         val session = screen.auth()
@@ -445,7 +462,7 @@ class MusicPlugin : Plugin() {
         check(screen.auth() == session)
         val isNew = screen.offline.collectionsFor(screen.account).none { it.key == key }
         screen.offline.pin(OfflineCollection(key, requireNotNull(call.getString("title")),
-            "$label · ${songs.size} canciones", songs.first().coverArt, songs, System.currentTimeMillis()))
+            "$label · ${t("${songs.size} canciones", "${songs.size} songs")}", songs.first().coverArt, songs, System.currentTimeMillis()))
         check(screen.offline.collectionsFor(screen.account).any { it.key == key })
         if (isNew) screen.showDownloadNotifications()
         JSObject()

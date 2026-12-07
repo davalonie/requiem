@@ -1,5 +1,6 @@
 package com.requiem.app.data.repository
 
+import com.requiem.app.t
 import com.requiem.app.data.api.RequiemApi
 import com.requiem.app.data.api.Song
 import com.requiem.app.data.api.SubsonicResponse
@@ -111,18 +112,18 @@ class LibraryRepository @Inject constructor(
         val result = api.download(com.requiem.app.data.api.DownloadRequest(song.id.removePrefix("preview|"),
             song.title, song.artist, album = song.album.orEmpty()), account.userId)
         val job = result.body()?.jobId
-        check(job != null || result.code() == 409) { "No se pudo iniciar la descarga" }
+        check(job != null || result.code() == 409) { t("No se pudo iniciar la descarga", "Could not start the download") }
         if (job != null) check(kotlinx.coroutines.withTimeoutOrNull(180_000) {
             while (true) {
                 check(account == prefs.cachedAuth)
                 val state = api.jobStatus(job).body()?.status
                 if (state == "done") break
-                check(state != "error" && state != "cancelled") { "No se pudo descargar «${song.title}». No se ha guardado." }
-                check(state in setOf("pending", "downloading", "tagging", "scanning")) { "La descarga no ha terminado" }
+                check(state != "error" && state != "cancelled") { t("No se pudo descargar «${song.title}». No se ha guardado.", "Could not download «${song.title}». It was not saved.") }
+                check(state in setOf("pending", "downloading", "tagging", "scanning")) { t("La descarga no ha terminado", "The download has not finished") }
                 kotlinx.coroutines.delay(1500)
             }
             true
-        } == true) { "La descarga sigue pendiente. Reintenta al terminar." }
+        } == true) { t("La descarga sigue pendiente. Reintenta al terminar.", "The download is still pending. Try again when it finishes.") }
         check(account == prefs.cachedAuth)
         val response = api.getLibrary("search3", mapOf("query" to song.title, "songCount" to "100",
             "albumCount" to "0", "artistCount" to "0"))
@@ -130,7 +131,7 @@ class LibraryRepository @Inject constructor(
             it.title.equals(song.title, true) && it.artist.equals(song.artist, true) &&
                 (song.duration == 0 || kotlin.math.abs(it.duration - song.duration) <= 3)
         }
-        val id = checkNotNull(exact.singleOrNull()?.id) { "No se pudo identificar una unica grabacion en la biblioteca" }
+        val id = checkNotNull(exact.singleOrNull()?.id) { t("No se pudo identificar una única grabación en la biblioteca", "Could not identify a single recording in the library") }
         check(account == prefs.cachedAuth)
         rememberCopy(song.id, id, account)
         // A new song in the library, as after any other download: Canciones and Buscar show it.
@@ -197,7 +198,7 @@ class LibraryRepository @Inject constructor(
             } else {
                 invalidateCaches()
                 withContext(Dispatchers.Main) { restore() }
-                _messages.tryEmit("No se pudo eliminar «${song.title}»: ${result.exceptionOrNull()?.message ?: "error desconocido"}")
+                _messages.tryEmit(t("No se pudo eliminar «${song.title}»: ${result.exceptionOrNull()?.message ?: "error desconocido"}", "Could not delete «${song.title}»: ${result.exceptionOrNull()?.message ?: "unknown error"}"))
             }
         }
     }
@@ -221,7 +222,7 @@ class LibraryRepository @Inject constructor(
                 if (wrapper?.response?.status == "ok") {
                     Result.success(wrapper.response)
                 } else {
-                    Result.failure(Exception(wrapper?.response?.error?.message ?: "Error desconocido del servidor"))
+                    Result.failure(Exception(wrapper?.response?.error?.message ?: t("Error desconocido del servidor", "Unknown server error")))
                 }
             } else {
                 Result.failure(Exception("HTTP error: ${response.code()}"))
@@ -285,7 +286,7 @@ class LibraryRepository @Inject constructor(
                 val sr = response.body()?.response
                 if (sr?.status != "ok") {
                     return Result.failure(
-                        Exception(sr?.error?.message ?: "Error desconocido del servidor")
+                        Exception(sr?.error?.message ?: t("Error desconocido del servidor", "Unknown server error"))
                     )
                 }
                 check(account == prefs.cachedAuth) { "Account changed" }
@@ -415,7 +416,7 @@ class LibraryRepository @Inject constructor(
         if (songId !in expected) {
             check(account == prefs.cachedAuth) { "La cuenta ha cambiado" }
             val response = api.editPlaylist(id, account.userId, com.requiem.app.data.api.PlaylistEdit(expected, expected + songId))
-            check(response.isSuccessful) { if (response.code() == 409) "La playlist ha cambiado; vuelve a intentarlo" else "No se pudo guardar (${response.code()})" }
+            check(response.isSuccessful) { if (response.code() == 409) t("La playlist ha cambiado; vuelve a intentarlo", "The playlist changed; try again") else t("No se pudo guardar (${response.code()})", "Could not save (${response.code()})") }
         }
     }.onSuccess { invalidateMembership() }
 
@@ -428,7 +429,7 @@ class LibraryRepository @Inject constructor(
         if (at >= 0) {
             check(account == prefs.cachedAuth) { "La cuenta ha cambiado" }
             val response = api.editPlaylist(id, account.userId, com.requiem.app.data.api.PlaylistEdit(expected, expected.filterIndexed { i, _ -> i != at }))
-            check(response.isSuccessful) { if (response.code() == 409) "La playlist ha cambiado; vuelve a intentarlo" else "No se pudo deshacer (${response.code()})" }
+            check(response.isSuccessful) { if (response.code() == 409) t("La playlist ha cambiado; vuelve a intentarlo", "The playlist changed; try again") else t("No se pudo deshacer (${response.code()})", "Could not undo (${response.code()})") }
         }
     }.onSuccess { invalidateMembership() }
 

@@ -1,12 +1,13 @@
 <script>
+  import {t} from '../lib/i18n.js';
   // The shuffle button of a list header, as in the app: the same global switch as the player's. It does not start
   // playing; Play then starts from a random song of the list, and a tapped song plays first with the rest shuffled.
   import {shuffleOn,toggleShuffle} from '../lib/stores/playerStore.js';
   export let size='md';
 </script>
 
-<button class="shuffle {size}" class:on={$shuffleOn} aria-pressed={$shuffleOn} aria-label="Aleatorio"
-  title={$shuffleOn?'Aleatorio activado':'Aleatorio desactivado'} on:click={toggleShuffle}>
+<button class="shuffle {size}" class:on={$shuffleOn} aria-pressed={$shuffleOn} aria-label={$t('shuffle.label')}
+  title={$t($shuffleOn?'shuffle.on':'shuffle.off')} on:click={toggleShuffle}>
   <i aria-hidden="true" class="ph ph-shuffle"></i>{#if $shuffleOn}<span class="dot" aria-hidden="true"></span>{/if}
 </button>
 

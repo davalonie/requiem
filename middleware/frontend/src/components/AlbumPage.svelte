@@ -1,4 +1,6 @@
 <script>
+  import {t,tr} from '../lib/i18n.js';
+  import {releaseType} from '../lib/releases.js';
   import { createEventDispatcher, onMount } from 'svelte';
   import { getAlbum, download as downloadApi } from '../lib/api.js';
   import {toQueueTrack} from '../lib/homelab.js';
@@ -52,7 +54,7 @@
   }
   function queueTrack(track) {
     return toQueueTrack({source:'youtube',source_id:track.videoId,title:track.title,
-      artist:track.artist || album?.artist || 'Desconocido',album:album?.title || '',duration:track.duration || null}, album?.thumbnail);
+      artist:track.artist || album?.artist || tr('search.unknown'),album:album?.title || '',duration:track.duration || null}, album?.thumbnail);
   }
   // On the phone a row slides right to queue the song, as in every list of the app.
   const queueSong=track=>{const t=queueTrack(track);void queuedNotice(addToQueue(t),t);};
@@ -60,7 +62,7 @@
   async function downloadAlbum() {
     if (!album?.tracks?.length || downloadingAll) return;
     downloadingAll = true;
-    showToast(`Descargando el album «${album.title}» (${album.tracks.length} canciones)…`, 'info');
+    showToast(tr('album.downloading', {title: album.title, songs: tr('common.songs', {count: album.tracks.length})}), 'info');
     try {
       for (const t of album.tracks) {
         if(mobile && downloadRow($serverDownloads[t.videoId],duplicates.has(t.videoId)).disabled)continue;
@@ -71,7 +73,7 @@
           if(mobile && e.status===409 && e.detail==='already in library'){
             duplicates=new Set([...duplicates,t.videoId]);continue;
           }
-          showToast(`Failed '${t.title}': ${e.message}`, 'error');
+          showToast(tr('album.failed', {title: t.title, error: e.message}), 'error');
         }
       }
     } finally {
@@ -83,18 +85,18 @@
 <div class="w-full animate-slide-up">
   <!-- Back -->
   <button
-    data-phone-back aria-label="Volver"
+    data-phone-back data-back aria-label={$t('common.return')}
     on:click={() => dispatch('back')}
     class="flex items-center gap-2 text-requiem-muted hover:text-requiem-text transition-colors mb-6 group"
   >
     <i class="ph ph-arrow-left text-lg group-hover:-translate-x-0.5 transition-transform"></i>
-    <span class="text-sm font-medium">Volver</span>
+    <span class="text-sm font-medium">{$t('common.return')}</span>
   </button>
 
   {#if loading}
     <div class="flex flex-col items-center justify-center py-24 opacity-50">
       <i class="ph ph-circle-notch text-4xl mb-4 animate-spin-slow"></i>
-      <p>Cargando album…</p>
+      <p>{$t('album.loading')}</p>
     </div>
   {:else if error}
     <div class="flex flex-col items-center justify-center py-24 text-red-400">
@@ -113,9 +115,9 @@
         />
       {/if}
       <div class="min-w-0 flex-1">
-        <p class="text-xs uppercase tracking-widest text-requiem-muted mb-1 font-semibold">{album.type || 'Album'}</p>
+        <p class="text-xs uppercase tracking-widest text-requiem-muted mb-1 font-semibold">{album.type ? releaseType(album.type) : $t('collection.album')}</p>
         <h2 class="text-3xl font-bold text-requiem-text mb-1 leading-tight">{album.title}</h2>
-        <p class="text-requiem-muted text-sm mb-4">{album.artist}{album.year ? ` · ${album.year}` : ''} · {album.tracks?.length || 0} canciones</p>
+        <p class="text-requiem-muted text-sm mb-4">{album.artist}{album.year ? ` · ${album.year}` : ''} · {$t('common.songs',{count:album.tracks?.length || 0})}</p>
         <button
           on:click={downloadAlbum}
           disabled={downloadingAll}
@@ -123,10 +125,10 @@
         >
           {#if downloadingAll}
             <i class="ph ph-circle-notch animate-spin-slow"></i>
-            Queuing…
+            {$t('album.queuing')}
           {:else}
             <i class="ph-bold ph-download-simple"></i>
-            Descargar album
+            {$t('album.downloadAll')}
           {/if}
         </button>
       </div>
@@ -158,8 +160,8 @@
           <button
             class="w-8 h-8 rounded-full flex items-center justify-center {mobile ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} hover:bg-white/10 transition-all text-requiem-muted hover:text-white shrink-0"
             disabled={mobile && downloadRow($serverDownloads[track.videoId],duplicates.has(track.videoId)).disabled}
-                title={mobile ? downloadRow($serverDownloads[track.videoId],duplicates.has(track.videoId)).label : 'Descargar'}
-                aria-label={mobile ? downloadRow($serverDownloads[track.videoId],duplicates.has(track.videoId)).label+' '+track.title : 'Descargar '+track.title}
+                title={mobile ? downloadRow($serverDownloads[track.videoId],duplicates.has(track.videoId)).label : $t('dl.download')}
+                aria-label={mobile ? downloadRow($serverDownloads[track.videoId],duplicates.has(track.videoId)).label+' '+track.title : $t('album.downloadTrack',{title:track.title})}
             on:click|stopPropagation={() => openDownload(track)}
           >
             <i class="ph {mobile ? downloadRow($serverDownloads[track.videoId],duplicates.has(track.videoId)).icon : 'ph-download-simple'} text-base pointer-events-none"></i>

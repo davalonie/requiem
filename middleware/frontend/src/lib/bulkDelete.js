@@ -1,17 +1,17 @@
 // Deleting several selected songs from the library: every request is kept apart, so the screen can say
 // how many went and keep the ones that failed selected, by id, for a retry.
 
-const songs = n => n === 1 ? '1 canción' : `${n} canciones`;
+import {tr} from './i18n.js';
+
+const songs = n => tr('common.songs', {count: n});
 const quoted = list => {
-  const names = list.slice(0, 3).map(s => `«${s.title ?? 'Sin título'}»`);
+  const names = list.slice(0, 3).map(s => `«${s.title ?? tr('bulk.untitled')}»`);
   const more = list.length - names.length;
-  return names.join(', ') + (more > 0 ? ` y ${more} más` : '');
+  return names.join(', ') + (more > 0 ? tr('bulk.more', {count: more}) : '');
 };
 
 export function deleteConfirm(n) {
-  return n === 1
-    ? '¿Eliminar de la biblioteca el archivo de 1 canción? Se borra del servidor y no se puede deshacer.'
-    : `¿Eliminar de la biblioteca los archivos de ${n} canciones? Se borran del servidor y no se puede deshacer.`;
+  return tr('bulk.confirm', {count: n});
 }
 
 // One request after another, as before; a song selected twice (a list can repeat it) is deleted once.
@@ -21,20 +21,20 @@ export async function deleteEach(list, remove) {
     if (seen.has(song.id)) continue;
     seen.add(song.id);
     try { await remove(song.id); deleted.push(song); }
-    catch (error) { failed.push({song, message: error?.message || 'Error desconocido.'}); }
+    catch (error) { failed.push({song, message: error?.message || tr('bulk.unknown')}); }
   }
   return {deleted, failed};
 }
 
 export function deleteSummary({deleted, failed}) {
   const total = deleted.length + failed.length;
-  if (!failed.length) return deleted.length === 1 ? 'Se eliminó 1 canción de la biblioteca.' : `Se eliminaron ${songs(deleted.length)} de la biblioteca.`;
+  if (!failed.length) return tr('bulk.done', {count: deleted.length});
   const reasons = [...new Set(failed.map(f => f.message))];
   const reason = reasons.length === 1 ? ` ${reasons[0]}` : '';
-  const left = failed.length === 1 ? 'Sigue seleccionada para reintentarlo.' : 'Siguen seleccionadas para reintentarlo.';
+  const left = tr('bulk.left', {count: failed.length});
   const head = deleted.length
-    ? `Se ${deleted.length === 1 ? 'eliminó' : 'eliminaron'} ${deleted.length} de ${songs(total)}. No se pudo eliminar ${quoted(failed.map(f => f.song))}.`
-    : `No se pudo eliminar ${total === 1 ? '' : `ninguna de las ${total} canciones: `}${quoted(failed.map(f => f.song))}.`;
+    ? tr('bulk.partial', {count: deleted.length, total: songs(total), names: quoted(failed.map(f => f.song))})
+    : tr(total === 1 ? 'bulk.failedOne' : 'bulk.failedAll', {count: total, names: quoted(failed.map(f => f.song))});
   return `${head}${reason} ${left}`;
 }
 

@@ -1,4 +1,5 @@
 import {nativeTrack} from '../nativeTracks.js';
+import {tr} from '../i18n.js';
 import { mobile } from '../native.js';
 import { showToast } from './toastStore.js';
 import { writable } from 'svelte/store';
@@ -14,7 +15,7 @@ let heldPlaying = null;
 export function holdPlaying(value) { heldPlaying = {value, until: performance.now() + 1500}; }
 
 export function command(action, args = {}) {
-  return mobile.command({action, ...args}).catch(() => showToast('No se pudo actualizar el reproductor.', 'error'));
+  return mobile.command({action, ...args}).catch(() => showToast(tr('player.updateFailed'), 'error'));
 }
 
 export function observeNativePlayer(stores) {
@@ -44,7 +45,7 @@ export function observeNativePlayer(stores) {
       stores.listenProblem.set(s.listenProblem || null);
       stores.sleepTimer.set(s.sleep);
       const preview = s.auditionId && nativeQueue.find(t => t.id === s.auditionId);
-      stores.previewState.set(preview ? {track:preview, status:s.buffering?'loading':s.playing?'playing':'paused', note:'Fragmento central · 10 segundos'} : null);
+      stores.previewState.set(preview ? {track:preview, status:s.buffering?'loading':s.playing?'playing':'paused', note:tr('player.previewNote')} : null);
       // As the Kotlin screens did: say it once, then clear it so the next song starts clean
       // and a later failure with the same text is reported again.
       if (s.error && s.error !== lastError) {

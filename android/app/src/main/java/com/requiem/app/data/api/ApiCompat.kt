@@ -1,5 +1,6 @@
 package com.requiem.app.data.api
 
+import com.requiem.app.t
 import com.google.gson.JsonParser
 import com.requiem.app.security.BrowserLogin
 import kotlinx.coroutines.Dispatchers
@@ -46,14 +47,14 @@ object ApiCompat {
     }
 
     fun message(update: Update): String = when (update) {
-        Update.SERVER -> "El servidor de Requiem es anterior a esta app. Actualiza el servidor para seguir usandola."
-        Update.APP -> "Esta app es anterior a la que pide el servidor. Actualiza la app de Requiem."
+        Update.SERVER -> t("El servidor de Requiem es anterior a esta app. Actualiza el servidor para seguir usándola.", "The Requiem server is older than this app. Update the server to keep using it.")
+        Update.APP -> t("Esta app es anterior a la que pide el servidor. Actualiza la app de Requiem.", "This app is older than the server needs. Update the Requiem app.")
     }
 
     private val http = OkHttpClient.Builder().callTimeout(10, TimeUnit.SECONDS).followRedirects(false).build()
 
     suspend fun check(server: String): Check = withContext(Dispatchers.IO) {
-        val base = BrowserLogin.origin(server) ?: return@withContext Check.Unreachable("La URL del servidor no es valida")
+        val base = BrowserLogin.origin(server) ?: return@withContext Check.Unreachable(t("La URL del servidor no es válida", "The server URL is not valid"))
         try {
             http.newCall(Request.Builder().url("$base/api/version").build()).execute().use { response ->
                 verdict(response.code, response.body.string())?.let { Check.Outdated(it, message(it)) } ?: Check.Ok
@@ -61,9 +62,9 @@ object ApiCompat {
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: java.io.IOException) {
-            Check.Unreachable("No se puede conectar con $base (${e.message ?: e.javaClass.simpleName})")
+            Check.Unreachable(t("No se puede conectar con $base (${e.message ?: e.javaClass.simpleName})", "Cannot connect to $base (${e.message ?: e.javaClass.simpleName})"))
         } catch (e: Exception) {
-            Check.Unreachable("El servidor $base no ha respondido como un servidor de Requiem (${e.message ?: e.javaClass.simpleName})")
+            Check.Unreachable(t("El servidor $base no ha respondido como un servidor de Requiem (${e.message ?: e.javaClass.simpleName})", "The server $base did not answer as a Requiem server (${e.message ?: e.javaClass.simpleName})"))
         }
     }
 }

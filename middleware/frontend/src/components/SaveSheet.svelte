@@ -1,4 +1,5 @@
 <script>
+  import {t,tr} from '../lib/i18n.js';
   import MaterialIcon from './MaterialIcon.svelte';
   // «Guardar en una playlist», as in the app: search, «Nueva playlist», order, Tus favoritos and your playlists with
   // a tick where the song already is; Guardar applies only what changed. A bottom sheet on a phone, a dialog wider.
@@ -20,7 +21,7 @@
       if (mine !== opened) return;
       ({playlists, included, needsDownload} = sheet);
       selected = new Set(included); ready = true;
-    } catch (e) { if (mine === opened) message = e.message || 'No se pudieron comprobar las playlists'; }
+    } catch (e) { if (mine === opened) message = e.message || tr('save.checkFailed'); }
     finally { if (mine === opened) loading = false; }
   }
   const close = () => { if (!busy) saveSheet.set(null); };
@@ -40,7 +41,7 @@
       playlists = sheet.playlists;
       const made = playlists.filter(p => !before.has(p.id) && p.name === n);
       if (made.length === 1) selected = new Set([...selected, made[0].id]);
-      message = 'Playlist creada y marcada. Pulsa Guardar para añadir la cancion.';
+      message = tr('save.created');
       name = ''; creating = false;
     } catch (e) { message = e.message; }
     finally { busy = false; }
@@ -64,43 +65,43 @@
   <div class="scrim" on:click={close}></div>
   <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="save-title">
     <span class="grip" aria-hidden="true"></span>
-    <h2 id="save-title">Guardar en una playlist</h2>
+    <h2 id="save-title">{$t('save.title')}</h2>
     <p class="song">{track.title} · {track.artist}</p>
     <label class="search"><MaterialIcon name="search" />
-      <input type="search" bind:value={query} placeholder="Buscar playlist" aria-label="Buscar playlist"></label>
+      <input type="search" bind:value={query} placeholder={$t('save.search')} aria-label={$t('save.search')}></label>
     <div class="row-tools">
-      <button class="text" disabled={busy} on:click={() => creating = !creating}><i aria-hidden="true" class="ph ph-plus"></i> Nueva playlist</button>
-      <button class="text" on:click={() => byCount = !byCount}>{byCount ? 'Orden: mas canciones' : 'Orden: nombre'}</button>
+      <button class="text" disabled={busy} on:click={() => creating = !creating}><i aria-hidden="true" class="ph ph-plus"></i> {$t('playlists.new')}</button>
+      <button class="text" on:click={() => byCount = !byCount}>{$t(byCount ? 'save.byCount' : 'save.byName')}</button>
     </div>
     {#if creating}
       <form class="create" on:submit|preventDefault={create}>
-        <input bind:value={name} maxlength="150" placeholder="Nombre de la playlist nueva" aria-label="Nombre de la playlist nueva">
-        <button class="filled" disabled={busy || loading || !name.trim()}>Crear</button>
+        <input bind:value={name} maxlength="150" placeholder={$t('save.newName')} aria-label={$t('save.newName')}>
+        <button class="filled" disabled={busy || loading || !name.trim()}>{$t('playlists.create')}</button>
       </form>
     {/if}
-    {#if loading || busy}<div class="progress" role="progressbar" aria-label="Cargando"><span></span></div>{/if}
+    {#if loading || busy}<div class="progress" role="progressbar" aria-label={$t('player.loading')}><span></span></div>{/if}
     {#if message}<p class="message" role="status">{message}</p>{/if}
 
     <ul class="lists">
       <li><button class="item" role="checkbox" aria-checked={selected.has(FAVORITES)} disabled={!ready || busy} on:click={() => toggle(FAVORITES)}>
         <span class="art"><Cover variant="liked" /></span>
-        <span class="text-col"><b>Tus favoritos</b>{#if included.has(FAVORITES)}<small class="in">Ya esta en tus favoritos</small>{/if}</span>
+        <span class="text-col"><b>{$t('lists.liked')}</b>{#if included.has(FAVORITES)}<small class="in">{$t('save.inFavourites')}</small>{/if}</span>
         <span class="box" class:on={selected.has(FAVORITES)} aria-hidden="true"><i class="ph-bold ph-check"></i></span></button></li>
       {#if !shown.length && !loading}
-        <li class="none">{playlists.length ? `Ninguna playlist coincide con «${query.trim()}».` : 'Todavia no tienes playlists. Crea una con «Nueva playlist».'}</li>
+        <li class="none">{playlists.length ? $t('save.noMatch',{query:query.trim()}) : $t('save.none')}</li>
       {/if}
       {#each shown as p (p.id)}
         <li><button class="item" role="checkbox" aria-checked={selected.has(p.id)} disabled={!ready || busy} on:click={() => toggle(p.id)}>
           <span class="art"><Cover covers={p.coverArt ? [coverArtUrl(p.coverArt, artSize(48, 96, 300))] : []} size={96} /></span>
           <span class="text-col"><b>{p.name}</b>
-            <small class:in={included.has(p.id)}>{included.has(p.id) ? 'Ya esta en esta playlist' : p.songCount === 1 ? '1 cancion' : `${p.songCount || 0} canciones`}</small></span>
+            <small class:in={included.has(p.id)}>{included.has(p.id) ? $t('save.inPlaylist') : $t('common.songs',{count:p.songCount || 0})}</small></span>
           <span class="box" class:on={selected.has(p.id)} aria-hidden="true"><i class="ph-bold ph-check"></i></span></button></li>
       {/each}
     </ul>
 
     <div class="actions">
-      <button class="text" disabled={busy} on:click={close}>Cancelar</button>
-      <button class="filled" disabled={busy || !ready || !changed} on:click={confirm}>{needsDownload ? 'Descargar y guardar' : 'Guardar'}</button>
+      <button class="text" disabled={busy} on:click={close}>{$t('common.cancel')}</button>
+      <button class="filled" disabled={busy || !ready || !changed} on:click={confirm}>{$t(needsDownload ? 'save.downloadAndSave' : 'common.save')}</button>
     </div>
   </section>
 {/if}

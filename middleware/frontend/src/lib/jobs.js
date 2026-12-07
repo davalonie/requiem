@@ -1,4 +1,5 @@
 import { writable, get } from 'svelte/store';
+import { tr } from './i18n.js';
 import { status as statusApi } from './api.js';
 
 export const activeJobs = writable([]);
@@ -34,8 +35,8 @@ function ensurePolling() {
 
 // The native DownloadTracker follows the server job after the user leaves the screen.
 export function downloadRow(status,duplicate=false) {
-  if (status==='done' || duplicate) return {label:duplicate?'Ya en la biblioteca':'Descargada',icon:'ph-check-circle',disabled:true};
-  if (['error','cancelled','timeout'].includes(status)) return {label:'Reintentar descarga',icon:'ph-arrow-clockwise',disabled:false};
-  if (status) return {label:'Descargando',icon:'ph-hourglass',disabled:true};
-  return {label:'Descargar',icon:'ph-download-simple',disabled:false};
+  if (status==='done' || duplicate) return {state:'done',label:tr(duplicate?'download.duplicate':'download.done'),icon:'ph-check-circle',disabled:true};
+  if (['error','cancelled','timeout'].includes(status)) return {state:'retry',label:tr('download.retry'),icon:'ph-arrow-clockwise',disabled:false};
+  if (status) return {state:'running',label:tr('download.running'),icon:'ph-hourglass',disabled:true};
+  return {state:'idle',label:tr('download.start'),icon:'ph-download-simple',disabled:false};
 }

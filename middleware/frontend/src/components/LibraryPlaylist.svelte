@@ -1,4 +1,5 @@
 <script>
+  import {t,tr} from '../lib/i18n.js';
   // A playlist of the library on the phone, opened from Inicio or from Biblioteca: one screen for
   // Navidrome playlists and for mixed lists (library and external songs). Cover, search and order,
   // «Añadir a esta lista» and song menus are the same; a mixed list adds the options of the app's
@@ -52,9 +53,9 @@
   function append(track,p){return p.items.some(i=>key(i.track)===key(track))?p:{...p,items:[...p.items,{id:crypto.randomUUID(),track}]};}
   function move(i,d){return change(p=>{const items=[...p.items];[items[i],items[i+d]]=[items[i+d],items[i]];return {...p,items};});}
   const rowMenu=kind==='mixed'?(song,i)=>[
-    {label:'Subir',disabled:i===0||busy,action:()=>move(i,-1)},
-    {label:'Bajar',disabled:i===songs.length-1||busy,action:()=>move(i,1)},
-    {label:'Quitar de la lista',micon:'remove_circle_outline',disabled:busy,action:()=>change(p=>({...p,items:p.items.filter((_,n)=>n!==i)}))},
+    {label:tr('list.up'),disabled:i===0||busy,action:()=>move(i,-1)},
+    {label:tr('list.down'),disabled:i===songs.length-1||busy,action:()=>move(i,1)},
+    {label:tr('list.remove'),micon:'remove_circle_outline',disabled:busy,action:()=>change(p=>({...p,items:p.items.filter((_,n)=>n!==i)}))},
   ]:null;
 
   // «Añadir canciones» writes into the mixed list instead of a Navidrome playlist.
@@ -70,15 +71,15 @@
   function headMenu(anchor){
     const now=get(currentTrack);
     showContextMenu(anchor,[
-      {label:'Añadir la cancion que suena',disabled:busy||!now,action:()=>change(p=>append(fromQueueTrack(now),p),'Cancion añadida')},
-      {label:'Renombrar',micon:'edit',disabled:busy,action:()=>ask('rename')},
-      {label:'Exportar copia a Navidrome',disabled:busy,action:exportCopy},
-      {label:'Eliminar playlist',micon:'delete',danger:true,disabled:busy,action:()=>ask('delete')},
+      {label:tr('list.addPlaying'),disabled:busy||!now,action:()=>change(p=>append(fromQueueTrack(now),p),tr('list.songAdded'))},
+      {label:tr('playlists.rename'),micon:'edit',disabled:busy,action:()=>ask('rename')},
+      {label:tr('list.export'),disabled:busy,action:exportCopy},
+      {label:tr('playlists.deletePlaylist'),micon:'delete',danger:true,disabled:busy,action:()=>ask('delete')},
     ]);
   }
   async function exportCopy(){
     busy=true;
-    try{const p=await api.playlist(id),r=await api.export(p);showToast(`Copia creada en Navidrome: ${r.exported} canciones; ${r.omitted} externas omitidas.`);}
+    try{const p=await api.playlist(id),r=await api.export(p);showToast(tr('mixed.exported',{exported:r.exported,omitted:r.omitted}));}
     catch(e){showToast(e.message,'error');}
     finally{busy=false;}
   }
@@ -101,20 +102,20 @@
 </script>
 
 <PhonePlaylist {title} {songs} playlistId={id} {cover} {kind} {rowMenu} menu={kind==='mixed'?headMenu:null} onRefresh={load} on:back={()=>dispatch('back')}>
-  <button class="add-song" on:click={()=>adding=true}><i class="ph ph-plus"></i>Añadir a esta lista</button>
+  <button class="add-song" on:click={()=>adding=true}><i class="ph ph-plus"></i>{$t('playlists.addHere')}</button>
 </PhonePlaylist>
 {#if adding}<PhoneAddSongs {id} name={title} list={kind==='mixed'?mixedStore:null} on:close={added} />{/if}
 
 {#if dialog}
   <!-- The app's AlertDialog: rounded panel, title, a field when renaming, text buttons at the end. -->
   <dialog bind:this={dialogEl} class="alert" on:close={()=>dialog=null}>
-    <h2>{dialog==='rename'?'Renombrar playlist':'¿Eliminar la playlist?'}</h2>
+    <h2>{$t(dialog==='rename'?'list.renameTitle':'list.deleteTitle')}</h2>
     {#if dialog==='rename'}
-      <label class="name"><span>Nombre</span><input bind:this={nameField} bind:value={newName} maxlength="150" on:keydown={e=>e.key==='Enter'&&confirm()}></label>
+      <label class="name"><span>{$t('mixed.name')}</span><input bind:this={nameField} bind:value={newName} maxlength="150" on:keydown={e=>e.key==='Enter'&&confirm()}></label>
     {/if}
     <div class="buttons">
-      <button on:click={closeDialog}>Cancelar</button>
-      <button disabled={dialog==='rename'&&!newName.trim()} on:click={confirm}>{dialog==='rename'?'Guardar':'Eliminar'}</button>
+      <button on:click={closeDialog}>{$t('common.cancel')}</button>
+      <button disabled={dialog==='rename'&&!newName.trim()} on:click={confirm}>{$t(dialog==='rename'?'common.save':'playlists.delete')}</button>
     </div>
   </dialog>
 {/if}

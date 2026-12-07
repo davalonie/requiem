@@ -1,4 +1,5 @@
 <script>
+  import {t} from '../lib/i18n.js';
   // The players' + / ✓, as in the app: + when the song is in none of your lists, ✓ when it is in favourites or a
   // playlist. Either way it opens «Guardar en una playlist».
   import {saved, saveSheet, saveTarget, checkSaved} from '../lib/saveSong.js';
@@ -11,8 +12,8 @@
 </script>
 
 {#if target}
-  <button class="save {size}" class:on={isSaved} aria-label={isSaved ? 'Guardada · cambiar donde' : 'Guardar en una playlist'}
-    title={isSaved ? 'Guardada en tus listas' : 'Guardar en una playlist'} on:click|stopPropagation={() => saveSheet.set(track)}>
+  <button class="save {size}" class:on={isSaved} aria-label={$t(isSaved ? 'savebtn.saved' : 'savebtn.save')}
+    title={$t(isSaved ? 'savebtn.savedTitle' : 'savebtn.save')} on:click|stopPropagation={() => saveSheet.set(track)}>
     <i aria-hidden="true" class={isSaved ? 'ph-fill ph-check-circle' : 'ph ph-plus-circle'}></i>
   </button>
 {/if}

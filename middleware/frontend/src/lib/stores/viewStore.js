@@ -8,7 +8,12 @@ const MORE_VIEWS = new Set(['more','jobs','settings','listening','manual-inbox']
 const saved = localStorage.getItem(LAST_VIEW_KEY) || 'home';
 const web = import.meta.env?.MODE !== 'capacitor';
 // An album address (reload, a new tab) opens Biblioteca whatever section was last used.
-const initial = !web ? 'home' : parseAlbumRoute(location.hash) ? 'library' : saved==='discover'?'home':saved==='mixed'?'library':VALID_VIEWS.includes(saved)?saved:'home';
+// Android recreates the screen the first time the language changes after opening the app (#17): back to Ajustes.
+const REOPEN_KEY = 'requiem:reopen-settings';
+const reopen = Date.now() - Number(localStorage.getItem(REOPEN_KEY) || 0) < 10_000;
+localStorage.removeItem(REOPEN_KEY);
+export const markReopenSettings = () => localStorage.setItem(REOPEN_KEY, String(Date.now()));
+const initial = !web ? (reopen ? 'settings' : 'home') : parseAlbumRoute(location.hash) ? 'library' : saved==='discover'?'home':saved==='mixed'?'library':VALID_VIEWS.includes(saved)?saved:'home';
 
 const { subscribe, set } = writable(initial);
 

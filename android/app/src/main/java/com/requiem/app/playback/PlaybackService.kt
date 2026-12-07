@@ -1,5 +1,6 @@
 package com.requiem.app.playback
 
+import com.requiem.app.t
 import android.app.ActivityManager
 import android.app.ForegroundServiceStartNotAllowedException
 import android.app.Notification
@@ -368,7 +369,7 @@ class PlaybackService : MediaLibraryService() {
             // Only if nothing changed meanwhile: still failed on that song and still meant to play.
             if (player.playerError == null || !player.playWhenReady || routeGuard.blocked ||
                 player.currentMediaItem?.mediaId != failed) return@launch
-            if (jump == null) { notices.post(OfflineSkip.NOTHING_ON_PHONE); return@launch }
+            if (jump == null) { notices.post(OfflineSkip.nothingOnPhone()); return@launch }
             Log.w(TAG, "offline skip=${jump.skipped}")
             player.seekTo(jump.target, 0)
             player.prepare()
@@ -422,7 +423,7 @@ class PlaybackService : MediaLibraryService() {
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
             true
         } catch (_: ForegroundServiceStartNotAllowedException) {
-            notices.post("Android no ha autorizado la reproducción en segundo plano.")
+            notices.post(t("Android no ha autorizado la reproducción en segundo plano.", "Android has not allowed background playback."))
             false
         }
     }
@@ -439,6 +440,12 @@ class PlaybackService : MediaLibraryService() {
 
     // onTaskRemoved is left to Media3's default, which stops the service when the
     // player isn't set to play (and handles the Android 14+ foreground-service rules).
+
+    // The interface language changed (#17): the shuffle/repeat names are the app's, Media3 renames its own.
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        mediaSession?.let { it.setMediaButtonPreferences(callback.buildMediaButtons(it.player)) }
+    }
 
     override fun onDestroy() {
         recoveryJob?.cancel()

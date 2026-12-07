@@ -1,4 +1,5 @@
 <script>
+  import {t,tr} from '../lib/i18n.js';
   // «Historial y estadisticas», as in the app (ListeningScreen): period, the summary card with its chart, your
   // number-one artist with their portrait, the ranking by artists, songs or albums, and what you heard lately.
   import {mobile} from '../lib/native.js';
@@ -11,8 +12,8 @@
   import {artistColor, artistInitial, artistDirectory, findArtist, nameKey} from '../lib/artistPage.js';
   import {onMount} from 'svelte';
 
-  const PERIODS = [['week', 'Semana'], ['month', 'Mes'], ['year', 'Año'], ['always', 'Siempre']];
-  const KINDS = [['artists', 'Artistas'], ['songs', 'Canciones'], ['albums', 'Albumes']];
+  const PERIODS = [['week', 'stats.week'], ['month', 'stats.month'], ['year', 'stats.year'], ['always', 'stats.always']];
+  const KINDS = [['artists', 'search.artists'], ['songs', 'search.songs'], ['albums', 'search.albums']];
   let period = 'month', kind = 'artists', data = null, failed = false, version = 0;
   let directory = new Map(), broken = new Set();
 
@@ -44,12 +45,12 @@
       const matches=(result.artists||[]).filter(a=>a.name.toLowerCase()===name.toLowerCase());
       if(matches.length===1){openExternalArtist(matches[0].channelId);return;}
     }catch { if(request!==artistRequest || $currentView!=='listening')return; }
-    artistError='No se ha encontrado la página de '+name;
+    artistError=tr('stats.artistMissing',{name});
   }
   function choose(id) { if (id !== period) { period = id; void load(); } }
   onMount(() => currentView.subscribe(view => { if (view === 'listening') { void load(); void loadSide(); } }));
 
-  const play = track => playQueue([{...toQueueTrack(track, artUrl(track, 300)), _from: 'Historial y estadisticas'}]);
+  const play = track => playQueue([{...toQueueTrack(track, artUrl(track, 300)), _from: tr('more.listening')}]);
   $: ranking = data ? data[kind] || [] : [];
   $: lead = data?.artists?.[0];
   // An artist's portrait, never a song's cover: without one (no library artist, a shared name, a picture that does
@@ -59,29 +60,28 @@
     return artist?.coverArt && !broken.has(nameKey(name)) ? coverArtUrl(artist.coverArt, 300) : '';
   };
   const failed_picture = name => broken = new Set(broken).add(nameKey(name));
-  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   $: peak = Math.max(1, ...(data?.series || []).map(p => p.seconds));
 </script>
 
 <section class="stats">
-  <h1>Historial y estadisticas</h1>
+  <h1>{$t('more.listening')}</h1>
   {#if artistError}<p role="status">{artistError}</p>{/if}
   {#if mobile && $listenProblem}<p role="alert">{$listenProblem}</p>{/if}
   {#if rejectedListens()}<p class="note" role="status">{rejectedListens()} escuchas rechazadas se conservan en este navegador. Comprueba la fecha del dispositivo.</p>{/if}
 
-  <nav class="chips" aria-label="Periodo">{#each PERIODS as [id, label]}
-    <button class="chip" class:on={period === id} aria-pressed={period === id} on:click={() => choose(id)}>{label}</button>
+  <nav class="chips" aria-label={$t('stats.period')}>{#each PERIODS as [id, label]}
+    <button class="chip" class:on={period === id} aria-pressed={period === id} on:click={() => choose(id)}>{$t(label)}</button>
   {/each}</nav>
 
-  {#if failed}<button class="link" on:click={load}>Reintentar carga de estadisticas</button>
-  {:else if !data}<div class="progress" role="progressbar" aria-label="Cargando"><span></span></div>
-  {:else if !data.count}<p class="muted">Todavia no hay escuchas en este periodo</p>
+  {#if failed}<button class="link" on:click={load}>{$t('stats.retry')}</button>
+  {:else if !data}<div class="progress" role="progressbar" aria-label={$t('player.loading')}><span></span></div>
+  {:else if !data.count}<p class="muted">{$t('stats.none')}</p>
   {:else}
     <div class="card">
-      <p class="label">Tiempo escuchado</p>
+      <p class="label">{$t('stats.time')}</p>
       <p class="big">{listenTime(data.seconds)}</p>
-      <p class="figures"><span><b>{data.count}</b> {data.count === 1 ? 'escucha' : 'escuchas'}</span>
-        <span><b>{data.distinct}</b> {data.distinct === 1 ? 'artista' : 'artistas'}</span></p>
+      <p class="figures"><span><b>{data.count}</b> {$t('stats.listens',{count:data.count})}</span>
+        <span><b>{data.distinct}</b> {$t('stats.artists',{count:data.distinct})}</span></p>
       <div class="chart" aria-hidden="true">{#each data.series as point}<span style:height="{point.seconds / peak * 100}%"></span>{/each}</div>
       <p class="range">{chartDate(data.series[0]?.date, period)} — {chartDate(data.series[data.series.length - 1]?.date, period)}</p>
     </div>
@@ -90,14 +90,14 @@
       <button class="lead" on:click={() => openArtist(lead.name)}>
         {#if portrait(lead.name)}<img class="avatar" src={portrait(lead.name)} alt="" on:error={() => failed_picture(lead.name)}>
         {:else}<span class="avatar initial" style:background={artistColor(lead.name)} aria-hidden="true">{artistInitial(lead.name)}</span>{/if}
-        <span class="col"><small>Artista n.º 1</small><b>{lead.name}</b>
-          <small>{listenTime(lead.seconds)} · {plural(lead.count, 'escucha', 'escuchas')}</small></span>
+        <span class="col"><small>{$t('stats.topArtist')}</small><b>{lead.name}</b>
+          <small>{listenTime(lead.seconds)} · {$t('stats.listenCount',{count:lead.count})}</small></span>
       </button>
     {/if}
 
-    <h2>Clasificación</h2>
-    <nav class="chips" aria-label="Clasificación">{#each KINDS as [id, label]}
-      <button class="chip" class:on={kind === id} aria-pressed={kind === id} on:click={() => kind = id}>{label}</button>
+    <h2>{$t('stats.ranking')}</h2>
+    <nav class="chips" aria-label={$t('stats.ranking')}>{#each KINDS as [id, label]}
+      <button class="chip" class:on={kind === id} aria-pressed={kind === id} on:click={() => kind = id}>{$t(label)}</button>
     {/each}</nav>
 
     <ol class="ranking">{#each ranking as row, i}
@@ -108,12 +108,12 @@
           {#if portrait(row.name)}<img class="avatar" src={portrait(row.name)} alt="" loading="lazy" on:error={() => failed_picture(row.name)}>
           {:else}<span class="avatar initial" style:background={artistColor(row.name)} aria-hidden="true">{artistInitial(row.name)}</span>{/if}
         {:else}<span class="cover"><img src={artUrl(row.track, 128)} alt="" loading="lazy" on:error={e => e.currentTarget.style.visibility = 'hidden'}></span>{/if}
-        <span class="col"><b>{row.name}</b><small>{listenTime(row.seconds)} · {plural(row.count, 'escucha', 'escuchas')}</small>
+        <span class="col"><b>{row.name}</b><small>{listenTime(row.seconds)} · {$t('stats.listenCount',{count:row.count})}</small>
           <span class="meter"><span style:width="{ranking[0].seconds ? row.seconds / ranking[0].seconds * 100 : 0}%"></span></span></span>
       </button></li>
     {/each}</ol>
 
-    <h2>Escuchado recientemente</h2>
+    <h2>{$t('home.recent')}</h2>
     <div class="recents">{#each data.recent as row}
       <button class="recent" on:click={() => play(row.track)}>
         <span class="cover"><img src={artUrl(row.track, 128)} alt="" loading="lazy" on:error={e => e.currentTarget.style.visibility = 'hidden'}></span>

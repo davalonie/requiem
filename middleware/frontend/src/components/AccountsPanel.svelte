@@ -3,6 +3,7 @@
   import {onMount} from 'svelte';
   import {call} from '../lib/api.js';
   import {accountStatus} from '../lib/accounts.js';
+  import {t, tr} from '../lib/i18n.js';
 
   export let me = '';
   let accounts = [], loadError = '', busy = '', message = '', failed = false;
@@ -18,57 +19,57 @@
     if (busy) return;
     busy = key; message = ''; failed = false;
     try { await work(); message = done; await load(); }
-    catch (e) { message = e.status === 409 ? 'Ese nombre ya está en uso.' : e.message; failed = true; await load(); }
+    catch (e) { message = e.status === 409 ? tr('accounts.taken') : e.message; failed = true; await load(); }
     finally { busy = ''; }
   }
   const create = () => act('new', async () => {
     const row = await post('/api/admin/accounts', {username: username.trim(), password});
     username = ''; password = '';
     return row;
-  }, `Cuenta de ${username.trim()} creada.`);
-  const retry = a => act(a.username, () => post(`/api/admin/accounts/${encodeURIComponent(a.username)}/retry`), 'Reintento terminado.');
+  }, tr('accounts.created', {name: username.trim()}));
+  const retry = a => act(a.username, () => post(`/api/admin/accounts/${encodeURIComponent(a.username)}/retry`), tr('accounts.retried'));
   const toggle = a => {
     const off = a.state === 'active';
-    if (off && !confirm(`¿Desactivar a ${a.username}? Se cerrarán sus sesiones; su música y su historial se conservan.`)) return;
+    if (off && !confirm(tr('accounts.confirmDisable', {name: a.username}))) return;
     act(a.username, () => post(`/api/admin/accounts/${encodeURIComponent(a.username)}/${off ? 'disable' : 'enable'}`),
-      off ? `${a.username} desactivada.` : `${a.username} activada.`);
+      tr(off ? 'accounts.wasDisabled' : 'accounts.wasEnabled', {name: a.username}));
   };
   const reset = a => act(a.username, async () => {
     await post(`/api/admin/accounts/${encodeURIComponent(a.username)}/password`, {password: newPassword});
     resetFor = ''; newPassword = '';
-  }, `Acceso de ${a.username} restablecido. Sus sesiones abiertas se han cerrado.`);
+  }, tr('accounts.wasReset', {name: a.username}));
   onMount(load);
 </script>
 
-<h2>Cuentas</h2>
+<h2>{$t('accounts.title')}</h2>
 <div class="card pad accounts">
-  {#if loadError}<p class="error" role="alert">No se pudieron leer las cuentas: {loadError} <button class="link" on:click={load}>Reintentar</button></p>{/if}
+  {#if loadError}<p class="error" role="alert">{$t('accounts.loadError', {error: loadError})} <button class="link" on:click={load}>{$t('common.retry')}</button></p>{/if}
   {#each accounts as a (a.username)}
     {@const s = accountStatus(a)}
     <div class="account">
       <p class="status"><i aria-hidden="true" class="ph-fill ph-user-circle user" class:off={a.state !== 'active'}></i>
-        <span><b>{a.username}{#if a.role === 'admin'}<em>Administrador</em>{/if}{#if a.state !== 'active'}<em class="off">Desactivada</em>{/if}</b>
+        <span><b>{a.username}{#if a.role === 'admin'}<em>{$t('accounts.admin')}</em>{/if}{#if a.state !== 'active'}<em class="off">{$t('accounts.disabled')}</em>{/if}</b>
           <small class:error={!s.ready}>{s.text}</small></span></p>
       {#if a.username !== me}
         <div class="actions">
-          {#if s.retry}<button class="chip" disabled={!!busy} on:click={() => retry(a)}>Reintentar</button>{/if}
-          <button class="chip" disabled={!!busy} on:click={() => { resetFor = resetFor === a.username ? '' : a.username; newPassword = ''; }}>Restablecer acceso</button>
-          <button class="chip" class:warn={a.state === 'active'} disabled={!!busy} on:click={() => toggle(a)}>{a.state === 'active' ? 'Desactivar' : 'Activar'}</button>
+          {#if s.retry}<button class="chip" disabled={!!busy} on:click={() => retry(a)}>{$t('common.retry')}</button>{/if}
+          <button class="chip" disabled={!!busy} on:click={() => { resetFor = resetFor === a.username ? '' : a.username; newPassword = ''; }}>{$t('accounts.reset')}</button>
+          <button class="chip" class:warn={a.state === 'active'} disabled={!!busy} on:click={() => toggle(a)}>{$t(a.state === 'active' ? 'accounts.disable' : 'accounts.enable')}</button>
         </div>
         {#if resetFor === a.username}
           <form on:submit|preventDefault={() => reset(a)}>
-            <label>Nueva contraseña para {a.username}<input type="password" bind:value={newPassword} autocomplete="new-password" minlength="8" required></label>
-            <button class="primary" disabled={!!busy || newPassword.length < 8}>Guardar contraseña</button>
+            <label>{$t('accounts.newPassword', {name: a.username})}<input type="password" bind:value={newPassword} autocomplete="new-password" minlength="8" required></label>
+            <button class="primary" disabled={!!busy || newPassword.length < 8}>{$t('accounts.savePassword')}</button>
           </form>
         {/if}
       {/if}
     </div>
   {/each}
   <form on:submit|preventDefault={create}>
-    <p class="muted">Da de alta a otra persona: tendrá su propia biblioteca y sus recomendaciones. Si el alta quedó a medias, repítela con el mismo usuario y contraseña.</p>
-    <label>Usuario<input bind:value={username} autocomplete="off" autocapitalize="off" spellcheck="false" pattern={'[\\w.\\-]+'} maxlength="64" required></label>
-    <label>Contraseña<input type="password" bind:value={password} autocomplete="new-password" minlength="8" required></label>
-    <button class="primary" disabled={!!busy || !username.trim() || password.length < 8}>{#if busy === 'new'}<i aria-hidden="true" class="ph ph-circle-notch spin"></i>{/if} Dar de alta</button>
+    <p class="muted">{$t('accounts.addHint')}</p>
+    <label>{$t('login.user')}<input bind:value={username} autocomplete="off" autocapitalize="off" spellcheck="false" pattern={'[\\w.\\-]+'} maxlength="64" required></label>
+    <label>{$t('login.password')}<input type="password" bind:value={password} autocomplete="new-password" minlength="8" required></label>
+    <button class="primary" disabled={!!busy || !username.trim() || password.length < 8}>{#if busy === 'new'}<i aria-hidden="true" class="ph ph-circle-notch spin"></i>{/if} {$t('accounts.add')}</button>
   </form>
   {#if message}<p class:ok={!failed} class:error={failed} role={failed ? 'alert' : 'status'}>{message}</p>{/if}
 </div>

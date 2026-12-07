@@ -1,4 +1,5 @@
 <script>
+  import {locale,t,tr} from '../lib/i18n.js';
   import MaterialIcon from '../components/MaterialIcon.svelte';
   import {pullRefresh} from '../lib/pullRefresh.js';
   import {libraryArtist,showView} from '../lib/stores/viewStore.js';
@@ -15,7 +16,7 @@
   import { library as libApi, coverArtUrl, artSize } from '../lib/api.js';
 
   // Navigation stack: [{ type, id?, label }]
-  let stack = [{ type: 'artists', label: 'Artistas' }];
+  let stack = [{ type: 'artists', label: tr('search.artists') }];
   let loading = true;
   let error = '';
 
@@ -30,7 +31,7 @@
   let songs = [];
 
   $: if ($libraryArtist) {
-    stack = [{type:'artists', label:'Artistas'}, {type:'artist',id:$libraryArtist.id,label:$libraryArtist.name,returnTo:$libraryArtist.returnTo}];
+    stack = [{type:'artists', label:tr('search.artists')}, {type:'artist',id:$libraryArtist.id,label:$libraryArtist.name,returnTo:$libraryArtist.returnTo}];
     libraryArtist.set(null);
   }
   $: top = stack[stack.length - 1];
@@ -40,8 +41,8 @@
   $: filteredArtists = artists
     .filter(a => !artistFilter || fold(a.name).includes(fold(artistFilter)))
     .sort((a, b) => artistSort === 'albums'
-      ? (b.albumCount || 0) - (a.albumCount || 0) || a.name.localeCompare(b.name, 'es')
-      : a.name.localeCompare(b.name, 'es'));
+      ? (b.albumCount || 0) - (a.albumCount || 0) || a.name.localeCompare(b.name, locale())
+      : a.name.localeCompare(b.name, locale()));
   const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
   $: top, loadCurrent();
@@ -81,7 +82,7 @@
 </script>
 
 <div use:pullRefresh={loadCurrent} class="artist-browser w-full max-w-5xl mx-auto p-4 md:p-8">
-  {#if !mobile && top.type==='artists'}<h2 class="text-3xl font-bold mb-6">Artistas</h2>{/if}
+  {#if !mobile && top.type==='artists'}<h2 class="text-3xl font-bold mb-6">{$t('search.artists')}</h2>{/if}
 
   <!-- Breadcrumb -->
   {#if !mobile && top.type==='album'}
@@ -112,17 +113,17 @@
     {#if !artists.length}
       <div class="flex flex-col items-center justify-center py-20 opacity-50">
         <i class="ph ph-user-circle text-6xl mb-4"></i>
-        <p class="text-lg">Todavia no hay artistas en tu biblioteca.</p>
+        <p class="text-lg">{$t('artists.none')}</p>
       </div>
     {:else}
       <div class="relative mb-4">
         <span aria-hidden="true" class="absolute left-4 top-1/2 -translate-y-1/2 text-requiem-muted"><MaterialIcon name="search" size={20} /></span>
-        <input type="search" bind:value={artistFilter} placeholder="Buscar en tus artistas" aria-label="Buscar en tus artistas"
+        <input type="search" bind:value={artistFilter} placeholder={$t('artists.filter')} aria-label={$t('artists.filter')}
           class="w-full bg-requiem-surface text-requiem-text placeholder-requiem-muted rounded-xl py-2.5 pl-11 pr-4 focus:outline-hidden focus:ring-2 focus:ring-requiem-accent/50 border border-white/10 text-sm">
       </div>
       <div class="artist-filters flex items-center gap-2 mb-3 text-sm flex-wrap">
         <span class="text-requiem-muted mr-auto" role="status">{count(filteredArtists.length, 'artista', 'artistas')}</span>
-        {#each [['name', 'Nombre'], ['albums', 'Mas albumes']] as [id, label]}
+        {#each [['name', $t('playlists.byName')], ['albums', $t('artists.mostAlbums')]] as [id, label]}
           <button type="button" aria-pressed={artistSort === id} on:click={() => artistSort = id}
             class="px-3 py-1.5 rounded-lg border border-white/10 {artistSort === id ? 'bg-white/10 text-requiem-text' : 'text-requiem-muted'}">{label}</button>
         {/each}
@@ -160,9 +161,9 @@
     {#key top.id}<PhoneAlbum id={top.id} title={top.label} on:back={()=>goTo(stack.length-2)}/>{/key}
   {:else if top.type === 'album'}
     <div class="-mx-4 md:-mx-8">
-      <PlaylistDetail title={album?.name || top.label} eyebrow="Album" description={album?.artist || ''} meta={`${songs.length} ${songs.length === 1 ? 'cancion' : 'canciones'}`}
+      <PlaylistDetail title={album?.name || top.label} eyebrow={$t('collection.album')} description={album?.artist || ''} meta={$t('common.songs',{count:songs.length})}
         covers={album ? albumEntry(album).covers : []} variant="plain" thumbs={false} rows={songs.map(localRow)}
-        on:back={() => goTo(stack.length - 2)}><div slot="empty"><p>Este album no tiene canciones.</p></div></PlaylistDetail>
+        on:back={() => goTo(stack.length - 2)}><div slot="empty"><p>{$t('artists.albumEmpty')}</p></div></PlaylistDetail>
     </div>
   {/if}
 </div>

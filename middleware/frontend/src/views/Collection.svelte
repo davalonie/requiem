@@ -1,4 +1,5 @@
 <script>
+  import {t,tr} from '../lib/i18n.js';
   import MaterialIcon from '../components/MaterialIcon.svelte';
   import {pullRefresh} from '../lib/pullRefresh.js';
   import {mobile} from '../lib/native.js';
@@ -25,7 +26,7 @@
   import {onMount} from 'svelte';
   import {showView,currentView} from '../lib/stores/viewStore.js';
   import {ALBUM_GRID,albumHash,parseAlbumRoute} from '../lib/albumRoute.js';
-  const TABS=[['playlists','Playlists'],['albums','Albumes'],['artists','Artistas'],['songs','Canciones'],...(mobile?[['offline','En el telefono']]:[])];
+  const TABS=[['playlists','search.playlists'],['albums','collection.albums'],['artists','search.artists'],['songs','search.songs'],...(mobile?[['offline','collection.offline']]:[])];
   const TAB_KEY='requiem:biblioteca';
   const savedTab=()=>{try{const t=localStorage.getItem(TAB_KEY);return TABS.some(([id])=>id===t)?t:'playlists';}catch{return 'playlists';}};
   let insidePlaylist=false,insideArtist=false,phone=null,phoneAlbum=null;
@@ -59,7 +60,7 @@
     const known=albums?.find(a=>a.id===id);
     if(known)return openAlbum(known,false);
     const mine=++token;
-    detail={entry:{...albumEntry({id,name:''}),title:'Album'},rows:[],loading:true,notice:''};
+    detail={entry:{...albumEntry({id,name:''}),title:tr('collection.album')},rows:[],loading:true,notice:''};
     try{const album=(await library('getAlbum',{id})).album;if(mine===token)await openAlbum(album,false);}
     catch(e){if(mine===token)detail={...detail,loading:false,notice:e.message};}
   }
@@ -97,21 +98,21 @@
 {:else if phoneAlbum}
   {#key phoneAlbum.id}<PhoneAlbum id={phoneAlbum.id} title={phoneAlbum.name} on:back={()=>phoneAlbum=null}/>{/key}
 {:else if detail}
-  <PlaylistDetail title={detail.entry.title} eyebrow="Album" description={detail.entry.description||''} meta={detail.meta||''}
+  <PlaylistDetail title={detail.entry.title} eyebrow={$t('collection.album')} description={detail.entry.description||''} meta={detail.meta||''}
     covers={detail.entry.covers} variant="plain" thumbs={false} rows={detail.rows} loading={detail.loading} notice={detail.notice}
-    on:back={closeAlbum}><div slot="empty"><p>Este album no tiene canciones disponibles.</p></div></PlaylistDetail>
+    on:back={closeAlbum}><div slot="empty"><p>{$t('collection.albumEmpty')}</p></div></PlaylistDetail>
 {:else}
 <section class="collection" hidden={mobile && (insidePlaylist && tab==='playlists' || insideArtist && tab==='artists' || tab==='liked')}>
-  <div class="heading"><h1>Biblioteca</h1></div>
+  <div class="heading"><h1>{$t('collection.title')}</h1></div>
   {#if tab==='liked'}
-    <button class="back" on:click={()=>select(savedTab())}><i aria-hidden="true" class="ph ph-arrow-left"></i> Biblioteca</button>
+    <button class="back" on:click={()=>select(savedTab())}><i aria-hidden="true" class="ph ph-arrow-left"></i> {$t('collection.title')}</button>
   {:else}
     <div class="actions">
-      <button class="assist" on:click={()=>playlistAction('openCreate')}><i aria-hidden="true" class="ph ph-plus"></i> Nueva playlist</button>
-      <button class="assist" on:click={()=>playlistAction('openImport')}><i aria-hidden="true" class="ph ph-download-simple"></i> Importar playlist</button>
+      <button class="assist" on:click={()=>playlistAction('openCreate')}><i aria-hidden="true" class="ph ph-plus"></i> {$t('playlists.new')}</button>
+      <button class="assist" on:click={()=>playlistAction('openImport')}><i aria-hidden="true" class="ph ph-download-simple"></i> {$t('playlists.import')}</button>
     </div>
-    <nav class="chips" aria-label="Contenido de la biblioteca">{#each TABS as [id,label]}
-      <button class="chip" class:on={tab===id} aria-pressed={tab===id} on:click={()=>select(id)}>{label}</button>
+    <nav class="chips" aria-label={$t('collection.tabs')}>{#each TABS as [id,label]}
+      <button class="chip" class:on={tab===id} aria-pressed={tab===id} on:click={()=>select(id)}>{$t(label)}</button>
     {/each}</nav>
   {/if}
 </section>
@@ -124,20 +125,20 @@
   <section use:pullRefresh={()=>{albums=null;return loadAlbums();}} class="collection body">
     <div class="toolbar">
       <label class="filter"><MaterialIcon name="search" />
-        <input type="search" bind:value={albumFilter} aria-label="Buscar en tus albumes" placeholder="Buscar en tus albumes"></label>
+        <input type="search" bind:value={albumFilter} aria-label={$t('collection.filterAlbums')} placeholder={$t('collection.filterAlbums')}></label>
       {#if mobile}
-        <div class="phone-chips" role="group" aria-label="Ordenar albumes">{#each [['name','Nombre'],['artist','Artista'],['recent','Mas recientes']] as [id,label]}<button aria-pressed={albumSort===id} on:click={()=>albumSort=id}>{label}</button>{/each}</div>
-        {#if albums && shownAlbums.length}<small class="total">{shownAlbums.length} {shownAlbums.length===1?'album':'albumes'}</small>{/if}
+        <div class="phone-chips" role="group" aria-label={$t('collection.sortAlbums')}>{#each [['name','playlists.byName'],['artist','tracks.byArtist'],['recent','collection.newest']] as [id,label]}<button aria-pressed={albumSort===id} on:click={()=>albumSort=id}>{$t(label)}</button>{/each}</div>
+        {#if albums && shownAlbums.length}<small class="total">{$t('collection.albumCount',{count:shownAlbums.length})}</small>{/if}
       {:else}<label class="sort"><i aria-hidden="true" class="ph ph-arrows-down-up"></i>
-        <select bind:value={albumSort} aria-label="Ordenar albumes"><option value="name">Nombre</option><option value="artist">Artista</option><option value="recent">Añadidos recientemente</option></select></label>{/if}
+        <select bind:value={albumSort} aria-label={$t('collection.sortAlbums')}><option value="name">{$t('playlists.byName')}</option><option value="artist">{$t('tracks.byArtist')}</option><option value="recent">{$t('collection.recentlyAdded')}</option></select></label>{/if}
     </div>
-    {#if error}<p class="none" role="alert">{error} <button class="retry" on:click={()=>{albums=null;void loadAlbums();}}>Reintentar</button></p>
-    {:else if !albums}<p class="none" role="status">Cargando albumes…</p>
-    {:else if !shownAlbums.length}<p class="none">{albumFilter?`Ningun album coincide con «${albumFilter}».`:'Todavia no hay albumes en tu biblioteca.'}</p>
+    {#if error}<p class="none" role="alert">{error} <button class="retry" on:click={()=>{albums=null;void loadAlbums();}}>{$t('common.retry')}</button></p>
+    {:else if !albums}<p class="none" role="status">{$t('collection.loadingAlbums')}</p>
+    {:else if !shownAlbums.length}<p class="none">{albumFilter?$t('collection.noAlbumMatch',{filter:albumFilter}):$t('collection.noAlbums')}</p>
     {:else}
       <FastScroll labels={albumLabels} list={albumGrid} />
       <div class="grid" bind:this={albumGrid}>{#each shownAlbums as a (a.id)}
-        <button class="album" aria-label={`Abrir ${a.name}`} on:click={()=>openAlbum(a)}>
+        <button class="album" aria-label={$t('home.open',{name:a.name})} on:click={()=>openAlbum(a)}>
           <Cover variant={mobile?"album":"plain"} covers={a.coverArt?[coverArtUrl(a.coverArt,300)]:[]} size={300} /><b>{a.name}</b><small>{a.artist}</small></button>
       {/each}</div>
     {/if}

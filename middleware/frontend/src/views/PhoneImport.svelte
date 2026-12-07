@@ -1,4 +1,5 @@
 <script>
+  import {t,tr} from '../lib/i18n.js';
   import {onDestroy} from 'svelte';
   import {mobileImport} from '../lib/native.js';
   import {showToast} from '../lib/stores/toastStore.js';
@@ -11,6 +12,6 @@
   onDestroy(()=>{if(active)stopPreview();});
 </script>
 <section class="phone-import">
-  <header class="phone-toolbar"><button class="phone-back" data-phone-back aria-label="Volver" on:click={()=>showView('library')}><i class="ph ph-arrow-left"></i></button><h1>Importar playlist</h1></header>
-  <ImportReview visible={$currentView==='import-review'} onOpenPending={()=>showView('manual-inbox')} onImportAll={()=>mobileImport.openBulkImport().catch(()=>showToast('No se pudo abrir la importación en el navegador.','error'))}/>
+  <header class="phone-toolbar"><button class="phone-back" data-phone-back data-back aria-label={$t('common.return')} on:click={()=>showView('library')}><i class="ph ph-arrow-left"></i></button><h1>{$t('playlists.import')}</h1></header>
+  <ImportReview visible={$currentView==='import-review'} onOpenPending={()=>showView('manual-inbox')} onImportAll={()=>mobileImport.openBulkImport().catch(()=>showToast(tr('phoneimport.failed'),'error'))}/>
 </section>

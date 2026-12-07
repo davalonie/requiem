@@ -1,4 +1,5 @@
 import { mobile } from './native.js';
+import { tr } from './i18n.js';
 const KEY_SESSION = "requiem.session";
 let currentSession;
 
@@ -36,17 +37,17 @@ export async function call(path, opts = {}) {
   let res;
   try {
     if (mobile) {
-      if (opts.body != null && typeof opts.body !== 'string') throw new Error('Formato de carga no compatible');
+      if (opts.body != null && typeof opts.body !== 'string') throw new Error(tr('error.format'));
       const result = await mobile.request({path, method: opts.method || 'GET', body: opts.body,
         albumGroups: headers['X-Requiem-Albums'] === '1'});
       res = new Response(result.text || null, {status: result.status});
     } else res = await fetch(path, { ...opts, headers, credentials: 'same-origin' });
   }
-  catch (e) { if(opts.signal?.aborted)throw e;throw new Error('No se pudo conectar. Comprueba la red y vuelve a intentarlo.'); }
+  catch (e) { if(opts.signal?.aborted)throw e;throw new Error(tr('error.network')); }
   const text = await res.text();
   if (!res.ok) {
-    const messages={400:'Revisa los datos e intentalo de nuevo.',401:'Tu sesion ha caducado. Inicia sesion de nuevo.',403:'No tienes permiso para esta operacion o fuente.',404:'Este elemento ya no esta disponible.',409:'Los datos cambiaron en otro dispositivo. Actualiza antes de continuar.',429:'Hay demasiadas operaciones en curso. Espera un momento.'};
-    const error=new Error(messages[res.status]||'El servicio no esta disponible. Conservamos tu progreso; vuelve a intentarlo.');
+    const known=[400,401,403,404,409,429];
+    const error=new Error(tr(known.includes(res.status)?`error.${res.status}`:'error.service'));
     error.status=res.status;
     try { error.detail=JSON.parse(text).detail; } catch { /* Plain upstream error. */ }
     throw error;
