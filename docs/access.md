@@ -21,6 +21,7 @@ interface only; set up HTTPS in front of it to open the library from other devic
 
 ## Backups
 
-Keep the installation keys and the music apart. `runtime/` and `secrets/` hold private state. Include both in
+Keep the installation keys and the music apart. `runtime/` (with `runtime/keys/` and
+`runtime/music-app/credential.key`) and `secrets/` hold private state. Include both in
 your backups and test a restore before moving to another server. `tools/release/deploy.py` also writes an
 encrypted backup of Requiem's data and configuration to `backups/` before each update.

@@ -3,15 +3,19 @@
 These steps install the full stack on Linux with Docker Engine and Compose. Run them from the root of this
 repository. The [main Compose file](../docker-compose.yml) starts Requiem with its web app, Navidrome and Aurral. Only Requiem is published, on `127.0.0.1:8000` by default.
 
-## 1. Prepare directories and credentials
+## 1. Choose the owner of the data
 
-Use the Linux account that will own the data. If its UID or GID is not 1000, set `MUSIC_UID` and `MUSIC_GID` in
-`.env` to the values of `id -u` and `id -g`. The preparer creates the secrets that are missing and keeps the
-existing ones.
+Nothing has to be prepared by hand: on every start the short-lived `init` service creates the folders under
+`runtime/` with the right owner and generates the technical keys in `runtime/keys/` (Navidrome's technical
+administrator, Aurral's administrator and API key, and the metadata gateway's key). It never replaces an existing
+key and never changes a folder that already holds data. Requiem's encryption key is created in
+`runtime/music-app/credential.key` the first time it is needed.
+
+The containers write as UID and GID 1000. To use another owner, set `MUSIC_UID` and `MUSIC_GID` in `.env` to the
+values of `id -u` and `id -g`:
 
 ```sh
 cp -n .env.example .env
-python3 scripts/prepare.py
 ```
 
 ## 2. Optional: artist metadata from Last.fm
@@ -79,7 +83,9 @@ own (for example `compose.local.yaml`, added to `COMPOSE_FILE`):
 | `MUSIC_DELETE_USERS` | empty | Comma-separated accounts allowed to delete files; see [access.md](access.md) |
 | `MUSIC_GENERATED_PLAYLIST_SIZE` | `30` | Songs per generated list (10–50); see [recommendations.md](recommendations.md) |
 
-Persistent data lives in `runtime/`. Back it up together with `secrets/` and your `.env`.
+Persistent data and keys live in `runtime/` (the keys in `runtime/keys/` and `runtime/music-app/credential.key`).
+Back it up together with `secrets/` (only the credentials you brought, such as Last.fm's) and your `.env`. If the
+encryption key is missing while there is encrypted data, Requiem refuses to start and says which file to restore.
 
 ## Older installs and an external Navidrome
 

@@ -4,6 +4,7 @@ import json
 import logging
 import os
 import secrets
+import sqlite3
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -24,10 +25,22 @@ def fixed_origin(url):
 
 
 def configuration():
+    """The private integrations: Aurral's address and, per user, their Aurral account and history key. A Compose
+    install keeps the users in its database (created with each user) and takes the addresses from the environment;
+    MUSIC_INTEGRATIONS_FILE, the older file written by scripts/bootstrap.py, is still read and wins for its users."""
     file = os.environ.get("MUSIC_INTEGRATIONS_FILE")
-    if not file:
-        return {"users": {}}
-    config = json.loads(Path(file).read_text())
+    config = json.loads(Path(file).read_text()) if file else {}
+    if os.environ.get("MUSIC_AURRAL_URL"):
+        config.setdefault("aurral_url", os.environ["MUSIC_AURRAL_URL"])
+    config.setdefault("bridge_origin", os.environ.get("MUSIC_BRIDGE_ORIGIN", "http://music:8001"))
+    users = dict(config.get("users", {}))
+    try:
+        with store.connection() as c:
+            for owner, remote, key in c.execute("SELECT owner, aurral_user_id, bridge_key FROM integration_accounts"):
+                users.setdefault(owner, {"aurral_user_id": remote, "bridge_key": key})
+    except sqlite3.OperationalError:
+        pass  # The database is not prepared yet: only the file counts.
+    config["users"] = users
     remote_users, bridge_keys = set(), set()
     for entry in config.get("users", {}).values():
         remote = str(entry.get("aurral_user_id", ""))

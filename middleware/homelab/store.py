@@ -41,6 +41,9 @@ def init():
         c.execute("CREATE TABLE IF NOT EXISTS playlist_covers (kind TEXT, id TEXT, owner TEXT NOT NULL, "
                   "token TEXT NOT NULL UNIQUE, image BLOB NOT NULL, PRIMARY KEY(kind,id))")
         c.execute("CREATE TABLE IF NOT EXISTS aurral_unlinked (owner TEXT PRIMARY KEY)")
+        # Each user's Aurral account and the random key of their private history address, created with the user.
+        c.execute("CREATE TABLE IF NOT EXISTS integration_accounts (owner TEXT PRIMARY KEY, aurral_user_id TEXT, "
+                  "bridge_key TEXT NOT NULL UNIQUE)")
         if version < 1:
             c.executescript("BEGIN IMMEDIATE;" + _SCHEMA + "PRAGMA user_version=1; COMMIT;")
         if version < 2:

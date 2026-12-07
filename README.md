@@ -46,8 +46,7 @@ On Linux with Docker Engine and Compose, from the root of this repository:
 
 ```sh
 cp -n .env.example .env
-python3 scripts/prepare.py                       # creates the missing secrets, keeps existing ones
-docker compose up --build -d --wait
+docker compose up --build -d --wait               # the init service prepares folders and keys
 python3.12 -m venv .venv && .venv/bin/python -m pip install -c middleware/requirements.lock httpx
 .venv/bin/python scripts/bootstrap.py --project requiem-stack --users alice bob
 ```

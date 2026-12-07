@@ -53,7 +53,8 @@ port 443. TLS stays end to end.
 | `runtime/music-app/` | Requiem's SQLite database `requiem.db` (sessions, imports, generated playlists) |
 | `runtime/cache/` | Server caches (authorized HTTP audio, data-saving copies) |
 | `runtime/navidrome/`, `runtime/aurral/` | Each upstream service's own data |
-| `secrets/` | Keys, tokens and generated passwords; never in git |
+| `runtime/keys/` | Technical keys generated on the first start by the `init` service (`python -m homelab.setup`) |
+| `secrets/` | Only credentials brought from a provider (Last.fm, Authentik); never in git |
 
 ## The Android app
 
