@@ -173,10 +173,10 @@ def test_saved_does_not_mean_indexed_and_existing_recordings_not_duplicated(cach
     app.dependency_overrides[get_current_session] = lambda: auth_session
     c = TestClient(app)
     assert c.post('/api/sources/fixture/save').json() == {'saved': True, 'indexed': False}
-    saved = list(cache[1].rglob('*.mp3'))
+    saved = [p for p in cache[1].rglob('*.mp3') if safe_files.STORE not in p.parts]
     assert len(saved) == 1 and 'MusicBrainz Artist Id' in str(ID3(saved[0]))
     async def duplicate(*args):
         return {'existing'}
     monkeypatch.setattr(source_routes.navidrome_client, 'matching_song_ids', duplicate)
     assert c.post('/api/sources/fixture/save').status_code == 409
-    assert len(list(cache[1].rglob('*.mp3'))) == 1
+    assert len(list(cache[1].rglob('*.mp3'))) == 2   # the library's song and the one stored copy it links (#18)

@@ -40,7 +40,7 @@ All options go in a `.env` file next to `compose.yaml` and are optional:
 | --- | --- | --- |
 | `MUSIC_PUBLIC_ORIGIN` | empty | The HTTPS origin people open, for example `https://musica.ejemplo.es` (needed for the Android app) |
 | `MUSIC_BIND`, `MUSIC_PORT` | `127.0.0.1`, `8000` | Interface and port where Requiem listens on the host |
-| `MUSIC_DIR` | `./runtime/music` | Folder with the music on the host; each account gets a subfolder |
+| `MUSIC_DIR` | `./runtime/music` | Folder with the music on the host: each song once in `.store/`, and a subfolder per account linking its songs. Keep it on one filesystem (hard links) |
 | `MUSIC_UID`, `MUSIC_GID` | `1000` | Owner of the files the containers write (`id -u`, `id -g`) |
 | `COMPOSE_FILE` | `compose.yaml` | Add-ons to enable, separated by `:` (see below) |
 | `MUSIC_YOUTUBE_CAPABILITIES` | empty (YouTube off) | Any of `stream,offline,persist`; see [library.md](library.md#youtube-permissions) |
@@ -61,7 +61,6 @@ own (for example `compose.local.yaml`, added to `COMPOSE_FILE`):
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `MUSIC_DELETE_USERS` | empty | Comma-separated accounts allowed to delete files; see [access.md](access.md) |
 | `MUSIC_GENERATED_PLAYLIST_SIZE` | `30` | Songs per generated list (10–50); see [recommendations.md](recommendations.md) |
 
 ### HTTPS and the Android app

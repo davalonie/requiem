@@ -36,6 +36,7 @@ from routes import auth as auth_routes
 from routes import listening as listening_routes
 from routes import setup as setup_routes
 from routes import sources as source_routes
+from services import safe_files
 from services.credentials import check_key
 from services.safe_logging import install as install_safe_logging
 
@@ -52,6 +53,8 @@ async def lifespan(_: FastAPI):
     init_db()
     music_store.init()
     releases.init()
+    # Stored songs no library links: an import stopped between storing and linking (#18).
+    await asyncio.to_thread(safe_files.sweep_store)
     cache_task = asyncio.create_task(audio_cache.worker())
     saver_task = asyncio.create_task(stream._low.worker())
     try:

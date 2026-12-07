@@ -165,7 +165,7 @@ def seed():
 def server():
     APP_DATA.mkdir(exist_ok=True)
     env = {**os.environ, "NAVIDROME_URL": ND, "MUSIC_DIR": str(MUSIC), "REQUIEM_DATA_DIR": str(APP_DATA),
-           "MUSIC_CACHE_DIR": str(APP_DATA / "cache"), "MUSIC_COOKIE_SECURE": "false", "MUSIC_DELETE_USERS": "",
+           "MUSIC_CACHE_DIR": str(APP_DATA / "cache"), "MUSIC_COOKIE_SECURE": "false",
            "MUSIC_PUBLIC_ORIGIN": f"http://127.0.0.1:{APP_PORT}"}
     python = sys.executable
     os.chdir(ROOT / "middleware")  # main.py sirve frontend/dist relativo a su carpeta

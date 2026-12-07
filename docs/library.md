@@ -57,7 +57,7 @@ exactly that proposal and keeps the whole original file at `--copia`. Rescan the
 For albums split by collaborators in files imported before that fix, `python -m tools.repair_album_artists ROOT`
 simulates the repair, `--aplicar --copia backup.json` writes it and `--restaurar backup.json` undoes it.
 
-## Deleting
+## Removing songs
 
-Deleting a file from the library needs a Navidrome administrator and an entry in `MUSIC_DELETE_USERS`; see
-[access.md](access.md).
+**Quitar de tu biblioteca** removes a song from your library and your playlists. For now it only removes songs nobody
+else has saved; a shared song stays and Requiem says why. See [access.md](access.md#writing-and-removing-songs).

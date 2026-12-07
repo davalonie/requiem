@@ -544,6 +544,17 @@ def download(video_id: str, artist: str, title: str, source: str = "youtube",
     root = safe_files.library_root(music_dir, MUSIC_DIR)
     with safe_files.directory(root):
         pass
+    key = safe_files.store_key("youtube", video_id)
+    if safe_files.stored(key):
+        # Someone already saved this video: the library links the stored copy, with its tags (#18).
+        if cancel_check and cancel_check():
+            raise DownloadCancelled("cancelled by user")
+        if before_publish:
+            before_publish()
+        linked = safe_files.link_stored(key, root, _sanitize(artist), _sanitize(f"{artist} - {title}"),
+                                        final_guard=final_guard, record_intent=record_intent)
+        if linked:
+            return linked
     # yt-dlp, ffmpeg and mutagen operate only in this private temporary directory.
     with tempfile.TemporaryDirectory(prefix="music-import-") as staging:
         filename, metadata = _download_staged(video_id, artist, title, source, cancel_check, staging)
@@ -579,7 +590,8 @@ def download(video_id: str, artist: str, title: str, source: str = "youtube",
         if before_publish:
             before_publish()
         with import_metrics.measure("publication"):
-            return safe_files.publish(path, root, _sanitize(artist), _sanitize(f"{artist} - {title}"), final_guard=final_guard, record_intent=record_intent)
+            return safe_files.publish(path, root, _sanitize(artist), _sanitize(f"{artist} - {title}"), final_guard=final_guard,
+                                      record_intent=record_intent, key=key)
 
 
 # Global ceiling on concurrent track downloads, shared across single downloads

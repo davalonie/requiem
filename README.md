@@ -9,7 +9,7 @@ services behind one interface:
   listening history, and imports
   from Spotify playlists and YouTube.
 
-![Library in the web app, with the lab's fictitious albums](docs/screenshots/biblioteca.png)
+![Albums in the web app's library, with the lab's fictitious music](docs/screenshots/web-library.png)
 
 ## What you can do
 
@@ -23,9 +23,14 @@ services behind one interface:
 - On Android: offline downloads, a song cache that fills on Wi-Fi with what you play most, data saving on mobile
   networks, and playback from Android Auto.
 
-The interface is in Spanish for now ([#17](https://github.com/davalonie/requiem/issues/17) tracks the English one).
+The interface is in English and Spanish: it follows the browser or the phone, or the language chosen in Settings.
 
-![Home in the web app](docs/screenshots/inicio.png)
+![An album playing in the web app](docs/screenshots/web-album.png)
+
+<p>
+  <img src="docs/screenshots/phone-home.png" alt="Home in the Android app" width="270">
+  <img src="docs/screenshots/phone-player.png" alt="The full player in the Android app" width="270">
+</p>
 
 ## How it fits together
 
@@ -64,7 +69,7 @@ The Android app is built with `python3 tools/android/build_android.py` and insta
 | --- | --- |
 | [Architecture](docs/architecture.md) | Services, networks, accounts and where each request goes |
 | [Installation](docs/installation.md) | Full stack, optional metadata, older installs and an external Navidrome |
-| [Access and files](docs/access.md) | Per-user libraries, deleting files, ports and backups |
+| [Access and files](docs/access.md) | Per-user libraries over one shared copy of each song, ports and backups |
 | [Authentik sign-in](docs/authentik.md) | Optional single sign-on with Authentik (OIDC) |
 | [Android app](docs/android.md) | How the app is built, signing, installing, Android Auto |
 | [Playback and cache](docs/playback-and-cache.md) | Streaming, light and data-saving copies, server and phone caches, downloads |

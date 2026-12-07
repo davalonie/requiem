@@ -32,14 +32,24 @@ docker compose exec music python -m homelab.accounts reset-password NAME
 It asks for the new password twice without showing it, keeps the same account (library, history and
 administrator role) and closes its open sessions.
 
-## Writing and deleting files
+## Writing and removing songs
 
-Requiem writes downloaded files to a temporary directory and checks the permissions again before moving them into
-the library. Each user writes only into the library folder that Navidrome assigns to them.
+Each song is kept once, in `runtime/music/.store/`, a folder that is not part of any Navidrome library. A user's
+library folder (`runtime/music/<id>/`) holds a hard link to it for every song that user saved, so each person sees
+only their own songs while the audio is on disk only once. When a second person saves a song someone already has,
+Requiem links the stored copy instead of downloading it again; its tags and cover are the same for everyone.
 
-Deleting songs needs a Navidrome administrator account **and** an explicit entry in `MUSIC_DELETE_USERS`
-(comma-separated user names) on the `music` service. The main Compose file sets it empty, so nobody can delete
-files until you override it in a local Compose file (see [installation.md](installation.md#options-in-env)).
+Requiem writes downloaded files to a temporary directory and checks the permissions again before storing and linking
+them. Each user writes only into the library folder that Navidrome assigns to them.
+
+Anyone can remove a song from their own library (**Quitar de tu biblioteca**) when nobody else has saved it: the song
+leaves their library and playlists, and its stored copy is deleted. A song someone else has too is not removed for
+now. Navidrome 0.65 and earlier would take the other person's copy for the removed one and give it a new identity, so
+that person's playlists, favourites and ratings would lose it ([navidrome#6587](https://github.com/navidrome/navidrome/pull/6587)).
+Once Navidrome fixes it, removing a shared song will only remove your link and the others keep it.
+
+Hard links need the store and the libraries on the same filesystem: keep the whole `MUSIC_DIR` on one disk. Some
+network shares do not support hard links.
 
 ## Ports
 

@@ -110,7 +110,6 @@ def test_deleting_a_song_forgets_the_saved_answer(monkeypatch, tmp_path):
 
     real_client = httpx.AsyncClient
     monkeypatch.setattr(tracks.httpx, "AsyncClient", lambda **kw: real_client(transport=httpx.MockTransport(upstream), **kw))
-    monkeypatch.setattr(tracks, "DELETE_USERS", {"ana"})
 
     async def yes(*args, **kwargs):
         return True
@@ -121,7 +120,10 @@ def test_deleting_a_song_forgets_the_saved_answer(monkeypatch, tmp_path):
     async def scanned(*args, **kwargs):
         return None
 
-    monkeypatch.setattr(tracks.navidrome_client, "is_admin", yes)
+    async def located(song_id):
+        return {"library_id": 1, "path": "Grupo/Ficticia [fixture].m4a"}
+
+    monkeypatch.setattr(tracks.accounts, "song_file", located)
     monkeypatch.setattr(tracks.navidrome_client, "require_library_access", library)
     monkeypatch.setattr(tracks.navidrome_client, "scan_until", scanned)
     monkeypatch.setattr(tracks.navidrome_client, "scan_target", lambda *args: None)
@@ -129,7 +131,7 @@ def test_deleting_a_song_forgets_the_saved_answer(monkeypatch, tmp_path):
     monkeypatch.setattr(tracks.safe_files, "unlink_music", lambda root, path: tmp_path / path)
     monkeypatch.setattr(tracks, "owner", lambda sess: sess["username"])
     monkeypatch.setattr(tracks.db, "active_session", lambda sess: __import__("contextlib").nullcontext())
-    sess = dict(user_id="fixture", username="ana", salt="fixture", token="fixture", is_admin=True, library_path=None)
+    sess = dict(user_id="fixture", username="ana", salt="fixture", token="fixture", is_admin=False, library_path=None)
     assert asyncio.run(tracks.delete_track("song-0", sess)) == {"ok": True}
     assert "ana" not in membership._indices
     assert membership._indices["bob"] is other

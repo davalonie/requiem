@@ -108,7 +108,7 @@ def test_import_is_private_even_when_id_known(client):
     assert response.status_code == 404 and "private songs" not in response.text
 
 
-def test_deletion_requires_explicit_grant_before_any_upstream_call(client):
+def test_deletion_requires_an_assigned_library_before_any_upstream_call(client):
     sid = login(client).json()["sessionId"]
     assert client.delete("/api/track/shared", headers={"X-Session-Id": sid}).status_code == 403
 

@@ -54,7 +54,6 @@ services:
       MUSIC_AURRAL_LOGIN_ORIGIN: http://aurral:3001
       MUSIC_SOURCES_FILE: /app/config/sources.json
       MUSIC_YOUTUBE_CAPABILITIES: ${MUSIC_YOUTUBE_CAPABILITIES:-}
-      MUSIC_DELETE_USERS: ""
     volumes:
       - ./runtime/music-app:/app/data
       - ./runtime/cache:/app/cache
