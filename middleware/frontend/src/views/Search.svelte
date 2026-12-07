@@ -21,6 +21,7 @@
   import {trackJob,downloadRow} from '../lib/jobs.js';
   import Cover from '../components/Cover.svelte';
   import PlaylistDetail from '../components/PlaylistDetail.svelte';
+  import LocalArtist from '../components/LocalArtist.svelte';
   import DownloadDialog from '../components/DownloadDialog.svelte';
   import ArtistPage from '../components/ArtistPage.svelte';
   import AlbumPage from '../components/AlbumPage.svelte';
@@ -203,14 +204,8 @@
       stack=stack.map(p=>p.entry===entry?{...p,rows:data.rows,loading:false,meta:count(data.rows.length)}:p);
     }catch(e){if(mine===token)stack=stack.map(p=>p.entry===entry?{...p,loading:false,notice:e.message}:p);}
   }
-  async function openLocalArtist(artist){
-    const mine=++token;
-    stack=[...stack,{kind:'artist',artist,albums:[],loading:true,notice:''}];
-    try{
-      const data=await library('getArtist',{id:artist.id});
-      if(mine===token)stack=stack.map(p=>p.artist===artist?{...p,albums:data.artist?.album||[],loading:false}:p);
-    }catch(e){if(mine===token)stack=stack.map(p=>p.artist===artist?{...p,loading:false,notice:e.message}:p);}
-  }
+  // The same page as Biblioteca → Artistas: its songs and albums.
+  function openLocalArtist(artist){stack=[...stack,{kind:'artist',artist}];}
   const back=()=>{const page=stack.at(-1);token++;stack=stack.slice(0,-1);if(page?.returnTo)showView(page.returnTo);};
 </script>
 
@@ -221,22 +216,7 @@
       covers={top.entry.covers||[]} variant="plain" rows={top.rows} context={context(top.entry)} loading={top.loading} notice={top.notice}
       on:back={back}><div slot="empty"><p>Esta lista no tiene canciones todavia.</p></div></PlaylistDetail>
   {:else if top.kind==='artist'}
-    <div class="search subpage">
-      <button class="back" aria-label="Volver" on:click={back}><i aria-hidden="true" class="ph ph-arrow-left"></i></button>
-      <p class="eyebrow">Artista de tu biblioteca</p>
-      <h1>{top.artist.name}</h1>
-      {#if top.loading}<p class="hint" role="status">Cargando albumes…</p>
-      {:else if top.notice}<p class="hint" role="alert">{top.notice}</p>
-      {:else if !top.albums.length}<p class="hint">No hay albumes de este artista en tu biblioteca.</p>
-      {:else}
-        <ul class="rows">{#each top.albums as a (a.id)}
-          <li><button class="row" aria-label={`Abrir ${a.name}`} on:click={()=>openList(albumEntry(a))}>
-            <span class="art"><Cover covers={a.coverArt?[coverArtUrl(a.coverArt,artSize(48,96,300))]:[]} size={96} /></span>
-            <span class="text"><b>{a.name}</b><small>Album{a.year?` · ${a.year}`:''}{a.songCount?` · ${count(a.songCount)}`:''}</small></span>
-            <i aria-hidden="true" class="ph ph-caret-right chevron"></i></button></li>
-        {/each}</ul>
-      {/if}
-    </div>
+    <div class="search subpage">{#key top.artist.id}<LocalArtist id={top.artist.id} name={top.artist.name} on:back={back} on:album={e=>openList(albumEntry(e.detail))} />{/key}</div>
   {:else if top.kind==='ytartist'}
     <div class="search subpage"><ArtistPage channelId={top.id} source="youtube_music" on:back={back} on:album={e=>stack=[...stack,{kind:'ytalbum',id:e.detail.browseId}]} /></div>
   {:else}

@@ -1,4 +1,4 @@
-import { writable } from 'svelte/store';
+import { writable, get } from 'svelte/store';
 import {parseAlbumRoute} from '../albumRoute.js';
 
 const LAST_VIEW_KEY = 'requiem:last-view';
@@ -35,7 +35,8 @@ export const searchFor = writable('');
 export function openSearch(text) { searchFor.set(text); showView('search'); }
 
 export const libraryArtist = writable(null);
-export function openLibraryArtist(id,name) { libraryArtist.set({id,name}); showView('library'); }
+// returnTo: the view to go back to from the artist's page (Estadisticas, or wherever the player was opened).
+export function openLibraryArtist(id,name) { libraryArtist.set({id,name,returnTo:get(currentView)}); showView('library'); }
 
 export const externalArtist = writable('');
 export function openExternalArtist(id) { externalArtist.set(id); showView('search'); }
