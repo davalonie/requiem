@@ -78,3 +78,13 @@ def test_without_a_prepared_database_only_the_file_counts(data):
     assert integrations.configuration()["users"] == {}
     assert not sqlite3.connect(data / "music.db").execute(
         "SELECT name FROM sqlite_master WHERE name='integration_accounts'").fetchone()
+
+
+def test_an_install_without_a_source_catalog_starts_with_none(tmp_path, monkeypatch):
+    """compose.yaml points at config/sources.json, which an install from an empty folder (#24) does not have."""
+    from homelab import sources
+    monkeypatch.setenv("MUSIC_SOURCES_FILE", str(tmp_path / "config" / "sources.json"))
+    assert sources.catalog() == {}
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / "sources.json").write_text('{"youtube:abc": {"stream": true}}')
+    assert sources.catalog() == {"youtube:abc": {"stream": True}}

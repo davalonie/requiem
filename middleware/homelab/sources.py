@@ -12,7 +12,8 @@ from homelab.models import Track
 
 def catalog():
     file = os.environ.get("MUSIC_SOURCES_FILE")
-    if not file:
+    # Optional: an install started from an empty folder (#24) has no catalog until the administrator writes one.
+    if not file or not Path(file).is_file():
         return {}
     data = json.loads(Path(file).read_text())
     if not isinstance(data, dict) or len(data) > 2000:

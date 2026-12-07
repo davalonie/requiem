@@ -1,7 +1,7 @@
 # Architecture
 
 Requiem is one container (`music`) in front of upstream services that it does not modify. Everything below
-refers to the main [docker-compose.yml](../docker-compose.yml).
+refers to the main [compose.yaml](../compose.yaml).
 
 ## Services
 

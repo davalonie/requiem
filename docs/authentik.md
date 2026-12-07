@@ -23,7 +23,7 @@ Store the client secret in `secrets/oidc-client-secret`, readable by the contain
 the install's `.env`:
 
 ```dotenv
-COMPOSE_FILE=docker-compose.yml:compose.authentik.yaml
+COMPOSE_FILE=compose.yaml:compose.authentik.yaml
 MUSIC_PUBLIC_ORIGIN=https://music.example
 MUSIC_COOKIE_SECURE=true
 MUSIC_OIDC_ISSUER=https://identity.example/application/o/requiem/

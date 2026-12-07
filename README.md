@@ -42,16 +42,18 @@ Only Requiem is published; the other services live on internal Docker networks. 
 
 ## Quick start
 
-On Linux with Docker Engine and Compose, from the root of this repository:
+On Linux with Docker Engine and Compose, in an empty folder (no clone, build or Python needed):
 
 ```sh
-cp -n .env.example .env
-docker compose up --build -d --wait               # the init service prepares folders and keys
+V=0.9.0   # the version you install
+curl -fLO "https://github.com/davalonie/requiem/releases/download/v$V/compose.yaml"
+docker compose up -d --wait
 ```
 
-Open `http://localhost:8000` and create the administrator account (do it before publishing the server: until then,
-anyone who reaches it can). The full guide, with Last.fm metadata and older installs, is in
-[Installation](docs/installation.md).
+Open `http://localhost:8000` and press **Crear cuenta de administrador** with a user name and a password. Do it
+before publishing the server: until then, anyone who reaches it can. The single [installation guide](docs/installation.md)
+has the options table, HTTPS for the Android app, Last.fm metadata, Authentik, development from the code, what to
+back up and how to update.
 
 The Android app is built with `python3 tools/android/build_android.py` and installed with
 `adb install -r`. See [Android app](docs/android.md).
@@ -69,7 +71,7 @@ The Android app is built with `python3 tools/android/build_android.py` and insta
 | [Library](docs/library.md) | When a song is saved into Navidrome and when it is not |
 | [Recommendations](docs/recommendations.md) | Listening history, weekly list, mixes and similar songs |
 | [Development](docs/development.md) | Environment, lab, tests and CI |
-| [Tools](docs/tools.md) | Every script in `scripts/` and `tools/` |
+| [Tools](docs/tools.md) | Every script in `tools/` |
 
 ## YouTube and SoundCloud
 
