@@ -30,3 +30,11 @@ test('a blackholed session check times out instead of leaving authentication bus
   t.mock.timers.tick(30000);
   await result;
 });
+
+test('a song someone else also has says why it was not removed',async()=>{
+  const {deleteTrack}=await import('../src/lib/api.js');
+  globalThis.fetch=async()=>new Response(JSON.stringify({detail:'shared'}),{status:423});
+  await assert.rejects(deleteTrack('song-1'),{status:423,message:/Otra persona también la tiene guardada/});
+  globalThis.fetch=async()=>new Response(JSON.stringify({detail:'x'}),{status:409});
+  await assert.rejects(deleteTrack('song-1'),error=>!/Otra persona/.test(error.message));
+});

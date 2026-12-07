@@ -136,8 +136,12 @@ export async function library(subpath, params = {}, opts = {}) {
   return unwrap(r);
 }
 
+// 423: someone else has the song too, so it is not removed for now (#18, lifted by #44).
 export const deleteTrack = (trackId) =>
-  call(`/api/track/${encodeURIComponent(trackId)}`, { method: "DELETE" });
+  call(`/api/track/${encodeURIComponent(trackId)}`, { method: "DELETE" }).catch(error => {
+    if (error?.status === 423) error.message = tr('player.deleteShared');
+    throw error;
+  });
 
 export const listDownloads = () => call("/api/downloads");
 

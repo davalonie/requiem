@@ -27,7 +27,7 @@ NEED = 128 * 1024
 
 os.environ.update({"NAVIDROME_URL": lab.ND, "MUSIC_DIR": str(lab.MUSIC), "REQUIEM_DATA_DIR": str(lab.APP_DATA),
                    "MUSIC_CACHE_DIR": str(lab.APP_DATA / "cache"), "MUSIC_COOKIE_SECURE": "false",
-                   "MUSIC_DELETE_USERS": "", "MUSIC_PUBLIC_ORIGIN": f"http://127.0.0.1:{APP_PORT}"})
+                   "MUSIC_PUBLIC_ORIGIN": f"http://127.0.0.1:{APP_PORT}"})
 os.chdir(lab.ROOT / "middleware")
 import uvicorn  # noqa: E402
 

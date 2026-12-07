@@ -69,7 +69,7 @@ The Android app is built with `python3 tools/android/build_android.py` and insta
 | --- | --- |
 | [Architecture](docs/architecture.md) | Services, networks, accounts and where each request goes |
 | [Installation](docs/installation.md) | Full stack, optional metadata, older installs and an external Navidrome |
-| [Access and files](docs/access.md) | Per-user libraries, deleting files, ports and backups |
+| [Access and files](docs/access.md) | Per-user libraries over one shared copy of each song, ports and backups |
 | [Authentik sign-in](docs/authentik.md) | Optional single sign-on with Authentik (OIDC) |
 | [Android app](docs/android.md) | How the app is built, signing, installing, Android Auto |
 | [Playback and cache](docs/playback-and-cache.md) | Streaming, light and data-saving copies, server and phone caches, downloads |

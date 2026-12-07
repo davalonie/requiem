@@ -14,7 +14,8 @@ import sys
 from pathlib import Path
 
 # Folders under the root, each for the service that owns it.
-FOLDERS = ("music-app", "cache", "music", "music/shared", "navidrome", "aurral", "keys")
+# music/.store keeps each song once; the libraries link to it (#18).
+FOLDERS = ("music-app", "cache", "music", "music/shared", "music/.store", "navidrome", "aurral", "keys")
 # Keys generated on the first start: consumed by Requiem (all) and by Aurral (its own two).
 KEYS = {
     "navidrome-admin.password": "Requiem's technical Navidrome administrator, who creates users and libraries",
@@ -41,7 +42,7 @@ def prepare(root, uid, gid):
     for name in FOLDERS:
         folder = root / name
         if not folder.exists():
-            folder.mkdir(parents=True, mode=0o700 if name == "keys" else 0o755)
+            folder.mkdir(parents=True, mode=0o700 if name in ("keys", "music/.store") else 0o755)
             created.append(folder)
             _own(folder, uid, gid)
         elif not any(folder.iterdir()) and folder.stat().st_uid == 0:

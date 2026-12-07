@@ -111,15 +111,35 @@ async def _nd(client, method, path, token=None, **kw):
     return r
 
 
+_admin_token = (None, 0.0)   # (token, when): Navidrome limits sign-ins, so a removal does not sign in each time
+
+
 async def _nd_admin(client):
-    """The technical administrator's token; created on first use (Navidrome only allows it while it has no users)."""
+    """The technical administrator's token; created on first use (Navidrome only allows it while it has no users).
+    Reused for an hour: its tokens last far longer, and Navidrome refuses quick repeated sign-ins (HTTP 429)."""
+    global _admin_token
+    token, when = _admin_token
+    if token and time.monotonic() - when < 3600:
+        return token
     password = _key("navidrome-admin.password")
     r = await _nd(client, "POST", "/auth/login", json={"username": ADMIN_USER, "password": password})
     if r.status_code == 401:
         r = await _nd(client, "POST", "/auth/createAdmin", json={"username": ADMIN_USER, "password": password})
     if r.status_code != 200:
         raise HTTPException(502, f"Navidrome refused the technical administrator (HTTP {r.status_code})")
-    return r.json()["token"]
+    _admin_token = (r.json()["token"], time.monotonic())
+    return _admin_token[0]
+
+
+async def song_file(song_id: str) -> dict:
+    """Where a song really is: its library and its path inside it. The Subsonic API only reports a made-up
+    `Artist/Album/Title` path, so this asks Navidrome's own API as the technical administrator."""
+    async with httpx.AsyncClient(timeout=10, trust_env=False, follow_redirects=False) as client:
+        token = await _nd_admin(client)
+        song = _ok(await _nd(client, "GET", f"/api/song/{song_id}", token), "find the song")
+    if not isinstance(song, dict) or not song.get("path") or song.get("libraryId") is None:
+        raise HTTPException(502, "Navidrome did not say where the song is")
+    return {"library_id": int(song["libraryId"]), "path": str(song["path"])}
 
 
 def _ok(r, what):

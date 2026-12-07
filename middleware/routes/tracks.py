@@ -11,8 +11,8 @@ from fastapi.responses import Response, StreamingResponse
 
 import db
 from auth import get_current_session
-from config import DELETE_USERS, MUSIC_DIR, NAVIDROME_URL
-from homelab import audio_cache, sources
+from config import MUSIC_DIR, NAVIDROME_URL
+from homelab import accounts, audio_cache, sources
 from homelab.models import owner
 from services import navidrome_client, safe_files, stream_buffer
 from services.navidrome_client import auth_params
@@ -299,11 +299,11 @@ async def proxy_audio(url: str, headers: dict, request: Request, sess: dict, vid
 
 @router.delete("/api/track/{track_id}")
 async def delete_track(track_id: str, sess: dict = Depends(get_current_session)):
-    """Delete only for explicitly granted admins, within their assigned music root."""
-    if not sess.get("is_admin") or sess["username"] not in DELETE_USERS:
-        raise HTTPException(403, "music deletion is not permitted")
-    if not await navidrome_client.is_admin(sess["username"], sess["salt"], sess["token"]):
-        raise HTTPException(403, "music deletion is no longer permitted")
+    """Remove a song from the user's own library (#18): its link, and the stored audio with it, since for now only a
+    song no other library has is removed (see safe_files.unlink_music)."""
+    db.require_active_session(sess)
+    # The user's own library, checked before asking Navidrome anything.
+    library_id = await navidrome_client.require_library_access(sess)
     async with httpx.AsyncClient(timeout=10) as client:
         r = await client.get(
             f"{NAVIDROME_URL}/rest/getSong",
@@ -316,13 +316,19 @@ async def delete_track(track_id: str, sess: dict = Depends(get_current_session))
         raise HTTPException(status_code=404, detail="track not found")
 
     song = body["song"]
-    library_id = await navidrome_client.require_library_access(sess)
+    located = await accounts.song_file(track_id)
+    if not await navidrome_client.wait_until_idle(sess["username"], sess["salt"], sess["token"]):
+        raise HTTPException(503, "the library is being scanned; try again in a moment")
 
-    # Visibility in Navidrome does not imply permission to remove shared files.
+    # Only within the user's own library: never another library or the default one.
     try:
+        if located["library_id"] != library_id:
+            raise ValueError("song of another library")
         root = safe_files.library_root(sess.get("library_path"), MUSIC_DIR)
         with db.active_session(sess):
-            file_path = safe_files.unlink_music(root, song.get("path") or "")
+            file_path = safe_files.unlink_music(root, located["path"])
+    except safe_files.SharedSong as exc:
+        raise HTTPException(423, "another library has this song too; shared songs cannot be removed yet") from exc
     except (ValueError, OSError) as exc:
         raise HTTPException(409, "file unavailable or outside the permitted library") from exc
     target = navidrome_client.scan_target(library_id, str(root), file_path.parent)
@@ -331,6 +337,7 @@ async def delete_track(track_id: str, sess: dict = Depends(get_current_session))
         done=lambda: navidrome_client.song_is_unlisted(
             track_id, song.get("title") or "", sess["username"], sess["salt"], sess["token"]),
         targets=[target] if target else None,
+        fallback=False,
     )
     from routes import membership  # Imported here: routes.membership is loaded after this module.
     membership.forget(owner(sess))

@@ -285,6 +285,7 @@ async def scan_until(
     poll_s: float = 0.4,
     targeted_grace_s: float = 6.0,
     clock: Callable[[], float] = time.monotonic,
+    fallback: bool = True,
 ) -> bool:
     """Scan (targeted when possible) and wait until `done()` reports the change is
     visible, instead of sleeping a fixed time and hoping. If a targeted scan hasn't
@@ -296,7 +297,9 @@ async def scan_until(
         await start_scan(username, salt, token, targets)
     except Exception as e:
         log.warning("startScan failed (%s)", type(e).__name__)
-    fell_back = not targets
+    # A removal never falls back: a whole-library scan that finds it first lets Navidrome take another library's
+    # copy of the song for the removed one, and that library's playlists lose it (#18).
+    fell_back = not targets or not fallback
     check_failed = False
     while clock() - start < timeout_s:
         try:
@@ -478,6 +481,27 @@ async def rescan_library(
         if not status.get("scanning") and status.get("lastScan") != before:
             return "done"
     return "requested"
+
+
+async def wait_until_idle(
+    username: str, salt: str, token: str, timeout_s: float = 30.0, poll_s: float = 0.5,
+    clock: Callable[[], float] = time.monotonic, sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+) -> bool:
+    """Whether Navidrome is not scanning, waiting up to `timeout_s`. A song is removed only while no scan runs, so
+    its own targeted scan is the one that sees it go (#18)."""
+    begin = clock()
+    while True:
+        try:
+            async with _client(timeout=10) as client:
+                status = await _scan_call(client, "getScanStatus", username, salt, token)
+        except (ScanError, httpx.HTTPError, ValueError) as exc:
+            log.warning("getScanStatus failed (%s)", type(exc).__name__)
+            return False
+        if not status.get("scanning"):
+            return True
+        if clock() - begin >= timeout_s:
+            return False
+        await sleep(poll_s)
 
 
 async def trigger_scan_and_wait(username: str, salt: str, token: str, scan_wait_s: float = 1.5) -> None:

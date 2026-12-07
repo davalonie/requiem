@@ -200,11 +200,13 @@ def test_job_cancellation_during_publication_is_ordered_and_retains_committed_pa
                 private['username'], private['salt'], private['token'], str(music), session=private))
     record = db.get_download_record(job.job_id)
     assert record['status'] == 'cancelled'
-    published = [p for p in music.rglob('*') if p.is_file()]
+    files = [p for p in music.rglob('*') if p.is_file()]
+    published = [p for p in files if safe_files.STORE not in p.parts]
     if during_copy:
-        assert not published and record['file_path'] and not Path(record['file_path']).exists()
+        # Nothing linked into the library, and the stored copy no library links is gone too (#18).
+        assert not files and record['file_path'] and not Path(record['file_path']).exists()
     else:
-        assert len(published) == 1 and record['file_path'] == str(published[0])
+        assert len(published) == 1 and record['file_path'] == str(published[0]) and len(files) == 2
         assert published[0].read_bytes() == b'fixture audio'
 
 

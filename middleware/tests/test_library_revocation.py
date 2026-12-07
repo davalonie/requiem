@@ -157,11 +157,11 @@ def test_http_import_rechecks_after_conversion_without_publishing(monkeypatch, t
     assert not list(root.iterdir())
 
 
-def test_old_admin_role_does_not_authorize_deletion(monkeypatch):
-    monkeypatch.setattr(tracks, "DELETE_USERS", {"alice"})
-    async def demoted(*args):
-        return False
-    monkeypatch.setattr(nd, "is_admin", demoted)
+def test_revoked_library_does_not_authorize_removing_a_song(monkeypatch):
+    async def revoked(*args):
+        raise HTTPException(403, "assigned library required; sign in again")
+    monkeypatch.setattr(nd, "require_library_access", revoked)
+    monkeypatch.setattr(tracks.db, "require_active_session", lambda sess: None)
     app = FastAPI()
     app.include_router(tracks.router)
     app.dependency_overrides[get_current_session] = lambda: SESSION
