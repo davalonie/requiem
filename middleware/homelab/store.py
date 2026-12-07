@@ -33,17 +33,47 @@ CREATE TABLE IF NOT EXISTS play_events (
 '''
 
 
+# Tables added after version 5, also part of a clean install (#25).
+ACCOUNTS = '''
+CREATE TABLE IF NOT EXISTS playlist_covers (kind TEXT, id TEXT, owner TEXT NOT NULL, token TEXT NOT NULL UNIQUE,
+ image BLOB NOT NULL, PRIMARY KEY(kind,id));
+CREATE TABLE IF NOT EXISTS aurral_unlinked (owner TEXT PRIMARY KEY);
+-- Each user's Aurral account and the random key of their private history address, created with the user (#19).
+CREATE TABLE IF NOT EXISTS integration_accounts (owner TEXT PRIMARY KEY, aurral_user_id TEXT,
+ bridge_key TEXT NOT NULL UNIQUE);
+-- Requiem's accounts on a managed install (#20, #21) and the one-row claim of the first administrator.
+CREATE TABLE IF NOT EXISTS accounts (username TEXT PRIMARY KEY COLLATE NOCASE, user_id TEXT UNIQUE,
+ role TEXT NOT NULL DEFAULT 'user', state TEXT NOT NULL DEFAULT 'active', library_id INTEGER,
+ aurral TEXT NOT NULL DEFAULT 'pending', error TEXT, created INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS setup_claim (id INTEGER PRIMARY KEY CHECK (id = 1), username TEXT NOT NULL COLLATE NOCASE,
+ created INTEGER NOT NULL);
+'''
+# A clean install gets the schema of this version at once instead of replaying every migration (#25).
+_CURRENT = _SCHEMA.replace("payload TEXT NOT NULL, created INTEGER NOT NULL,\n PRIMARY KEY(owner, id)",
+                           "payload TEXT NOT NULL, created INTEGER NOT NULL, canonical TEXT,\n PRIMARY KEY(owner, id)") + '''
+CREATE TABLE artist_identities (owner TEXT NOT NULL,name TEXT NOT NULL,mbid TEXT NOT NULL,PRIMARY KEY(owner,name,mbid));
+CREATE TABLE publication_intents (library TEXT NOT NULL, source TEXT NOT NULL, path TEXT NOT NULL,
+ PRIMARY KEY(library,source,path));
+''' + ACCOUNTS
+assert "canonical TEXT" in _CURRENT
+VERSION = 6
+
+
+def check_version():
+    """Read only: refuse a music database written by a newer Requiem before anything is written (#25)."""
+    path = db.DB_PATH.parent / "music.db"
+    if path.exists():
+        with sqlite3.connect(f"file:{path}?mode=ro", uri=True) as c:
+            db.refuse_newer(path, c.execute("PRAGMA user_version").fetchone()[0], VERSION)
+
+
 def init():
     with connection() as c:
         version = c.execute("PRAGMA user_version").fetchone()[0]
-        if version > 5:
-            raise RuntimeError("Music database is newer than this application")
-        c.execute("CREATE TABLE IF NOT EXISTS playlist_covers (kind TEXT, id TEXT, owner TEXT NOT NULL, "
-                  "token TEXT NOT NULL UNIQUE, image BLOB NOT NULL, PRIMARY KEY(kind,id))")
-        c.execute("CREATE TABLE IF NOT EXISTS aurral_unlinked (owner TEXT PRIMARY KEY)")
-        # Each user's Aurral account and the random key of their private history address, created with the user.
-        c.execute("CREATE TABLE IF NOT EXISTS integration_accounts (owner TEXT PRIMARY KEY, aurral_user_id TEXT, "
-                  "bridge_key TEXT NOT NULL UNIQUE)")
+        db.refuse_newer(db.DB_PATH.parent / "music.db", version, VERSION)
+        if version == 0 and not c.execute("SELECT 1 FROM sqlite_master").fetchone():
+            c.executescript(f"BEGIN IMMEDIATE;{_CURRENT}PRAGMA user_version={VERSION}; COMMIT;")
+            return
         if version < 1:
             c.executescript("BEGIN IMMEDIATE;" + _SCHEMA + "PRAGMA user_version=1; COMMIT;")
         if version < 2:
@@ -66,6 +96,9 @@ def init():
             # so the queue goes; no listen is lost with it.
             c.commit()
             c.executescript("BEGIN IMMEDIATE; DROP TABLE IF EXISTS outbox; PRAGMA user_version=5; COMMIT;")
+        if version < 6:
+            c.commit()
+            c.executescript(f"BEGIN IMMEDIATE;{ACCOUNTS}PRAGMA user_version=6; COMMIT;")
 
 
 @contextmanager

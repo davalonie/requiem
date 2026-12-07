@@ -49,11 +49,11 @@ def test_upgrade_v1_keeps_private_playlists_and_history_and_drops_the_delivery_q
     with pytest.raises(HTTPException):
         store.playlist('bob', 'original')
     with store.connection() as c:
-        assert c.execute('PRAGMA user_version').fetchone()[0] == 5
+        assert c.execute('PRAGMA user_version').fetchone()[0] == store.VERSION
         assert c.execute('SELECT payload FROM play_events').fetchone()[0] == payload
         assert c.execute("SELECT count(*) FROM sqlite_master WHERE name='outbox'").fetchone()[0] == 0
         assert tuple(c.execute('SELECT * FROM artist_identities').fetchone()) == ('alice', 'artist', ident)
-        c.execute('PRAGMA user_version=6')
+        c.execute('PRAGMA user_version=99')
     with pytest.raises(RuntimeError, match='newer'):
         store.init()
 

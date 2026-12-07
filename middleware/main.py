@@ -11,7 +11,7 @@ from starlette.requests import Request
 
 import db
 from db import init_db
-from homelab import accounts, audio_cache, releases
+from homelab import audio_cache, releases
 from homelab import store as music_store
 from routes import admin as admin_routes
 from routes import (
@@ -44,10 +44,13 @@ install_safe_logging()
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    # Both databases are checked read-only first: one from a newer Requiem stops the start before anything is
+    # written to either (#25).
+    db.check_version()
+    music_store.check_version()
     check_key(db.DB_PATH.parent)
     init_db()
     music_store.init()
-    accounts.init()
     releases.init()
     cache_task = asyncio.create_task(audio_cache.worker())
     saver_task = asyncio.create_task(stream._low.worker())

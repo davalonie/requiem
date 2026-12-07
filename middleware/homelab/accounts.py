@@ -40,13 +40,7 @@ def _key(name):
 
 
 def init():
-    with store.connection(write=True) as c:
-        c.execute("CREATE TABLE IF NOT EXISTS accounts (username TEXT PRIMARY KEY COLLATE NOCASE, user_id TEXT UNIQUE, "
-                  "role TEXT NOT NULL DEFAULT 'user', state TEXT NOT NULL DEFAULT 'active', library_id INTEGER, "
-                  "aurral TEXT NOT NULL DEFAULT 'pending', error TEXT, created INTEGER NOT NULL)")
-        # One row at most: who is creating the first administrator, so a second, concurrent attempt is refused.
-        c.execute("CREATE TABLE IF NOT EXISTS setup_claim (id INTEGER PRIMARY KEY CHECK (id = 1), "
-                  "username TEXT NOT NULL COLLATE NOCASE, created INTEGER NOT NULL)")
+    store.init()   # the accounts tables are part of the music database's schema (version 6)
 
 
 def row(username=None, user_id=None):
