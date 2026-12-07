@@ -50,7 +50,7 @@ Only Requiem is published; the other services live on internal Docker networks. 
 On Linux with Docker Engine and Compose, in an empty folder (no clone, build or Python needed):
 
 ```sh
-V=0.9.0   # the version you install
+V=0.9.1   # the version you install
 curl -fLO "https://github.com/davalonie/requiem/releases/download/v$V/compose.yaml"
 docker compose up -d --wait
 ```

@@ -103,3 +103,29 @@ def test_an_install_without_a_source_catalog_starts_with_none(tmp_path, monkeypa
     (tmp_path / "config").mkdir()
     (tmp_path / "config" / "sources.json").write_text('{"youtube:abc": {"stream": true}}')
     assert sources.catalog() == {"youtube:abc": {"stream": True}}
+
+
+def test_every_runtime_folder_of_the_stack_follows_music_runtime_dir():
+    """The runtime can live on another disk: no volume of compose.yaml names ./runtime without MUSIC_RUNTIME_DIR."""
+    import re
+    from pathlib import Path
+    compose = (Path(__file__).resolve().parents[2] / "compose.yaml").read_text()
+    sources = [m.group(1) for m in re.finditer(r"^\s+- (\S+):/[^:\s]*(?::ro)?$", compose, re.M) if "runtime" in m.group(1)]
+    assert len(sources) >= 8
+    for source in sources:
+        assert source.startswith(("${MUSIC_RUNTIME_DIR:-./runtime}", "${MUSIC_DIR:-${MUSIC_RUNTIME_DIR:-./runtime}/music}")), source
+
+
+def test_with_authentik_no_other_container_can_take_requiems_fixed_address():
+    """Docker gives the first free address to whichever container starts first: the dynamic range must leave out
+    MUSIC_PROXY_IP, or Navidrome can take it and Requiem fails with "Address already in use"."""
+    import ipaddress
+    import re
+    from pathlib import Path
+    overlay = (Path(__file__).resolve().parents[2] / "compose.authentik.yaml").read_text()
+    def default(name):
+        return re.search(r"\$\{" + name + r":-([^}]+)\}", overlay).group(1)
+    subnet = ipaddress.ip_network(default("MUSIC_LIBRARY_SUBNET"))
+    dynamic = ipaddress.ip_network(default("MUSIC_LIBRARY_IP_RANGE"))
+    fixed = ipaddress.ip_address(default("MUSIC_PROXY_IP"))
+    assert dynamic.subnet_of(subnet) and fixed in subnet and fixed not in dynamic
