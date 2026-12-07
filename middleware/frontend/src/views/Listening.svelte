@@ -1,6 +1,6 @@
 <script>
   // «Historial y estadisticas», as in the app (ListeningScreen): period, the summary card with its chart, your
-  // number-one artist, the Top 5 and the rest of the ranking by artists, songs or albums, and what you heard lately.
+  // number-one artist with their portrait, the ranking by artists, songs or albums, and what you heard lately.
   import {mobile} from '../lib/native.js';
   import {search, library, call, coverArtUrl} from '../lib/api.js';
   import {artUrl, toQueueTrack} from '../lib/homelab.js';
@@ -8,12 +8,13 @@
   import {playQueue,listenProblem} from '../lib/stores/playerStore.js';
   import {rejectedListens} from '../lib/listenDelivery.js';
   import {listenTime, chartDate, whenHeard, summaryPath} from '../lib/listening.js';
+  import {artistColor, artistInitial, artistDirectory, findArtist, nameKey} from '../lib/artistPage.js';
   import {onMount} from 'svelte';
 
   const PERIODS = [['week', 'Semana'], ['month', 'Mes'], ['year', 'Año'], ['always', 'Siempre']];
   const KINDS = [['artists', 'Artistas'], ['songs', 'Canciones'], ['albums', 'Albumes']];
   let period = 'month', kind = 'artists', data = null, failed = false, version = 0;
-  let directory = new Map();
+  let directory = new Map(), broken = new Set();
 
   async function load() {
     const mine = ++version; data = null; failed = false;
@@ -24,9 +25,10 @@
   }
   async function loadSide() {
     try {
-      const r = await library('getArtists');
-      directory = new Map((r.artists?.index || []).flatMap(i => i.artist || []).map(a => [a.name.toLowerCase(), a]));
-    } catch { /* Without it the number one uses its song's cover. */ }
+      // The list Biblioteca shows (#32): each artist's own id and portrait, the same picture as on their page.
+      const r = await library('requiemArtists');
+      directory = artistDirectory((r.artists?.index || []).flatMap(i => i.artist || []));
+    } catch { /* Without it every artist shows its initial. */ }
   }
   let artistError='';
   let artistRequest=0;
@@ -34,7 +36,7 @@
     if(!mobile)return openSearch(name);
     const request=++artistRequest;
     artistError='';
-    const local=directory.get(name.toLowerCase());
+    const local=findArtist(directory,name);
     if(local)return openLibraryArtist(local.id,local.name);
     try {
       const result=await search(name,10,'youtube_music',undefined,'artists');
@@ -50,8 +52,14 @@
   const play = track => playQueue([{...toQueueTrack(track, artUrl(track, 300)), _from: 'Historial y estadisticas'}]);
   $: ranking = data ? data[kind] || [] : [];
   $: lead = data?.artists?.[0];
-  $: leadArtist = lead ? directory.get(lead.name.toLowerCase()) : null;
-  $: leadImage = lead ? (leadArtist?.coverArt ? coverArtUrl(leadArtist.coverArt, 500) : artUrl(lead.track, 500)) : '';
+  // An artist's portrait, never a song's cover: without one (no library artist, a shared name, a picture that does
+  // not load) the initial. A failed picture stays an initial when the period changes.
+  $: portrait = name => {
+    const artist = findArtist(directory, name);
+    return artist?.coverArt && !broken.has(nameKey(name)) ? coverArtUrl(artist.coverArt, 300) : '';
+  };
+  const failed_picture = name => broken = new Set(broken).add(nameKey(name));
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   $: peak = Math.max(1, ...(data?.series || []).map(p => p.seconds));
 </script>
 
@@ -70,38 +78,48 @@
   {:else if !data.count}<p class="muted">Todavia no hay escuchas en este periodo</p>
   {:else}
     <div class="card">
+      <p class="label">Tiempo escuchado</p>
       <p class="big">{listenTime(data.seconds)}</p>
-      <p class="sub">{data.count} escuchas · {data.distinct} artistas</p>
+      <p class="figures"><span><b>{data.count}</b> {data.count === 1 ? 'escucha' : 'escuchas'}</span>
+        <span><b>{data.distinct}</b> {data.distinct === 1 ? 'artista' : 'artistas'}</span></p>
       <div class="chart" aria-hidden="true">{#each data.series as point}<span style:height="{point.seconds / peak * 100}%"></span>{/each}</div>
       <p class="range">{chartDate(data.series[0]?.date, period)} — {chartDate(data.series[data.series.length - 1]?.date, period)}</p>
     </div>
 
     {#if lead}
       <button class="lead" on:click={() => openArtist(lead.name)}>
-        {#if leadImage}<img src={leadImage} alt="" loading="lazy" on:error={e => e.currentTarget.style.visibility = 'hidden'}>{:else}<span class="ph-img"></span>{/if}
-        <b>Artista n.º 1 · {lead.name}</b>
+        {#if portrait(lead.name)}<img class="avatar" src={portrait(lead.name)} alt="" on:error={() => failed_picture(lead.name)}>
+        {:else}<span class="avatar initial" style:background={artistColor(lead.name)} aria-hidden="true">{artistInitial(lead.name)}</span>{/if}
+        <span class="col"><small>Artista n.º 1</small><b>{lead.name}</b>
+          <small>{listenTime(lead.seconds)} · {plural(lead.count, 'escucha', 'escuchas')}</small></span>
       </button>
     {/if}
 
-    <nav class="chips" aria-label="Ranking">{#each KINDS as [id, label]}
+    <h2>Clasificación</h2>
+    <nav class="chips" aria-label="Clasificación">{#each KINDS as [id, label]}
       <button class="chip" class:on={kind === id} aria-pressed={kind === id} on:click={() => kind = id}>{label}</button>
     {/each}</nav>
 
-    {#each ranking as row, i}
-      {#if i === 0}<h2>Top 5</h2>{/if}
-      {#if i === 5}<h2>Resto del ranking</h2>{/if}
-      <button class="rank" class:top={i < 5} disabled={kind === 'albums'}
+    <ol class="ranking">{#each ranking as row, i}
+      <li><button class="rank" class:top={i < 5} disabled={kind === 'albums'}
         on:click={() => kind === 'songs' ? play(row.track) : openArtist(row.name)}>
-        <img src={artUrl(row.track, 128)} alt="" loading="lazy" on:error={e => e.currentTarget.style.visibility = 'hidden'}>
-        <span class="col"><b>{i + 1}. {row.name}</b><small>{listenTime(row.seconds)} · {row.count} escuchas</small>
+        <span class="pos">{i + 1}</span>
+        {#if kind === 'artists'}
+          {#if portrait(row.name)}<img class="avatar" src={portrait(row.name)} alt="" loading="lazy" on:error={() => failed_picture(row.name)}>
+          {:else}<span class="avatar initial" style:background={artistColor(row.name)} aria-hidden="true">{artistInitial(row.name)}</span>{/if}
+        {:else}<span class="cover"><img src={artUrl(row.track, 128)} alt="" loading="lazy" on:error={e => e.currentTarget.style.visibility = 'hidden'}></span>{/if}
+        <span class="col"><b>{row.name}</b><small>{listenTime(row.seconds)} · {plural(row.count, 'escucha', 'escuchas')}</small>
           <span class="meter"><span style:width="{ranking[0].seconds ? row.seconds / ranking[0].seconds * 100 : 0}%"></span></span></span>
-      </button>
-    {/each}
+      </button></li>
+    {/each}</ol>
 
     <h2>Escuchado recientemente</h2>
-    {#each data.recent as row}
-      <button class="recent" on:click={() => play(row.track)}><b>{row.track.title}</b><small>{row.track.artist} · {whenHeard(row.at)}</small></button>
-    {/each}
+    <div class="recents">{#each data.recent as row}
+      <button class="recent" on:click={() => play(row.track)}>
+        <span class="cover"><img src={artUrl(row.track, 128)} alt="" loading="lazy" on:error={e => e.currentTarget.style.visibility = 'hidden'}></span>
+        <span class="col"><b>{row.track.title}</b><small>{row.track.artist} · {whenHeard(row.at)}</small></span>
+      </button>
+    {/each}</div>
   {/if}
 </section>
 
@@ -119,25 +137,36 @@
   .progress span{display:block;height:100%;width:35%;background:var(--color-requiem-accent);animation:slide 1.1s ease-in-out infinite}
   @keyframes slide{from{transform:translateX(-100%)}to{transform:translateX(300%)}}
   .card{background:#4b298c;border-radius:16px;padding:18px;color:#fff}
-  .big{font-size:3.2rem;line-height:1.05;font-weight:400}
-  .sub{font-size:1.45rem;margin-top:4px}
+  .label{font-size:.9rem;font-weight:500;color:#e6d8ff}
+  .big{font-size:3.2rem;line-height:1.05;font-weight:400;margin-top:2px}
+  .figures{display:flex;gap:18px;flex-wrap:wrap;margin-top:8px;font-size:1rem;color:#e6d8ff}
+  .figures b{font-size:1.45rem;font-weight:500;color:#fff;font-variant-numeric:tabular-nums}
   .chart{display:flex;align-items:flex-end;height:88px;margin-top:18px;gap:2px}
   .chart span{flex:1;background:#d6baff;min-height:1px}
-  .range{margin-top:6px}
-  .lead{display:flex;flex-direction:column;gap:8px;text-align:left}
-  .lead img,.ph-img{width:100%;height:160px;object-fit:cover;border-radius:16px;background:#ffffff10}
-  .lead b{font-size:1.45rem;font-weight:500;color:#fff}
-  .rank{display:flex;align-items:center;gap:14px;padding:10px 12px;border-radius:12px;text-align:left}
+  .range{margin-top:6px;font-size:.9rem;color:#e6d8ff}
+  .avatar{width:48px;height:48px;border-radius:50%;object-fit:cover;flex:none;background:#ffffff10}
+  .initial{display:grid;place-items:center;color:#fff;font-weight:600;font-size:1.15rem}
+  .cover{width:48px;height:48px;border-radius:6px;overflow:hidden;flex:none;background:#ffffff14}
+  .cover img{width:100%;height:100%;object-fit:cover}
+  .lead{display:flex;align-items:center;gap:16px;padding:14px;border-radius:16px;background:#2a2433;text-align:left}
+  .lead:hover{filter:brightness(1.12)}
+  .lead .avatar{width:96px;height:96px}
+  .lead .initial{font-size:2.4rem}
+  .lead .col b{font-size:1.45rem;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ranking{display:flex;flex-direction:column;gap:6px;list-style:none;margin:0;padding:0}
+  .rank{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px 10px 4px;border-radius:12px;text-align:left}
   .rank.top{background:#3a3149}
   .rank:not(:disabled):hover{filter:brightness(1.15)}
   .rank:disabled{cursor:default}
-  .rank img{width:44px;height:44px;object-fit:cover;flex:none;background:#ffffff10}
+  .pos{width:2.2em;flex:none;text-align:right;font-variant-numeric:tabular-nums;font-weight:600;color:#fff}
   .col{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-  .col b{font-weight:500;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  small{color:var(--color-requiem-muted);font-size:.85rem}
+  .col b{font-weight:500;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:1rem}
+  small{color:var(--color-requiem-muted);font-size:.875rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .meter{height:4px;margin-top:4px}
   .meter span{display:block;height:100%;border-radius:2px;background:var(--color-requiem-accent)}
-  .recent{display:flex;flex-direction:column;padding:8px 12px;border-radius:10px;text-align:left}
+  .recents{display:flex;flex-direction:column}
+  /* The song row of #35: thumbnail, title and, under it, artist and when. */
+  .recent{display:flex;align-items:center;gap:14px;min-height:72px;padding:10px 12px;border-radius:10px;text-align:left}
   .recent:hover{background:#ffffff0a}
-  .recent b{font-weight:500;color:#fff}
+  .recent .cover{width:52px;height:52px}
 </style>

@@ -17,3 +17,20 @@ export function artistSummary(songs, albums) {
   if (albums) parts.push(count(albums, 'album', 'albumes'));
   return parts.join(' · ');
 }
+
+/** The same name written with other case or spacing. */
+export const nameKey = name => String(name || '').normalize('NFKC').toLowerCase().split(/\s+/).filter(Boolean).join(' ');
+
+/** Library artists (requiemArtists, the list Biblioteca shows) by name. Two artists with the same name are left
+ * out: a name alone does not say which of them it is. */
+export function artistDirectory(artists = []) {
+  const map = new Map();
+  for (const artist of artists) {
+    const key = nameKey(artist?.name);
+    if (key) map.set(key, map.has(key) ? null : artist);
+  }
+  return map;
+}
+
+/** The library artist a name stands for, or null when there is none or the name is shared. */
+export const findArtist = (directory, name) => directory.get(nameKey(name)) || null;
