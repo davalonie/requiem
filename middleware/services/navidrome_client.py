@@ -1,6 +1,7 @@
 import asyncio
 import hashlib
 import logging
+import os
 import re
 import secrets
 import time
@@ -121,12 +122,23 @@ async def start_scan(
 ) -> dict[str, Any]:
     """Start a Navidrome scan. `targets` (Navidrome >= 0.59) limits it to folders,
     each as `<libraryId>:<path relative to the library root>`; omit for a full scan."""
-    params = list(auth_params(username, salt, token).items())
+    params = list(auth_params(*_scanner(username, salt, token)).items())
     params += [("target", t) for t in targets or []]
     async with _client(timeout=30) as client:
         r = await client.get(f"{NAVIDROME_URL}/rest/startScan", params=params)
         r.raise_for_status()
         return r.json()
+
+
+def _scanner(username: str, salt: str, token: str) -> tuple[str, str, str]:
+    """Who asks Navidrome to scan. Navidrome only lets its administrators scan; on an install whose accounts Requiem
+    manages (#20) people are ordinary users, so the technical administrator starts it. Callers have already checked
+    the person's session, and a scan grants no access to anyone's library."""
+    keys = os.environ.get("MUSIC_KEYS_DIR")
+    secret = Path(keys) / "navidrome-admin.password" if keys else None
+    if secret is None or not secret.is_file():
+        return username, salt, token
+    return (os.environ.get("MUSIC_NAVIDROME_ADMIN", "requiem-admin"), *make_credentials(secret.read_text().strip()))
 
 
 def scan_target(library_id: int | None, library_root: str | None, folder: str | Path) -> str | None:
@@ -424,7 +436,7 @@ class ScanError(Exception):
 
 
 async def _scan_call(client: httpx.AsyncClient, verb: str, username: str, salt: str, token: str) -> dict[str, Any]:
-    r = await client.get(f"{NAVIDROME_URL}/rest/{verb}", params=auth_params(username, salt, token))
+    r = await client.get(f"{NAVIDROME_URL}/rest/{verb}", params=auth_params(*_scanner(username, salt, token)))
     r.raise_for_status()
     body = r.json().get("subsonic-response", {})
     if body.get("status") != "ok":

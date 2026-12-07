@@ -255,3 +255,27 @@ def test_the_console_resets_the_only_administrator(panel, monkeypatch, capsys):
     monkeypatch.setattr(accounts.getpass, "getpass", lambda prompt: next(mismatch))
     assert accounts.main(["accounts", "reset-password", "ana"]) == 1
     assert upstream.users[ana["user_id"]]["password"] == "otra-clave-1"
+
+
+def test_scans_of_ordinary_accounts_are_started_by_the_technical_administrator(tmp_path, monkeypatch):
+    """Navidrome refuses startScan to ordinary users («User is not authorized»), and every managed account is one."""
+    from services import navidrome_client as nd
+    seen = []
+    original = httpx.AsyncClient
+
+    def navidrome(request):
+        seen.append(dict(request.url.params))
+        return httpx.Response(200, json={"subsonic-response": {"status": "ok"}})
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: original(transport=httpx.MockTransport(navidrome), **kw))
+    monkeypatch.delenv("MUSIC_KEYS_DIR", raising=False)
+    asyncio.run(nd.start_scan("bea", "s", "t"))
+    assert seen[-1]["u"] == "bea"
+    (tmp_path / "navidrome-admin.password").write_text("secreto\n")
+    monkeypatch.setenv("MUSIC_KEYS_DIR", str(tmp_path))
+    asyncio.run(nd.start_scan("bea", "s", "t", ["2:artista"]))
+    import hashlib
+    assert seen[-1]["u"] == "requiem-admin" and seen[-1]["target"] == "2:artista"
+    assert seen[-1]["t"] == hashlib.md5(("secreto" + seen[-1]["s"]).encode()).hexdigest()
+    # «Escanear biblioteca» in Ajustes goes through its own call.
+    asyncio.run(nd.rescan_library("bea", "s", "t", wait_s=0))
+    assert seen[-1]["u"] == "requiem-admin"
