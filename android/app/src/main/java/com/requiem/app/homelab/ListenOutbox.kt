@@ -1,5 +1,6 @@
 package com.requiem.app.homelab
 
+import com.requiem.app.t
 import android.content.Context
 import android.util.AtomicFile
 import com.google.gson.Gson
@@ -34,7 +35,7 @@ class ListenOutbox @Inject constructor(
         return try {
             gson.fromJson(f.readFully().toString(Charsets.UTF_8),Array<PendingListen>::class.java).toList()
         } catch(e:Exception) {
-            problem.value="No se puede leer la cola de escuchas. El archivo se conserva para recuperarlo; no se sobrescribe."
+            problem.value=t("No se puede leer la cola de escuchas. El archivo se conserva para recuperarlo; no se sobrescribe.", "The listen queue cannot be read. The file is kept for recovery; it is not overwritten.")
             throw e
         }
     }
@@ -49,7 +50,7 @@ class ListenOutbox @Inject constructor(
             problem.value=null
         } catch (e:CancellationException) { throw e }
         catch (e:Exception) {
-            problem.value="No se ha podido guardar una escucha en este telefono. Comprueba el almacenamiento; la cola existente se conserva."
+            problem.value=t("No se ha podido guardar una escucha en este teléfono. Comprueba el almacenamiento; la cola existente se conserva.", "A listen could not be saved on this phone. Check the storage; the existing queue is kept.")
             throw e
         }
         // Delivery belongs to the application, not a service which can be stopped.

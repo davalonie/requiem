@@ -1,4 +1,5 @@
 <script>
+  import {t} from '../lib/i18n.js';
   // The app's Snackbar (material3 1.4.0, the SnackbarHost of MainScreen's Scaffold), on the phone only.
   // Placed right above the mini player, or above the bottom bar without one; under the expanded player,
   // the queue, menus and dialogs, which cover it as in the app; over «Añadir canciones», which in the app
@@ -46,7 +47,7 @@
   {#each shown as e (e.item.id)}
     <div class="snackbar" role="status" aria-live="polite" inert={!e.visible} style:opacity={e.opacity} style:transform="scale({e.scale})">
       <p use:lines>{e.item.message}</p>
-      {#if e.item.action}<button type="button" on:click={() => phoneSnackbar.act(e.item.id)}>Deshacer</button>{/if}
+      {#if e.item.action}<button type="button" on:click={() => phoneSnackbar.act(e.item.id)}>{$t('common.undo')}</button>{/if}
     </div>
   {/each}
 </div>

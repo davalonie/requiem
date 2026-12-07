@@ -1,4 +1,5 @@
 <script>
+  import {t,tr} from '../lib/i18n.js';
   import MaterialIcon from './MaterialIcon.svelte';
   // «Añadir canciones» on the phone, as the Kotlin screen was: search the library, tap a cover to
   // listen to ten seconds, + saves that one song at once and the screen stays open to keep adding.
@@ -40,7 +41,7 @@
       const [all,ids]=await Promise.all([librarySongs(),currentIds()]);
       songs=[...all].sort(byArtistThenTitle);
       inPlaylist=new Set(ids);
-    }catch{error='No se pudo cargar tu biblioteca. Comprueba la conexion.';}
+    }catch{error=tr('add.loadFailed');}
     finally{loading=false;}
   }
   // Not modal: a modal dialog sits in the top layer and would hide the «Deshacer» toast.
@@ -59,10 +60,10 @@
       addedAt[song.id]=Date.now();
       inPlaylist=new Set([...inPlaylist,song.id]);
       setState(song,'added');
-      showToast(`«${song.title}» añadida`,'info',()=>undo(song),{replace:'add-songs'});
+      showToast(tr('add.added',{title:song.title}),'info',()=>undo(song),{replace:'add-songs'});
     }catch{
       setState(song,'failed');
-      showToast(`No se pudo añadir «${song.title}». Pulsa + para reintentar.`,'error',null,{long:false});
+      showToast(tr('add.failed',{title:song.title}),'error',null,{long:false});
     }
   }
   // Only what this screen added can be undone: the last occurrence, if nobody changed the list meanwhile.
@@ -75,7 +76,7 @@
       inPlaylist=new Set([...inPlaylist].filter(x=>x!==song.id));
     }catch{
       setState(song,'added');
-      showToast(`No se pudo deshacer. «${song.title}» sigue en la playlist.`,'error',null,{long:false});
+      showToast(tr('add.undoFailed',{title:song.title}),'error',null,{long:false});
     }
   }
 
@@ -89,44 +90,44 @@
   $: previewing=$previewState?.track?.id;
   $: fraction=$playbackProgress.duration>0?Math.min(1,$playbackProgress.currentTime/$playbackProgress.duration):0;
   const credits=s=>[s.artist,s.album].filter(Boolean).join(' · ');
-  const label={already:'Ya esta en la playlist · ',added:'Añadida · ',failed:'No se pudo añadir · '};
+  $: label={already:$t('add.state.already'),added:$t('add.state.added'),failed:$t('add.state.failed')};
 </script>
 
 <dialog bind:this={dialog} class="add-songs" aria-labelledby="add-songs-title" on:close={close}>
   <header>
-    <button class="icon" data-phone-back aria-label="Volver a la playlist" on:click={()=>dialog.close()}><i class="ph ph-arrow-left"></i></button>
-    <div class="title"><h1 id="add-songs-title">Añadir canciones</h1><p>a «{name}»</p></div>
+    <button class="icon" data-phone-back aria-label={$t('add.back')} on:click={()=>dialog.close()}><i class="ph ph-arrow-left"></i></button>
+    <div class="title"><h1 id="add-songs-title">{$t('playlists.addSongs')}</h1><p>{$t('add.to',{name})}</p></div>
   </header>
   <form class="field" role="search" on:submit|preventDefault>
     <MaterialIcon name="search" />
-    <input bind:value={query} type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Buscar cancion o artista" aria-label="Buscar cancion o artista">
-    {#if query}<button type="button" class="clear" aria-label="Borrar la busqueda" on:click={()=>query=''}><i class="ph ph-x"></i></button>{/if}
+    <input bind:value={query} type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder={$t('add.search')} aria-label={$t('add.search')}>
+    {#if query}<button type="button" class="clear" aria-label={$t('add.clear')} on:click={()=>query=''}><i class="ph ph-x"></i></button>{/if}
   </form>
-  <p class="hint">Canciones de tu biblioteca. Toca una portada para escuchar 10 segundos; + la añade.</p>
+  <p class="hint">{$t('add.hint')}</p>
   {#if loading}
     <p class="status" role="status"><i class="ph ph-circle-notch animate-spin-slow"></i></p>
   {:else if error}
-    <div class="status"><p role="alert" class="error">{error}</p><button class="retry" on:click={load}>Reintentar</button></div>
+    <div class="status"><p role="alert" class="error">{error}</p><button class="retry" on:click={load}>{$t('common.retry')}</button></div>
   {:else if !shown.length}
-    <p class="status muted">{songs.length?`No hay canciones en tu biblioteca para «${query.trim()}». Las de fuera se añaden desde Buscar, descargandolas antes.`:'Tu biblioteca todavia no tiene canciones.'}</p>
+    <p class="status muted">{songs.length?$t('add.noMatch',{query:query.trim()}):$t('add.emptyLibrary')}</p>
   {:else}
     <ul class="rows" on:scroll={more}>
       {#each shown.slice(0,shownCount) as song (song.id)}
         {@const state=states[song.id]??(inPlaylist.has(song.id)?'already':'none')}
         {@const playingNow=previewing===song.id}
         <li>
-          <button class="art" aria-label={playingNow?`Parar la preescucha de ${song.title}`:`Escuchar 10 segundos de ${song.title}`} on:click={()=>preview(song)}>
+          <button class="art" aria-label={$t(playingNow?'add.stopPreview':'add.preview',{title:song.title})} on:click={()=>preview(song)}>
             <Cover covers={song.coverArt?[coverArtUrl(song.coverArt,128)]:[]} size={128} />
             {#if playingNow}
               <span class="ring"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16" class="track"/><circle cx="18" cy="18" r="16" class="done" stroke-dasharray={`${fraction*100.53} 100.53`}/></svg><i class="ph-fill ph-stop"></i></span>
             {:else}<span class="play"><i class="ph-fill ph-play"></i></span>{/if}
           </button>
           <span class="text"><b>{song.title}</b><small class={state}>{label[state]||''}{credits(song)}</small></span>
-          {#if state==='sending'}<span class="icon" role="status" aria-label={`Guardando ${song.title}`}><i class="ph ph-circle-notch animate-spin-slow"></i></span>
-          {:else if state==='added'}<button class="icon added" aria-label={`Añadida. Toca para quitar ${song.title} de la playlist`} on:click={()=>undo(song)}><i class="ph-fill ph-check-circle"></i></button>
-          {:else if state==='already'}<span class="icon already" aria-label={`${song.title} ya esta en la playlist`}><i class="ph-fill ph-check-circle"></i></span>
-          {:else if state==='failed'}<button class="icon failed" aria-label={`Reintentar añadir ${song.title}`} on:click={()=>add(song)}><i class="ph ph-arrow-clockwise"></i></button>
-          {:else}<button class="icon add" aria-label={`Añadir ${song.title} a la playlist`} on:click={()=>add(song)}><i class="ph ph-plus-circle"></i></button>{/if}
+          {#if state==='sending'}<span class="icon" role="status" aria-label={$t('add.saving',{title:song.title})}><i class="ph ph-circle-notch animate-spin-slow"></i></span>
+          {:else if state==='added'}<button class="icon added" aria-label={$t('add.addedUndo',{title:song.title})} on:click={()=>undo(song)}><i class="ph-fill ph-check-circle"></i></button>
+          {:else if state==='already'}<span class="icon already" aria-label={$t('add.already',{title:song.title})}><i class="ph-fill ph-check-circle"></i></span>
+          {:else if state==='failed'}<button class="icon failed" aria-label={$t('add.retry',{title:song.title})} on:click={()=>add(song)}><i class="ph ph-arrow-clockwise"></i></button>
+          {:else}<button class="icon add" aria-label={$t('add.add',{title:song.title})} on:click={()=>add(song)}><i class="ph ph-plus-circle"></i></button>{/if}
         </li>
       {/each}
     </ul>

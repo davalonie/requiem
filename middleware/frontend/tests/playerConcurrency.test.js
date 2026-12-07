@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {get} from 'svelte/store';
 import {setSession} from '../src/lib/api.js';
 import * as player from '../src/lib/stores/playerStore.js';
+import {seekKeydown} from '../src/lib/seekKeys.js';
 
 const values=new Map();
 globalThis.localStorage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k),key:i=>[...values.keys()][i],get length(){return values.size;}};
@@ -178,4 +179,26 @@ test('pausing during a pending reconnection is respected and unavailable songs a
   audio.dispatchEvent(new Event('error'));
   assert.equal(get(player.playbackState),'error');
  } finally {player._setRecoveryDelaysForTest([1500,4000]);}
+});
+test('held arrow keys on the progress bar add up their jumps before the next timeupdate, and pause stays',()=>{
+ const audio=setup();player.playQueue([song('a')]);audio.pause();audio.currentTime=60;
+ player.playbackProgress.set({currentTime:60,duration:200});
+ const press=key=>seekKeydown({key,preventDefault(){}},get(player.playbackProgress),player.seekFraction);
+ press('ArrowRight');press('ArrowRight');press('ArrowRight');
+ assert.equal(audio.currentTime,75);assert.equal(get(player.playbackProgress).currentTime,75);assert.equal(audio.paused,true);
+ press('Home');press('ArrowLeft');assert.equal(audio.currentTime,0);
+});
+test('tapping a queued entry plays that position, even when the song is queued twice, and keeps the order',()=>{
+ const audio=setup();const tracks=[song('a'),song('b'),song('a'),song('c')];player.playQueue(tracks,0);
+ player.jumpTo(2);
+ assert.equal(get(player.currentIndex),2);assert.equal(audio.src,'/api/stream/a');assert.equal(audio.paused,false);
+ assert.deepEqual(get(player.queue).map(t=>t.id),['a','b','a','c']);
+ player.prev();assert.equal(get(player.currentIndex),1);assert.equal(get(player.currentTrack).id,'b');
+ player.jumpTo(1);player.jumpTo(9);player.jumpTo(-1);player.jumpTo('2');assert.equal(get(player.currentIndex),1);
+});
+test('with shuffle on, a tapped entry continues the shuffle order from its own place',()=>{
+ setup();player.playQueue(['a','b','c','d','e'].map(song),0);player.toggleShuffle();
+ const order=[get(player.currentIndex)];for(let i=0;i<4;i++){player.next();order.push(get(player.currentIndex));}
+ player.jumpTo(order[2]);player.prev();assert.equal(get(player.currentIndex),order[1]);
+ player.next();player.next();assert.equal(get(player.currentIndex),order[3]);
 });

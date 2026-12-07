@@ -292,16 +292,17 @@ def test_list_size_is_configurable_and_bounded(monkeypatch):
         assert g.size() == expected
 
 
-def test_first_delivered_listen_expires_only_the_empty_profile(lab):
+def test_first_saved_listen_expires_only_the_empty_profile(lab):
     bob = session("bob")
     run("bob", bob)
     assert not g.due("bob")
+    # Another account's play changes nothing for bob.
+    with store.connection(write=True) as c:
+        c.execute("INSERT INTO play_events(owner,id,payload,created) VALUES('alice','one','{}',1)")
+    assert not g.due("bob")
+    # Saved in Requiem's own history: the profile can use it at once, without a second delivery.
     with store.connection(write=True) as c:
         c.execute("INSERT INTO play_events(owner,id,payload,created) VALUES('bob','one','{}',1)")
-        c.execute("INSERT INTO outbox(owner,event_id,destination) VALUES('bob','one','koito')")
-    assert not g.due("bob")
-    with store.connection(write=True) as c:
-        c.execute("UPDATE outbox SET state='sent' WHERE owner='bob'")
     assert g.due("bob")
     run("bob", bob)
     assert not g.due("bob")

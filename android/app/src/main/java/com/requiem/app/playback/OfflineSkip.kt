@@ -1,5 +1,7 @@
 package com.requiem.app.playback
 
+import com.requiem.app.t
+
 /**
  * When a song cannot be loaded and retrying did not help, playback goes on with the next song
  * of the queue that is already on the phone (downloaded, or kept from having been played).
@@ -15,8 +17,8 @@ object OfflineSkip {
     }
 
     fun notice(skipped: Int): String =
-        if (skipped == 1) "Sin conexion: se salta una cancion que no esta en el telefono."
-        else "Sin conexion: se saltan $skipped canciones que no estan en el telefono."
+        if (skipped == 1) t("Sin conexión: se salta una canción que no está en el teléfono.", "Offline: skipping a song that is not on the phone.")
+        else t("Sin conexión: se saltan $skipped canciones que no están en el teléfono.", "Offline: skipping $skipped songs that are not on the phone.")
 
-    const val NOTHING_ON_PHONE = "Sin conexion: ninguna de las siguientes canciones esta guardada en el telefono."
+    fun nothingOnPhone(): String = t("Sin conexión: ninguna de las siguientes canciones está guardada en el teléfono.", "Offline: none of the next songs is saved on the phone.")
 }

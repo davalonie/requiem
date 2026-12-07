@@ -166,6 +166,7 @@ def test_deezer_release_missing_from_musicbrainz_is_found(monkeypatch):
     assert row["image"] == COVER.format("ab12")
     assert [t["title"] for t in row["tracks"]] == ["PLATINO", "LA CORONA", "TODO ESTÁ BIEN", "MONSTRUO"]
     assert row["tracks"][0]["duration"] == 200
+    assert row["credits"] == ["hard gz"]
     assert "album/906052482" not in calls   # outside the 28 days: no detail asked
 
 
@@ -202,6 +203,7 @@ def test_both_sources_known_once_with_deezer_cover_and_tracks(monkeypatch):
     [row] = asyncio.run(releases.fetch_artist("Foyone", today))[0]
     assert row["id"] == key and row["artist_mbid"] and "source" not in row
     assert row["image"] == COVER.format("cd34") and [t["title"] for t in row["tracks"]] == ["EL CABRERO", "KETAMINA"]
+    assert row["credits"] == ["foyone"]
 
 
 def test_other_artist_compilation_and_failed_detail_are_skipped(monkeypatch):
@@ -225,21 +227,67 @@ def test_metadata_disabled_asks_nobody(monkeypatch):
 
 def test_pre_release_singles_join_their_record_and_collaborations_come_once():
     today = date(2026, 11, 21)
-    def rel(n, kind, artist, title, day, tracks):
-        return {"id": n, "type": kind, "artist": artist, "title": title, "date": day,
+    def rel(n, kind, artist, title, day, tracks, credits=()):
+        return {"id": n, "type": kind, "artist": artist, "title": title, "date": day, "credits": list(credits),
                 "tracks": [{"id": f"{n}-{t}", "title": t} for t in tracks]}
     rows = [(0, rel("a", "Álbum", "Foyone", "EN LA CASA", "2026-11-03", ["El Cabrero", "KETAMINA"])),
             (0, rel("b", "Single", "Foyone", "EL CABRERO", "2026-11-02", ["EL CABRERO"])),
             (0, rel("c", "Single", "Foyone", "KETAMINA", "2026-11-02", ["Ketamina!"])),
             (0, rel("d", "EP", "Hard GZ", "LACOSTA 2.5", "2026-11-18", ["TODO ESTÁ BIEN"])),
             (0, rel("e", "Single", "Hard GZ", "TODO ESTÁ BIEN", "2026-11-18", ["TODO ESTÁ BIEN"])),
-            (0, rel("f", "Single", "Natos y Waor", "MI VIDA", "2026-11-13", ["MI VIDA"])),
-            (1, rel("g", "Single", "Recycled J", "MI VIDA", "2026-11-13", ["MI VIDA"])),
-            # Same title and day from another artist is the same collaboration (real: Midas Alonso, «EL CABRERO»).
-            (0, rel("h", "Single", "Midas Alonso", "EL CABRERO", "2026-11-02", ["EL CABRERO"])),
+            (0, rel("f", "Single", "Natos y Waor", "MI VIDA", "2026-11-13", ["MI VIDA"], ["Natos y Waor", "Recycled J"])),
+            (1, rel("g", "Single", "Recycled J", "MI VIDA", "2026-11-13", ["MI VIDA"], ["recycled j", "natos y waor"])),
+            # Same title and day crediting the other artist is the same collaboration (real: Midas Alonso, «EL CABRERO»).
+            (0, rel("h", "Single", "Midas Alonso", "EL CABRERO", "2026-11-02", ["EL CABRERO"], ["Midas Alonso", "Foyone"])),
             # Another artist's song with the same title on another day is a different song.
             (0, rel("i", "Single", "Otro", "El Cabrero", "2026-11-09", ["El Cabrero"]))]
     assert sorted(r["id"] for r in releases.choose(rows, today)) == ["a", "d", "f", "i"]
+    # Whichever artist or provider answers first, the same works are shown (the collaboration once).
+    shown = sorted((r["title"].casefold(), r["date"]) for r in releases.choose(rows[::-1], today))
+    assert shown == [("el cabrero", "2026-11-09"), ("en la casa", "2026-11-03"), ("lacosta 2.5", "2026-11-18"), ("mi vida", "2026-11-13")]
+
+
+def _single(n, artist, title, day, credits=(), tracks=None, group=0):
+    return (group, {"id": n, "type": "Single", "artist": artist, "title": title, "date": day, "credits": list(credits),
+                    "tracks": [{"id": t, "title": title} for t in (tracks or [f"{n}-rec"])]})
+
+
+def test_two_artists_same_title_and_day_are_both_shown_in_any_order():
+    today = date(2026, 11, 21)
+    # Different releases and recordings: two independent «Volver».
+    rows = [_single("v1", "Ana Lirio", "Volver", "2026-11-14", ["Ana Lirio"]),
+            _single("v2", "Bruno Mar", "Volver", "2026-11-14", ["Bruno Mar"], group=1)]
+    for order in (rows, rows[::-1]):
+        assert sorted(r["artist"] for r in releases.choose(order, today)) == ["Ana Lirio", "Bruno Mar"]
+    # Without credits (rows cached before them) a title and day alone stay apart too.
+    bare = [(g, {k: v for k, v in r.items() if k != "credits"}) for g, r in rows]
+    assert len(releases.choose(bare, today)) == 2
+
+
+def test_same_collaboration_through_two_artists_or_providers_comes_once_in_any_order():
+    today = date(2026, 11, 21)
+    musicbrainz = _single("mb", "Ana Lirio", "Volver", "2026-11-14", ["Ana Lirio", "Bruno Mar"], ["rec-1"])
+    deezer = _single("dz", "Bruno Mar", "VOLVER!", "2026-11-14", ["bruno mar", "ana lirio"], ["dz:9"], group=1)
+    for order in ([musicbrainz, deezer], [deezer, musicbrainz]):
+        [row] = releases.choose(order, today)
+        assert row["title"].casefold().startswith("volver")
+    # Only one side knows the credit (Deezer listed one contributor): the other side's credit is enough.
+    partial = _single("dz", "Bruno Mar", "Volver", "2026-11-14", ["bruno mar"], ["dz:9"], group=1)
+    for order in ([musicbrainz, partial], [partial, musicbrainz]):
+        assert len(releases.choose(order, today)) == 1
+    # A shared recording is the same release even with no credit in common.
+    shared = _single("mb2", "Carla Sur", "Volver", "2026-11-14", ["Carla Sur"], ["rec-1"])
+    assert len(releases.choose([musicbrainz, shared], today)) == 1
+
+
+def test_a_collaboration_single_already_on_the_partner_album_is_left_out_in_any_order():
+    today = date(2026, 11, 21)
+    album = (0, {"id": "al", "type": "Álbum", "artist": "Foyone", "title": "EN LA CASA", "date": "2026-11-03",
+                 "credits": ["foyone"], "tracks": [{"id": "al-1", "title": "El Cabrero"}]})
+    own = _single("s1", "Foyone", "EL CABRERO", "2026-11-02", ["Foyone", "Midas Alonso"])
+    partner = _single("s2", "Midas Alonso", "EL CABRERO", "2026-11-02", ["Midas Alonso", "Foyone"])
+    for order in ([album, own, partner], [partner, own, album], [album, partner]):
+        assert [r["id"] for r in releases.choose(order, today)] == ["al"]
 
 
 def test_release_already_in_library_is_left_out(tmp_path, monkeypatch):

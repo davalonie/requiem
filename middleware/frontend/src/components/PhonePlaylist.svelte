@@ -1,4 +1,5 @@
 <script>
+  import {t,tr} from '../lib/i18n.js';
   import {createEventDispatcher,tick} from 'svelte';
   import TrackList from './TrackList.svelte';
   import PhoneDownloads from './PhoneDownloads.svelte';
@@ -27,7 +28,7 @@
     await tick();field?.focus();
   }
   $: found=query.trim()?songs.filter(s=>matchesSearch(query,s.title,s.artist,s.album)).length:songs.length;
-  const ORDERS=[['original','Orden de la lista'],['title','Titulo'],['artist','Artista']];
+  const ORDERS=[['original','phonelist.order'],['title','tracks.byTitle'],['artist','tracks.byArtist']];
   $: active = playlistId ? $currentTrack?._playlist?.kind === kind && $currentTrack?._playlist?.id === playlistId
     : kind === 'liked' && $currentTrack?._from === title && songs.some(s => s.id === $currentTrack?.id);
   // The cover of the list as Inicio shows it: its own cover, or a mosaic of its songs' covers.
@@ -38,36 +39,36 @@
   <!-- The head of a list in Inicio: tinted band, the cover in the middle, «Lista», the name and the count. -->
   <header class="hero">
     <div class="bar">
-      <button class="hero-btn" data-phone-back aria-label="Volver" on:click={()=>dispatch('back')}><MaterialIcon name="arrow_back" /></button>
-      {#if songs.length}<button class="hero-btn" class:closing={searchOpen} aria-label={searchOpen?'Cerrar la busqueda':'Buscar y ordenar en esta playlist'} aria-expanded={searchOpen} on:click={toggleSearch}><MaterialIcon name={searchOpen?'close':'search'} /></button>{/if}
-      {#if menu}<button class="hero-btn" aria-label="Opciones de la playlist" on:click={e=>menu(e.currentTarget)}><MaterialIcon name="more_vert" /></button>{/if}
+      <button class="hero-btn" data-phone-back data-back aria-label={$t('common.return')} on:click={()=>dispatch('back')}><MaterialIcon name="arrow_back" /></button>
+      {#if songs.length}<button class="hero-btn" class:closing={searchOpen} aria-label={$t(searchOpen?'phonelist.closeSearch':'phonelist.search')} aria-expanded={searchOpen} on:click={toggleSearch}><MaterialIcon name={searchOpen?'close':'search'} /></button>{/if}
+      {#if menu}<button class="hero-btn" aria-label={$t('phonelist.options')} on:click={e=>menu(e.currentTarget)}><MaterialIcon name="more_vert" /></button>{/if}
     </div>
     <div class="hero-cover"><Cover covers={heroCovers} {variant} label={title} size={400} /></div>
-    <p class="eyebrow">Lista</p>
+    <p class="eyebrow">{$t('home.list')}</p>
     <h1>{title}</h1>
-    <p class="meta">{songs.length} {songs.length===1?'cancion':'canciones'}{minutes?' · '+minutes+' min':''}</p>
+    <p class="meta">{$t('common.songs',{count:songs.length})}{minutes?' · '+$t('phonelist.minutes',{count:minutes}):''}</p>
   </header>
-  {#if kind!=='liked'}<small>{offline?'En el telefono':(kind==='mixed'?'Con canciones externas · ':'En tu biblioteca · ')+(caption||'No descargada en el telefono')}</small>{/if}
+  {#if kind!=='liked'}<small>{offline?$t('phonelist.onPhone'):$t(kind==='mixed'?'phonelist.external':'phonelist.library')+(caption||$t('phonelist.notDownloaded'))}</small>{/if}
   <div class="controls">
     {#if !offline && playlistId}<PhoneDownloads id={playlistId} kind={kind==='mixed'?'mixed':'playlist'} {title} tracks={songs} bind:caption />{/if}
     <div class="space"></div><ShuffleToggle />
-    <PhonePlayButton disabled={!songs.length} pause={active && $playing} label="Reproducir la playlist" on:click={()=>active?togglePlayPause():list.playFromHeader()} />
+    <PhonePlayButton disabled={!songs.length} pause={active && $playing} label={$t('phonelist.play')} on:click={()=>active?togglePlayPause():list.playFromHeader()} />
   </div>
   {#if searchOpen}
     <div class="search">
       <label class="field"><MaterialIcon name="search" />
-        <input bind:this={field} bind:value={query} type="search" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="Buscar en esta playlist" aria-label="Buscar en esta playlist">
-        {#if query}<button type="button" aria-label="Borrar la busqueda" on:click={()=>{query='';field.focus();}}><MaterialIcon name="close" /></button>{/if}
+        <input bind:this={field} bind:value={query} type="search" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder={$t('phonelist.filter')} aria-label={$t('phonelist.filter')}>
+        {#if query}<button type="button" aria-label={$t('add.clear')} on:click={()=>{query='';field.focus();}}><MaterialIcon name="close" /></button>{/if}
       </label>
-      <div class="chips" role="group" aria-label="Orden de la playlist">
-        {#each ORDERS as [key,label]}<button class="chip" class:selected={sort===key} aria-pressed={sort===key} on:click={()=>sort=key}>{label}</button>{/each}
+      <div class="chips" role="group" aria-label={$t('tracks.original')}>
+        {#each ORDERS as [key,label]}<button class="chip" class:selected={sort===key} aria-pressed={sort===key} on:click={()=>sort=key}>{$t(label)}</button>{/each}
       </div>
       {#if query.trim()}<p class="count">{found} de {songs.length}</p>{/if}
     </div>
   {/if}
   <slot/>
   <TrackList bind:this={list} {songs} {playlistId} playlistKind={kind} {rowMenu} playlistName={title} {onRefresh} tools={false} filter={query} {sort} />
-  {#if !songs.length}<p class="empty">Todavia no hay canciones en esta lista.</p>{/if}
+  {#if !songs.length}<p class="empty">{$t('phonelist.empty')}</p>{/if}
 </section>
 <style>
   .phone-playlist{padding:0 16px 24px}

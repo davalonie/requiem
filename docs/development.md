@@ -7,7 +7,6 @@
 | `middleware/` | The server (FastAPI, Python 3.12): `main.py`, `routes/`, `services/`, `homelab/` (integrations), `tests/`, and the `Dockerfile` of the image |
 | `middleware/frontend/` | The Svelte web app, also bundled into the Android app (`--mode capacitor`) |
 | `android/` | The Android app: Capacitor bridge and Kotlin core (one Gradle project, module `app`) |
-| `scripts/` | Install-time scripts used by the Compose stack |
 | `tools/` | Development, lab, build and release tools ([tools.md](tools.md)) |
 | `config/` | Example of administrator-authorized sources |
 | `docs/` | This documentation |

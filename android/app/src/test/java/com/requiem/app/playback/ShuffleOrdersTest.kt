@@ -29,4 +29,14 @@ class ShuffleOrdersTest {
         assertEquals(2, shuffledOrderStartingAt(3, 99, Random(0))[0])
         assertEquals(0, shuffledOrderStartingAt(3, -1, Random(0))[0])
     }
+
+    @Test
+    fun `pressing Aleatorio during an audition changes the choice the queue gets back`() {
+        // Outside an audition the press flips the player's mode.
+        assertEquals(true, nextShuffle(auditioning = false, auditionShuffle = false, playerShuffle = false))
+        assertEquals(false, nextShuffle(auditioning = false, auditionShuffle = true, playerShuffle = true))
+        // During one the player is off only for the audition: the press flips the user's choice.
+        assertEquals(false, nextShuffle(auditioning = true, auditionShuffle = true, playerShuffle = false))
+        assertEquals(true, nextShuffle(auditioning = true, auditionShuffle = false, playerShuffle = false))
+    }
 }

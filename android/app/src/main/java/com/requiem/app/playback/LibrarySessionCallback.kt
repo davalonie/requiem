@@ -1,5 +1,6 @@
 package com.requiem.app.playback
 
+import com.requiem.app.t
 import com.requiem.app.homelab.asMusicTrack
 
 import android.app.PendingIntent
@@ -46,6 +47,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.guava.future
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
@@ -157,7 +159,11 @@ class LibrarySessionCallback @Inject constructor(
                 val exo = player.exoPlayer() ?: return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED))
                 exo.setShuffleOrder(androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder(order, kotlin.random.Random.nextLong()))
             }
-            CMD_SHUFFLE -> player.shuffleModeEnabled = !player.shuffleModeEnabled
+            CMD_SHUFFLE -> {
+                player.shuffleModeEnabled = !player.shuffleModeEnabled
+                val on = player.shuffleModeEnabled
+                scope.launch { prefs.saveShuffle(on) }
+            }
             CMD_REPEAT -> player.repeatMode = when (player.repeatMode) {
                 Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
                 Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
@@ -208,12 +214,12 @@ class LibrarySessionCallback @Inject constructor(
             if (shuffleOn) CommandButton.ICON_SHUFFLE_ON else CommandButton.ICON_SHUFFLE_OFF
         )
             .setSessionCommand(SessionCommand(CMD_SHUFFLE, Bundle.EMPTY))
-            .setDisplayName(if (shuffleOn) "Shuffle on" else "Shuffle off")
+            .setDisplayName(if (shuffleOn) t("Aleatorio activado", "Shuffle on") else t("Aleatorio desactivado", "Shuffle off"))
             .build()
         val (repeatIcon, repeatName) = when (player.repeatMode) {
-            Player.REPEAT_MODE_ONE -> CommandButton.ICON_REPEAT_ONE to "Repeat one"
-            Player.REPEAT_MODE_ALL -> CommandButton.ICON_REPEAT_ALL to "Repeat all"
-            else -> CommandButton.ICON_REPEAT_OFF to "Repeat off"
+            Player.REPEAT_MODE_ONE -> CommandButton.ICON_REPEAT_ONE to t("Repetir esta canción", "Repeat one")
+            Player.REPEAT_MODE_ALL -> CommandButton.ICON_REPEAT_ALL to t("Repetir la cola", "Repeat all")
+            else -> CommandButton.ICON_REPEAT_OFF to t("Repetición desactivada", "Repeat off")
         }
         val repeat = CommandButton.Builder(repeatIcon)
             .setSessionCommand(SessionCommand(CMD_REPEAT, Bundle.EMPTY))
@@ -244,12 +250,12 @@ class LibrarySessionCallback @Inject constructor(
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val extras = Bundle().apply {
-            putString(MediaConstants.EXTRAS_KEY_ERROR_RESOLUTION_ACTION_LABEL_COMPAT, "Iniciar sesion")
+            putString(MediaConstants.EXTRAS_KEY_ERROR_RESOLUTION_ACTION_LABEL_COMPAT, t("Iniciar sesión", "Sign in"))
             putParcelable(MediaConstants.EXTRAS_KEY_ERROR_RESOLUTION_ACTION_INTENT_COMPAT, signIn)
         }
         return SessionError(
             SessionError.ERROR_SESSION_AUTHENTICATION_EXPIRED,
-            "Inicia sesion en ${com.requiem.app.BuildConfig.APP_NAME} en el telefono",
+            t("Inicia sesión en ${com.requiem.app.BuildConfig.APP_NAME} en el teléfono", "Sign in to ${com.requiem.app.BuildConfig.APP_NAME} on the phone"),
             extras,
         )
     }
@@ -294,7 +300,7 @@ class LibrarySessionCallback @Inject constructor(
                 MediaMetadata.Builder()
                     .setIsBrowsable(true)
                     .setIsPlayable(false)
-                    .setTitle("${com.requiem.app.BuildConfig.APP_NAME} Library")
+                    .setTitle(t("Biblioteca de ${com.requiem.app.BuildConfig.APP_NAME}", "${com.requiem.app.BuildConfig.APP_NAME} Library"))
                     .build()
             )
             .build()
@@ -320,14 +326,14 @@ class LibrarySessionCallback @Inject constructor(
                 "mixed_playlists" -> musicApi.playlists().body()?.playlists?.map { p -> createBrowsableItem("mixed_id_${p.id}",p.name) } ?: emptyList()
                 "root" -> {
                     listOf(
-                        createBrowsableItem("recent_played", "Escuchado recientemente"),
-                        createBrowsableItem("recent_added", "Añadido recientemente"),
-                        createBrowsableItem("favorites", "Favorites"),
+                        createBrowsableItem("recent_played", t("Escuchado recientemente", "Recently played")),
+                        createBrowsableItem("recent_added", t("Añadido recientemente", "Recently added")),
+                        createBrowsableItem("favorites", t("Favoritos", "Favourites")),
                         createBrowsableItem("playlists", "Playlists"),
                         createBrowsableItem("mixed_playlists", "Playlists"),
-                        createBrowsableItem("albums", "Albums"),
-                        createBrowsableItem("artists", "Artists"),
-                        createBrowsableItem("songs", "Songs"),
+                        createBrowsableItem("albums", t("Álbumes", "Albums")),
+                        createBrowsableItem("artists", t("Artistas", "Artists")),
+                        createBrowsableItem("songs", t("Canciones", "Songs")),
                     )
                 }
                 "songs" -> {
@@ -338,7 +344,7 @@ class LibrarySessionCallback @Inject constructor(
                         // Big library: A–Z folders instead of one enormous list (which the
                         // car UI truncates and takes ages to render).
                         groupByLetter(songs) { it.title }.map { (letter, group) ->
-                            createBrowsableItem("songs_letter_$letter", letter, if (group.size == 1) "1 cancion" else "${group.size} canciones")
+                            createBrowsableItem("songs_letter_$letter", letter, songCount(group.size))
                         }
                     }
                 }
@@ -371,7 +377,7 @@ class LibrarySessionCallback @Inject constructor(
                                     .setIsBrowsable(true)
                                     .setIsPlayable(false)
                                     .setTitle(playlist.name)
-                                    .setSubtitle(if (playlist.songCount == 1) "1 cancion" else "${playlist.songCount} canciones")
+                                    .setSubtitle(songCount(playlist.songCount))
                                     .build()
                             )
                             .build()
@@ -447,8 +453,8 @@ class LibrarySessionCallback @Inject constructor(
                 MediaMetadata.Builder()
                     .setIsBrowsable(true)
                     .setIsPlayable(false)
-                    .setTitle("Inicia sesion en el telefono")
-                    .setSubtitle("Open ${com.requiem.app.BuildConfig.APP_NAME} to log in, then come back")
+                    .setTitle(t("Inicia sesión en el teléfono", "Sign in on the phone"))
+                    .setSubtitle(t("Abre ${com.requiem.app.BuildConfig.APP_NAME} para iniciar sesión y vuelve", "Open ${com.requiem.app.BuildConfig.APP_NAME} to sign in, then come back"))
                     .build()
             )
             .build()
@@ -735,3 +741,5 @@ class LibrarySessionCallback @Inject constructor(
         return super.onSetMediaItems(mediaSession, controller, mediaItems, startIndex, startPositionMs)
     }
 }
+
+private fun songCount(n: Int): String = if (n == 1) t("1 canción", "1 song") else t("$n canciones", "$n songs")

@@ -33,12 +33,13 @@ def track(title="Song", artist="Artist", duration=200, **kwargs):
     return Track(source="authorized_http", source_id="one", title=title, artist=artist, duration=duration, **kwargs)
 
 
-def test_upgrade_v1_keeps_private_playlists_and_outbox(tmp_path, monkeypatch):
+def test_upgrade_v1_keeps_private_playlists_and_history_and_drops_the_delivery_queue(tmp_path, monkeypatch):
     monkeypatch.setattr(db, 'DB_PATH', tmp_path / 'requiem.db')
     ident = '11111111-1111-4111-8111-111111111111'
     payload = json.dumps({'track': {'title': 'Song', 'artist': 'Artist', 'artist_mbids': [ident]}})
     with sqlite3.connect(tmp_path / 'music.db') as c:
-        c.executescript(store._SCHEMA + 'PRAGMA user_version=1;')
+        c.executescript(store._SCHEMA + 'CREATE TABLE outbox (owner TEXT, event_id TEXT, destination TEXT);'
+                        'PRAGMA user_version=1;')
         c.execute('INSERT INTO playlists VALUES (?,?,?,?,?,?)', ('original', 'alice', 'Keep me', 7, '[]', 1))
         c.execute('INSERT INTO play_events VALUES (?,?,?,?)', ('alice', 'event', payload, 1))
         c.execute("INSERT INTO outbox(owner,event_id,destination) VALUES ('alice','event','koito')")
@@ -48,11 +49,11 @@ def test_upgrade_v1_keeps_private_playlists_and_outbox(tmp_path, monkeypatch):
     with pytest.raises(HTTPException):
         store.playlist('bob', 'original')
     with store.connection() as c:
-        assert c.execute('PRAGMA user_version').fetchone()[0] == 4
+        assert c.execute('PRAGMA user_version').fetchone()[0] == store.VERSION
         assert c.execute('SELECT payload FROM play_events').fetchone()[0] == payload
-        assert c.execute('SELECT count(*) FROM outbox').fetchone()[0] == 1
+        assert c.execute("SELECT count(*) FROM sqlite_master WHERE name='outbox'").fetchone()[0] == 0
         assert tuple(c.execute('SELECT * FROM artist_identities').fetchone()) == ('alice', 'artist', ident)
-        c.execute('PRAGMA user_version=5')
+        c.execute('PRAGMA user_version=99')
     with pytest.raises(RuntimeError, match='newer'):
         store.init()
 

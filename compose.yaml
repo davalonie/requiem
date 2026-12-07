@@ -1,0 +1,139 @@
+# Requiem's full stack (#24): Requiem, Navidrome and Aurral with published, pinned images. Only Requiem's port is
+# published. Options: docs/installation.md. To build from a checkout add compose.dev.yaml.
+name: requiem-stack
+x-restricted: &restricted
+  user: "${MUSIC_UID:-1000}:${MUSIC_GID:-1000}"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  restart: unless-stopped
+  pids_limit: 192
+  cpus: 1.0
+  mem_limit: 768m
+  tmpfs: ["/tmp:rw,noexec,nosuid,size=128m,mode=1777"]
+  logging:
+    driver: json-file
+    options: {max-size: 5m, max-file: "2"}
+services:
+  # First start (#19): folders with the configured owner and the technical keys in runtime/keys. It changes nothing
+  # that already exists, so it runs on every `up` and ends at once.
+  init:
+    image: ${MUSIC_IMAGE:-ghcr.io/davalonie/requiem:latest}
+    user: "0:0"
+    entrypoint: [python, -m, homelab.setup, /srv]
+    environment:
+      MUSIC_UID: ${MUSIC_UID:-1000}
+      MUSIC_GID: ${MUSIC_GID:-1000}
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE]
+    security_opt: [no-new-privileges:true]
+    network_mode: none
+    restart: "no"
+    volumes:
+      - ./runtime:/srv
+      - ${MUSIC_DIR:-./runtime/music}:/srv/music
+  music:
+    <<: *restricted
+    depends_on:
+      init: {condition: service_completed_successfully}
+    image: ${MUSIC_IMAGE:-ghcr.io/davalonie/requiem:latest}
+    ports: ["${MUSIC_BIND:-127.0.0.1}:${MUSIC_PORT:-8000}:8000"]
+    networks: [entry, library, recommendations]
+    environment:
+      NAVIDROME_URL: http://navidrome:4533
+      MUSIC_DIR: /music
+      REQUIEM_DATA_DIR: /app/data
+      MUSIC_CACHE_DIR: /app/cache
+      MUSIC_CACHE_MAX_BYTES: "268435456"
+      MUSIC_CACHE_TTL_SECONDS: "86400"
+      MUSIC_PUBLIC_ORIGIN: ${MUSIC_PUBLIC_ORIGIN:-}
+      MUSIC_COOKIE_SECURE: ${MUSIC_COOKIE_SECURE:-true}
+      MUSIC_KEYS_DIR: /keys
+      MUSIC_AURRAL_URL: http://aurral:3001
+      MUSIC_AURRAL_LOGIN_ORIGIN: http://aurral:3001
+      MUSIC_SOURCES_FILE: /app/config/sources.json
+      MUSIC_YOUTUBE_CAPABILITIES: ${MUSIC_YOUTUBE_CAPABILITIES:-}
+      MUSIC_DELETE_USERS: ""
+    volumes:
+      - ./runtime/music-app:/app/data
+      - ./runtime/cache:/app/cache
+      - ${MUSIC_DIR:-./runtime/music}:/music
+      - ./runtime/keys:/keys:ro
+      - ./config:/app/config:ro
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=3)"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+  navidrome:
+    <<: *restricted
+    depends_on:
+      init: {condition: service_completed_successfully}
+    image: deluan/navidrome:0.64.2@sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52
+    networks: [library]
+    environment:
+      ND_MUSICFOLDER: /music/shared
+      ND_DATAFOLDER: /data
+      ND_LOGLEVEL: warn
+      ND_LASTFM_ENABLED: "false"
+      ND_LISTENBRAINZ_ENABLED: "false"
+      ND_ENABLEEXTERNALSERVICES: "false"
+      ND_ENABLESHARING: "false"
+      ND_SEARCH_BACKEND: ${MUSIC_SEARCH_BACKEND:-legacy}
+      ND_SCANSCHEDULE: "@every 1h"
+    volumes:
+      - ./runtime/navidrome:/data
+      - ${MUSIC_DIR:-./runtime/music}:/music:ro
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:4533/ping]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+  aurral:
+    <<: *restricted
+    image: ghcr.io/lklynet/aurral:2.13.0@sha256:75dd06805e3daefd49eb4f91d19f4110f0ef6eb1d2b13e48ae36120d113b48f0
+    mem_limit: 1200m
+    networks: [recommendations]
+    depends_on:
+      init: {condition: service_completed_successfully}
+    # Aurral 2.13.0 has no *_FILE variables: its two keys are read from runtime/keys here, never echoed. With
+    # compose.metadata.yaml its outgoing HTTPS goes through Requiem's fixed-domain gateway.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -eu
+        umask 077
+        AUTH_PASSWORD=$$(cat /keys/aurral-admin.password)
+        AURRAL_API_KEY=$$(cat /keys/aurral.key)
+        export AUTH_PASSWORD AURRAL_API_KEY
+        if [ "$${MUSIC_METADATA_PROXY_ENABLED:-false}" = true ]; then
+          LASTFM_API_KEY=$$(cat /run/secrets/lastfm_api_key)
+          if [ -z "$$LASTFM_API_KEY" ]; then echo 'Metadata is on but the Last.fm API key file is empty.' >&2; exit 1; fi
+          HTTPS_PROXY="http://aurral:$$(cat /keys/metadata-proxy.key)@music:8002"
+          HTTP_PROXY="$$HTTPS_PROXY"
+          export HTTPS_PROXY HTTP_PROXY LASTFM_API_KEY
+        fi
+        exec node --max-semi-space-size=4 backend/server.ts
+    environment:
+      AURRAL_DATA_DIR: /config
+      AUTH_USER: homelab-admin
+      NODE_ENV: production
+      LOG_LEVEL: warn
+      XDG_CACHE_HOME: /tmp/cache
+    volumes:
+      - ./runtime/aurral:/config
+      - ./runtime/keys:/keys:ro
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3001/api/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 8s
+      retries: 5
+      start_period: 60s
+networks:
+  # Required for published ports with Docker Engine 29. The application can
+  # access external music sources; this network is NOT a domain allowlist.
+  entry: {}
+  library: {internal: true}
+  recommendations: {internal: true}

@@ -1,5 +1,6 @@
 package com.requiem.app.playback
 
+import com.requiem.app.t
 import android.content.ComponentName
 import android.content.Context
 import androidx.media3.common.MediaItem
@@ -318,6 +319,17 @@ class MusicPlayer @Inject constructor(
         future.addListener({
             controller = future.get()
             wireListeners()
+            // The service may have been playing already (or have restored the saved choice) before the interface
+            // connected: no change event will tell, so read the state as it is.
+            future.get().let { c ->
+                _shuffleOn.value = c.shuffleModeEnabled
+                _repeatMode.value = when (c.repeatMode) {
+                    Player.REPEAT_MODE_ONE -> RepeatMode.ONE
+                    Player.REPEAT_MODE_ALL -> RepeatMode.ALL
+                    else -> RepeatMode.OFF
+                }
+                updatePlayOrder()
+            }
             val pending = pendingPlay
             if (pending != null) {
                 pendingPlay = null
@@ -399,7 +411,7 @@ class MusicPlayer @Inject constructor(
                 reconnecting = controller?.playWhenReady == true && PlaybackRecovery.retryable(error.errorCode, status)
                 // The service resumes a lost connection by itself (PlaybackRecovery); say so
                 // instead of reporting the song as failed. Any other failure is shown as is.
-                _playbackError.value = if (reconnecting) "Se perdio la conexion con el servidor. Reintentando…"
+                _playbackError.value = if (reconnecting) t("Se perdió la conexión con el servidor. Reintentando…", "Lost the connection to the server. Retrying…")
                     else describePlaybackError(error)
             }
         })
@@ -410,12 +422,12 @@ class MusicPlayer @Inject constructor(
         val http = error.cause as? HttpDataSource.InvalidResponseCodeException
         return when {
             http != null && song?.isPreview() == true && http.responseCode == 502 ->
-                "El servidor no ha podido obtener esta cancion de la fuente externa"
-            http != null && http.responseCode == 401 -> "La sesion ha caducado; vuelve a iniciar sesion"
-            http != null && http.responseCode == 404 -> "Esta cancion ya no esta en el servidor"
-            http != null -> "No se pudo reproducir (HTTP ${http.responseCode})"
-            error.cause is HttpDataSource.HttpDataSourceException -> "Error de red; comprueba la conexion"
-            else -> "No se pudo reproducir (${error.errorCodeName})"
+                t("El servidor no ha podido obtener esta canción de la fuente externa", "The server could not get this song from the external source")
+            http != null && http.responseCode == 401 -> t("La sesión ha caducado; vuelve a iniciar sesión", "The session expired; sign in again")
+            http != null && http.responseCode == 404 -> t("Esta canción ya no está en el servidor", "This song is no longer on the server")
+            http != null -> t("No se pudo reproducir (HTTP ${http.responseCode})", "Could not play (HTTP ${http.responseCode})")
+            error.cause is HttpDataSource.HttpDataSourceException -> t("Error de red; comprueba la conexión", "Network error; check the connection")
+            else -> t("No se pudo reproducir (${error.errorCodeName})", "Could not play (${error.errorCodeName})")
         }
     }
 
@@ -758,6 +770,13 @@ class MusicPlayer @Inject constructor(
         return if (step > 0) c.hasNextMediaItem() else c.hasPreviousMediaItem()
     }
 
+    /** The queue index a swipe that way lands on, as Media3 says (shuffle and repeat included); -1 for none (#16). */
+    fun stepIndex(step: Int): Int {
+        val c = controller ?: return -1
+        if (!canStep(step)) return -1
+        return if (step > 0) c.nextMediaItemIndex else c.previousMediaItemIndex
+    }
+
     fun step(step: Int): Boolean {
         if (!canStep(step)) return false
         if (step > 0) next() else controller?.seekToPreviousMediaItem()
@@ -800,9 +819,14 @@ class MusicPlayer @Inject constructor(
         snapshotProgress()
     }
 
+    /** The user's choice, kept on the device (#30). During an audition shuffle is off only for it: the choice
+     * applies when the queue comes back. */
     fun toggleShuffle() {
         val c = controller ?: return
-        c.shuffleModeEnabled = !c.shuffleModeEnabled
+        val auditioning = auditionSnapshot != null
+        val next = nextShuffle(auditioning, auditionShuffle, c.shuffleModeEnabled)
+        if (auditioning) auditionShuffle = next else c.shuffleModeEnabled = next
+        scope.launch { prefs.saveShuffle(next) }
     }
 
     fun toggleRepeat() {

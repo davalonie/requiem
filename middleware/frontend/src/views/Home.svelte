@@ -1,5 +1,6 @@
 <script>
   import {mobile} from '../lib/native.js';
+  import {locale,t,tr} from '../lib/i18n.js';
   import PhonePlaylist from '../components/PhonePlaylist.svelte';
   import LibraryPlaylist from '../components/LibraryPlaylist.svelte';
   import PhoneDownloads from '../components/PhoneDownloads.svelte';
@@ -11,7 +12,7 @@
   import {phoneOnline} from '../lib/stores/connection.js';
   import {coverArtUrl} from '../lib/api.js';
   import {api} from '../lib/homelab.js';
-  import {loaders,context,count,likedEntry,albumEntry} from '../lib/lists.js';
+  import {loaders,context,count,likedEntry,albumEntry,rowThumbs} from '../lib/lists.js';
   import {playList,beginPlayRequest,playQueue} from '../lib/stores/playerStore.js';
   import {showToast} from '../lib/stores/toastStore.js';
   import Cover from '../components/Cover.svelte';
@@ -44,13 +45,13 @@
   }
 
   const hour=new Date().getHours();
-  const greeting=hour<6?'Buenas noches':hour<13?'Buenos dias':hour<21?'Buenas tardes':'Buenas noches';
+  $: greeting=$t(hour<6?'home.night':hour<13?'home.morning':hour<21?'home.afternoon':'home.night');
   const liked=likedEntry;
-  const day=seconds=>new Date(seconds*1000).toLocaleDateString('es-ES',{day:'numeric',month:'long'});
+  const day=seconds=>new Date(seconds*1000).toLocaleDateString(locale(),{day:'numeric',month:'long'});
   const recentEntry=p=>({type:p.kind,id:p.id,title:p.name,covers:p.coverArt?[coverArtUrl(p.coverArt,160)]:(p.covers||[]),
-    variant:p.kind==='generated'?(p.id==='weekly'?'weekly':'mix'):'plain',label:p.name.replace(/^Mix /,''),eyebrow:p.kind==='generated'?'Hecha para ti':'Lista'});
+    variant:p.kind==='generated'?(p.id==='weekly'?'weekly':'mix'):'plain',label:p.name.replace(/^Mix /,''),eyebrow:tr(p.kind==='generated'?'home.madeForYou':'home.list')});
   const generatedEntry=g=>({type:'generated',id:g.key,title:g.name,covers:g.covers,variant:g.kind==='weekly'?'weekly':'mix',
-    label:g.name.replace(/^Mix /,''),description:g.description,eyebrow:'Hecha para ti',state:g.state,count:g.count});
+    label:g.name.replace(/^Mix /,''),description:g.description,eyebrow:tr('home.madeForYou'),state:g.state,count:g.count});
 
   async function loadHome(){
     const [r,g,a]=await Promise.allSettled([api.recent(),api.homePlaylists(),api.homeArtists()]);
@@ -61,7 +62,7 @@
       const finished=status.updating&&!g.value.status.updating;
       generated=g.value.playlists;status=g.value.status;homeError='';
       if(finished&&detail?.type==='generated')void fill(detail);
-    }else if(!generated.length)homeError=g.reason?.status===503?'':'No se pudieron cargar tus listas. Vuelve a intentarlo en un momento.';
+    }else if(!generated.length)homeError=g.reason?.status===503?'':tr('home.loadError');
     loaded=true;
     clearTimeout(poll);
     if(status.updating&&get(currentView)==='home')poll=setTimeout(loadHome,4000);
@@ -77,7 +78,7 @@
     }catch{/* The row simply does not show. */}
   }
   function openRelease(r){
-    if(r.upcoming){showToast(`Sale el ${releaseDay(r.date)}`);return;}
+    if(r.upcoming){showToast(tr('release.out',{day:releaseDay(r.date)}));return;}
     open(releaseEntry(r));
   }
   async function loadAlbums(){
@@ -96,7 +97,7 @@
   function shortfall(d,st){
     const w=st.weekly;
     if(d.type!=='generated'||d.id!=='weekly'||!w||d.loading||!(w.listed<w.proposed))return '';
-    return `De ${w.proposed} canciones propuestas esta semana, ${w.listed} tienen una fuente disponible.`;
+    return tr('home.shortfall',{proposed:w.proposed,listed:w.listed});
   }
   async function fill(entry){
     const mine=++token;
@@ -104,7 +105,7 @@
       const data=entry.type==='release'?await releaseRows(entry,()=>detail?.id===entry.id&&detail?.type==='release'):await loaders[entry.type](entry);
       if(mine!==token||detail?.id!==entry.id||detail?.type!==entry.type)return;
       const parts=[count(data.rows.length)];
-      if(data.updated&&data.rows.length)parts.push(`Actualizada el ${day(data.updated)}`);
+      if(data.updated&&data.rows.length)parts.push(tr('home.updatedOn',{day:day(data.updated)}));
       detail={...detail,...data,description:data.description||entry.description||'',meta:parts.join(' · '),loading:false};
     }catch(e){
       if(mine===token&&detail)detail={...detail,loading:false,rows:detail.rows||[],notice:e.message};
@@ -125,12 +126,12 @@
   async function act(work,done){
     if(busy)return;busy=true;
     try{const result=await work();if(done)showToast(done(result));await loadHome();}
-    catch(e){showToast(e.status===429?'Espera un minuto antes de volver a actualizar.':e.status===409?'Todavia no hay artistas identificados en tus escuchas para crear la lista.':e.message,'error');}
+    catch(e){showToast(e.status===429?tr('home.wait'):e.status===409?tr('home.noArtists'):e.message,'error');}
     finally{busy=false;}
   }
-  const save=()=>act(()=>api.saveGenerated(detail.id),r=>`Copia guardada en tu biblioteca: ${r.name}`);
-  const refresh=()=>act(()=>api.refreshHome(),()=>'Actualizando tus listas. La cola actual no cambia.');
-  const activate=()=>act(()=>api.activateWeekly(),()=>'Lista semanal activada. Las primeras canciones pueden tardar unos minutos.');
+  const save=()=>act(()=>api.saveGenerated(detail.id),r=>tr('home.saved',{name:r.name}));
+  const refresh=()=>act(()=>api.refreshHome(),()=>tr('home.refreshing'));
+  const activate=()=>act(()=>api.activateWeekly(),()=>tr('home.activated'));
 </script>
 
 {#if libraryList}
@@ -150,74 +151,74 @@
   </div>
 {:else if detail}
   <PlaylistDetail title={detail.title} eyebrow={detail.eyebrow} description={detail.description||''} meta={detail.meta||''}
-    covers={detail.covers||[]} variant={detail.variant} label={detail.label||''} rows={detail.rows||[]} context={context(detail)}
-    loading={detail.loading} notice={status.updating&&detail.type==='generated'?'Actualizando esta lista…':detail.notice||shortfall(detail,status)}
+    covers={detail.covers||[]} variant={detail.variant} label={detail.label||''} rows={detail.rows||[]} thumbs={rowThumbs(detail.type)} context={context(detail)}
+    loading={detail.loading} notice={status.updating&&detail.type==='generated'?$t('home.updatingList'):detail.notice||shortfall(detail,status)}
     busy={busy||(detail.type==='generated'&&status.updating)}
     onSave={detail.type==='generated'?save:null} onRefresh={detail.type==='generated'?refresh:null}
     on:back={()=>detail=null}>
     <div slot="empty">
       {#if detail.type==='generated'&&detail.state==='inactive'}
-        <p>Tu lista semanal reune canciones de artistas similares a los que mas escuchas.</p>
-        <button class="pill" disabled={busy} on:click={activate}>Activar lista semanal</button>
+        <p>{$t('home.weeklyHint')}</p>
+        <button class="pill" disabled={busy} on:click={activate}>{$t('home.activate')}</button>
       {:else if detail.type==='generated'}
-        <p>{detail.notice||'Esta lista todavia no tiene canciones disponibles.'}</p>
+        <p>{detail.notice||$t('home.noSongsYet')}</p>
       {:else if detail.type==='liked'}
-        <p>Marca canciones con el corazon y apareceran aqui.</p>
+        <p>{$t('home.likedEmpty')}</p>
       {:else}
-        <p>Esta lista no tiene canciones todavia.</p>
+        <p>{$t('home.listEmpty')}</p>
       {/if}
     </div>
   </PlaylistDetail>
 {:else}
   <div class="home">
-    <h1 class="sr-only">Inicio</h1>
+    <h1 class="sr-only">{$t('home.title')}</h1>
     <p class="greeting">{greeting}</p>
 
-    <section aria-label="Escuchado recientemente">
+    <section aria-label={$t('home.recent')}>
       <div class="quick">
         {#each [liked,...recent.map(recentEntry).slice(0,7)] as entry (entry.type+entry.id)}
           <div class="quick-card">
-            <button class="quick-open" on:click={()=>open(entry)} aria-label={`Abrir ${entry.title}`}>
+            <button class="quick-open" on:click={()=>open(entry)} aria-label={$t('home.open',{name:entry.title})}>
               <span class="quick-cover"><Cover covers={entry.covers||[]} variant={entry.variant} label={entry.label||''} size={160} /></span>
               <strong>{entry.title}</strong>
             </button>
-            <button class="quick-play" on:click={()=>play(entry)} aria-label={`Reproducir ${entry.title}`}><i aria-hidden="true" class="ph-fill ph-play"></i></button>
+            <button class="quick-play" on:click={()=>play(entry)} aria-label={$t('home.play',{name:entry.title})}><i aria-hidden="true" class="ph-fill ph-play"></i></button>
           </div>
         {/each}
       </div>
-      {#if loaded&&!recent.length}<p class="hint">Las playlists que escuches apareceran aqui.</p>{/if}
+      {#if loaded&&!recent.length}<p class="hint">{$t('home.recentEmpty')}</p>{/if}
     </section>
 
     {#if mobile&&offline}<PhoneDownloads on:collection={e=>phone=e.detail} />{/if}
     <section>
-      <header class="shelf-head"><h2>Hecho para ti</h2>
-        {#if status.updating}<span class="updating" role="status"><i aria-hidden="true" class="ph ph-arrows-clockwise"></i> Actualizando…</span>{/if}
+      <header class="shelf-head"><h2>{$t('home.madeForYouShelf')}</h2>
+        {#if status.updating}<span class="updating" role="status"><i aria-hidden="true" class="ph ph-arrows-clockwise"></i> {$t('home.updating')}</span>{/if}
       </header>
       {#if generated.length}
         <div class="shelf">
           {#each generated.map(generatedEntry) as entry (entry.id)}
             <div class="card">
-              <button class="card-open" on:click={()=>open(entry)} aria-label={`Abrir ${entry.title}`}>
+              <button class="card-open" on:click={()=>open(entry)} aria-label={$t('home.open',{name:entry.title})}>
                 <Cover covers={entry.covers} variant={entry.variant} label={entry.label} />
                 <strong>{entry.title}</strong>
-                <small>{entry.state==='inactive'?'Activala para recibir canciones cada semana.':entry.count?entry.description:'Todavia sin canciones disponibles.'}</small>
+                <small>{entry.state==='inactive'?$t('home.activateHint'):entry.count?entry.description:$t('home.noSongsCard')}</small>
               </button>
-              {#if entry.count}<span class="card-overlay"><button class="card-play" on:click={()=>play(entry)} aria-label={`Reproducir ${entry.title}`}><i aria-hidden="true" class="ph-fill ph-play"></i></button></span>{/if}
+              {#if entry.count}<span class="card-overlay"><button class="card-play" on:click={()=>play(entry)} aria-label={$t('home.play',{name:entry.title})}><i aria-hidden="true" class="ph-fill ph-play"></i></button></span>{/if}
             </div>
           {/each}
         </div>
       {:else if !loaded||status.updating}
         <div class="shelf" aria-hidden="true">{#each Array(4) as _}<div class="card skeleton"><span class="block"></span><i></i><i></i></div>{/each}</div>
-        {#if status.updating}<p class="hint">Preparando tus listas a partir de lo que escuchas. Puede tardar un par de minutos.</p>{/if}
+        {#if status.updating}<p class="hint">{$t('home.preparing')}</p>{/if}
       {:else}
         <p class="hint">{homeError||status.error||(status.profile==='insufficient_profile'
-          ?'Escucha musica durante unos dias y aqui apareceran listas hechas para ti.'
-          :'Todavia no hay listas para tu perfil. Se prepararan cuando haya artistas reconocidos en tus escuchas.')}</p>
+          ?$t('home.listenFirst')
+          :$t('home.noProfile'))}</p>
       {/if}
     </section>
 
     {#if releases.length}
-      {#each [[false,'Novedades para ti'],[true,'Proximamente']] as [upcoming,heading]}
+      {#each [[false,$t('home.newForYou')],[true,$t('home.upcoming')]] as [upcoming,heading]}
         {@const rows=releases.filter(r=>!!r.upcoming===upcoming)}
         {#if rows.length}
           <section>
@@ -225,7 +226,7 @@
             <div class="shelf">
               {#each rows as r (r.id)}
                 <div class="card">
-                  <button class="card-open" on:click={()=>openRelease(r)} aria-label={`Abrir ${r.title}`}>
+                  <button class="card-open" on:click={()=>openRelease(r)} aria-label={$t('home.open',{name:r.title})}>
                     <Cover covers={releaseEntry(r).covers} />
                     <strong>{r.title}</strong>
                     <small>{releaseLine(r)}</small>
@@ -240,11 +241,11 @@
 
     {#if artists.length}
       <section>
-        <header class="shelf-head"><h2>Artistas similares a los que escuchas</h2></header>
+        <header class="shelf-head"><h2>{$t('home.similarArtists')}</h2></header>
         <div class="shelf">
           {#each artists as artist (artist.channelId)}
             <div class="card">
-              <button class="card-open" on:click={()=>pages=[{type:'artist',id:artist.channelId}]} aria-label={`Abrir ${artist.name}`}>
+              <button class="card-open" on:click={()=>pages=[{type:'artist',id:artist.channelId}]} aria-label={$t('home.open',{name:artist.name})}>
                 <Cover covers={artist.thumbnail?[artist.thumbnail]:[]} variant="artist" />
                 <strong>{artist.name}</strong>
                 <small>Similar a {artist.similarTo}</small>
@@ -255,19 +256,19 @@
       </section>
     {/if}
 
-    {#each [['Lo que mas escuchas',frequent],['Añadido recientemente a tu biblioteca',newest]] as [heading,albums]}
+    {#each [[$t('home.mostPlayed'),frequent],[$t('home.recentlyAdded'),newest]] as [heading,albums]}
       {#if albums.length}
         <section>
           <header class="shelf-head"><h2>{heading}</h2></header>
           <div class="shelf">
             {#each albums.map(albumEntry) as entry (entry.id)}
               <div class="card">
-                <button class="card-open" on:click={()=>open(entry)} aria-label={`Abrir ${entry.title}`}>
+                <button class="card-open" on:click={()=>open(entry)} aria-label={$t('home.open',{name:entry.title})}>
                   <Cover covers={entry.covers} />
                   <strong>{entry.title}</strong>
                   <small>{entry.description}</small>
                 </button>
-                <span class="card-overlay"><button class="card-play album" on:click={()=>play(entry)} aria-label={`Reproducir ${entry.title}`}><i aria-hidden="true" class="ph-fill ph-play"></i></button></span>
+                <span class="card-overlay"><button class="card-play album" on:click={()=>play(entry)} aria-label={$t('home.play',{name:entry.title})}><i aria-hidden="true" class="ph-fill ph-play"></i></button></span>
               </div>
             {/each}
           </div>

@@ -1,4 +1,5 @@
 <script>
+  import {t,tr} from '../lib/i18n.js';
   import MaterialIcon from './MaterialIcon.svelte';
   import {mobile} from '../lib/native.js';
   import PhoneDownloads from '../components/PhoneDownloads.svelte';
@@ -8,6 +9,7 @@
   // through the shared queue; this component owns no audio.
   import {createEventDispatcher} from 'svelte';
   import Cover from './Cover.svelte';
+  import NowPlayingBars from './NowPlayingBars.svelte';
   import {currentTrack,playing,playQueue,playList,playNext,undoPlayNext,addToQueue,togglePlayPause,isPreview,prepareTrack} from '../lib/stores/playerStore.js';
   import {library as libApi} from '../lib/api.js';
   import {fromQueueTrack} from '../lib/homelab.js';
@@ -32,6 +34,8 @@
   export let busy=false;
   export let onSave=null;
   export let onRefresh=null;
+  // An album or a release shows its cover once in the header: its rows carry the track number instead.
+  export let thumbs=true;
   const dispatch=createEventDispatcher();
 
   $: tracks=rows.map(r=>({...r.queue,...(context?{_playlist:context}:{}),_from:title}));
@@ -46,7 +50,7 @@
 
 <article class="detail">
   <header class="hero {variant}">
-    <button class="back" aria-label="Volver" on:click={()=>dispatch('back')}><i aria-hidden="true" class="ph ph-arrow-left"></i></button>
+    <button class="back" data-back aria-label={$t('common.return')} on:click={()=>dispatch('back')}><i aria-hidden="true" class="ph ph-arrow-left"></i></button>
     <div class="hero-body">
       <div class="hero-cover"><Cover {covers} {variant} {label} size={400} /></div>
       <div class="hero-text">
@@ -60,32 +64,36 @@
 
     {#if mobile}{#if context?.kind === "local"}<PhoneDownloads id={context.id} {title} {tracks} />{/if}{/if}
   <div class="controls">
-    {#if onSave}<button class="ghost" disabled={busy||!rows.length} on:click={onSave} aria-label="Guardar una copia en tu biblioteca" title="Guardar una copia en tu biblioteca"><i aria-hidden="true" class="ph ph-plus-circle"></i></button>{/if}
-    {#if onRefresh}<button class="ghost" class:spinning={busy} disabled={busy} on:click={onRefresh} aria-label="Actualizar esta lista" title="Actualizar esta lista"><i aria-hidden="true" class="ph ph-arrows-clockwise"></i></button>{/if}
+    {#if onSave}<button class="ghost" disabled={busy||!rows.length} on:click={onSave} aria-label={$t('detail.saveCopy')} title={$t('detail.saveCopy')}><i aria-hidden="true" class="ph ph-plus-circle"></i></button>{/if}
+    {#if onRefresh}<button class="ghost" class:spinning={busy} disabled={busy} on:click={onRefresh} aria-label={$t('detail.refresh')} title={$t('detail.refresh')}><i aria-hidden="true" class="ph ph-arrows-clockwise"></i></button>{/if}
     <span class="spacer"></span>
     <ShuffleToggle />
-    <button class="play" disabled={!rows.length} on:click={playAll} aria-label={activeHere&&$playing?`Pausar ${title}`:`Reproducir ${title}`}><i aria-hidden="true" class="ph-fill {activeHere&&$playing?'ph-pause':'ph-play'}"></i></button>
+    <button class="play" disabled={!rows.length} on:click={playAll} aria-label={$t(activeHere&&$playing?'detail.pause':'home.play',{name:title})}><i aria-hidden="true" class="ph-fill {activeHere&&$playing?'ph-pause':'ph-play'}"></i></button>
   </div>
 
   {#if notice}<p class="notice" role="status">{notice}</p>{/if}
   {#if loading}
     <div class="rows" aria-busy="true">{#each Array(6) as _}<div class="row skeleton"><span class="art"></span><span class="lines"><i></i><i></i></span></div>{/each}</div>
   {:else if !rows.length}
-    <div class="empty"><slot name="empty"><p>Esta lista no tiene canciones todavia.</p></slot></div>
+    <div class="empty"><slot name="empty"><p>{$t('home.listEmpty')}</p></slot></div>
   {:else}
     <ol class="rows">
       {#each rows as row,i (i)}
         {@const active=row.queue.id===$currentTrack?.id}
         <li class="row" class:active use:swipeRow={{enabled:!!mobile,commit:()=>queueRow(row)}} style:touch-action={mobile?'pan-y':null}>
-          <button class="main" data-swipe-handle on:click={()=>playQueue(tracks,i)} aria-label={`Reproducir ${row.queue.title}, de ${row.queue.artist}`}>
+          <button class="main" data-swipe-handle on:click={()=>playQueue(tracks,i)} aria-label={$t('detail.playRow',{title:row.queue.title,artist:row.queue.artist})}>
+            {#if thumbs}
             <span class="art">
               <i aria-hidden="true" class="ph ph-music-note"></i>
               {#if row.art}<img src={row.art} alt="" loading="lazy" referrerpolicy="no-referrer" on:error={e=>e.currentTarget.style.visibility='hidden'}>{/if}
               {#if active}<span class="bars" class:paused={!$playing} aria-hidden="true"><b></b><b></b><b></b></span>{/if}
             </span>
+            {:else}
+            <span class="number">{#if active}<NowPlayingBars height={14} />{:else}{i+1}{/if}</span>
+            {/if}
             <span class="lines"><strong>{row.queue.title}</strong><small>{row.queue.artist}</small></span>
           </button>
-          <button class="dots" aria-label={`Opciones de ${row.queue.title}`} on:click={e=>menu(e,row)}><MaterialIcon name="more_vert" /></button>
+          <button class="dots" aria-label={$t('search.options',{title:row.queue.title})} on:click={e=>menu(e,row)}><MaterialIcon name="more_vert" /></button>
         </li>
       {/each}
     </ol>
@@ -123,6 +131,7 @@
   .main{flex:1;min-width:0;display:flex;align-items:center;gap:.75rem;padding:.4rem .5rem;text-align:left}
   .art{position:relative;flex:none;width:48px;height:48px;border-radius:4px;overflow:hidden;background:#2a2433;display:grid;place-items:center;color:#ffffff40;font-size:1.3rem}
   .art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .number{flex:none;width:32px;height:48px;display:grid;place-items:center;color:#b3b3b3;font-size:.9rem;font-variant-numeric:tabular-nums}
   .lines{min-width:0;display:flex;flex-direction:column;gap:.1rem}
   .lines strong{font-weight:500;font-size:1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .lines small{color:#b3b3b3;font-size:.85rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -147,6 +156,7 @@
     .notice{margin:0 2rem 1rem}
     .main{padding:.3rem .5rem}
     .art{width:40px;height:40px}
+    .number{height:40px}
     .lines strong{font-size:.95rem}
     .dots{opacity:0}.row:hover .dots,.dots:focus-visible{opacity:1}
   }

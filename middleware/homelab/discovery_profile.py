@@ -77,7 +77,7 @@ def filter_ranking(user, ranking):
 
 def seed_names(name):
     """The artists of one ranking entry, split as matcher.credits splits a credit (continuation._names does
-    the same): Koito can list «A, B» as one artist. Only commas and feat. split; «&» and «y» are part of band
+    the same): a credit «A, B» names two artists. Only commas and feat. split; «&» and «y» are part of band
     names. The original spelling is kept for the queries; anything credits reads differently stays whole."""
     main, *guests = _FEAT.split(name)
     parts = [p.strip() for p in main.split(",")] + [p.strip() for g in guests for p in re.split(r"[,;]", g)]
@@ -269,10 +269,11 @@ async def identify(user, artist):
 
 async def profile(user):
     init()
-    ranking = filter_ranking(user, await integrations.koito_read(user, limit=50))
+    from homelab.listening_stats import top_artists
+    ranking = filter_ranking(user, top_artists(user, "month", 1, 50, int(time.time())))
     artists = [e["item"] for e in ranking.get("items", []) if e.get("item", {}).get("name")]
-    # Provider order is Koito's listening ranking. No global-library or chart seeds. An entry that is a
-    # credit of several artists gives each of them (its Koito MBID, if any, belongs to no single one).
+    # The order is the account's own listening ranking (plays this month). No global-library or chart seeds.
+    # The ranking already splits shared credits; an entry that still names several artists gives each of them.
     wanted, seen = [], set()
     for artist in artists[:MAX_SEEDS]:
         names = seed_names(artist["name"])

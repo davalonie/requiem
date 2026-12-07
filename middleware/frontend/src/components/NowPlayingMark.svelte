@@ -1,4 +1,5 @@
 <script>
+  import {t} from '../lib/i18n.js';
   // The mark of the song that is playing on its cover, as SongRow and QueueSheet draw it: a black veil
   // and, on it, only the bars when it plays or the GraphicEq icon when it is paused.
   import MaterialIcon from './MaterialIcon.svelte';
@@ -8,7 +9,7 @@
 </script>
 
 <span class="mark" style:background="rgba(0,0,0,{veil})">
-  {#if playing}<NowPlayingBars />{:else}<span role="img" aria-label="Sonando"><MaterialIcon name="graphic_eq" size={20} /></span>{/if}
+  {#if playing}<NowPlayingBars />{:else}<span role="img" aria-label={$t('queue.now')}><MaterialIcon name="graphic_eq" size={20} /></span>{/if}
 </span>
 
 <style>

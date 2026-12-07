@@ -1,4 +1,5 @@
 <script>
+  import {t} from '../lib/i18n.js';
   import { toasts } from '../lib/stores/toastStore.js';
   import { fly } from 'svelte/transition';
 </script>
@@ -23,6 +24,6 @@
       </div>
     {/if}
     <p role="status" class="text-sm font-medium text-white">{toast.message}</p>
-    {#if toast.action}<button class="underline p-2" on:click={()=>{toast.action();toasts.update(t=>t.filter(x=>x.id!==toast.id));}}>Deshacer</button>{/if}
+    {#if toast.action}<button class="underline p-2" on:click={()=>{toast.action();toasts.update(t=>t.filter(x=>x.id!==toast.id));}}>{$t('common.undo')}</button>{/if}
   </div>
 {/each}

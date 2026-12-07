@@ -1,4 +1,5 @@
 <script>
+  import {t,tr} from '../lib/i18n.js';
   import MaterialIcon from '../components/MaterialIcon.svelte';
   import {pullRefresh} from '../lib/pullRefresh.js';
   import {mobile,mobileImport} from '../lib/native.js';
@@ -132,7 +133,7 @@
   async function uploadCover(){
     const file=picker.files?.[0], p=artworkTarget;
     if(!file||!p)return;
-    if(file.size>8*1024*1024){showToast('La imagen debe ocupar como maximo 8 MiB.','error');return;}
+    if(file.size>8*1024*1024){showToast(tr('playlists.coverTooBig'),'error');return;}
     try{
       await call(`/api/playlist-covers/${p.kind}/${encodeURIComponent(p.id)}`,{method:'PUT',body:file,headers:{'Content-Type':file.type||'application/octet-stream'}});
       await loadPlaylists();
@@ -142,30 +143,30 @@
   function openDots(e, p) {
     e.stopPropagation();
     if(p.kind==='mixed'){
-      showContextMenu(e.currentTarget,[{label:'Cambiar portada',icon:'ph ph-image',action:()=>chooseCover(p)}]);return;
+      showContextMenu(e.currentTarget,[{label:tr('playlists.changeCover'),icon:'ph ph-image',action:()=>chooseCover(p)}]);return;
     }
     const rename = () => { renameId = p.id; renameCurrentName = p.name; renameName = p.name; renameOpen = true; renameDialogEl?.showModal(); };
     const remove = async () => {
-      if (!confirm(`¿Eliminar la playlist «${p.name}»? Las canciones siguen en tu biblioteca.`)) return;
+      if (!confirm(tr('playlists.deleteConfirm', {name: p.name}))) return;
       await libApi('deletePlaylist', { id: p.id });
       await loadPlaylists();
     };
     // On the phone, the app's playlist menu (PlaylistsScreen): cover, rename and, apart, delete.
     if (mobile) {
       showContextMenu(e.currentTarget, [
-        ...(p.owner===getSession()?.username?[{label:'Cambiar portada',action:()=>chooseCover(p)}]:[]),
-        {label:'Renombrar',micon:'edit',action:rename},
+        ...(p.owner===getSession()?.username?[{label:tr('playlists.changeCover'),action:()=>chooseCover(p)}]:[]),
+        {label:tr('playlists.rename'),micon:'edit',action:rename},
         null,
-        {label:'Eliminar',micon:'delete',danger:true,action:remove},
+        {label:tr('playlists.delete'),micon:'delete',danger:true,action:remove},
       ]);
       return;
     }
     showContextMenu(e.currentTarget, [
-      ...(p.owner===getSession()?.username?[{label:"Cambiar portada",icon:"ph ph-image",action:()=>chooseCover(p)}]:[]),
-      { label: 'Añadir canciones', icon: 'ph ph-plus-circle', action: () => openSongPicker(p.id, p.name) },
-      { label: 'Cambiar nombre', icon: 'ph ph-pencil', action: rename },
+      ...(p.owner===getSession()?.username?[{label:tr('playlists.changeCover'),icon:"ph ph-image",action:()=>chooseCover(p)}]:[]),
+      { label: tr('playlists.addSongs'), icon: 'ph ph-plus-circle', action: () => openSongPicker(p.id, p.name) },
+      { label: tr('playlists.changeName'), icon: 'ph ph-pencil', action: rename },
       null,
-      { label: 'Eliminar playlist', icon: 'ph ph-trash', danger: true, action: remove },
+      { label: tr('playlists.deletePlaylist'), icon: 'ph ph-trash', danger: true, action: remove },
     ]);
   }
 
@@ -205,7 +206,7 @@
 
   async function addLocal(tracks){
     const result=await appendLocal(songPickerPlaylistId,tracks.map(t=>t.source_id));
-    showToast(`${result.added} añadidas · ${result.duplicates} ya estaban`);
+    showToast(tr('playlists.appended',{added:result.added,duplicates:result.duplicates}));
     if(top.type==='playlist')await loadPlaylist(top.id);
   }
   async function moveSong(index,delta){
@@ -247,47 +248,47 @@
     </div>
   {/if}
 
-  {#if stale}<p role="status" class="text-sm text-requiem-muted">Copia guardada en el teléfono <button class="p-2" on:click={loadCurrent}>Actualizar</button></p>{/if}
+  {#if stale}<p role="status" class="text-sm text-requiem-muted">{$t('playlists.staleCopy')} <button class="p-2" on:click={loadCurrent}>{$t('playlists.refresh')}</button></p>{/if}
   {#if loading}
     <div class="flex items-center justify-center py-20 opacity-50">
       <i class="ph ph-circle-notch text-4xl animate-spin-slow"></i>
     </div>
   {:else if error}
     <div class="flex flex-col items-center justify-center py-20 text-red-400">
-      <i class="ph ph-warning-circle text-5xl mb-4"></i><p>{error}</p><button class="p-3" on:click={loadCurrent}>Reintentar</button>
+      <i class="ph ph-warning-circle text-5xl mb-4"></i><p>{error}</p><button class="p-3" on:click={loadCurrent}>{$t('common.retry')}</button>
     </div>
   {:else if top.type === 'playlists'}
     <div class="toolbar">
       <label class="filter"><MaterialIcon name="search" />
-        <input type="search" bind:value={playlistFilter} aria-label="Buscar en tus playlists" placeholder={mobile?"Buscar en tus playlists…":"Buscar en tus playlists"}></label>
+        <input type="search" bind:value={playlistFilter} aria-label={$t('playlists.filter')} placeholder={$t(mobile?'playlists.filterPhone':'playlists.filter')}></label>
     </div>
-    {#if !mobile}    <label class="sort"><i aria-hidden="true" class="ph ph-arrows-down-up"></i><span class="sr-only">Ordenar playlists</span>
-      <select bind:value={playlistSort} aria-label="Ordenar playlists">
-        <option value="recent">Recientes</option><option value="name">Nombre</option><option value="size">Numero de canciones</option>
+    {#if !mobile}    <label class="sort"><i aria-hidden="true" class="ph ph-arrows-down-up"></i><span class="sr-only">{$t('playlists.sort')}</span>
+      <select bind:value={playlistSort} aria-label={$t('playlists.sort')}>
+        <option value="recent">{$t('playlists.recent')}</option><option value="name">{$t('playlists.byName')}</option><option value="size">{$t('playlists.bySize')}</option>
       </select></label>
 {/if}
     <ul class="lists">
       {#if !playlistFilter}
         <li><button class="list" on:click={()=>dispatch('favorites')}>
           <span class="art"><Cover variant="liked" /></span>
-          <span class="text"><b>Tus favoritos</b>{#if !mobile}<small>Lista · canciones que te gustan</small>{/if}</span>
+          <span class="text"><b>{$t('lists.liked')}</b>{#if !mobile}<small>{$t('playlists.likedHint')}</small>{/if}</span>
           {#if !mobile}<i aria-hidden="true" class="ph ph-caret-right chevron"></i>{/if}</button></li>
       {/if}
       {#each sortedPlaylists as p (p.kind+p.id)}
-        <li><button class="list" aria-label={`Abrir ${p.name}`} on:click={() => push({ type: p.kind==='mixed'?'mixed':'playlist', id: p.id, label: p.name })}>
+        <li><button class="list" aria-label={$t('home.open',{name:p.name})} on:click={() => push({ type: p.kind==='mixed'?'mixed':'playlist', id: p.id, label: p.name })}>
             {#if p.kind==='mixed'&&!p.coverArt}<span class="art mixed"><i aria-hidden="true" class="ph ph-playlist"></i></span>
             {:else}<span class="art"><Cover covers={p.coverArt?[coverArtUrl(p.coverArt,artSize(48,96))]:(p.covers||[])} size={96} /></span>{/if}
-            <span class="text"><b>{p.name}</b><small>{p.kind==='mixed'?'con canciones externas · ':mobile?'':'Playlist · '}{p.songCount || 0} {p.songCount === 1 ? 'cancion' : 'canciones'}</small></span></button>
-          <button class="more" aria-label={`Opciones de ${p.name}`} on:click={e => openDots(e, p)}><MaterialIcon name="more_vert" /></button></li>
+            <span class="text"><b>{p.name}</b><small>{p.kind==='mixed'?$t('playlists.withExternal'):mobile?'':$t('playlists.playlist')}{$t('common.songs',{count:p.songCount || 0})}</small></span></button>
+          <button class="more" aria-label={$t('search.options',{title:p.name})} on:click={e => openDots(e, p)}><MaterialIcon name="more_vert" /></button></li>
       {/each}
       {#if !mobile && !playlistFilter}
         <li><button class="list" on:click={openCreateMixed}>
           <span class="art mixed"><i aria-hidden="true" class="ph ph-plus"></i></span>
-          <span class="text"><b>Nueva lista con canciones externas</b><small>Mezcla tu biblioteca con canciones de YouTube sin descargarlas</small></span></button></li>
+          <span class="text"><b>{$t('playlists.newMixed')}</b><small>{$t('playlists.newMixedHint')}</small></span></button></li>
       {/if}
     </ul>
     {#if !sortedPlaylists.length}
-      <p class="none">{playlistFilter?`Ninguna playlist coincide con «${playlistFilter}».`:'Todavia no tienes playlists. Crea una o importa una lista.'}</p>
+      <p class="none">{playlistFilter?$t('playlists.noMatch',{filter:playlistFilter}):$t('playlists.none')}</p>
     {/if}
   {:else if top.type === 'mixed'}
     <!-- On the phone a mixed list opens the same screen as any other playlist. -->
@@ -296,20 +297,20 @@
   {:else if top.type === 'playlist'}
     {#if mobile}
       <PhonePlaylist title={top.label} {songs} playlistId={top.id} cover={detailCover} onRefresh={()=>loadPlaylist(top.id)} on:back={()=>goTo(0)}>
-        <button class="add-song" on:click={()=>openSongPicker(top.id,top.label)}><i class="ph ph-plus"></i>Añadir a esta lista</button>
+        <button class="add-song" on:click={()=>openSongPicker(top.id,top.label)}><i class="ph ph-plus"></i>{$t('playlists.addHere')}</button>
       </PhonePlaylist>
     {:else}
-    {#if detailCover?.startsWith('requiem-art-')}<img src={coverArtUrl(detailCover,256)} alt={`Portada de ${top.label}`} width="96" height="96">{/if}
+    {#if detailCover?.startsWith('requiem-art-')}<img src={coverArtUrl(detailCover,256)} alt={$t('playlists.coverOf',{name:top.label})} width="96" height="96">{/if}
     <div class="flex justify-end mb-2">
       <button on:click={() => openSongPicker(top.id, top.label)}
         class="flex items-center gap-2 px-4 py-2 bg-white/5 hover:bg-white/10 text-sm font-medium rounded-xl transition-colors">
-        <i class="ph ph-plus text-sm"></i> Añadir canciones
+        <i class="ph ph-plus text-sm"></i> {$t('playlists.addSongs')}
       </button>
     </div>
     {#if !songs.length}
-      <p class="text-center py-12 text-requiem-muted">Esta playlist no tiene canciones todavia.</p>
+      <p class="text-center py-12 text-requiem-muted">{$t('playlists.empty')}</p>
     {:else}
-      <details class="mb-4"><summary>Reordenar canciones</summary>{#each songs as song,i}<div class="flex items-center gap-3 p-2"><span class="flex-1 truncate">{i+1}. {song.title}</span><button aria-label={`Subir ${song.title}`} disabled={i===0} on:click={()=>moveSong(i,-1)}>↑</button><button aria-label={`Bajar ${song.title}`} disabled={i===songs.length-1} on:click={()=>moveSong(i,1)}>↓</button></div>{/each}</details>
+      <details class="mb-4"><summary>{$t('playlists.reorder')}</summary>{#each songs as song,i}<div class="flex items-center gap-3 p-2"><span class="flex-1 truncate">{i+1}. {song.title}</span><button aria-label={$t('playlists.moveUp',{title:song.title})} disabled={i===0} on:click={()=>moveSong(i,-1)}>↑</button><button aria-label={$t('playlists.moveDown',{title:song.title})} disabled={i===songs.length-1} on:click={()=>moveSong(i,1)}>↓</button></div>{/each}</details>
       <TrackList {songs} playlistName={top.label} playlistId={top.id} onRefresh={() => loadPlaylist(top.id)} />
     {/if}
     {/if}
@@ -320,27 +321,27 @@
 <dialog bind:this={createDialogEl} on:close={() => { createOpen = false; }}
   class="bg-requiem-surface text-requiem-text border border-white/10 rounded-2xl p-6 min-w-[320px] max-w-[90vw] shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-xs">
   <h3 class="text-lg font-semibold mb-4 flex items-center gap-2">
-    <i class="ph-fill ph-playlist text-requiem-accent"></i> Nueva playlist
+    <i class="ph-fill ph-playlist text-requiem-accent"></i> {$t('playlists.new')}
   </h3>
-  <input type="text" bind:value={createName} placeholder="Nombre de la playlist" autofocus
+  <input type="text" bind:value={createName} placeholder={$t('playlists.name')} autofocus
     on:keydown={e => { if (e.key === 'Enter') createPlaylist(); }}
     class="w-full bg-requiem-bg text-requiem-text placeholder-requiem-muted rounded-xl py-3 px-4 mb-5 focus:outline-hidden focus:ring-2 focus:ring-requiem-accent/50 border border-white/10">
   <div class="flex gap-3 justify-end">
-    <button on:click={() => createDialogEl?.close()} class="px-5 py-2.5 bg-white/5 hover:bg-white/10 rounded-xl text-sm font-medium transition-colors">Cancelar</button>
-    <button on:click={createPlaylist} class="px-5 py-2.5 bg-requiem-accent hover:bg-requiem-accentHover text-requiem-bg rounded-xl text-sm font-semibold transition-colors">Crear</button>
+    <button on:click={() => createDialogEl?.close()} class="px-5 py-2.5 bg-white/5 hover:bg-white/10 rounded-xl text-sm font-medium transition-colors">{$t('common.cancel')}</button>
+    <button on:click={createPlaylist} class="px-5 py-2.5 bg-requiem-accent hover:bg-requiem-accentHover text-requiem-bg rounded-xl text-sm font-semibold transition-colors">{$t('playlists.create')}</button>
   </div>
 </dialog>
 
 <!-- Rename dialog -->
 <dialog bind:this={renameDialogEl} on:close={() => { renameOpen = false; }}
   class="bg-requiem-surface text-requiem-text border border-white/10 rounded-2xl p-6 min-w-[320px] max-w-[90vw] shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-xs">
-  <h3 class="text-lg font-semibold mb-4">Cambiar nombre</h3>
+  <h3 class="text-lg font-semibold mb-4">{$t('playlists.changeName')}</h3>
   <input type="text" bind:value={renameName}
     on:keydown={e => { if (e.key === 'Enter') renamePlaylist(); }}
     class="w-full bg-requiem-bg text-requiem-text placeholder-requiem-muted rounded-xl py-3 px-4 mb-5 focus:outline-hidden focus:ring-2 focus:ring-requiem-accent/50 border border-white/10">
   <div class="flex gap-3 justify-end">
-    <button on:click={() => renameDialogEl?.close()} class="px-5 py-2.5 bg-white/5 hover:bg-white/10 rounded-xl text-sm font-medium transition-colors">Cancelar</button>
-    <button on:click={renamePlaylist} class="px-5 py-2.5 bg-requiem-accent hover:bg-requiem-accentHover text-requiem-bg rounded-xl text-sm font-semibold transition-colors">Guardar</button>
+    <button on:click={() => renameDialogEl?.close()} class="px-5 py-2.5 bg-white/5 hover:bg-white/10 rounded-xl text-sm font-medium transition-colors">{$t('common.cancel')}</button>
+    <button on:click={renamePlaylist} class="px-5 py-2.5 bg-requiem-accent hover:bg-requiem-accentHover text-requiem-bg rounded-xl text-sm font-semibold transition-colors">{$t('common.save')}</button>
   </div>
 </dialog>
 
@@ -349,14 +350,14 @@
 <!-- Song picker dialog -->
 <dialog bind:this={spDialogEl} on:close={() => { songPickerOpen = false; }}
   class="bg-requiem-surface text-requiem-text border border-white/10 rounded-2xl p-0 w-[90vw] max-w-lg shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-xs overflow-hidden">
-  <div class="p-4"><h3>Añadir canciones a {songPickerPlaylistName}</h3>{#key songPickerPlaylistId}<PlaylistSearch localOnly={true} onAdd={addLocal} />{/key}<button class="p-3" on:click={()=>spDialogEl?.close()}>Cerrar</button></div>
+  <div class="p-4"><h3>{$t('playlists.addSongsTo',{name:songPickerPlaylistName})}</h3>{#key songPickerPlaylistId}<PlaylistSearch localOnly={true} onAdd={addLocal} />{/key}<button class="p-3" on:click={()=>spDialogEl?.close()}>{$t('common.close')}</button></div>
 </dialog>
 
 <!-- Import playlist: a full screen on a phone, as in the app; a window on wider screens -->
 {#if !mobile}<dialog bind:this={importDialogEl} on:close={() => { importOpen = false; stopPreview(); }} class="import-dialog" aria-labelledby="import-title">
   <header class="import-bar">
-    <button class="import-back" aria-label="Volver; la importacion sigue en segundo plano" title="Volver" on:click={hideImport}><i aria-hidden="true" class="ph ph-arrow-left"></i></button>
-    <h2 id="import-title">Importar playlist</h2>
+    <button class="import-back" aria-label={$t('playlists.importBack')} title={$t('common.return')} on:click={hideImport}><i aria-hidden="true" class="ph ph-arrow-left"></i></button>
+    <h2 id="import-title">{$t('playlists.import')}</h2>
   </header>
   <div class="import-body">
     <ImportReview visible={importOpen} onRefresh={loadPlaylists} onOpenPending={()=>{hideImport();showView('manual-inbox');}}
@@ -368,13 +369,13 @@
 <dialog bind:this={mixedDialogEl}
   class="bg-requiem-surface text-requiem-text border border-white/10 rounded-2xl p-6 min-w-[320px] max-w-[90vw] shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-xs">
   <form on:submit|preventDefault={createMixed}>
-    <h3 class="text-lg font-semibold mb-4">Nueva lista con canciones externas</h3>
-    <input type="text" bind:value={mixedName} required maxlength="150" placeholder="Nombre de la lista" aria-label="Nombre de la lista"
+    <h3 class="text-lg font-semibold mb-4">{$t('playlists.newMixed')}</h3>
+    <input type="text" bind:value={mixedName} required maxlength="150" placeholder={$t('playlists.listName')} aria-label={$t('playlists.listName')}
       class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm mb-4 focus:outline-hidden focus:border-requiem-accent/50">
     {#if mixedError}<p class="text-red-400 text-sm mb-3" role="alert">{mixedError}</p>{/if}
     <div class="flex gap-3 justify-end">
-      <button type="button" on:click={()=>mixedDialogEl?.close()} class="px-5 py-2.5 bg-white/5 hover:bg-white/10 rounded-xl text-sm font-medium">Cancelar</button>
-      <button disabled={!mixedName.trim()} class="px-5 py-2.5 bg-requiem-accent text-requiem-bg rounded-xl text-sm font-semibold disabled:opacity-50">Crear</button>
+      <button type="button" on:click={()=>mixedDialogEl?.close()} class="px-5 py-2.5 bg-white/5 hover:bg-white/10 rounded-xl text-sm font-medium">{$t('common.cancel')}</button>
+      <button disabled={!mixedName.trim()} class="px-5 py-2.5 bg-requiem-accent text-requiem-bg rounded-xl text-sm font-semibold disabled:opacity-50">{$t('playlists.create')}</button>
     </div>
   </form>
 </dialog>

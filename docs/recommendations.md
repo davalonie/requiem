@@ -1,17 +1,19 @@
 # Recommendations
 
 Recommendations come from **Aurral**; Requiem only feeds it your top artists and turns its results into playlists
-you can play. Your listening history stays in your own Koito.
+you can play. Your listening history stays in Requiem, separate for each account.
 
 ## Listening history
 
 A listen counts when you played at least half of the song or 4 minutes, whichever is less (songs shorter than 30 s
-never count). The web and the app keep listens in a durable queue, and Requiem delivers them to the Koito instance
-of that account, also when the phone was offline when you listened.
+never count). The web and the app keep listens in a durable queue until Requiem saves them in that account's history,
+also when the phone was offline when you listened. A listen sent twice counts once. Days, weeks and months of
+«Historial y estadísticas» start at midnight in the device's time zone.
 
 ## Seeds
 
-Requiem reads your most played artists from Koito and identifies them in MusicBrainz (only artist and title
+Requiem ranks your most played artists of the last month (by number of plays; a shared credit counts for each
+performer) and identifies them in MusicBrainz (only artist and title
 queries; never users, counts or times). Up to **5** identified artists become the *seeds*. Aurral gets the
 seeds' MusicBrainz IDs and names, never your history: it reads them from Requiem's internal port through a
 private per-user address (see [architecture.md](architecture.md#ports-inside-music)).

@@ -33,12 +33,17 @@ class SavedQueueTest {
     }
 
     @Test
-    fun `falls back to the legacy single-track field`() {
-        val json = """{"song":${songJson("42")},"positionMs":10}"""
-        val q = SavedQueue.parse(json, gson)!!
-        assertEquals(listOf("42"), q.songs.map { it.id })
-        assertEquals(0, q.currentIndex)
-        assertEquals(10L, q.positionMs)
+    fun `the single-track field of older builds is no longer read`() {
+        assertNull(SavedQueue.parse("""{"song":${songJson("42")},"positionMs":10}""", gson))
+    }
+
+    @Test
+    fun `what this beta writes reads back with the selected song and its position`() {
+        val songs = SavedQueue.parse("""{"songs":[${songJson("1")},${songJson("2")}]}""", gson)!!.songs
+        val back = SavedQueue.parse(SavedQueue(songs, 1, 61_000L).toJson(gson), gson)!!
+        assertEquals(listOf("1", "2"), back.songs.map { it.id })
+        assertEquals(1, back.currentIndex)
+        assertEquals(61_000L, back.positionMs)
     }
 
     @Test

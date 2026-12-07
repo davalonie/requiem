@@ -10,7 +10,7 @@ from fastapi import HTTPException
 
 import db
 from homelab import discovery_profile as d
-from homelab import integrations, store
+from homelab import integrations, listening_stats, store
 
 A = "a466063b-24a6-4235-bc95-352c93d8ce47"
 B = "3aa9e7cd-fe96-4fea-b200-19beeea963c7"
@@ -62,10 +62,10 @@ def musicbrainz(artists, recordings, calls):
 
 
 def test_credit_entry_gives_each_artist_and_alias_is_backed_by_a_recording(lab, monkeypatch):
-    # Koito lists the whole credit as one artist; the songs carry both IDs (no single name -> ID mapping).
+    # A ranking entry naming a whole credit; the songs carry both IDs (no single name -> ID mapping).
     event("alice", "EAZYBOI, ToteKing", "Shared song", ids=[A, B])
 
-    async def ranking(user, **kw):
+    def ranking(user, *args, **kw):
         return {"items": [{"item": {"id": 1, "name": "EAZYBOI, ToteKing", "musicbrainz_id": C}}]}
 
     calls = []
@@ -75,12 +75,12 @@ def test_credit_entry_gives_each_artist_and_alias_is_backed_by_a_recording(lab, 
     }
     recordings = [{"title": "Shared song", "artist-credit": [
         {"artist": {"id": A, "name": "EAZIBOY"}}, {"artist": {"id": B, "name": "ToteKing"}}]}]
-    monkeypatch.setattr(integrations, "koito_read", ranking)
+    monkeypatch.setattr(listening_stats, "top_artists", ranking)
     monkeypatch.setattr(d, "musicbrainz", musicbrainz(artists, recordings, calls))
     seeds = run(d.profile("alice"))
     assert [(s["name"], s["status"], s["mbid"]) for s in seeds] == [
         ("EAZYBOI", "identified", A), ("ToteKing", "identified", B)]
-    # Koito's MBID of the whole credit is given to neither; aliases are asked for, and recordings by ID.
+    # The MBID of the whole credit is given to neither; aliases are asked for, and recordings by ID.
     assert ("artist", 'artist:"EAZYBOI" OR alias:"EAZYBOI"') in calls
     assert ("recording", f'(artist:"EAZYBOI" OR arid:{A}) AND recording:"Shared song"') in calls
 

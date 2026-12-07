@@ -9,9 +9,11 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 
+import db
 from db import init_db
-from homelab import audio_cache, listening, releases
+from homelab import audio_cache, releases
 from homelab import store as music_store
+from routes import admin as admin_routes
 from routes import (
     artist,
     discover,
@@ -32,7 +34,9 @@ from routes import (
 )
 from routes import auth as auth_routes
 from routes import listening as listening_routes
+from routes import setup as setup_routes
 from routes import sources as source_routes
+from services.credentials import check_key
 from services.safe_logging import install as install_safe_logging
 
 install_safe_logging()
@@ -40,11 +44,14 @@ install_safe_logging()
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    # Both databases are checked read-only first: one from a newer Requiem stops the start before anything is
+    # written to either (#25).
+    db.check_version()
+    music_store.check_version()
+    check_key(db.DB_PATH.parent)
     init_db()
     music_store.init()
     releases.init()
-    listening.recover()
-    task = asyncio.create_task(listening.worker())
     cache_task = asyncio.create_task(audio_cache.worker())
     saver_task = asyncio.create_task(stream._low.worker())
     try:
@@ -53,9 +60,6 @@ async def lifespan(_: FastAPI):
         saver_task.cancel()
         with suppress(asyncio.CancelledError):
             await saver_task
-        task.cancel()
-        with suppress(asyncio.CancelledError):
-            await task
         cache_task.cancel()
         with suppress(asyncio.CancelledError):
             await cache_task
@@ -142,6 +146,8 @@ app.add_middleware(NoCacheStaticMiddleware)
 app.add_middleware(SecurityHeadersMiddleware)
 
 app.include_router(auth_routes.router)
+app.include_router(setup_routes.router)
+app.include_router(admin_routes.router)
 app.include_router(oidc.router)
 app.include_router(mixed_playlists.router)
 app.include_router(discover.router)
@@ -165,6 +171,20 @@ app.include_router(membership.router)
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+# The API contract this server speaks and the oldest app contract it still serves. The app and the server are
+# updated separately: the app compares these with its own (frontend/src/lib/apiVersion.js) and tells the person
+# whether the app or the server needs updating. Raise API_VERSION when a response changes shape, and
+# MIN_CLIENT_API when an older app can no longer work with this server.
+API_VERSION = 1
+MIN_CLIENT_API = 1
+
+
+@app.get("/api/version")
+def api_version() -> dict[str, int]:
+    """Without a session: the app asks before signing in."""
+    return {"api": API_VERSION, "min_client_api": MIN_CLIENT_API}
 
 
 # Static SPA last so /api/* and /health win the route table.

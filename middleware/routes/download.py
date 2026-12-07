@@ -201,8 +201,13 @@ async def status(job_id: str, sess: dict = Depends(get_current_session)):
 
 @router.post("/api/rescan")
 async def rescan(sess: dict = Depends(get_current_session)):
-    await navidrome_client.trigger_scan_and_wait(sess["username"], sess["salt"], sess["token"])
-    return {"ok": True}
+    """{"status": "done"} once Navidrome confirms the scan finished, {"status": "requested"} while it is still running;
+    502 with the reason when Navidrome is unreachable or refuses it."""
+    try:
+        status = await navidrome_client.rescan_library(sess["username"], sess["salt"], sess["token"])
+    except navidrome_client.ScanError as exc:
+        raise HTTPException(502, str(exc)) from exc
+    return {"status": status}
 
 
 @router.post("/api/jobs/{job_id}/cancel")

@@ -1,4 +1,5 @@
 <script>
+  import {t,tr} from '../lib/i18n.js';
   import NowPlayingMark from '../components/NowPlayingMark.svelte';
   import MaterialIcon from '../components/MaterialIcon.svelte';
   import {pullRefresh} from '../lib/pullRefresh.js';
@@ -21,12 +22,16 @@
   import {trackJob,downloadRow} from '../lib/jobs.js';
   import Cover from '../components/Cover.svelte';
   import PlaylistDetail from '../components/PlaylistDetail.svelte';
+  import LocalArtist from '../components/LocalArtist.svelte';
+  import TrackList from '../components/TrackList.svelte';
+  import {swipeRow} from '../lib/swipeRow.js';
+  import {artistCards,matchingPlaylists} from '../lib/searchResults.js';
   import DownloadDialog from '../components/DownloadDialog.svelte';
   import ArtistPage from '../components/ArtistPage.svelte';
   import AlbumPage from '../components/AlbumPage.svelte';
 
   const HISTORY_KEY=`requiem:search-history:${accountKey()}`;
-  const FILTERS=[['todo','Todo'],['canciones','Canciones'],['artistas','Artistas'],['albumes','Albumes'],['playlists','Playlists']];
+  const FILTERS=[['todo','search.all'],['canciones','search.songs'],['artistas','search.artists'],['albumes','search.albums'],['playlists','search.playlists']];
   let resultSource='youtube_music';
   let query='',filter='todo',inputEl,timer=null,controller=null,run=0;
   let searched='',loading=false,error='',externalError=false;
@@ -43,7 +48,7 @@
       const result=await mobile.searchHistory({action,query});
       history=result.history;
     };
-    historyWork=historyWork.then(run).catch(()=>showToast('No se pudo actualizar el historial del teléfono.','error'));
+    historyWork=historyWork.then(run).catch(()=>showToast(tr('search.historyError'),'error'));
     return historyWork;
   }
   onMount(()=>{
@@ -62,7 +67,7 @@
   function forget(q){if(mobile)return syncHistory('remove',q);history=readHistory().filter(x=>x!==q);localStorage.setItem(HISTORY_KEY,JSON.stringify(history));}
   function clearHistory(){if(mobile)return syncHistory('clear');history=[];localStorage.removeItem(HISTORY_KEY);}
 
-  const externalSong=r=>toQueueTrack({source:'youtube',source_id:r.videoId,title:r.title||'Sin titulo',artist:r.channel||'Desconocido',album:r.album||'',duration:r.duration||null},r.thumbnail||null);
+  const externalSong=r=>toQueueTrack({source:'youtube',source_id:r.videoId,title:r.title||tr('search.untitled'),artist:r.channel||tr('search.unknown'),album:r.album||'',duration:r.duration||null},r.thumbnail||null);
   const fold=s=>s.normalize('NFKD').replace(/[̀-ͯ]/g,'').toLowerCase();
 
   async function loadOwnPlaylists(signal){
@@ -117,12 +122,12 @@
         if(mine===run)external={...external,artists:r.artists||[]};
       }),
       loadOwnPlaylists(signal).then(rows=>{
-        if(mine===run)playlists=rows.filter(p=>fold(p.name).includes(fold(q))).slice(0,8);
+        if(mine===run)playlists=matchingPlaylists(rows,q);
       })]);
     if(mine!==run)return;
     loading=false;
     externalError=[ext,artists].some(r=>r.status==='rejected'&&r.reason?.status!==403);
-    if(!local.songs.length&&lib.status==='rejected'&&ext.status==='rejected')error=lib.reason?.message||'No se pudo buscar. Vuelve a intentarlo.';
+    if(!local.songs.length&&lib.status==='rejected'&&ext.status==='rejected')error=lib.reason?.message||tr('search.failed');
   }
   onDestroy(()=>{clearTimeout(timer);cancel();});
   // «Añadidas recientemente»: the 20 newest songs of the library, as in the app. Read again each time Buscar opens.
@@ -141,7 +146,7 @@
       song.starred=next?new Date().toISOString():null;
       updateStar(song);
       window.dispatchEvent(new Event('music-preferences'));
-    }catch{showToast('No se pudo actualizar el favorito.','error');}
+    }catch{showToast(tr('search.favouriteError'),'error');}
     finally{savingStar={...savingStar,[song.id]:false};}
   }
   function localSongs(q,serverSongs=[]) {
@@ -157,7 +162,7 @@
     if(searched && mobile)local={...local,songs:localSongs(searched,local.songs)};
   }
   onMount(()=>currentView.subscribe(view=>{if(view==='search')void loadRecent();}));
-  function playRecent(i){playQueue(recent.map(s=>({...s,_from:'Añadidas recientemente'})),i);}
+  function playRecent(i){playQueue(recent.map(s=>({...s,_from:tr('search.recentlyAdded')})),i);}
 
   $: shown={
     songs:filter==='todo'||filter==='canciones',artists:filter==='todo'||filter==='artistas',
@@ -169,16 +174,17 @@
     (filter==='albumes'&&!local.albums.length)||(filter==='playlists'&&!playlists.length));
 
   // --- actions ---
-  function playLocal(i){playQueue([{...local.songs[i],_from:`Busqueda: ${searched}`}]);}
-  function playExternal(i){playQueue([{...externalSong(external.songs[i]),_from:`Busqueda: ${searched}`}]);}
-  function enqueue(song){if(mobile)return void queuedNotice(addToQueue(song),song);const token=playNext(song);showToast('Se reproducira a continuacion','info',()=>undoPlayNext(token));}
+  function playLocal(i){playQueue([{...local.songs[i],_from:tr('search.from',{query:searched})}]);}
+  function playExternal(i){playQueue([{...externalSong(external.songs[i]),_from:tr('search.from',{query:searched})}]);}
+  function enqueue(song){if(mobile)return void queuedNotice(addToQueue(song),song);const token=playNext(song);showToast(tr('search.playsNext'),'info',()=>undoPlayNext(token));}
   function externalActions(r){
     const row=downloadRow($serverDownloads[r.videoId]);
-    return [{label:mobile&&row.label!=='Descargar'?row.label:'Descargar a la biblioteca',icon:'ph '+row.icon,micon:mobile&&row.label==='Descargar'?'download':null,disabled:mobile&&row.disabled,action:()=>dl={open:true,videoId:r.videoId,artist:r.channel||'',title:r.title||'',album:r.album||'',source:resultSource}}];}
+    return [{label:mobile&&row.state!=='idle'?row.label:tr('search.download'),icon:'ph '+row.icon,micon:mobile&&row.state==='idle'?'download':null,disabled:mobile&&row.disabled,action:()=>dl={open:true,videoId:r.videoId,artist:r.channel||'',title:r.title||'',album:r.album||'',source:resultSource}}];}
 
   // Dragging a song row to the right queues it right after the current song, without interrupting it.
   let drag=null,suppressClickUntil=0;
-  function dragStart(e,key){if(e.target.closest('button.icon'))return;drag={key,x:e.clientX,y:e.clientY,dx:0};}
+  // On the phone the rows use the app's shared gesture (swipeRow), as in every other list.
+  function dragStart(e,key){if(mobile||e.target.closest('button.icon'))return;drag={key,x:e.clientX,y:e.clientY,dx:0};}
   function dragMove(e){
     if(!drag)return;
     const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
@@ -203,14 +209,9 @@
       stack=stack.map(p=>p.entry===entry?{...p,rows:data.rows,loading:false,meta:count(data.rows.length)}:p);
     }catch(e){if(mine===token)stack=stack.map(p=>p.entry===entry?{...p,loading:false,notice:e.message}:p);}
   }
-  async function openLocalArtist(artist){
-    const mine=++token;
-    stack=[...stack,{kind:'artist',artist,albums:[],loading:true,notice:''}];
-    try{
-      const data=await library('getArtist',{id:artist.id});
-      if(mine===token)stack=stack.map(p=>p.artist===artist?{...p,albums:data.artist?.album||[],loading:false}:p);
-    }catch(e){if(mine===token)stack=stack.map(p=>p.artist===artist?{...p,loading:false,notice:e.message}:p);}
-  }
+  // The same page as Biblioteca → Artistas: its songs and albums.
+  function openLocalArtist(artist,external=null){stack=[...stack,{kind:'artist',artist,external}];}
+  $: cards=artistCards(local.artists,external.artists,local.songs,external.songs);
   const back=()=>{const page=stack.at(-1);token++;stack=stack.slice(0,-1);if(page?.returnTo)showView(page.returnTo);};
 </script>
 
@@ -219,24 +220,9 @@
   {#if top.kind==='list'}
     <PlaylistDetail title={top.entry.title} eyebrow={top.entry.eyebrow} description={top.entry.description||''} meta={top.meta||''}
       covers={top.entry.covers||[]} variant="plain" rows={top.rows} context={context(top.entry)} loading={top.loading} notice={top.notice}
-      on:back={back}><div slot="empty"><p>Esta lista no tiene canciones todavia.</p></div></PlaylistDetail>
+      on:back={back}><div slot="empty"><p>{$t('home.listEmpty')}</p></div></PlaylistDetail>
   {:else if top.kind==='artist'}
-    <div class="search subpage">
-      <button class="back" aria-label="Volver" on:click={back}><i aria-hidden="true" class="ph ph-arrow-left"></i></button>
-      <p class="eyebrow">Artista de tu biblioteca</p>
-      <h1>{top.artist.name}</h1>
-      {#if top.loading}<p class="hint" role="status">Cargando albumes…</p>
-      {:else if top.notice}<p class="hint" role="alert">{top.notice}</p>
-      {:else if !top.albums.length}<p class="hint">No hay albumes de este artista en tu biblioteca.</p>
-      {:else}
-        <ul class="rows">{#each top.albums as a (a.id)}
-          <li><button class="row" aria-label={`Abrir ${a.name}`} on:click={()=>openList(albumEntry(a))}>
-            <span class="art"><Cover covers={a.coverArt?[coverArtUrl(a.coverArt,artSize(48,96,300))]:[]} size={96} /></span>
-            <span class="text"><b>{a.name}</b><small>Album{a.year?` · ${a.year}`:''}{a.songCount?` · ${count(a.songCount)}`:''}</small></span>
-            <i aria-hidden="true" class="ph ph-caret-right chevron"></i></button></li>
-        {/each}</ul>
-      {/if}
-    </div>
+    <div class="search subpage">{#key top.artist.id}<LocalArtist id={top.artist.id} name={top.artist.name} external={top.external} on:back={back} on:album={e=>openList(albumEntry(e.detail))} on:external={e=>stack=[...stack,{kind:'ytartist',id:e.detail.channelId}]} />{/key}</div>
   {:else if top.kind==='ytartist'}
     <div class="search subpage"><ArtistPage channelId={top.id} source="youtube_music" on:back={back} on:album={e=>stack=[...stack,{kind:'ytalbum',id:e.detail.browseId}]} /></div>
   {:else}
@@ -244,53 +230,53 @@
   {/if}
 {:else}
 <div use:pullRefresh={()=>query.trim()?go(false):loadRecent(true)} class="search">
-  {#if !mobile}<h1>Buscar</h1>{/if}
+  {#if !mobile}<h1>{$t('search.title')}</h1>{/if}
   <div class="search-bar">
-    {#if mobile}<button class="phone-back" data-phone-back aria-label="Volver a la biblioteca" on:click={()=>{query='';schedule();showView('library');}}><i class="ph ph-arrow-left"></i></button>{/if}
+    {#if mobile}<button class="phone-back" data-phone-back aria-label={$t('search.back')} on:click={()=>{query='';schedule();showView('library');}}><i class="ph ph-arrow-left"></i></button>{/if}
   <form class="field" role="search" on:submit|preventDefault={()=>{inputEl?.blur();void go();}}>
     <MaterialIcon name="search" />
     <input bind:this={inputEl} bind:value={query} type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false"
-      aria-label="Buscar canciones, artistas, albumes y playlists" placeholder="¿Que quieres escuchar?" on:input={schedule}>
-    {#if query}<button type="button" class="clear" aria-label="Borrar busqueda" on:click={()=>{query='';schedule();inputEl?.focus();}}><i aria-hidden="true" class="ph ph-x"></i></button>{/if}
+      aria-label={$t('search.field')} placeholder={$t('search.placeholder')} on:input={schedule}>
+    {#if query}<button type="button" class="clear" aria-label={$t('search.clear')} on:click={()=>{query='';schedule();inputEl?.focus();}}><i aria-hidden="true" class="ph ph-x"></i></button>{/if}
   </form>
   </div>
 
   {#if searched||loading}
-    <div class="chips" role="group" aria-label="Filtrar resultados">
-      {#each FILTERS as [id,label]}<button class="chip" class:on={filter===id} aria-pressed={filter===id} on:click={()=>filter=id}>{label}</button>{/each}
+    <div class="chips" role="group" aria-label={$t('search.filter')}>
+      {#each FILTERS as [id,label]}<button class="chip" class:on={filter===id} aria-pressed={filter===id} on:click={()=>filter=id}>{$t(label)}</button>{/each}
     </div>
   {/if}
 
   {#if loading&&!(local.songs.length+local.artists.length+local.albums.length+external.songs.length+external.artists.length+playlists.length)}
-    <div class="state" role="status"><i aria-hidden="true" class="ph ph-circle-notch spin"></i><p>Buscando…</p></div>
+    <div class="state" role="status"><i aria-hidden="true" class="ph ph-circle-notch spin"></i><p>{$t('search.searching')}</p></div>
   {:else if error}
-    <div class="state" role="alert"><i aria-hidden="true" class="ph ph-warning-circle"></i><p>{error}</p><button class="pill" on:click={()=>{searched='';void go();}}>Reintentar</button></div>
+    <div class="state" role="alert"><i aria-hidden="true" class="ph ph-warning-circle"></i><p>{error}</p><button class="pill" on:click={()=>{searched='';void go();}}>{$t('common.retry')}</button></div>
   {:else if !searched}
     {#if history.length||recent.length}
     {#if history.length}
       <section>
-        <header class="section-head"><h2>Busquedas recientes</h2><button class="link" on:click={clearHistory}>Borrar todo</button></header>
+        <header class="section-head"><h2>{$t('search.recent')}</h2><button class="link" on:click={clearHistory}>{$t('search.clearAll')}</button></header>
         <ul class="rows">{#each history as h (h)}
           <li class="history"><button class="row" on:click={()=>{query=h;void go();}}><span class="art round"><i aria-hidden="true" class="ph ph-clock-counter-clockwise"></i></span><span class="text"><b>{h}</b></span></button>
-            <button class="icon" aria-label={`Quitar ${h} de las busquedas recientes`} on:click={()=>forget(h)}><i aria-hidden="true" class="ph ph-x"></i></button></li>
+            <button class="icon" aria-label={$t('search.forget',{query:h})} on:click={()=>forget(h)}><i aria-hidden="true" class="ph ph-x"></i></button></li>
         {/each}</ul>
       </section>
     {/if}
     {#if recent.length}
       <section>
-        <header class="section-head"><h2>Añadidas recientemente</h2></header>
+        <header class="section-head"><h2>{$t('search.recentlyAdded')}</h2></header>
         <ul class="rows">{#each recent as s,i (s.id)}
           {@const active=$currentTrack?.id===s.id}
-          <li class="recent"><button class="row" aria-label={`Reproducir ${s.title}`} on:click={()=>playRecent(i)}>
+          <li class="recent"><button class="row" aria-label={$t('home.play',{name:s.title})} on:click={()=>playRecent(i)}>
               <span class="art"><Cover covers={s.coverArt?[coverArtUrl(s.coverArt,artSize(48,96,300))]:[]} size={96} />{#if active}{#if mobile}<NowPlayingMark playing={$playing} />{:else}<span class="now" aria-hidden="true"><i class="ph-fill {$playing?'ph-speaker-high':'ph-pause'}"></i></span>{/if}{/if}</span>
               <span class="text"><b class:playing={active}>{s.title}</b><small>{s.artist}</small></span></button>
-            {#if mobile}<button class="icon" disabled={savingStar[s.id]} aria-pressed={!!s.starred} aria-label={(!!s.starred?'Quitar de favoritos: ':'Añadir a favoritos: ')+s.title} on:click={()=>star(s)}><i class={!!s.starred?'ph-fill ph-heart text-requiem-accent':'ph ph-heart'}></i></button>{/if}
-            <button class="icon" aria-label={`Opciones de ${s.title}`} on:click={e=>songMenu(e.currentTarget,s,{onChange:()=>updateStar(s)})}><MaterialIcon name="more_vert" /></button></li>
+            {#if mobile}<button class="icon" disabled={savingStar[s.id]} aria-pressed={!!s.starred} aria-label={$t(s.starred?'search.unfavourite':'search.favourite',{title:s.title})} on:click={()=>star(s)}><i class={!!s.starred?'ph-fill ph-heart text-requiem-accent':'ph ph-heart'}></i></button>{/if}
+            <button class="icon" aria-label={$t('search.options',{title:s.title})} on:click={e=>songMenu(e.currentTarget,s,{onChange:()=>updateStar(s)})}><MaterialIcon name="more_vert" /></button></li>
         {/each}</ul>
       </section>
     {/if}
     {:else}
-      <div class="state"><i aria-hidden="true" class="ph ph-magnifying-glass"></i><p>Busca en tu biblioteca y en las fuentes disponibles: canciones, artistas, albumes y playlists.</p></div>
+      <div class="state"><i aria-hidden="true" class="ph ph-magnifying-glass"></i><p>{$t('search.hint')}</p></div>
     {/if}
   {:else if empty}
     <div class="state"><i aria-hidden="true" class="ph ph-magnifying-glass"></i><p>No hay resultados para «{searched}». Revisa la ortografia o prueba con otro titulo o artista.</p></div>
@@ -299,54 +285,38 @@
     {#if emptyFilter}<div class="state"><p>No hay {FILTERS.find(f=>f[0]===filter)[1].toLowerCase()} para «{searched}».</p></div>{/if}
 
     {#if shown.songs&&local.songs.length}
-      <section><h2>Canciones en tu biblioteca</h2>
-        <ul class="rows">{#each local.songs.slice(0,limit) as s,i (s.id)}
-          {@const active=$currentTrack?.id===s.id}
-          <li class="swipe" class:dragging={drag?.key==='l'+s.id}>
-            <span class="swipe-hint" aria-hidden="true"><i class="ph ph-queue"></i>{mobile?' Añadir a la cola':' A continuacion'}</span>
-            <!-- svelte-ignore a11y-no-static-element-interactions -->
-            <div class="row-wrap" style:transform={drag?.key==='l'+s.id?`translateX(${drag.dx}px)`:''}
-              on:pointerdown={e=>dragStart(e,'l'+s.id)} on:pointermove={dragMove} on:pointerup={()=>dragEnd(s)} on:pointercancel={()=>drag=null} on:dragstart|preventDefault>
-              <button class="row" aria-label={`Reproducir ${s.title}`} on:click={guarded(()=>playLocal(i))}>
-                <span class="art"><Cover covers={s.coverArt?[coverArtUrl(s.coverArt,artSize(48,96,300))]:[]} size={96} />{#if active}{#if mobile}<NowPlayingMark playing={$playing} />{:else}<span class="now" aria-hidden="true"><i class="ph-fill {$playing?'ph-speaker-high':'ph-pause'}"></i></span>{/if}{/if}</span>
-                <span class="text"><b class:playing={active}>{s.title}</b><small>Cancion · {s.artist}</small></span></button>
-              {#if mobile}<button class="icon" disabled={savingStar[s.id]} aria-pressed={!!s.starred} aria-label={(!!s.starred?'Quitar de favoritos: ':'Añadir a favoritos: ')+s.title} on:click={()=>star(s)}><i class={!!s.starred?'ph-fill ph-heart text-requiem-accent':'ph ph-heart'}></i></button>{/if}
-              <button class="icon" aria-label={`Opciones de ${s.title}`} on:click={e=>songMenu(e.currentTarget,s,{onChange:()=>updateStar(s)})}><MaterialIcon name="more_vert" /></button>
-            </div></li>
-        {/each}</ul>
+      <section><h2>{$t('search.inLibrary')}</h2>
+        <div class="song-rows"><TrackList songs={local.songs.slice(0,limit)} tools={false} onPlay={(_,i)=>playLocal(i)} onRefresh={()=>{}} /></div>
       </section>
     {/if}
 
-    {#if shown.artists&&(local.artists.length||external.artists.length)}
-      <section><h2>Artistas</h2>
+    {#if shown.artists&&cards.length}
+      <section><h2>{$t('search.artists')}</h2>
         <div class="shelf">
-          {#each local.artists as a (a.id)}
-            <button class="artist" aria-label={`Abrir ${a.name}`} on:click={()=>openLocalArtist(a)}>
-              <Cover covers={a.coverArt?[coverArtUrl(a.coverArt,200)]:[]} variant="artist" size={200} /><b>{a.name}</b><small>En tu biblioteca</small></button>
-          {/each}
-          {#each external.artists as a (a.channelId)}
-            <button class="artist" aria-label={`Abrir ${a.name}`} on:click={()=>stack=[...stack,{kind:'ytartist',id:a.channelId}]}>
-              <Cover covers={a.thumbnail?[a.thumbnail]:[]} variant="artist" size={200} /><b>{a.name}</b><small>Artista</small></button>
+          {#each cards as c (c.key)}
+            {@const art=c.local?.coverArt?[coverArtUrl(c.local.coverArt,200)]:c.external?.thumbnail?[c.external.thumbnail]:[]}
+            <button class="artist" aria-label={$t('home.open',{name:c.name})} on:click={()=>c.local?openLocalArtist(c.local,c.external):stack=[...stack,{kind:'ytartist',id:c.external.channelId}]}>
+              <Cover covers={art} variant="artist" size={200} /><b>{c.name}</b><small>{$t(c.local&&c.external?'search.bothSources':c.local?'search.libraryOnly':'search.artist')}</small></button>
           {/each}
         </div>
       </section>
     {/if}
 
     {#if shown.albums&&local.albums.length}
-      <section><h2>Albumes</h2>
+      <section><h2>{$t('search.albums')}</h2>
         <ul class="rows">{#each local.albums.slice(0,limit) as a (a.id)}
-          <li><button class="row" aria-label={`Abrir ${a.name}`} on:click={()=>openList(albumEntry(a))}>
+          <li><button class="row" aria-label={$t('home.open',{name:a.name})} on:click={()=>openList(albumEntry(a))}>
             <span class="art"><Cover covers={a.coverArt?[coverArtUrl(a.coverArt,artSize(48,96,300))]:[]} size={96} /></span>
-            <span class="text"><b>{a.name}</b><small>Album · {a.artist}</small></span><i aria-hidden="true" class="ph ph-caret-right chevron"></i></button></li>
+            <span class="text"><b>{a.name}</b><small>{$t('search.albumOf',{artist:a.artist})}</small></span><i aria-hidden="true" class="ph ph-caret-right chevron"></i></button></li>
         {/each}</ul>
       </section>
     {/if}
 
     {#if shown.playlists&&playlists.length}
-      <section><h2>Playlists</h2>
+      <section><h2>{$t('search.playlists')}</h2>
         <ul class="rows">{#each playlists.slice(0,limit) as p (p.kind+p.id)}
           {@const entry=playlistEntry(p)}
-          <li><button class="row" aria-label={`Abrir ${p.name}`} on:click={()=>openList(entry)}>
+          <li><button class="row" aria-label={$t('home.open',{name:p.name})} on:click={()=>openList(entry)}>
             <span class="art"><Cover covers={entry.covers} size={96} /></span>
             <span class="text"><b>{p.name}</b><small>Playlist{entry.songs!=null?` · ${count(entry.songs)}`:''}</small></span><i aria-hidden="true" class="ph ph-caret-right chevron"></i></button></li>
         {/each}</ul>
@@ -354,25 +324,25 @@
     {/if}
 
     {#if shown.songs&&external.songs.length}
-      <section><h2>{local.songs.length?'Mas canciones':'Canciones'}</h2>
+      <section><h2>{$t(local.songs.length?'search.moreSongs':'search.songs')}</h2>
         <ul class="rows">{#each external.songs.slice(0,filter==='todo'?8:50) as r,i (r.videoId)}
           {@const song=externalSong(r)}
           {@const downloadState=downloadRow($serverDownloads[r.videoId])}
           {@const active=$currentTrack?.id===song.id || ($currentTrack?._musicTrack?.source==='youtube' && $currentTrack._musicTrack.source_id===r.videoId)}
-          <li class="swipe" class:dragging={drag?.key==='e'+r.videoId}>
-            <span class="swipe-hint" aria-hidden="true"><i class="ph ph-queue"></i>{mobile?' Añadir a la cola':' A continuacion'}</span>
+          <li class="swipe" class:dragging={drag?.key==='e'+r.videoId} use:swipeRow={{enabled:!!mobile,commit:()=>enqueue(song)}}>
+            <span class="swipe-hint" aria-hidden="true"><i class="ph ph-queue"></i> {$t(mobile?'queue.add':'queue.next')}</span>
             <!-- svelte-ignore a11y-no-static-element-interactions -->
             <div class="row-wrap" style:transform={drag?.key==='e'+r.videoId?`translateX(${drag.dx}px)`:''}
               on:pointerdown={e=>dragStart(e,'e'+r.videoId)} on:pointermove={dragMove} on:pointerup={()=>dragEnd(song)} on:pointercancel={()=>drag=null} on:dragstart|preventDefault>
-              <button class="row" aria-label={`Reproducir ${r.title}`} on:click={guarded(()=>playExternal(i))}>
+              <button class="row" aria-label={$t('home.play',{name:r.title})} on:click={guarded(()=>playExternal(i))}>
                 <span class="art"><Cover covers={r.thumbnail?[r.thumbnail]:[]} size={96} />{#if active}{#if mobile}<NowPlayingMark playing={$playing} />{:else}<span class="now" aria-hidden="true"><i class="ph-fill {$playing?'ph-speaker-high':'ph-pause'}"></i></span>{/if}{/if}</span>
-                <span class="text"><b class:playing={active}>{r.title||'Sin titulo'}</b><small>{#if mobile && $serverDownloads[r.videoId]}{downloadState.label} · {/if}Cancion · {r.channel||'Desconocido'}</small></span></button>
-              <button class="icon" aria-label={`Opciones de ${r.title}`} on:click={e=>songMenu(e.currentTarget,song,{extra:externalActions(r)})}><MaterialIcon name="more_vert" /></button>
+                <span class="text"><b class:playing={active}>{r.title||$t('search.untitled')}</b><small>{#if mobile && $serverDownloads[r.videoId]}{downloadState.label} · {/if}{$t('search.song')} · {r.channel||$t('search.unknown')}</small></span></button>
+              <button class="icon" aria-label={$t('search.options',{title:r.title})} on:click={e=>songMenu(e.currentTarget,song,{extra:externalActions(r)})}><MaterialIcon name="more_vert" /></button>
             </div></li>
         {/each}</ul>
       </section>
     {:else if shown.songs&&externalError}
-      <p class="hint" role="status">La busqueda en fuentes externas no esta disponible ahora mismo. Se muestran solo los resultados de tu biblioteca.</p>
+      <p class="hint" role="status">{$t('search.externalDown')}</p>
     {/if}
     </div>
   {/if}

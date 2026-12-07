@@ -1,20 +1,21 @@
 // «Novedades para ti», as in the app: new and upcoming releases of the artists you listen to (/api/home/releases).
 import {call, getSession} from './api.js';
 import {refRow} from './lists.js';
+import {locale, tr} from './i18n.js';
 
-const MONTHS = 'ene feb mar abr may jun jul ago sep oct nov dic'.split(' ');
 /** «12 nov» from «2026-11-12». */
 export function releaseDay(iso) {
   const [, m, d] = String(iso || '').split('-').map(Number);
-  return m && d && MONTHS[m - 1] ? `${d} ${MONTHS[m - 1]}` : '';
+  return m && d && m <= 12 ? new Date(2000, m - 1, d).toLocaleDateString(locale(), {day: 'numeric', month: 'short'}).replace('.', '') : '';
 }
 /** The card's second line: «Artista · Album · Nuevo · 12 nov» or «… · Sale el 3 dic». */
-export const releaseLine = r => `${r.artist} · ${r.type} · ${r.upcoming ? `Sale el ${releaseDay(r.date)}` : `Nuevo · ${releaseDay(r.date)}`}`;
+export const releaseType = type => ['Album', 'EP', 'Single'].includes(type) ? tr(`release.${type}`) : type;
+export const releaseLine = r => `${r.artist} · ${releaseType(r.type)} · ${tr(r.upcoming ? 'release.out' : 'release.new', {day: releaseDay(r.date)})}`;
 
 export const releaseCover = r => r.hasCover
   ? `/api/home/releases/${encodeURIComponent(r.id)}/cover?account=${encodeURIComponent(getSession()?.userId || '')}` : '';
 
-export const releaseEntry = r => ({type: 'release', id: r.id, title: r.title, description: r.artist, eyebrow: r.type,
+export const releaseEntry = r => ({type: 'release', id: r.id, title: r.title, description: r.artist, eyebrow: releaseType(r.type),
   variant: 'plain', covers: releaseCover(r) ? [releaseCover(r)] : [], cover: releaseCover(r)});
 
 export const calendar = () => call('/api/home/releases');

@@ -7,12 +7,8 @@ import com.google.gson.reflect.TypeToken
 import java.lang.reflect.Type
 
 /**
- * Backwards-compatible JSON shape for /api/search:
- *  - new: {"songs": [...], "artists": [...]}
- *  - legacy: [SearchResult, SearchResult, ...]   ← treat as songs-only
- *
- * Without this, an old server hitting a new client throws
- * "expected BEGIN_OBJECT but was BEGIN_ARRAY".
+ * The JSON shape of /api/search in this beta: {"songs": [...], "artists": [...]}, either list possibly missing or
+ * null. The old bare list of songs is no longer read: a server that old fails the API check first (ApiCompat).
  */
 class SearchResponseDeserializer : JsonDeserializer<SearchResponse> {
     private val songsListType: Type = object : TypeToken<List<SearchResult>>() {}.type
@@ -23,10 +19,6 @@ class SearchResponseDeserializer : JsonDeserializer<SearchResponse> {
         typeOfT: Type,
         context: JsonDeserializationContext,
     ): SearchResponse {
-        if (json.isJsonArray) {
-            val songs: List<SearchResult> = context.deserialize(json, songsListType)
-            return SearchResponse(songs = songs, artists = emptyList())
-        }
         val obj = json.asJsonObject
         val songs: List<SearchResult> =
             obj.get("songs")?.takeIf { !it.isJsonNull }?.let { context.deserialize(it, songsListType) }

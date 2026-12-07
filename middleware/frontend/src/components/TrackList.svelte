@@ -1,8 +1,14 @@
 <script>
+  import {t,tr} from '../lib/i18n.js';
   import {artSize} from '../lib/api.js';
   import NowPlayingMark from './NowPlayingMark.svelte';
+  import NowPlayingBars from './NowPlayingBars.svelte';
   /** The smallest cover the Kotlin screen asks for here: 128 in playlists, 300 in Biblioteca. */
   export let artLeast = 128;
+  // An album shows its cover once in its header: its rows carry the track number instead of a thumbnail.
+  export let thumbs = true;
+  // What pressing a row plays, when it is not the list from that song (Buscar plays only the song pressed).
+  export let onPlay = null;
   import {swipeRow} from '../lib/swipeRow.js';
   import {addToQueue,undoPlayNext,songDownloads} from '../lib/stores/playerStore.js';
   import {queuedNotice} from '../lib/queueNotice.js';
@@ -24,6 +30,7 @@
   import Marquee from './Marquee.svelte';
   import MaterialIcon from './MaterialIcon.svelte';
   import {matchesSearch} from '../lib/textSearch.js';
+  import {deleteConfirm, deleteEach, deleteSummary, pendingPositions} from '../lib/bulkDelete.js';
 
   export let songs = [];
   export let allStarred = false;
@@ -48,15 +55,37 @@
   let touchStart=null;
   // One statement for search and order, so going back to the list's own order really restores it.
   $: rows=sortRows(songs.map((song,i)=>({song,i})).filter(({song})=>matchesSearch(filter,song.title,song.artist,song.album)),sort);
+  // Rows are drawn in steps of 300 as the end comes near: a library of thousands opens at once instead of
+  // building every row first. A new search or order starts again from the top; songs still arriving only add.
+  const ROW_STEP = 300;
+  let shownRows = ROW_STEP;
+  $: filter, sort, shownRows = ROW_STEP;
+  $: drawn = rows.length > shownRows ? rows.slice(0, shownRows) : rows;
+  const revealRow = index => { if (index >= shownRows) shownRows = index + ROW_STEP; };
+  function nearEnd(node) {
+    if (typeof IntersectionObserver === 'undefined') { shownRows = Infinity; return {}; }
+    const watch = new IntersectionObserver(entries => { if (entries.some(e => e.isIntersecting)) shownRows += ROW_STEP; },
+      {root: document.getElementById('view'), rootMargin: '1500px 0px'});
+    watch.observe(node);
+    return {destroy: () => watch.disconnect()};
+  }
   function sortRows(list,key){return key==='original'?list:[...list].sort((a,b)=>String(a.song[key]||'').localeCompare(String(b.song[key]||'')));}
   function reveal(e){if(touchStart!==null && e.changedTouches[0].clientY-touchStart>55)toolsOpen=true;touchStart=null;}
   let selectMode = false;
   let selected = new Set();
   let starredOverrides = {};
 
-  // Reset selection when songs list changes
-  $: songs, resetSelect();
-  function resetSelect() { selectMode = false; selected = new Set(); }
+  // A new list clears the selection, except the songs a bulk delete could not remove: found again by id.
+  let pendingIds = null, deleteProblem = '', deleting = false;
+  $: songs, songsChanged();
+  function songsChanged() {
+    if (pendingIds) {
+      const again = pendingPositions(songs, pendingIds);
+      if (again.size) { selectMode = true; selected = again; return; }
+    }
+    resetSelect();
+  }
+  function resetSelect() { selectMode = false; selected = new Set(); pendingIds = null; deleteProblem = ''; }
 
   function isStarred(song) {
     return song.id in starredOverrides ? starredOverrides[song.id] : (allStarred || !!song.starred);
@@ -84,6 +113,7 @@
       toggleSelect(i);
       return;
     }
+    if (onPlay) { onPlay(song, i); return; }
     if ($currentTrack?.id === song.id && $currentIndex === i && $queue.length === songs.length && $queue.every((t,n)=>t.id===songs[n].id) && (!playlistId || $currentTrack?._playlist?.id===playlistId)) {
       togglePlayPause();
       return;
@@ -101,20 +131,24 @@
     selectMode = true;
     selected = i !== null ? new Set([i]) : new Set();
   }
-  function exitSelectMode() { selectMode = false; selected = new Set(); }
+  function exitSelectMode() { resetSelect(); }
 
-  function getSelectedIds() { return [...selected].map(i => songs[i].id); }
 
-  async function bulkDelete() {
-    const ids = getSelectedIds();
-    if (!ids.length || !confirm(`Delete ${ids.length} track${ids.length > 1 ? 's' : ''}? This cannot be undone.`)) return;
-    const indices = [...selected];
-    for (const idx of indices) {
-      try { await apiDeleteTrack(songs[idx].id); } catch {}
+  // Says what went and keeps the failed songs selected; Reintentar sends only those again.
+  async function bulkDelete(targets = songs.filter((_, i) => selected.has(i))) {
+    if (!targets.length || deleting || !confirm(deleteConfirm(new Set(targets.map(s => s.id)).size))) return;
+    deleting = true;
+    const result = await deleteEach(targets, apiDeleteTrack);
+    deleting = false;
+    if (!result.failed.length) { exitSelectMode(); showToast(deleteSummary(result), 'success'); }
+    else {
+      pendingIds = new Set(result.failed.map(f => f.song.id));
+      deleteProblem = deleteSummary(result);
+      selected = pendingPositions(songs, pendingIds);
     }
-    exitSelectMode();
-    onRefresh?.();
+    if (result.deleted.length) onRefresh?.();
   }
+  const retryDelete = () => bulkDelete(songs.filter(song => pendingIds?.has(song.id)));
 
   async function removePositions(indices){
     try{await replaceLocal(playlistId,songs.map(s=>s.id),songs.filter((_,i)=>!indices.has(i)).map(s=>s.id));exitSelectMode();onRefresh?.();}
@@ -131,46 +165,46 @@
     e.stopPropagation();
     if (rowMenu) { void songMenu(e.currentTarget, song, {extra: rowMenu(song, i), onChange: () => onRefresh?.()}); return; }
     const deleteFile = async () => {
-      if (!confirm(`¿Eliminar el archivo de «${song.title}» de la biblioteca? No se puede deshacer.`)) return;
+      if (!confirm(tr('player.deleteConfirm', {title: song.title}))) return;
       try { await apiDeleteTrack(song.id); onRefresh?.(); }
-      catch (err) { showToast(`No se pudo eliminar: ${err.message}`, 'error'); }
+      catch (err) { showToast(tr('player.deleteFailed', {error: err.message}), 'error'); }
     };
     // Removing from a list never deletes the file; deleting the file is a separate, confirmed action.
-    const remove = playlistId ? [{ label: 'Quitar de esta playlist', icon: 'ph ph-minus-circle', micon: mobile ? 'remove_circle_outline' : null, action: () => removePositions(new Set([i])) }] : [];
+    const remove = playlistId ? [{ label: tr('tracks.removeHere'), icon: 'ph ph-minus-circle', micon: mobile ? 'remove_circle_outline' : null, action: () => removePositions(new Set([i])) }] : [];
     void songMenu(e.currentTarget, {...song, starred: isStarred(song) ? (song.starred || true) : undefined}, {
       onChange: () => onRefresh?.(),
       // On the phone, the entries the app's song rows add, without the desktop's selection.
-      extra: mobile ? [...remove, null, { label: 'Eliminar archivo de la biblioteca', micon: 'delete', danger: true, action: deleteFile }] : [
-        { label: 'Seleccionar', icon: 'ph ph-check-square', action: () => enterSelectMode(i) },
+      extra: mobile ? [...remove, null, { label: tr('player.deleteFile'), micon: 'delete', danger: true, action: deleteFile }] : [
+        { label: tr('tracks.select'), icon: 'ph ph-check-square', action: () => enterSelectMode(i) },
         ...remove,
         null,
-        { label: 'Eliminar archivo de la biblioteca', icon: 'ph ph-trash', danger: true, action: deleteFile },
+        { label: tr('player.deleteFile'), icon: 'ph ph-trash', danger: true, action: deleteFile },
       ],
     });
   }
 
 </script>
 
-{#if tools || toolsOpen}<div role="group" aria-label="Controles de playlist" class="playlist-tools" on:touchstart={e=>touchStart=e.touches[0].clientY} on:touchend={reveal}>
-  {#if toolsOpen}<div class="actions"><input aria-label="Buscar en la lista" placeholder="Buscar en la lista" bind:value={filter}><label>Ordenar <select bind:value={sort}><option value="original">Orden de la playlist</option><option value="title">Titulo</option><option value="artist">Artista</option></select></label></div>{/if}
+{#if tools || toolsOpen}<div role="group" aria-label={$t('tracks.controls')} class="playlist-tools" on:touchstart={e=>touchStart=e.touches[0].clientY} on:touchend={reveal}>
+  {#if toolsOpen}<div class="actions"><input aria-label={$t('tracks.filter')} placeholder={$t('tracks.filter')} bind:value={filter}><label>{$t('tracks.sort')} <select bind:value={sort}><option value="original">{$t('tracks.original')}</option><option value="title">{$t('tracks.byTitle')}</option><option value="artist">{$t('tracks.byArtist')}</option></select></label></div>{/if}
   {#if tools}
   {#if playlistName}<h2 class="text-3xl font-semibold my-4">{playlistName}</h2>{/if}
-  <div class="actions"><span>{songs.length} canciones</span><button aria-expanded={toolsOpen} on:click={()=>toolsOpen=!toolsOpen}>Buscar y ordenar</button>
-  <button class="playlist-play" disabled={!songs.length} on:click={playFromHeader}>▶ Reproducir</button>
-  <ShuffleToggle size="sm" />{#if !mobile}<button disabled={!songs.length} aria-expanded={downloadOpen} on:click={()=>downloadOpen=!downloadOpen}>↓ Descargar</button>{/if}</div>
+  <div class="actions"><span>{$t('common.songs',{count:songs.length})}</span><button aria-expanded={toolsOpen} on:click={()=>toolsOpen=!toolsOpen}>{$t('tracks.searchSort')}</button>
+  <button class="playlist-play" disabled={!songs.length} on:click={playFromHeader}>{$t('tracks.play')}</button>
+  <ShuffleToggle size="sm" />{#if !mobile}<button disabled={!songs.length} aria-expanded={downloadOpen} on:click={()=>downloadOpen=!downloadOpen}>{$t('tracks.download')}</button>{/if}</div>
   {/if}
-  {#if downloadOpen}<section aria-label="Descargar canciones" class="music-card max-h-56 overflow-auto"><p>Descarga los archivos que quieras al dispositivo. Para conservar toda la playlist offline, usa Android.</p>{#each songs as song,i}<a class="block p-3" href={streamUrl(song.id)} download={song.title}>{i+1}. Descargar {song.title}</a>{/each}</section>{/if}
+  {#if downloadOpen}<section aria-label={$t('tracks.downloadSongs')} class="music-card max-h-56 overflow-auto"><p>{$t('tracks.downloadHint')}</p>{#each songs as song,i}<a class="block p-3" href={streamUrl(song.id)} download={song.title}>{i+1}. {$t('tracks.downloadOne',{title:song.title})}</a>{/each}</section>{/if}
 </div>{/if}
 
 {#if selectMode}
   <div class="flex items-center gap-2 pb-2 px-1 overflow-x-auto no-scrollbar flex-nowrap">
-    <span class="text-sm text-requiem-muted mr-1">{selected.size} selected</span>
+    <span class="text-sm text-requiem-muted mr-1">{$t('tracks.selected',{count:selected.size})}</span>
     <button
       on:click={() => showPlaylistPicker(songs.filter((_,i)=>selected.has(i)), exitSelectMode)}
       disabled={selected.size === 0}
       class="flex items-center gap-1.5 px-3 py-1.5 bg-white/10 hover:bg-white/20 rounded-lg text-xs font-medium transition-colors disabled:opacity-40"
     >
-      <i aria-hidden="true" class="ph ph-music-notes-plus text-sm"></i> Add to playlist
+      <i aria-hidden="true" class="ph ph-music-notes-plus text-sm"></i> {$t('track.addPlaylist')}
     </button>
     {#if playlistId}
       <button
@@ -178,27 +212,34 @@
         disabled={selected.size === 0}
         class="flex items-center gap-1.5 px-3 py-1.5 bg-white/10 hover:bg-white/20 rounded-lg text-xs font-medium transition-colors disabled:opacity-40"
       >
-        <i aria-hidden="true" class="ph ph-minus-circle text-sm"></i> Remove selected
+        <i aria-hidden="true" class="ph ph-minus-circle text-sm"></i> {$t('tracks.removeFromPlaylist')}
       </button>
     {/if}
     <button
-      on:click={bulkDelete}
-      disabled={selected.size === 0}
+      on:click={() => bulkDelete()}
+      disabled={selected.size === 0 || deleting}
+      title={$t('tracks.deleteHint')} 
       class="flex items-center gap-1.5 px-3 py-1.5 bg-red-500/20 hover:bg-red-500/30 text-red-400 rounded-lg text-xs font-medium transition-colors disabled:opacity-40"
     >
-      <i aria-hidden="true" class="ph ph-trash text-sm"></i> Eliminar
+      <i aria-hidden="true" class="ph ph-trash text-sm"></i> {$t(deleting ? 'tracks.deleting' : 'tracks.deleteFiles')}
     </button>
     <button
       on:click={exitSelectMode}
       class="ml-auto flex items-center gap-1.5 px-3 py-1.5 bg-white/5 hover:bg-white/10 rounded-lg text-xs font-medium transition-colors"
-    >Cancelar</button>
+    >{$t('common.cancel')}</button>
   </div>
+  {#if deleteProblem}
+    <div role="alert" class="flex items-start gap-3 mb-2 mx-1 p-3 rounded-lg bg-red-500/10 text-sm text-red-200">
+      <p class="flex-1">{deleteProblem}</p>
+      <button on:click={retryDelete} disabled={deleting} class="shrink-0 px-3 py-1.5 bg-white/10 hover:bg-white/20 rounded-lg text-xs font-medium text-white transition-colors disabled:opacity-40">{$t('common.retry')}</button>
+    </div>
+  {/if}
 {/if}
 
 <!-- Track rows -->
-<FastScroll {labels} list={listEl} />
+<FastScroll {labels} list={listEl} reveal={revealRow} />
 <div class="flex flex-col gap-1" bind:this={listEl}>
-  {#each rows as {song,i} (i)}
+  {#each drawn as {song,i} (i)}
     {@const isActive = $currentTrack?.id === song.id}
     {@const starred = song.id in starredOverrides ? starredOverrides[song.id] : (allStarred || !!song.starred)}
     <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
@@ -206,7 +247,7 @@
       class="track-row group flex items-center gap-3 p-3 rounded-xl hover:bg-white/5 transition-all cursor-pointer"
       use:swipeRow={{enabled:mobile && !selectMode,commit:()=>queueSong(song)}} style:touch-action={mobile?'pan-y':null}
       on:click={e => handleRowClick(e, song, i)}
-      role="button" tabindex="0" aria-label={`Reproducir ${song.title}`}
+      role="button" tabindex="0" aria-label={$t('home.play',{name:song.title})}
       on:keydown={e=>{if(e.target===e.currentTarget && ['Enter',' '].includes(e.key)){e.preventDefault();handleRowClick(e,song,i);}}}
     >
       <!-- Checkbox (select mode) -->
@@ -222,6 +263,12 @@
         </div>
       {/if}
 
+      {#if !thumbs}
+        <!-- Track number / now-playing indicator, in the place of the thumbnail -->
+        <div class="track-number shrink-0 w-8 h-12 grid place-items-center text-sm tabular-nums text-requiem-muted">
+          {#if isActive}<NowPlayingBars height={14} />{:else if mobile}<span>{song.track || i + 1}</span>{:else}<span class="group-hover:hidden">{song.track || i + 1}</span><i aria-hidden="true" class="ph-fill ph-play hidden group-hover:block text-white"></i>{/if}
+        </div>
+      {:else}
       <!-- Art / now-playing indicator -->
       <div class="track-cover relative w-12 h-12 rounded-md overflow-hidden shrink-0 bg-requiem-surface">
         <span aria-hidden="true" class="absolute inset-0 grid place-items-center text-requiem-accent text-2xl">♫</span>{#if trackArtUrl(song, artSize(52, 64, artLeast))}<img src={trackArtUrl(song, artSize(52, 64, artLeast))} alt="" loading="lazy" referrerpolicy="no-referrer" class="relative w-full h-full object-cover" on:error={e=>e.currentTarget.style.visibility='hidden'}>{/if}
@@ -243,10 +290,11 @@
         {/if}
         {/if}
       </div>
+      {/if}
 
       <!-- Title / artist -->
       <div class="flex-1 min-w-0 pr-2">
-        {#if mobile && $songDownloads[song.id]}<i class="ph ph-download-simple float-right text-requiem-accent" role="img" aria-label={$songDownloads[song.id]==='DOWNLOADING'?'Descargando':'Guardada en el teléfono'}></i>{/if}
+        {#if mobile && $songDownloads[song.id]}<i class="ph ph-download-simple float-right text-requiem-accent" role="img" aria-label={$t($songDownloads[song.id]==='DOWNLOADING'?'tracks.downloadingNow':'tracks.onPhone')}></i>{/if}
         <Marquee text={song.title ?? '—'} cls="font-medium" />
         <Marquee text={mobile?(song.artist??'—'):(song.artist??'—')+' · '+fmtDuration(song.duration)} cls="text-sm text-requiem-muted" />
       </div>
@@ -254,7 +302,7 @@
       <!-- Star button -->
       <button
         class="w-9 h-9 rounded-full flex items-center justify-center hover:bg-white/10 transition-all opacity-100 md:opacity-0 group-hover:opacity-100 shrink-0"
-        title={starred ? 'Unlike' : 'Like'}
+        title={$t(starred ? 'track.unfavourite' : 'track.favourite')}
         on:click={e => toggleStar(song, e)}
       >
         <i aria-hidden="true" class="{starred ? 'ph-fill ph-heart text-requiem-accent' : 'ph ph-heart text-requiem-muted'} text-lg pointer-events-none"></i>
@@ -262,11 +310,11 @@
 
       <!-- Dots menu button: on the phone the app's MoreVert in a 48 dp touch target. -->
       {#if mobile}
-        <button class="phone-dots" aria-label={`Opciones de ${song.title}`} on:click={e => openDots(e, song, i)}><MaterialIcon name="more_vert" /></button>
+        <button class="phone-dots" aria-label={$t('search.options',{title:song.title})} on:click={e => openDots(e, song, i)}><MaterialIcon name="more_vert" /></button>
       {:else}
       <button
         class="w-9 h-9 rounded-full flex items-center justify-center hover:bg-white/10 transition-all opacity-100 md:opacity-0 group-hover:opacity-100 shrink-0"
-        title="Opciones de cancion" aria-label={`Opciones de ${song.title}`}
+        title={$t('tracks.songOptions')} aria-label={$t('search.options',{title:song.title})}
         on:click={e => openDots(e, song, i)}
       >
         <i aria-hidden="true" class="ph ph-dots-three-vertical text-requiem-muted text-lg pointer-events-none"></i>
@@ -275,6 +323,8 @@
     </div>
   {/each}
 </div>
+<!-- Outside the list, whose children are only rows: re-made at every step so it fires again if still in view. -->
+{#if rows.length > shownRows}{#key shownRows}<div use:nearEnd aria-hidden="true" class="h-px"></div>{/key}{/if}
 
 <style>
 .phone-dots{width:48px;height:48px;margin:-4px -8px -4px 0;display:grid;place-items:center;flex:none;border-radius:50%;color:#eeeeee99}

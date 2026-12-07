@@ -61,7 +61,7 @@ LABEL org.opencontainers.image.revision=$REQUIEM_COMMIT \
       org.opencontainers.image.version=$REQUIEM_VERSION \
       org.opencontainers.image.source=https://github.com/davalonie/requiem \
       org.opencontainers.image.title=Requiem \
-      org.opencontainers.image.description="Self-hosted music server and web app on top of Navidrome, Koito and Aurral" \
+      org.opencontainers.image.description="Self-hosted music server and web app on top of Navidrome and Aurral" \
       org.opencontainers.image.licenses=GPL-3.0-only
 
 EXPOSE 8000

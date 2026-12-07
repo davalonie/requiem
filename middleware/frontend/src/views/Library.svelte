@@ -1,4 +1,5 @@
 <script>
+  import {t,tr} from '../lib/i18n.js';
   import MaterialIcon from '../components/MaterialIcon.svelte';
   import {pullRefresh} from '../lib/pullRefresh.js';
   import PhoneSongControls from '../components/PhoneSongControls.svelte';
@@ -8,14 +9,15 @@
   import { playList } from '../lib/stores/playerStore.js';
   import ShuffleToggle from '../components/ShuffleToggle.svelte';
   import TrackList from '../components/TrackList.svelte';
+  import {readPages, appendUnique} from '../lib/songPages.js';
 
   const SORT_OPTIONS = [
-    { key: 'added-desc', label: 'Añadidas recientemente' },
+    { key: 'added-desc', label: 'songs.recent' },
   ];
   const SORT_TOGGLES = [
     { keys: ['title-asc', 'title-desc'],       labels: ['A → Z', 'Z → A'] },
-    { keys: ['artist-asc', 'artist-desc'],     labels: ['Artista A → Z', 'Artista Z → A'] },
-    { keys: ['duration-asc', 'duration-desc'], labels: ['Mas cortas', 'Mas largas'] },
+    { keys: ['artist-asc', 'artist-desc'],     labels: ['songs.artistAZ', 'songs.artistZA'] },
+    { keys: ['duration-asc', 'duration-desc'], labels: ['songs.shortest', 'songs.longest'] },
   ];
 
   let allSongs = [];
@@ -46,27 +48,58 @@
     return s;
   }
 
+  // The web reads the library a page at a time. On the first load each page shows as it arrives, so the first songs
+  // can be played at once; search, order and Play cover the whole collection once the rest is in. A refresh keeps the
+  // list on screen (and its selection) until the new one is whole. The app has its own native list.
+  let loadingMore = false, moreError = '', resumeAt = null, generation = 0, whole = Promise.resolve();
+  const fetchPage = async (offset, size) =>
+    (await libApi('search3', { query: ' ', songCount: size, songOffset: offset, artistCount: 0, albumCount: 0 })).searchResult3?.song || [];
+
   async function load(refresh=false) {
-    loading = true;
-    error = '';
-    try { allSongs = await fetchAll(refresh === true); }
-    catch (e) { error = e.message; }
-    finally { loading = false; }
+    const mine = ++generation;
+    error = ''; moreError = ''; resumeAt = null;
+    if (mobile) {
+      loading = true;
+      try { allSongs = (await mobile.librarySongs({refresh: refresh === true})).songs; }
+      catch (e) { error = e.message; }
+      finally { loading = false; }
+      return;
+    }
+    const progressive = !allSongs.length;
+    loading = progressive; loadingMore = false;
+    let fresh = [];
+    whole = readPages(fetchPage, {alive: () => mine === generation, onPage: batch => {
+      fresh = appendUnique(fresh, batch);
+      if (progressive) { allSongs = fresh; loading = false; loadingMore = true; }
+    }}).then(result => {
+      if (result.cancelled) return;
+      loading = false; loadingMore = false;
+      if (!result.error) { allSongs = fresh; return; }
+      if (!progressive) { moreError = tr('songs.refreshFailed', {error: result.error.message}); return; }
+      if (!fresh.length) { error = result.error.message; return; }
+      moreError = tr('songs.partial', {count: fresh.length, error: result.error.message}); resumeAt = result.offset;
+    });
+    return whole;
   }
 
-  async function fetchAll(refresh) {
-    if (mobile) return (await mobile.librarySongs({refresh})).songs;
-    const all = [];
-    const pageSize = 500;
-    let offset = 0;
-    while (true) {
-      const r = await libApi('search3', { query: ' ', songCount: pageSize, songOffset: offset, artistCount: 0, albumCount: 0 });
-      const batch = r.searchResult3?.song || [];
-      all.push(...batch);
-      if (batch.length < pageSize) break;
-      offset += pageSize;
-    }
-    return all;
+  // Goes on from the page that failed, adding to the songs already shown.
+  function resume() {
+    if (resumeAt === null) return load();
+    const mine = ++generation, from = resumeAt;
+    moreError = ''; resumeAt = null; loadingMore = true;
+    whole = readPages(fetchPage, {from, alive: () => mine === generation, onPage: batch => { allSongs = appendUnique(allSongs, batch); }})
+      .then(result => {
+        if (result.cancelled) return;
+        loadingMore = false;
+        if (result.error) { moreError = tr('songs.partial', {count: allSongs.length, error: result.error.message}); resumeAt = result.offset; }
+      });
+  }
+
+  // Play (and shuffle) take the whole collection: while it is still loading they wait for it.
+  let waitingToPlay = false;
+  async function playAll() {
+    if (loadingMore) { waitingToPlay = true; await whole; waitingToPlay = false; }
+    playList(sorted);
   }
 
   load();
@@ -80,7 +113,7 @@
 <svelte:window on:requiem-library-changed={load}/>
 
 <div use:pullRefresh={()=>load(true)} class="phone-tracks songs-pane w-full max-w-5xl mx-auto p-4 md:p-8">
-  {#if mobile}<PhoneSongControls bind:filterQuery bind:sortKey songs={sorted} placeholder="Buscar en tus canciones…"/>
+  {#if mobile}<PhoneSongControls bind:filterQuery bind:sortKey songs={sorted} placeholder={$t('songs.filter')}/>
   {:else}
 
   <div class="flex items-center gap-2 mb-3">
@@ -89,13 +122,13 @@
       <input
         type="text"
         bind:value={filterQuery}
-        placeholder="Buscar en tus canciones…"
+        placeholder={$t('songs.filter')}
         class="w-full bg-requiem-surface text-requiem-text placeholder-requiem-muted rounded-xl py-2.5 pl-11 pr-4 focus:outline-hidden focus:ring-2 focus:ring-requiem-accent/50 border border-white/10 text-sm"
       >
     </div>
     {#if sorted.length}
-      <button on:click={() => playList(sorted)} class="shrink-0 flex items-center gap-1.5 px-4 py-2 bg-requiem-accent hover:bg-requiem-accentHover text-requiem-bg text-sm font-semibold rounded-xl transition-colors">
-        <i class="ph-fill ph-play text-sm"></i> Reproducir
+      <button on:click={playAll} disabled={waitingToPlay} class="shrink-0 flex items-center gap-1.5 px-4 py-2 bg-requiem-accent hover:bg-requiem-accentHover text-requiem-bg text-sm font-semibold rounded-xl transition-colors">
+        <i class="ph-fill ph-play text-sm"></i> {$t(waitingToPlay ? 'songs.loading' : 'track.play')}
       </button>
       <ShuffleToggle />
     {/if}
@@ -106,7 +139,7 @@
       <button
         on:click={() => setSortKey(opt.key)}
         class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors {sortKey === opt.key ? 'bg-requiem-accent text-requiem-bg' : 'bg-white/5 text-requiem-muted hover:bg-white/10 hover:text-requiem-text'}"
-      >{opt.label}</button>
+      >{$t(opt.label)}</button>
     {/each}
     {#each SORT_TOGGLES as tog}
       {@const activeIdx = tog.keys.indexOf(sortKey)}
@@ -115,7 +148,7 @@
         on:click={() => toggleSort(tog.keys)}
         class="shrink-0 flex items-center px-3 py-1.5 rounded-lg text-xs font-medium transition-colors {isActive ? 'bg-requiem-accent text-requiem-bg' : 'bg-white/5 text-requiem-muted hover:bg-white/10 hover:text-requiem-text'}"
       >
-        {isActive ? tog.labels[activeIdx] : tog.labels[0]}
+        {$t(isActive ? tog.labels[activeIdx] : tog.labels[0])}
         {#if isActive}
           <i class="ph {activeIdx === 0 ? 'ph-caret-up' : 'ph-caret-down'} text-[9px] ml-0.5"></i>
         {/if}
@@ -124,7 +157,15 @@
   </div>
 
   {/if}
-  {#if loading}
+  {#if loadingMore}<p class="px-1 mb-2 text-xs text-requiem-muted" role="status">{$t('songs.loadingMore',{count:allSongs.length})}</p>{/if}
+  {#if moreError}
+    <div class="flex items-start gap-3 mb-3 p-3 rounded-lg bg-red-500/10 text-sm text-red-200" role="alert">
+      <p class="flex-1">{moreError}</p>
+      <button on:click={resume} class="shrink-0 px-3 py-1.5 bg-white/10 hover:bg-white/20 rounded-lg text-xs font-medium text-white transition-colors">{$t('common.retry')}</button>
+    </div>
+  {/if}
+  <!-- Only the first load shows the spinner: a refresh keeps the list, and its selection, on screen. -->
+  {#if loading && !allSongs.length}
     <div class="flex items-center justify-center py-20 opacity-50">
       <i class="ph ph-circle-notch text-4xl animate-spin-slow"></i>
     </div>
@@ -136,8 +177,8 @@
   {:else if !allSongs.length}
     <div class="flex flex-col items-center justify-center py-20 opacity-50">
       <i class="ph ph-music-notes text-6xl mb-4"></i>
-      <p class="text-lg">Tu biblioteca esta vacia.</p>
-      <p class="text-sm mt-1">Busca una cancion y descargala para empezar.</p>
+      <p class="text-lg">{$t('songs.empty')}</p>
+      <p class="text-sm mt-1">{$t('songs.emptyHint')}</p>
     </div>
   {:else}
     <TrackList artLeast={300} songs={sorted} scrollLabels={songLabels(sorted, sortKey)} tools={false} onRefresh={load} />

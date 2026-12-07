@@ -2,14 +2,6 @@
 
 Every script in the repository, what it is for and how to run it. Paths are relative to the root of the clone.
 
-## Install (`scripts/`)
-
-| Script | Purpose |
-| --- | --- |
-| `scripts/prepare.py` | Creates the local directories and the missing secrets of an install. Never replaces existing values |
-| `scripts/bootstrap.py --project NAME --users a b [c]` | First-install provisioning against the running stack: creates the Navidrome users, links each one to its Koito and Aurral account, and stores the generated passwords in `secrets/bootstrap-users.json`. Never prints credentials |
-| `scripts/aurral-start.sh` | Aurral's entrypoint in the Compose stack: reads its secrets from files (Aurral 2.13.0 only takes them from the environment) and, with the metadata overlay, routes its metadata traffic through Requiem's gateway |
-
 ## Server maintenance (`middleware/tools/`)
 
 Run them inside the `music` container (`docker compose exec music python -m tools.NAME …`) or from `middleware/` with
@@ -74,13 +66,20 @@ top of the file; they only use the lab and fictitious data.
 | --- | --- |
 | `tools/release/smoke.py IMAGE` | Starts a built image in a throwaway container without network and checks health, the web app, SQLite and FFmpeg |
 | `tools/release/deploy.py` | Updates only the `music` service of a running stack |
+| `tools/release/assets.py VERSION` | Writes the files to attach to a release: `compose.yaml` with the image pinned to `ghcr.io/davalonie/requiem:VERSION`, plus `compose.metadata.yaml` and `compose.authentik.yaml`, and validates every combination |
+| `tools/release/stack_smoke.py --image IMAGE [--compose FILE]` | The install walk before publishing a beta: in a throwaway project, from an empty folder, creates the administrator, adds a second person from the panel, checks their library and Aurral account, records a listen of theirs, restarts and checks identity, library and history again |
 
 `deploy.py` takes the stack directory (`--stack`), every active Compose file in order (`-f`), the new local image tag
 (`--image`), the sha256 ID of the image in use (`--expected`) and the exact commit of the new image (`--commit`). The
 new image must carry the OCI label `org.opencontainers.image.revision` with that commit, and the stack must select
 its image through `MUSIC_IMAGE`. It checks that no download or import is running, stops only `music`, writes an
 encrypted backup of its data and configuration to `backups/`, switches the image and checks the result; if that
-fails it starts the previous image again. Keep the backup key outside the machine to be able to restore it.
+fails it starts the previous image again. Keep the backup key outside the machine to be able to restore it. Create
+it once in the stack folder:
+
+```sh
+(umask 077; python3 -c 'import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())' > secrets/backup.key)
+```
 
 Build the image from a clean checkout of the commit you deploy:
 
@@ -93,3 +92,12 @@ python tools/release/smoke.py requiem:local-${REVISION:0:12}
 
 Published images are on the GitHub Container Registry as `ghcr.io/davalonie/requiem:<version>`, and signed APKs are
 attached to the [GitHub releases](https://github.com/davalonie/requiem/releases).
+
+Before publishing a beta, once its image is pushed, prepare the Compose files, walk through the install with them
+and attach them to the release:
+
+```sh
+python3 tools/release/assets.py 0.9.0
+python3 tools/release/stack_smoke.py --image ghcr.io/davalonie/requiem:0.9.0 --compose runtime/release/0.9.0/compose.yaml
+gh release upload v0.9.0 runtime/release/0.9.0/*.yaml
+```

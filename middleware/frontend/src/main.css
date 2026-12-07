@@ -163,7 +163,8 @@
 .capacitor dialog.add-songs,.capacitor dialog.more-sheet,.capacitor dialog.import-dialog{width:var(--page-w,100%);max-width:var(--page-w,100%)}
 /* The app draws no scrollbars; the desktop's 8 px ones (above) took that much off the right of the content. */
 .capacitor ::-webkit-scrollbar{display:none}
-.capacitor #view{margin-top:env(safe-area-inset-top,0px);height:calc(100% - env(safe-area-inset-top,0px));scrollbar-width:none}
+/* The page never moves sideways: a row slid to queue a song, or anything wider than the screen, stays clipped. */
+.capacitor #view{margin-top:env(safe-area-inset-top,0px);height:calc(100% - env(safe-area-inset-top,0px));scrollbar-width:none;overflow-x:hidden}
 /* The keyboard covers the bottom bar and the mini player, as in the app; only the content makes room for it.
    --ime is how much of the page the keyboard covers (LibraryActivity). Dialogs and sheets sit above it. */
 .capacitor.ime-open #view{padding-bottom:calc(var(--ime) + 8px)}
@@ -205,21 +206,21 @@
 .capacitor .playlist-pane .text small{font-size:12px}
 .capacitor .add-song{width:100%;height:72px;display:flex;align-items:center;gap:12px;font-size:14px}
 .capacitor .add-song i{width:52px;height:52px;border-radius:8px;background:#2e2e2e;display:grid;place-items:center;font-size:24px;color:#c4a3ff}
-.capacitor .phone-playlist [role=button].group{padding:10px 0;border-radius:0;min-height:72px}
-.capacitor .phone-playlist [role=button].group>.relative{height:52px;width:52px;background:#2e2e2e}
-.capacitor .phone-playlist [role=button].group>.relative>span:first-child{display:none}
-.capacitor .phone-playlist [role=button].group>button[title="Like"],.capacitor .phone-playlist [role=button].group>button[title="Unlike"]{display:none}
+.capacitor :is(.phone-playlist,.phone-album,.phone-artist,.search) [role=button].group{padding:10px 0;border-radius:0;min-height:72px}
+.capacitor :is(.phone-playlist,.phone-artist,.search) [role=button].group>.relative{height:52px;width:52px;background:#2e2e2e}
+.capacitor :is(.phone-playlist,.phone-artist,.search) [role=button].group>.relative>span:first-child{display:none}
+.capacitor :is(.phone-playlist,.phone-album,.phone-artist,.search) [role=button].group>button[title="Like"],.capacitor :is(.phone-playlist,.phone-album,.phone-artist,.search) [role=button].group>button[title="Unlike"]{display:none}
 .capacitor .search:not(.subpage){padding:0 16px 24px}
 .capacitor .search .search-bar{display:flex;align-items:center;gap:4px;height:64px;margin:0 -4px 0 -12px;position:sticky;top:0;background:#121015;z-index:6}
 .capacitor .search .field{flex:1;position:static;height:56px;border-radius:28px;background:#242424;color:#eee;box-shadow:none;padding:0 16px;outline:none;gap:14px}
 .capacitor .search .field input,.capacitor .search .field input::placeholder,.capacitor .search .clear{color:#eee;font-size:16px;font-weight:400;letter-spacing:.5px}
 .capacitor .search section{margin-top:16px}
 .capacitor .search .section-head h2{color:#bbb;font-size:14px;line-height:20px;font-weight:500}
-.capacitor .search .row{padding:8px 0;min-height:72px;gap:12px}
+.capacitor .search .row{padding:10px 0;min-height:72px;gap:12px}
 .capacitor .search .row .cover{border-radius:8px;background:#2e2e2e;box-shadow:none}
 .capacitor .search .row .cover .placeholder{display:none}
-.capacitor .search .row .text b{font-size:14px}
-.capacitor .search .row .text small{font-size:12px}
+.capacitor .search .row .text b{font-size:16px;font-weight:500}
+.capacitor .search .row .text small{font-size:14px}
 .capacitor .queue-panel{inset:auto 0 0;width:100%;max-height:calc(100dvh - env(safe-area-inset-top) - 24px);border:0;border-radius:28px 28px 0 0;padding-bottom:calc(env(safe-area-inset-bottom) + 12px);overflow:hidden}
 .capacitor .queue-handle{display:grid;place-items:center;width:100%;height:48px;flex:none}
 .capacitor .queue-handle span{background:#eee;border-radius:2px;width:32px;height:4px}
@@ -235,3 +236,6 @@
 
 /* The cover follows a sideways swipe that changes song (lib/trackSwipe.js), as in the app. */
 .player-cover>*{translate:var(--track-swipe,0px) 0}
+/* The cover a swipe brings in (#16): one width to the side, following the finger. */
+.player-cover{position:relative}
+.player-cover>.cover-peek{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;translate:calc(var(--peek-from) + var(--track-swipe,0px)) 0;pointer-events:none}

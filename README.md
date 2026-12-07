@@ -1,12 +1,12 @@
 # Requiem
 
-Requiem is a self-hosted music stack with a web app and an Android app (with Android Auto). It puts four
+Requiem is a self-hosted music stack with a web app and an Android app (with Android Auto). It puts three
 services behind one interface:
 
 - **Navidrome** keeps the accounts and the music libraries.
-- **Koito** keeps each user's listening history (one private instance per user).
 - **Aurral** suggests music: a weekly list and artist mixes built from what you listen to.
-- **Requiem** (this repository) is the server and the interface that brings them together, plus imports
+- **Requiem** (this repository) is the server and the interface that brings them together, keeps each user's
+  listening history, and imports
   from Spotify playlists and YouTube.
 
 ![Library in the web app, with the lab's fictitious albums](docs/screenshots/biblioteca.png)
@@ -31,8 +31,9 @@ The interface is in Spanish for now ([#17](https://github.com/davalonie/requiem/
 
 ```text
  Web browser ─┐                        ┌─ Navidrome   accounts, libraries, playlists (Subsonic API)
-              ├─ HTTPS ─ Requiem ──────┼─ Koito ×N    listening history, one private instance per user
- Android app ─┘   (server + web UI)    ├─ Aurral      recommendations (weekly flow, similar artists)
+              ├─ HTTPS ─ Requiem ──────┼─ Aurral      recommendations (weekly flow, similar artists)
+ Android app ─┘   (server + web UI,    │
+                   listening history)  │
                                        └─ YouTube, Spotify, Last.fm (optional, via yt-dlp and a metadata proxy)
 ```
 
@@ -41,19 +42,18 @@ Only Requiem is published; the other services live on internal Docker networks. 
 
 ## Quick start
 
-On Linux with Docker Engine and Compose, from the root of this repository:
+On Linux with Docker Engine and Compose, in an empty folder (no clone, build or Python needed):
 
 ```sh
-cp -n .env.example .env
-python3 scripts/prepare.py                       # creates the missing secrets, keeps existing ones
-docker compose up --build -d --wait
-python3.12 -m venv .venv && .venv/bin/python -m pip install -c middleware/requirements.lock httpx
-.venv/bin/python scripts/bootstrap.py --project requiem-stack --users alice bob
+V=0.9.0   # the version you install
+curl -fLO "https://github.com/davalonie/requiem/releases/download/v$V/compose.yaml"
+docker compose up -d --wait
 ```
 
-Open `http://localhost:8000` and sign in with one of the generated accounts (their passwords are in
-`secrets/bootstrap-users.json`). The full guide, with Last.fm metadata, a third user and older installs, is in
-[Installation](docs/installation.md).
+Open `http://localhost:8000` and press **Crear cuenta de administrador** with a user name and a password. Do it
+before publishing the server: until then, anyone who reaches it can. The single [installation guide](docs/installation.md)
+has the options table, HTTPS for the Android app, Last.fm metadata, Authentik, development from the code, what to
+back up and how to update.
 
 The Android app is built with `python3 tools/android/build_android.py` and installed with
 `adb install -r`. See [Android app](docs/android.md).
@@ -71,7 +71,7 @@ The Android app is built with `python3 tools/android/build_android.py` and insta
 | [Library](docs/library.md) | When a song is saved into Navidrome and when it is not |
 | [Recommendations](docs/recommendations.md) | Listening history, weekly list, mixes and similar songs |
 | [Development](docs/development.md) | Environment, lab, tests and CI |
-| [Tools](docs/tools.md) | Every script in `scripts/` and `tools/` |
+| [Tools](docs/tools.md) | Every script in `tools/` |
 
 ## YouTube and SoundCloud
 

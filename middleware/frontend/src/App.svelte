@@ -1,5 +1,6 @@
 <script>
   import { mobile, mobileLogin } from './lib/native.js';
+  import { adopt, t, tr } from './lib/i18n.js';
   import {SEARCH_SOURCE_KEY} from './lib/searchSource.js';
   import { onMount,tick } from 'svelte';
   import { getSession, setSession, me } from './lib/api.js';
@@ -14,7 +15,7 @@
   function phoneBack(event){
     const dialog=document.querySelector('dialog[open]');
     const pane=mainEl?.querySelector(':scope > div:not([hidden])');
-    const back=pane?.querySelector('[data-phone-back], button[aria-label="Volver"]');
+    const back=pane?.querySelector('[data-phone-back], button[data-back]');
     if(dialog)dialog.close();
     else if($contextMenuState.visible)closeContextMenu();
     else if($saveSheet)saveSheet.set(null);
@@ -41,6 +42,7 @@
 
   import Home from './views/Home.svelte';
   import Collection from './views/Collection.svelte';
+  import ApiNotice from './components/ApiNotice.svelte';
   import ManualInbox from './views/ManualInbox.svelte';
   import PhoneImport from './views/PhoneImport.svelte';
   import ImportAll from './views/ImportAll.svelte';
@@ -89,9 +91,11 @@
         setSession(identity);
         // Probe the stored session without delaying offline startup. A 401 reaches the native interceptor.
         void mobile.request({path:'/api/me',method:'GET'}).catch(()=>{});
+        // Android keeps the interface language; it may have been changed in the phone's settings for the app.
+        void mobile.language?.().then(adopt).catch(()=>{});
         localStorage.setItem(SEARCH_SOURCE_KEY,identity.searchSource);
         authed = true;
-      } catch { checkError = 'No se pudo abrir la cuenta del dispositivo.'; }
+      } catch { checkError = tr('app.deviceAccountError'); }
       checking = false;
       return;
     }
@@ -107,7 +111,7 @@
       authed = true;
     } catch (error) {
       if ([401,409].includes(error.status)) setSession(null);
-      else checkError='No se pudo verificar la sesion. Comprueba la conexion y vuelve a intentarlo.';
+      else checkError=tr('app.sessionError');
     }
     checking = false;
   }
@@ -142,7 +146,7 @@
     <img src="/requiem-192.png" alt="" class="w-12 h-12 rounded-xl animate-pulse" draggable="false">
   </div>
 {:else if checkError}
-  <section class="music-page"><p role="alert">{checkError}</p><button on:click={checkSession}>Reintentar conexion</button></section>
+  <section class="music-page"><p role="alert">{checkError}</p><button on:click={checkSession}>{$t('app.retryConnection')}</button></section>
 {:else if !authed}
   <Login on:success={onLoginSuccess} />
 {:else}
@@ -165,6 +169,7 @@
     <PlaylistPicker />
     <SaveSheet />
 
+    {#if mobile}<ApiNotice />{/if}
     {#if mobile}<PhoneSnackbar />{:else}
     <div id="toast-container" class="fixed top-4 right-4 z-300 flex flex-col gap-2 pointer-events-none">
       <Toasts />

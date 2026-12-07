@@ -1,4 +1,5 @@
 <script>
+  import {t,tr} from '../lib/i18n.js';
   import {mobile} from '../lib/native.js';
   import PreviewControls from './PreviewControls.svelte';
   import {onMount,tick} from 'svelte';
@@ -19,7 +20,7 @@
   $: formOpen=newOpen??(!groups.pending.length&&!$activeImport);
   $: counts=importCounts($activeImport);
   $: done=$activeImport?!activePending:false;
-  const songs=n=>`${n||0} ${n===1?'cancion':'canciones'}`;
+  $: songs=n=>$t('common.songs',{count:n||0});
   let history=[], playlists=[], url='', target='', recoveryTarget='', error='', busy=false, queries={};
   let scroller, reviewSummary, notice='', pendingNotice=false, localFailures={}, mounted=false, loaded=false;
   $: groups=importHistoryGroups(history,$activeImport);
@@ -29,10 +30,12 @@
   $: if(visible&&mounted)void act(load);
   $: currentFailures=localFailures[$activeImport?.importId]||{};
   $: reviewItems=reviewImportItems($activeImport,currentFailures);
-  const states={source_unavailable:'Elemento no recuperado de la fuente',pending:'Pendiente',searching:'Buscando',downloading:'Descargando',indexing:'Pendiente de indexacion',ready:'Lista',review:'Revisar coincidencia',not_found:'Sin resultados',search_failed:'Busqueda fallida',download_failed:'Descarga fallida',skipped:'Omitida'};
-  const stages={source_partial:'Recuperacion parcial de la fuente',acoustic:'Comprobando referencia acustica',playlist:'Obteniendo playlist',library_lookup:'Consultando biblioteca',search:'Buscando candidatos',comparison:'Comparando metadatos',audio_total:'Resolviendo y descargando audio',audio_resolution:'Resolviendo audio',download:'Descargando',processing:'Procesando audio',publication:'Guardando archivo',indexing:'Indexando en biblioteca',playlist_update:'Actualizando playlist',review:'Hay canciones para revisar',complete:'Proceso terminado',paused:'Pausada',interrupted:'Interrumpida: puedes continuar',recovery:'Necesita recuperacion'};
-  const acousticStates={identity_conflict:'identidad de referencia contradictoria',candidate_audio_unavailable:'audio autorizado del candidato no disponible',not_exact_uncalibrated:'audio distinto; similitud aun sin calibrar',ambiguous:'varios candidatos equivalentes',budget_exhausted:'se alcanzo el limite de tiempo',reference_unavailable:'referencia no disponible o invalida'};
-  const reasons={'different recording version':'Version distinta (directo, remix, cover…)','duration differs':'La duracion difiere','duration unverified':'Duracion sin verificar','title or artist is not exact enough':'Titulo o creditos de artistas diferentes','version detail differs':'Los detalles de la version difieren','conflicting isrc':'ISRC diferente','conflicting recording_mbid':'Identificador de grabacion diferente'};
+  const labels=(tt,prefix,keys)=>Object.fromEntries(keys.map(k=>[k,tt(`${prefix}.${k}`)]));
+  $: states=labels($t,'review.state',['source_unavailable','pending','searching','downloading','indexing','ready','review','not_found','search_failed','download_failed','skipped']);
+  $: stages=labels($t,'review.stage',['source_partial','acoustic','playlist','library_lookup','search','comparison','audio_total','audio_resolution','download','processing','publication','indexing','playlist_update','review','complete','paused','interrupted','recovery']);
+  $: acousticStates=labels($t,'review.acoustic',['identity_conflict','candidate_audio_unavailable','not_exact_uncalibrated','ambiguous','budget_exhausted','reference_unavailable']);
+  const REASONS={'different recording version':'version','duration differs':'duration','duration unverified':'durationUnverified','title or artist is not exact enough':'credits','version detail differs':'versionDetail','conflicting isrc':'isrc','conflicting recording_mbid':'mbid'};
+  $: reasons=Object.fromEntries(Object.entries(REASONS).map(([k,v])=>[k,$t(`review.reason.${v}`)]));
   async function load(){
     const session=getSession();
     const saved=await call('/api/imports');
@@ -104,7 +107,7 @@
       startImport(next.importId,next.name,next.total,next);onRefresh();
       if(action==='confirm'||action==='skip'){
         pendingNotice=action==='skip'&&next.manualInboxAvailable===true&&next.items[index]?.manualPending===true;
-        notice=action==='confirm'?'Eleccion guardada. Puedes seguir revisando mientras se procesa.':pendingNotice?'Guardada en Pendientes de añadir. Puedes continuar con la importacion.':'Cancion omitida.';
+        notice=tr(action==='confirm'?'review.confirmed':pendingNotice?'review.toPending':'review.skipped');
         await tick();
         const nextRow=after.map(i=>scroller.querySelector(`[data-review-index="${i}"]`)).find(Boolean)
           ||scroller.querySelector('[data-review-index]');
@@ -125,7 +128,7 @@
   function showFailedDecision(current,id,index){return current?.importId===id && reviewImportItems(current).some(row=>row.index===index);}
   async function removeHistory(){
     const job=$activeImport;
-    if(!job||job.status==='running'||!confirm('¿Eliminar esta importacion del historial? Se perderan sus elecciones y progreso de revision. Las playlists y los archivos musicales se conservan.'))return;
+    if(!job||job.status==='running'||!confirm(tr('review.removeConfirm')))return;
     await call(`/api/import/${job.importId}`,{method:'DELETE',body:JSON.stringify({revision:job.revision})});
     stopPreview();clearImport();await load();
   }
@@ -133,148 +136,148 @@
 <div class="import-review" bind:this={scroller}>
   {#if formOpen}
     <section class="card new">
-      <h3>Nueva importacion</h3>
+      <h3>{$t('review.new')}</h3>
       <form on:submit|preventDefault={()=>act(begin)}>
-        <label class="field"><span>Enlace de la playlist de Spotify</span>
-          <input aria-label="Playlist publica de Spotify" bind:value={url} required={!file} disabled={!!file} inputmode="url" autocomplete="off" placeholder="https://open.spotify.com/playlist/…"></label>
-        <p class="hint">Tiene que ser publica. El enlace publico puede mostrar solo las primeras 100 canciones.</p>
-        <details class="file" open={!!file}><summary aria-label="Subir el archivo exportado">{#if mobile}<i aria-hidden="true" class="ph ph-file-arrow-up"></i>{/if}<span>¿Es mas larga? Sube el archivo exportado</span></summary>
-          <p class="hint">Exporta la lista completa a CSV con <a href="https://github.com/watsonbox/exportify" target="_blank" rel="noopener noreferrer">Exportify</a> (inicias sesion en Spotify en su pagina, no aqui). Tambien vale un texto con una linea «Artista - Titulo» por cancion.</p>
-          <input class="pick" type="file" aria-label="Archivo exportado de la playlist" accept=".csv,.txt,text/csv,text/plain" bind:this={fileInput} on:change={pick}>
-          {#if file}<label class="field"><span>Nombre de la playlist</span><input aria-label="Nombre de la playlist importada" bind:value={fileName} maxlength="150" required></label>{/if}
+        <label class="field"><span>{$t('review.link')}</span>
+          <input aria-label={$t('review.linkField')} bind:value={url} required={!file} disabled={!!file} inputmode="url" autocomplete="off" placeholder="https://open.spotify.com/playlist/…"></label>
+        <p class="hint">{$t('review.linkHint')}</p>
+        <details class="file" open={!!file}><summary aria-label={$t('review.upload')}>{#if mobile}<i aria-hidden="true" class="ph ph-file-arrow-up"></i>{/if}<span>{$t('review.longer')}</span></summary>
+          <p class="hint">{#each $t('review.exportHint').split('{exportify}') as part,k}{part}{#if k===0}<a href="https://github.com/watsonbox/exportify" target="_blank" rel="noopener noreferrer">Exportify</a>{/if}{/each}</p>
+          <input class="pick" type="file" aria-label={$t('review.fileField')} accept=".csv,.txt,text/csv,text/plain" bind:this={fileInput} on:change={pick}>
+          {#if file}<label class="field"><span>{$t('review.name')}</span><input aria-label={$t('review.nameField')} bind:value={fileName} maxlength="150" required></label>{/if}
         </details>
-        <label class="field"><span>Destino</span><select aria-label="Destino de importacion" bind:value={target}>
-          <option value="">Crear una playlist nueva</option>
-          {#each playlists as p}<option value={p.id}>Recuperar en «{p.name}»</option>{/each}
+        <label class="field"><span>{$t('review.target')}</span><select aria-label={$t('review.targetField')} bind:value={target}>
+          <option value="">{$t('review.createNew')}</option>
+          {#each playlists as p}<option value={p.id}>{$t('review.recoverInto',{name:p.name})}</option>{/each}
         </select></label>
-        {#if target}<p class="hint">Se comprobaran las canciones y el orden existentes. Las pendientes se mostraran para revision; las ya importadas se conservan.</p>{/if}
-        <button class="filled wide" disabled={busy||$activeImport?.status==='running'||(!url.trim()&&!file)}>{target?'Recuperar en esta playlist':'Importar'}</button>
+        {#if target}<p class="hint">{$t('review.recoverHint')}</p>{/if}
+        <button class="filled wide" disabled={busy||$activeImport?.status==='running'||(!url.trim()&&!file)}>{$t(target?'review.recoverHere':'review.import')}</button>
       </form>
       {#if onImportAll}
         <hr>
-        <p>¿Quieres traer todas tus playlists de una vez?</p>
-        <button class="outlined wide" on:click={onImportAll}>Importar todo Spotify</button>
-        <p class="hint">{mobile?'Se abre en el navegador. Elige el archivo de Exportify o conecta con Spotify.':'Elige el archivo de Exportify o conecta con Spotify.'} El progreso aparece despues aqui, en Importaciones pendientes.</p>
+        <p>{$t('review.allQuestion')}</p>
+        <button class="outlined wide" on:click={onImportAll}>{$t('review.importAll')}</button>
+        <p class="hint">{$t(mobile?'review.allHintPhone':'review.allHint')} {$t('review.allAfter')}</p>
       {/if}
     </section>
   {:else}
-    <button class="outlined wide" on:click={()=>newOpen=true}><i aria-hidden="true" class="ph ph-caret-down"></i> Nueva importacion</button>
+    <button class="outlined wide" on:click={()=>newOpen=true}><i aria-hidden="true" class="ph ph-caret-down"></i> {$t('review.new')}</button>
   {/if}
 
-  <h3 class="section">Importaciones pendientes{#if groups.pending.length}<span class="badge">{groups.pending.length}</span>{/if}</h3>
+  <h3 class="section">{$t('review.pending')}{#if groups.pending.length}<span class="badge">{groups.pending.length}</span>{/if}</h3>
   {#if groups.pending.length}
     <ul class="rows">{#each groups.pending as job (job.importId)}
       <li><button class="row" class:selected={job.importId===selectedPending} aria-current={job.importId===selectedPending} disabled={busy} on:click={()=>act(()=>select(job.importId))}>
         <span class="icon" aria-hidden="true"><i class="ph-fill ph-music-note"></i></span>
-        <span class="txt"><b>{job.name}</b><small>{songs(job.total)} · {importWorkState(job).label}{job.importId===selectedPending?' · Abierta abajo':''}</small></span>
+        <span class="txt"><b>{job.name}</b><small>{songs(job.total)} · {importWorkState(job).label}{job.importId===selectedPending?$t('review.openBelow'):''}</small></span>
         <i aria-hidden="true" class="ph ph-caret-right go"></i></button></li>
     {/each}</ul>
-  {:else if error}<p class="hint">No se pudo comprobar si hay importaciones pendientes.</p>
-  {:else if loaded}<p class="hint" role="status">No tienes importaciones pendientes.</p>
-  {:else}<p class="hint" role="status">Consultando importaciones…</p>{/if}
+  {:else if error}<p class="hint">{$t('review.checkFailed')}</p>
+  {:else if loaded}<p class="hint" role="status">{$t('review.noPending')}</p>
+  {:else}<p class="hint" role="status">{$t('review.checking')}</p>{/if}
   {#if groups.completed.length}
     <button class="text" aria-expanded={showCompleted} on:click={()=>showCompleted=!showCompleted}>
-      <i aria-hidden="true" class="ph {showCompleted?'ph-caret-up':'ph-caret-down'}"></i> {showCompleted?'Ocultar':'Ver'} historial ({groups.completed.length})</button>
+      <i aria-hidden="true" class="ph {showCompleted?'ph-caret-up':'ph-caret-down'}"></i> {$t(showCompleted?'review.hideHistory':'review.showHistory',{count:groups.completed.length})}</button>
     {#if showCompleted}<ul class="rows">{#each groups.completed as job (job.importId)}
-      <li><button class="row" class:selected={job.importId===$activeImport?.importId} aria-label={`Ver resumen de ${job.name}`} disabled={busy} on:click={()=>act(()=>select(job.importId))}>
+      <li><button class="row" class:selected={job.importId===$activeImport?.importId} aria-label={$t('review.summaryOf',{name:job.name})} disabled={busy} on:click={()=>act(()=>select(job.importId))}>
         <span class="icon" aria-hidden="true"><i class="ph-fill ph-music-note"></i></span>
-        <span class="txt"><b>{job.name}</b><small>{songs(job.total)} · Terminada</small></span>
+        <span class="txt"><b>{job.name}</b><small>{songs(job.total)} · {$t('review.finished')}</small></span>
         <i aria-hidden="true" class="ph ph-caret-right go"></i></button></li>
     {/each}</ul>{/if}
   {/if}
   {#if error}<p role="alert">{error}</p>{/if}
   {#if notice}<p role="status" class="notice">{notice}</p>{/if}
-  {#if pendingNotice}<button class="outlined" on:click={onOpenPending}>Abrir Pendientes de añadir</button>{/if}
+  {#if pendingNotice}<button class="outlined" on:click={onOpenPending}>{$t('review.openPending')}</button>{/if}
   {#if $activeImport && !activePending}
-    <div class="card job finished" role="status"><div class="job-head"><h4>{$activeImport.name}</h4><span class="state">Terminada</span></div><p>Importacion finalizada. No quedan canciones por procesar aqui.</p>
-      {#if $activeImport.skipped}<p>Puedes gestionar las canciones omitidas desde «Pendientes de añadir»; no impiden terminar esta importacion.</p><button on:click={onOpenPending}>Abrir Pendientes de añadir</button>{/if}
-      {#if groups.pending.length}<button disabled={busy} on:click={()=>act(()=>select(groups.pending[0].importId))}>Revisar siguiente importacion pendiente</button>{/if}
-      <button disabled={busy} on:click={()=>act(removeHistory)}>Eliminar importacion del historial</button>
+    <div class="card job finished" role="status"><div class="job-head"><h4>{$activeImport.name}</h4><span class="state">{$t('review.finished')}</span></div><p>{$t('review.doneText')}</p>
+      {#if $activeImport.skipped}<p>{$t('review.skippedHint')}</p><button on:click={onOpenPending}>{$t('review.openPending')}</button>{/if}
+      {#if groups.pending.length}<button disabled={busy} on:click={()=>act(()=>select(groups.pending[0].importId))}>{$t('review.nextPending')}</button>{/if}
+      <button disabled={busy} on:click={()=>act(removeHistory)}>{$t('review.remove')}</button>
     </div>
   {:else if $activeImport}
     <section class="card job">
-    <div class="job-head"><h4>{$activeImport.name}</h4><span class="state" class:running={$activeImport.status==='running'}>{$activeImport.status==='running'?'En curso':'En pausa'}</span></div>
+    <div class="job-head"><h4>{$activeImport.name}</h4><span class="state" class:running={$activeImport.status==='running'}>{$t($activeImport.status==='running'?'review.running':'review.paused')}</span></div>
     <div class="bar" aria-hidden="true"><span style:width="{$activeImport.total?counts.processed/$activeImport.total*100:0}%"></span></div>
-    <p aria-live="polite" tabindex="-1" bind:this={reviewSummary}>{counts.processed} de {$activeImport.total} procesadas · {importPhaseLabel($activeImport,{...stages,indexing_pending:'Esperando la biblioteca'})}</p>
+    <p aria-live="polite" tabindex="-1" bind:this={reviewSummary}>{$t('review.processed',{done:counts.processed,total:$activeImport.total})} · {importPhaseLabel($activeImport,{...stages,indexing_pending:$t('review.stage.indexing_pending')})}</p>
     <div class="pills">
-      {#each [[counts.ready,'listas','ok'],[counts.needsReview,'por revisar','warn'],[counts.errors,'con error','bad'],[counts.inProgress,'en curso',''],[counts.queued,'por procesar',''],[counts.indexing,'esperando la biblioteca',''],[counts.skipped,'omitidas','']] as [n,label,tone]}
-        {#if n}<span class="pill {tone}">{n} {label}</span>{/if}
+      {#each [[counts.ready,'ready','ok'],[counts.needsReview,'review','warn'],[counts.errors,'errors','bad'],[counts.inProgress,'running',''],[counts.queued,'queued',''],[counts.indexing,'indexing',''],[counts.skipped,'skipped','']] as [n,label,tone]}
+        {#if n}<span class="pill {tone}">{$t(`review.count.${label}`,{count:n})}</span>{/if}
       {/each}
     </div>
     {#if $activeImport.sourceInfo && !$activeImport.sourceInfo.source_complete}
       {@const info=$activeImport.sourceInfo}
       {@const got=info.retrieved ?? $activeImport.total}
       <div class="partial" role="status">
-        <strong>{info.source_total==null&&got<99?'Lista sin total confirmado':'Importacion parcial'}</strong>
+        <strong>{$t(info.source_total==null&&got<99?'review.noTotal':'review.partial')}</strong>
         {#if info.source_total!=null}
-          <p>La fuente tiene {info.source_total} canciones y se han recuperado {info.retrieved ?? $activeImport.total}. Faltan {$activeImport.notRetrieved} por recuperar; no son canciones sin coincidencia.</p>
+          <p>{$t('review.partialKnown',{total:info.source_total,got,missing:$activeImport.notRetrieved})}</p>
         {:else if got<99}
-          <p>Se han recuperado {got} canciones. El enlace publico no indica cuantas tiene la lista: si son las mismas que ves en la lista original, esta completa.</p>
+          <p>{$t('review.partialSmall',{got})}</p>
         {:else}
-          <p>Se han recuperado {info.retrieved ?? $activeImport.total} canciones, pero el enlace publico no indica cuantas tiene la lista y solo muestra las primeras 100. Si tu lista es mas larga, el resto todavia no se ha importado.</p>
+          <p>{$t('review.partialCapped',{got})}</p>
         {/if}
         <div class="actions">
-          {#if info.metadata_source!=='file'}<button disabled={busy||$activeImport.status==='running'} on:click={()=>act(()=>decide('refresh_source'))}>Volver a consultar la fuente</button>{/if}
-          <button disabled={busy||$activeImport.status==='running'} on:click={()=>completeInput.click()}>Completar con el archivo exportado</button>
-          <input type="file" hidden aria-label="Archivo exportado para completar la importacion" accept=".csv,.txt,text/csv,text/plain" bind:this={completeInput} on:change={complete}>
+          {#if info.metadata_source!=='file'}<button disabled={busy||$activeImport.status==='running'} on:click={()=>act(()=>decide('refresh_source'))}>{$t('review.refreshSource')}</button>{/if}
+          <button disabled={busy||$activeImport.status==='running'} on:click={()=>completeInput.click()}>{$t('review.complete')}</button>
+          <input type="file" hidden aria-label={$t('review.completeField')} accept=".csv,.txt,text/csv,text/plain" bind:this={completeInput} on:change={complete}>
         </div>
-        <p class="muted">Completar conserva las canciones ya importadas y su orden; solo añade las que faltan.</p>
+        <p class="muted">{$t('review.completeHint')}</p>
       </div>
     {/if}
-    {#if $activeImport.unavailable}<p>{$activeImport.unavailable} posiciones sin metadatos; no son rechazos de coincidencia.</p>{/if}
+    {#if $activeImport.unavailable}<p>{$t('review.unavailable',{count:$activeImport.unavailable})}</p>{/if}
     {#if $activeImport.indexing}
-      <p role="status">{$activeImport.indexing} descargadas y guardadas, esperando la biblioteca; no necesitan elegir otra version.
-        {#if $activeImport.status==='running'}La biblioteca se comprueba al terminar las descargas.
-        {:else}Pulsa «{onlyIndexing?'Comprobar biblioteca':'Reevaluar pendientes y continuar'}» para consultar de nuevo la biblioteca sin repetir estas descargas.{/if}
+      <p role="status">{$t('review.indexingNote',{count:$activeImport.indexing})}
+        {#if $activeImport.status==='running'}{$t('review.indexingRunning')}
+        {:else}{$t('review.indexingPress',{action:$t(onlyIndexing?'review.checkLibrary':'review.reevaluate')})}{/if}
       </p>
     {/if}
-    {#if $activeImport.connectionError}<p role="status">Conexion interrumpida. El progreso esta guardado; reconectando…</p>{/if}
+    {#if $activeImport.connectionError}<p role="status">{$t('review.connection')}</p>{/if}
     {#if $activeImport.error}<p role="alert">{importErrorMessage($activeImport.error)}</p>{/if}
     {#if $activeImport.error==='playlist_missing'}
-      <button disabled={busy||$activeImport.status==='running'} on:click={()=>act(()=>decide('create_new'))}>Crear nueva playlist con el progreso guardado</button>
+      <button disabled={busy||$activeImport.status==='running'} on:click={()=>act(()=>decide('create_new'))}>{$t('review.createFromProgress')}</button>
     {/if}
     {#if $activeImport.error && (!$activeImport.playlistId || $activeImport.error==='playlist_missing')}
-      <label>Vincular una playlist existente con las mismas canciones<select bind:value={recoveryTarget}><option value="">Selecciona una playlist</option>{#each playlists as p}<option value={p.id}>{p.name}</option>{/each}</select></label>
-      <button disabled={busy||!recoveryTarget} on:click={()=>act(async()=>{await call(`/api/import/${$activeImport.importId}/attach`,{method:'POST',body:JSON.stringify({revision:$activeImport.revision,playlistId:recoveryTarget})});await select($activeImport.importId);})}>Vincular sin duplicar</button>
+      <label>{$t('review.attachLabel')}<select bind:value={recoveryTarget}><option value="">{$t('review.pickPlaylist')}</option>{#each playlists as p}<option value={p.id}>{p.name}</option>{/each}</select></label>
+      <button disabled={busy||!recoveryTarget} on:click={()=>act(async()=>{await call(`/api/import/${$activeImport.importId}/attach`,{method:'POST',body:JSON.stringify({revision:$activeImport.revision,playlistId:recoveryTarget})});await select($activeImport.importId);})}>{$t('review.attach')}</button>
     {/if}
     <div class="actions">
-      <button disabled={busy} on:click={()=>act(()=>select($activeImport.importId))}>Actualizar</button>
-      <button disabled={busy||$activeImport.status==='running'} on:click={()=>act(removeHistory)}>Eliminar importacion del historial</button>
+      <button disabled={busy} on:click={()=>act(()=>select($activeImport.importId))}>{$t('review.refresh')}</button>
+      <button disabled={busy||$activeImport.status==='running'} on:click={()=>act(removeHistory)}>{$t('review.remove')}</button>
       {#if $activeImport.status==='running'}
-        <button disabled={busy} on:click={()=>act(async()=>{await call(`/api/import/${$activeImport.importId}/cancel`,{method:'POST'});await select($activeImport.importId);})}>Pausar</button>
-      {:else}<button disabled={busy} on:click={()=>act(()=>decide('resume'))} title={onlyIndexing?'Consulta de nuevo la biblioteca sin repetir las descargas':'Vuelve a juzgar con las reglas actuales las canciones pendientes de revisar y continua la importacion'}>{onlyIndexing?'Comprobar biblioteca':'Reevaluar pendientes y continuar'}</button>{/if}
+        <button disabled={busy} on:click={()=>act(async()=>{await call(`/api/import/${$activeImport.importId}/cancel`,{method:'POST'});await select($activeImport.importId);})}>{$t('review.pause')}</button>
+      {:else}<button disabled={busy} on:click={()=>act(()=>decide('resume'))} title={$t(onlyIndexing?'review.checkLibraryHint':'review.reevaluateHint')}>{$t(onlyIndexing?'review.checkLibrary':'review.reevaluate')}</button>{/if}
     </div>
     </section>
-    {#if reviewItems.length}<h3 class="section">Canciones que necesitan tu decision<span class="badge">{reviewItems.length}</span></h3>
-    <p class="hint">Escucha y compara antes de confirmar. Los metadatos no garantizan que sea la misma grabacion.</p>{/if}
+    {#if reviewItems.length}<h3 class="section">{$t('review.needDecision')}<span class="badge">{reviewItems.length}</span></h3>
+    <p class="hint">{$t('review.listenFirst')}</p>{/if}
     {#each reviewItems as {item,index:i} (i)}
         <article class="music-card" data-review-index={i} tabindex="-1" aria-labelledby={`import-row-${i}`}>
 <strong id={`import-row-${i}`}>{i+1}. {importItemTitle(item)}</strong><p>{item.track.artist} · {Math.round(item.track.duration||0)} s</p>
           <p>{states[item.state]||item.state}{item.state==='downloading'?` · ${stages[item.stage]||''}`:''}</p>
           {#if currentFailures[i]}<p role="alert">{currentFailures[i].message}</p>
           {:else if importItemFailure(item)}<p role="status">{importItemFailure(item)}</p>{/if}
-          {#if item.selected}<p>Elegida: {item.selected.artist} — {item.selected.title}</p>{/if}
+          {#if item.selected}<p>{$t('review.chosen',{artist:item.selected.artist,title:item.selected.title})}</p>{/if}
           {#if canSearchImportAlternatives(item)}
-          {#if !needsImportChoice(item)}<p class="muted">Puedes reintentar o buscar otra version si lo necesitas.</p>{/if}
-          {#if item.acoustic && !item.acoustic.selected}<p class="muted">{item.acoustic.status==='no_reference'?'Sin referencia acustica autorizada e identificada; no se ha comparado audio.':`Comparacion acustica: ${acousticStates[item.acoustic.status]||'evidencia insuficiente'}. No se ha confirmado la grabacion.`}</p>{/if}
-          {#if item.comparison_reason==='multiple_compatible_sources'}<p class="muted">Varias fuentes coinciden en los metadatos. No se ha confirmado cual es la misma grabacion; elige la que prefieras.</p>{/if}
+          {#if !needsImportChoice(item)}<p class="muted">{$t('review.retryOrSearch')}</p>{/if}
+          {#if item.acoustic && !item.acoustic.selected}<p class="muted">{item.acoustic.status==='no_reference'?$t('review.noReference'):$t('review.acousticResult',{result:acousticStates[item.acoustic.status]||$t('review.acoustic.weak')})}</p>{/if}
+          {#if item.comparison_reason==='multiple_compatible_sources'}<p class="muted">{$t('review.multipleSources')}</p>{/if}
           {#each item.candidates as c (c.track.source_id)}
             <div class="candidate">
-              <button class="candidate-art" aria-label={`Preescuchar ${c.track.title}`} on:click={()=>audition({...toQueueTrack(c.track),_previewThumb:`https://i.ytimg.com/vi/${c.track.source_id}/mqdefault.jpg`})}>
+              <button class="candidate-art" aria-label={$t('review.audition',{title:c.track.title})} on:click={()=>audition({...toQueueTrack(c.track),_previewThumb:`https://i.ytimg.com/vi/${c.track.source_id}/mqdefault.jpg`})}>
                 <img src={`https://i.ytimg.com/vi/${c.track.source_id}/mqdefault.jpg`} alt="" loading="lazy" referrerpolicy="no-referrer" on:error={e=>e.currentTarget.style.visibility='hidden'}>
                 <span>{$previewState?.track?._musicTrack?.source_id===c.track.source_id && $playing?'Ⅱ':'▶'}</span>
               </button>
-              <div class="candidate-info"><p>{c.track.title}<br>{c.track.artist}<br><small>{c.track.album} · {c.track.duration?`${Math.round(c.track.duration)} s`:'Duracion desconocida'}</small></p>
-              <p>{c.reasons.length?c.reasons.map(r=>reasons[r]||r).join(' · '):'Metadatos compatibles; revisa la grabacion'}</p></div>
-              <button class="choose-version" aria-label={`Elegir esta version: ${c.track.title}`} disabled={busy||!canDecideImportItem($activeImport,item)} on:click={()=>act(()=>decide('confirm',i,c.track.source_id))}>+</button>
+              <div class="candidate-info"><p>{c.track.title}<br>{c.track.artist}<br><small>{c.track.album} · {c.track.duration?`${Math.round(c.track.duration)} s`:$t('review.unknownDuration')}</small></p>
+              <p>{c.reasons.length?c.reasons.map(r=>reasons[r]||r).join(' · '):$t('review.compatible')}</p></div>
+              <button class="choose-version" aria-label={$t('review.choose',{title:c.track.title})} disabled={busy||!canDecideImportItem($activeImport,item)} on:click={()=>act(()=>decide('confirm',i,c.track.source_id))}>+</button>
             </div>
           {/each}
           <form on:submit|preventDefault={()=>act(()=>decide('search',i))}>
-            <label>Buscar otra opcion<input aria-label={`Buscar otra opcion para ${item.track.title}`} bind:value={queries[i]} placeholder={`${item.track.artist} ${item.track.title}`}></label>
-            <button disabled={busy||!canDecideImportItem($activeImport,item)}>Buscar candidatos</button>
+            <label>{$t('review.searchOther')}<input aria-label={$t('review.searchOtherFor',{title:item.track.title})} bind:value={queries[i]} placeholder={`${item.track.artist} ${item.track.title}`}></label>
+            <button disabled={busy||!canDecideImportItem($activeImport,item)}>{$t('review.searchCandidates')}</button>
           </form>
           {/if}
-          <div class="actions">{#if item.state!=='indexing'}<button disabled={busy||!canDecideImportItem($activeImport,item)} on:click={()=>act(()=>decide('skip',i))}>{needsImportChoice(item)?'Ninguna coincide':'Omitir cancion'}</button>{/if}<button disabled={busy||!canDecideImportItem($activeImport,item)} on:click={()=>act(()=>decide('retry',i))}>Reintentar</button></div>
+          <div class="actions">{#if item.state!=='indexing'}<button disabled={busy||!canDecideImportItem($activeImport,item)} on:click={()=>act(()=>decide('skip',i))}>{$t(needsImportChoice(item)?'review.noneMatch':'review.skip')}</button>{/if}<button disabled={busy||!canDecideImportItem($activeImport,item)} on:click={()=>act(()=>decide('retry',i))}>{$t('common.retry')}</button></div>
         </article>
     {/each}
   {/if}

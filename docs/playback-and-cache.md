@@ -57,5 +57,5 @@ teléfono** lists everything playable without connection.
 ## Listens
 
 A listen counts when you played at least half of the song or 4 minutes, whichever is less; songs shorter than 30 s
-never count. The app and the web keep each listen in a durable queue and Requiem delivers it to the user's Koito,
+never count. The app and the web keep each listen in a durable queue until Requiem saves it in the user's history,
 also when the phone was offline at the time. See [recommendations.md](recommendations.md).

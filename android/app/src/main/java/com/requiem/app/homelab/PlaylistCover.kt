@@ -1,5 +1,6 @@
 package com.requiem.app.homelab
 
+import com.requiem.app.t
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import kotlinx.coroutines.Dispatchers
@@ -14,7 +15,7 @@ suspend fun playlistCoverBody(open: () -> InputStream?) = withContext(Dispatcher
         while (true) {
             val count = input.read(buffer)
             if (count < 0) break
-            require(bytes.size() + count <= 8 * 1024 * 1024) { "La imagen debe ocupar como máximo 8 MiB" }
+            require(bytes.size() + count <= 8 * 1024 * 1024) { t("La imagen debe ocupar como máximo 8 MiB", "The image must be 8 MiB at most") }
             bytes.write(buffer, 0, count)
         }
         bytes.toByteArray().toRequestBody("application/octet-stream".toMediaType())

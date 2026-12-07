@@ -118,8 +118,10 @@ async def _musicbrainz_rows(artist, lower, upper):
                 mbid = str(UUID(credit["artist"].get("id", "")))
             except (ValueError, TypeError):
                 mbid = None
+            credits = sorted({a["artist"]["name"].casefold() for a in release["artist-credit"]
+                              if isinstance(a, dict) and a.get("artist", {}).get("name")})
             found[key] = {"id": key, "date": str(day), "type": kind, "artist": artist, "title": release["title"],
-                          "tracks": [], "image": None, "artist_mbid": mbid}
+                          "tracks": [], "image": None, "artist_mbid": mbid, "credits": credits}
     if not found:
         return found
     recordings = await metadata.musicbrainz("recording", query)
@@ -201,14 +203,17 @@ async def fetch_artist(artist, today):
         except HTTPException:
             complete = False
             continue
-        if same:
-            # MusicBrainz already has it: Deezer adds the tracks it lacks, so a pre-release single is recognised.
-            titles = {norm(t["title"]) for t in same["tracks"]}
-            same["tracks"] += [t for t in _deezer_tracks(detail, artist, same["title"]) if norm(t["title"]) not in titles]
-            continue
-        kind = _DZ_TYPES.get(detail.get("record_type"))  # The list says «album» for EPs; the detail is right.
         names = {(c.get("name") or "").casefold() for c in detail.get("contributors", []) if isinstance(c, dict)}
         names.add(((detail.get("artist") or {}).get("name") or "").casefold())
+        names.discard("")
+        if same:
+            # MusicBrainz already has it: Deezer adds the tracks and credits it lacks, so a pre-release single and
+            # the same collaboration through another artist are recognised.
+            titles = {norm(t["title"]) for t in same["tracks"]}
+            same["tracks"] += [t for t in _deezer_tracks(detail, artist, same["title"]) if norm(t["title"]) not in titles]
+            same["credits"] = sorted(set(same.get("credits") or ()) | names)
+            continue
+        kind = _DZ_TYPES.get(detail.get("record_type"))  # The list says «album» for EPs; the detail is right.
         if not kind or artist.casefold() not in names:
             continue
         try:
@@ -218,7 +223,8 @@ async def fetch_artist(artist, today):
             complete = False  # Shown meanwhile: a MusicBrainz outage must not hide what Deezer knows.
         key = str(uuid5(_DEEZER_IDS, f"deezer:{int(album['id'])}"))
         row = {"id": key, "date": str(day), "type": kind, "artist": artist, "title": title,
-               "tracks": _deezer_tracks(detail, artist, title), "image": cover, "artist_mbid": None, "source": "deezer"}
+               "tracks": _deezer_tracks(detail, artist, title), "image": cover, "artist_mbid": None, "source": "deezer",
+               "credits": sorted(names)}
         found[key] = known[norm(title)] = row
     return list(found.values()), complete
 
@@ -268,15 +274,34 @@ async def artist_rows(artist, now, today):
         return values, complete
 
 
+def _credits(row):
+    """Who the release credits, without case. Rows cached before credits were kept know only their artist."""
+    return {name.casefold() for name in row.get("credits") or ()} | {row.get("artist", "").casefold()}
+
+
+def _same_work(a, b):
+    """The same release reached through another artist or provider: same title and day, and one credits the other's
+    artist or both share a recording. A title and day alone are ambiguous: two artists' «Volver» stay apart."""
+    if (norm(a["title"]), a["date"]) != (norm(b["title"]), b["date"]):
+        return False
+    return (a.get("artist", "").casefold() in _credits(b) or b.get("artist", "").casefold() in _credits(a)
+            or bool({t["id"] for t in a["tracks"]} & {t["id"] for t in b["tracks"]}))
+
+
 def choose(candidates, today):
-    unique, seen = {}, set()
+    unique = {}
     for group, row in candidates:
         day = date.fromisoformat(row["date"])
-        # A collaboration comes once per artist; a release known to both sources, once.
-        same = (norm(row["title"]), row["date"])
-        if abs((day-today).days) <= 28 and row["id"] not in unique and same not in seen:
+        if abs((day-today).days) > 28 or row["id"] in unique:
+            continue
+        # A collaboration comes once per artist; a release known to both sources, once. The kept entry gathers the
+        # credits of both, so whichever answered first, the work is placed and recognised the same way.
+        twin = next((key for key, (_, kept) in unique.items() if _same_work(kept, row)), None)
+        if twin is None:
             unique[row["id"]] = (group, row)
-            seen.add(same)
+        else:
+            kept_group, kept = unique[twin]
+            unique[twin] = (min(kept_group, group), {**kept, "credits": sorted(_credits(kept) | _credits(row))})
     ordered = sorted(unique.values(), key=lambda item: (item[0], item[1]["date"] > str(today),
                      -date.fromisoformat(item[1]["date"]).toordinal(), item[1]["title"].casefold()))
     # Only suppress a single if the album or EP actually occupies a place on the shelf. A pre-release single is
@@ -285,12 +310,12 @@ def choose(candidates, today):
     for _ in range(20):
         records = [row for _, row in selected if row["type"] in _RECORDS]
         record_ids = {t["id"] for row in records for t in row["tracks"]}
-        record_titles = {(row.get("artist", "").casefold(), norm(t.get("title"))) for row in records
+        record_titles = {(name, norm(t.get("title"))) for row in records for name in _credits(row)
                          for t in row["tracks"] if t.get("title")}
         eligible = []
         for group, row in ordered:
             tracks = [t for t in row["tracks"] if row["type"] != "Single" or not (t["id"] in record_ids or
-                      (t.get("title") and (row.get("artist", "").casefold(), norm(t["title"])) in record_titles))]
+                      (t.get("title") and any((name, norm(t["title"])) in record_titles for name in _credits(row))))]
             if tracks or not row["tracks"]:
                 eligible.append((group, {**row, "tracks": tracks}))
             if len(eligible) == 20:

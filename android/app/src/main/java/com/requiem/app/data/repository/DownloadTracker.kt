@@ -1,5 +1,6 @@
 package com.requiem.app.data.repository
 
+import com.requiem.app.t
 import com.requiem.app.data.api.RequiemApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -69,7 +70,7 @@ class DownloadTracker @Inject constructor(
                     val resp = api.jobStatus(jobId, account)
                     when {
                         resp.isSuccessful -> resp.body()?.let { it.status to it.error }
-                        resp.code() == 404 -> "error" to "El servidor ha perdido el rastro de esta descarga"
+                        resp.code() == 404 -> "error" to t("El servidor ha perdido el rastro de esta descarga", "The server lost track of this download")
                         else -> null
                     }
                 },
@@ -84,7 +85,7 @@ class DownloadTracker @Inject constructor(
                 library.notifyLibraryChanged()
                 _events.tryEmit(DownloadEvent.Added(title))
             } else if (outcome.status != "cancelled") {
-                _events.tryEmit(DownloadEvent.Failed(title, outcome.error ?: "La descarga ha fallado"))
+                _events.tryEmit(DownloadEvent.Failed(title, outcome.error ?: t("La descarga ha fallado", "The download failed")))
             }
         }
     }

@@ -1,5 +1,7 @@
 package com.requiem.app.data.repository
 
+import com.requiem.app.t
+
 /** Server-side states of a download job that mean it's finished, one way or the other. */
 val FINISHED_JOB_STATUSES = setOf("done", "error", "cancelled")
 
@@ -38,5 +40,5 @@ suspend fun followJob(
         sleep(pollMs)
         waited += pollMs
     }
-    return JobOutcome("timeout", "El servidor ha tardado demasiado en responder")
+    return JobOutcome("timeout", t("El servidor ha tardado demasiado en responder", "The server took too long to answer"))
 }

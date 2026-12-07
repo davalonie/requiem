@@ -1,5 +1,6 @@
 package com.requiem.app.data.repository
 
+import com.requiem.app.t
 import com.requiem.app.data.api.DownloadRequest
 import com.requiem.app.data.api.RequiemApi
 import com.requiem.app.data.api.YtAlbum
@@ -21,7 +22,7 @@ class YtMusicRepository @Inject constructor(
     suspend fun getArtist(channelId: String): Result<YtArtist> = try {
         val resp = api.getYtArtist(channelId)
         if (resp.isSuccessful && resp.body() != null) Result.success(resp.body()!!)
-        else Result.failure(Exception("No se pudo cargar el artista (${resp.code()})"))
+        else Result.failure(Exception(t("No se pudo cargar el artista (${resp.code()})", "Could not load the artist (${resp.code()})")))
     } catch (e: Exception) {
         Result.failure(e)
     }
@@ -29,7 +30,7 @@ class YtMusicRepository @Inject constructor(
     suspend fun getArtistSongs(channelId: String): Result<List<YtSong>> = try {
         val resp = api.getYtArtistSongs(channelId)
         if (resp.isSuccessful && resp.body() != null) Result.success(resp.body()!!)
-        else Result.failure(Exception("No se pudieron cargar las canciones (${resp.code()})"))
+        else Result.failure(Exception(t("No se pudieron cargar las canciones (${resp.code()})", "Could not load the songs (${resp.code()})")))
     } catch (e: Exception) {
         Result.failure(e)
     }
@@ -37,7 +38,7 @@ class YtMusicRepository @Inject constructor(
     suspend fun getAlbum(browseId: String): Result<YtAlbum> = try {
         val resp = api.getYtAlbum(browseId)
         if (resp.isSuccessful && resp.body() != null) Result.success(resp.body()!!)
-        else Result.failure(Exception("No se pudo cargar el album (${resp.code()})"))
+        else Result.failure(Exception(t("No se pudo cargar el álbum (${resp.code()})", "Could not load the album (${resp.code()})")))
     } catch (e: Exception) {
         Result.failure(e)
     }
@@ -62,7 +63,7 @@ class YtMusicRepository @Inject constructor(
         when {
             resp.isSuccessful -> Result.success(resp.body()?.jobId ?: "")
             resp.code() == 409 -> Result.failure(DuplicateException())
-            else -> Result.failure(Exception("La descarga ha fallado (${resp.code()})"))
+            else -> Result.failure(Exception(t("La descarga ha fallado (${resp.code()})", "The download failed (${resp.code()})")))
         }
     } catch (e: Exception) {
         Result.failure(e)

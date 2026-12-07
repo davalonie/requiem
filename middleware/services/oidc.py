@@ -19,6 +19,7 @@ from joserfc.jwk import KeySet
 
 import db
 from config import NAVIDROME_URL
+from homelab import accounts
 from services import navidrome_client as nd
 from services.credentials import cipher
 
@@ -134,6 +135,7 @@ async def session_for(issuer, subject):
         raise HTTPException(403, "La identidad musical ha cambiado")
     if (await nd.ping(**grant)).get("status") != "ok":
         raise HTTPException(403, "Renueva la credencial musical de esta vinculación")
+    accounts.check_active(uid)
     library = next((lib for lib in user.get("libraries") or [] if lib.get("path")), {})
     sid = db.create_session(**grant, user_id=uid, library_id=library.get("id"),
                             library_path=library.get("path"), is_admin=user.get("isAdmin") is True)

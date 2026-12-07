@@ -1,5 +1,6 @@
 package com.requiem.app.homelab
 
+import com.requiem.app.t
 import android.content.ContentResolver
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -29,15 +30,15 @@ const val MANUAL_MP3_MAX_BYTES = 64L * 1024 * 1024
 class ManualInboxFailure(val userMessage: String) : IOException(userMessage)
 
 fun manualInboxHttpMessage(code: Int): String = when (code) {
-    401 -> "La sesion ha caducado. Vuelve a iniciar sesion."
-    403 -> "No tienes permiso para guardar en esta biblioteca."
-    404 -> "Este pendiente ya no esta disponible. Actualiza la bandeja."
-    409 -> "Este pendiente ha cambiado o se esta procesando. Actualiza antes de continuar."
-    413 -> "El archivo supera el limite de 64 MiB."
-    415, 422 -> "El archivo debe ser un MP3 valido."
-    429 -> "Hay otra subida en curso. Espera un momento y reintenta."
-    507 -> "La biblioteca no tiene espacio suficiente."
-    else -> "No se pudo completar la operacion. Actualiza la bandeja antes de reintentar."
+    401 -> t("La sesión ha caducado. Vuelve a iniciar sesión.", "The session expired. Sign in again.")
+    403 -> t("No tienes permiso para guardar en esta biblioteca.", "You do not have permission to save in this library.")
+    404 -> t("Este pendiente ya no está disponible. Actualiza la bandeja.", "This item is no longer available. Refresh the list.")
+    409 -> t("Este pendiente ha cambiado o se está procesando. Actualiza antes de continuar.", "This item changed or is being processed. Refresh before continuing.")
+    413 -> t("El archivo supera el límite de 64 MiB.", "The file is over the 64 MiB limit.")
+    415, 422 -> t("El archivo debe ser un MP3 válido.", "The file must be a valid MP3.")
+    429 -> t("Hay otra subida en curso. Espera un momento y reintenta.", "Another upload is running. Wait a moment and retry.")
+    507 -> t("La biblioteca no tiene espacio suficiente.", "The library does not have enough space.")
+    else -> t("No se pudo completar la operación. Actualiza la bandeja antes de reintentar.", "Could not complete the operation. Refresh the list before retrying.")
 }
 
 fun <T> Response<T>.checkedInbox(): T {
@@ -45,7 +46,7 @@ fun <T> Response<T>.checkedInbox(): T {
         errorBody()?.close()
         throw ManualInboxFailure(manualInboxHttpMessage(code()))
     }
-    return body() ?: throw ManualInboxFailure("El servidor devolvio una respuesta vacia. Actualiza la bandeja.")
+    return body() ?: throw ManualInboxFailure(t("El servidor devolvió una respuesta vacía. Actualiza la bandeja.", "The server returned an empty answer. Refresh the list."))
 }
 
 fun manualUploadAccountMatches(expected: AuthSnapshot, current: AuthSnapshot): Boolean =
@@ -70,7 +71,7 @@ suspend fun pickedMp3Body(resolver: ContentResolver, uri: Uri, authorized: () ->
         }
     }
     return BoundedMp3Body(
-        open = { resolver.openInputStream(uri) ?: throw ManualInboxFailure("No se pudo abrir el archivo seleccionado.") },
+        open = { resolver.openInputStream(uri) ?: throw ManualInboxFailure(t("No se pudo abrir el archivo seleccionado.", "Could not open the chosen file.")) },
         stillAuthorized = authorized,
         declaredSize = size,
     )
@@ -91,7 +92,7 @@ class BoundedMp3Body(
 
     init {
         if (declaredSize != null && (declaredSize <= 0 || declaredSize > maximum))
-            throw ManualInboxFailure(if (declaredSize == 0L) "El archivo esta vacio." else "El archivo supera el limite de 64 MiB.")
+            throw ManualInboxFailure(if (declaredSize == 0L) t("El archivo está vacío.", "The file is empty.") else t("El archivo supera el límite de 64 MiB.", "The file is over the 64 MiB limit."))
     }
 
     override fun contentType() = "audio/mpeg".toMediaType()
@@ -101,7 +102,7 @@ class BoundedMp3Body(
 
     private fun checkAccess() {
         if (closed.get() || Thread.currentThread().isInterrupted) throw IOException("Upload cancelled")
-        if (!stillAuthorized()) throw ManualInboxFailure("La cuenta o la sesion ha cambiado. No se enviara el archivo.")
+        if (!stillAuthorized()) throw ManualInboxFailure(t("La cuenta o la sesión ha cambiado. No se enviará el archivo.", "The account or session changed. The file will not be sent."))
     }
 
     override fun writeTo(sink: BufferedSink) {
@@ -118,11 +119,11 @@ class BoundedMp3Body(
                     if (size < 0) break
                     if (size == 0) continue
                     count += size
-                    if (count > maximum) throw ManualInboxFailure("El archivo supera el limite de 64 MiB.")
+                    if (count > maximum) throw ManualInboxFailure(t("El archivo supera el límite de 64 MiB.", "The file is over the 64 MiB limit."))
                     checkAccess()
                     sink.write(buffer, 0, size)
                 }
-                if (count == 0L) throw ManualInboxFailure("El archivo esta vacio.")
+                if (count == 0L) throw ManualInboxFailure(t("El archivo está vacío.", "The file is empty."))
             } finally {
                 stream.set(null)
             }

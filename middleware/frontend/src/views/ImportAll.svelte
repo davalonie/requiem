@@ -1,4 +1,5 @@
 <script>
+  import {t,tr} from '../lib/i18n.js';
   import {onMount} from 'svelte';
   import {getSession} from '../lib/api.js';
   import {currentView,showView} from '../lib/stores/viewStore.js';
@@ -59,12 +60,12 @@
     finally{if(alive){loading=false;reading='';}}
   }
   async function fromSpotify(token) {
-    reading='Leyendo tu biblioteca de Spotify…';
-    const library=await readLibrary(token,{onProgress:name=>{if(alive)reading=`Leyendo «${name}»…`;}});
+    reading=tr('all.readingLibrary');
+    const library=await readLibrary(token,{onProgress:name=>{if(alive)reading=tr('all.readingList',{name});}});
     if(!alive)return;
     spotifyUser=library.user;unreadable=library.unreadable;
-    if(!library.playlists.length){error='Spotify no ha entregado ninguna lista propia, cancion guardada ni album.';show((await loadBatch()).batch);return;}
-    reading='Preparando la lista…';
+    if(!library.playlists.length){error=tr('all.nothing');show((await loadBatch()).batch);return;}
+    reading=tr('all.preparing');
     show(await proposeFromSpotify(library.playlists));
   }
   onMount(()=>{
@@ -92,86 +93,86 @@
 </script>
 
 <section class="import-all music-page">
-  <button class="back" on:click={()=>showView('library')}>← Biblioteca</button>
-  <h1>Importar todo Spotify</h1>
+  <button class="back" on:click={()=>showView('library')}>{$t('all.back')}</button>
+  <h1>{$t('all.title')}</h1>
   {#if error}<p role="alert">{error}</p>{/if}
 
   {#if loading||reading}
-    <p role="status" class="status">{reading||'Cargando…'}</p>
+    <p role="status" class="status">{reading||$t('all.loading')}</p>
   {:else if !batch}
-    <p class="intro">Trae todas tus listas de una vez. Cada una se importa como siempre: lo dudoso queda para revisar y lo que no exista va a «Pendientes de añadir».</p>
+    <p class="intro">{$t('all.intro')}</p>
     <div class="sources">
       <article>
-        <h2>Con el archivo de Exportify</h2>
-        <p>Incluye tambien las listas de otras personas que sigues y no depende de tu suscripcion.</p>
+        <h2>{$t('all.fileTitle')}</h2>
+        <p>{$t('all.fileHint')}</p>
         <ol>
-          <li>Abre la web de <a href="https://github.com/watsonbox/exportify" target="_blank" rel="noopener noreferrer">Exportify</a> (enlazada en su pagina) e inicia sesion con Spotify.</li>
-          <li>Pulsa «Exportar todo»: se descarga un archivo ZIP.</li>
-          <li>Eligelo aqui.</li>
+          <li>{#each $t('all.step1').split('{exportify}') as part,k}{part}{#if k===0}<a href="https://github.com/watsonbox/exportify" target="_blank" rel="noopener noreferrer">Exportify</a>{/if}{/each}</li>
+          <li>{$t('all.step2')}</li>
+          <li>{$t('all.step3')}</li>
         </ol>
-        <label class="file">Archivo ZIP de Exportify<input type="file" accept=".zip,application/zip" disabled={!!busy} on:change={pickArchive} /></label>
-        {#if busy==='zip'}<p role="status">Leyendo el archivo…</p>{/if}
+        <label class="file">{$t('all.zip')}<input type="file" accept=".zip,application/zip" disabled={!!busy} on:change={pickArchive} /></label>
+        {#if busy==='zip'}<p role="status">{$t('all.readingFile')}</p>{/if}
       </article>
       <article>
-        <h2>Iniciando sesion en Spotify</h2>
-        <p>Lee tus listas propias o colaborativas, tus canciones guardadas y tus albumes. Spotify no entrega a una aplicacion personal las listas de otras personas, y exige que su dueño tenga Premium activo.</p>
+        <h2>{$t('all.loginTitle')}</h2>
+        <p>{$t('all.loginHint')}</p>
         {#if clientId&&!editingId}
-          <button class="primary" disabled={!!busy} on:click={connect}>Conectar con Spotify</button>
-          {#if !fixed}<button class="link" on:click={()=>{editingId=true;draftId=clientId;}}>Cambiar identificador</button>{/if}
-          <p class="hint">El inicio de sesion ocurre en la pagina de Spotify. Requiem no recibe tu contraseña ni guarda el acceso.</p>
+          <button class="primary" disabled={!!busy} on:click={connect}>{$t('all.connect')}</button>
+          {#if !fixed}<button class="link" on:click={()=>{editingId=true;draftId=clientId;}}>{$t('all.changeId')}</button>{/if}
+          <p class="hint">{$t('all.loginPrivacy')}</p>
         {:else}
-          <label class="field">Client ID de tu aplicacion de Spotify
-            <input bind:value={draftId} autocomplete="off" spellcheck="false" placeholder="32 letras y numeros" /></label>
-          <p class="hint">Se crea en developer.spotify.com con esta direccion de retorno: <code>{redirectUri()}</code>. No es un secreto; no escribas aqui el «Client secret».</p>
-          <button class="primary" disabled={!!busy||!/^[0-9a-f]{32}$/.test(draftId.trim())} on:click={keepId}>Guardar</button>
-          {#if clientId}<button class="link" on:click={()=>editingId=false}>Cancelar</button>{/if}
+          <label class="field">{$t('all.clientId')}
+            <input bind:value={draftId} autocomplete="off" spellcheck="false" placeholder={$t('all.clientIdPlaceholder')} /></label>
+          <p class="hint">{#each $t('all.clientIdHint').split('{uri}') as part,k}{part}{#if k===0}<code>{redirectUri()}</code>{/if}{/each}</p>
+          <button class="primary" disabled={!!busy||!/^[0-9a-f]{32}$/.test(draftId.trim())} on:click={keepId}>{$t('common.save')}</button>
+          {#if clientId}<button class="link" on:click={()=>editingId=false}>{$t('common.cancel')}</button>{/if}
         {/if}
       </article>
     </div>
   {:else if batch.status==='preview'}
-    <p class="intro">{batch.source==='spotify'?`Listas leidas de Spotify${spotifyUser?` (${spotifyUser})`:''}.`:'Listas encontradas en el archivo.'} Elige cuales importar; puedes cambiarles el nombre.</p>
-    <div class="bar"><button on:click={()=>all(true)}>Marcar todas</button><button on:click={()=>all(false)}>Ninguna</button></div>
+    <p class="intro">{batch.source==='spotify'?(spotifyUser?$t('all.fromSpotifyUser',{user:spotifyUser}):$t('all.fromSpotify')):$t('all.fromFile')} {$t('all.choose')}</p>
+    <div class="bar"><button on:click={()=>all(true)}>{$t('all.markAll')}</button><button on:click={()=>all(false)}>{$t('all.markNone')}</button></div>
     <ul class="rows">
       {#each batch.playlists as p (p.index)}
         <li class:off={!importable(p)}>
-          <input type="checkbox" aria-label={`Importar ${p.name}`} bind:checked={chosen[p.index]} disabled={!importable(p)||!!busy} />
-          <input class="name" aria-label={`Nombre para ${p.name}`} bind:value={names[p.index]} maxlength="150" disabled={!importable(p)||!!busy} />
-          <span class="count">{p.total} {p.total===1?'cancion':'canciones'}</span>
-          <span class="note">{[noteLabel(p.note),p.existing?'Ya importada antes':''].filter(Boolean).join(' · ')}</span>
+          <input type="checkbox" aria-label={$t('all.importOne',{name:p.name})} bind:checked={chosen[p.index]} disabled={!importable(p)||!!busy} />
+          <input class="name" aria-label={$t('all.nameFor',{name:p.name})} bind:value={names[p.index]} maxlength="150" disabled={!importable(p)||!!busy} />
+          <span class="count">{$t('common.songs',{count:p.total})}</span>
+          <span class="note">{[noteLabel(p.note),p.existing?$t('all.existing'):''].filter(Boolean).join(' · ')}</span>
         </li>
       {/each}
     </ul>
     {#if unreadable.length}
-      <details class="unreadable"><summary>{unreadable.length} {unreadable.length===1?'lista no se puede leer':'listas no se pueden leer'} con el inicio de sesion</summary>
-        <p>Son de otras personas o de Spotify. Para traerlas usa el archivo de Exportify.</p>
-        <ul>{#each unreadable as u}<li>{u.name}{u.owner?` · ${u.owner}`:''}{u.total!=null?` · ${u.total} canciones`:''}</li>{/each}</ul>
+      <details class="unreadable"><summary>{$t('all.unreadable',{count:unreadable.length})}</summary>
+        <p>{$t('all.unreadableHint')}</p>
+        <ul>{#each unreadable as u}<li>{u.name}{u.owner?` · ${u.owner}`:''}{u.total!=null?` · ${$t('common.songs',{count:u.total})}`:''}</li>{/each}</ul>
       </details>
     {/if}
     <div class="actions">
-      <button class="primary" disabled={!!busy||!selected.length} on:click={begin}>Importar {selected.length} {selected.length===1?'playlist':'playlists'} ({songs} canciones)</button>
-      <button disabled={!!busy} on:click={discard}>Descartar</button>
+      <button class="primary" disabled={!!busy||!selected.length} on:click={begin}>{$t('all.begin',{count:selected.length,songs:$t('common.songs',{count:songs})})}</button>
+      <button disabled={!!busy} on:click={discard}>{$t('all.discard')}</button>
     </div>
-    <p class="hint">Se importan una detras de otra. Puedes cerrar esta pagina: el servidor continua.</p>
+    <p class="hint">{$t('all.oneByOne')}</p>
   {:else}
     <p class="status" role="status">
-      {#if batch.status==='running'}Importando: {finished} de {queued} playlists terminadas.
+      {#if batch.status==='running'}{$t('all.running',{finished,queued})}
       {:else if batch.status==='paused'}{pauseReason(batch.reason)}
-      {:else}Terminado: {finished} de {queued} playlists importadas{review?`, ${review} canciones por revisar`:''}.{/if}
+      {:else}{review?$t('all.doneReview',{finished,queued,review}):$t('all.done',{finished,queued})}{/if}
     </p>
     <ul class="rows progress">
       {#each batch.playlists.filter(p=>p.state!=='skipped') as p (p.index)}
         {@const state=playlistProgress(p)}
-        <li><span class="title">{p.name}</span><span class="count">{p.total} canciones</span><span class={`note ${state.tone}`}>{state.label}</span>
-          {#if p.state==='waiting'}<button class="link drop" disabled={!!busy} on:click={()=>drop(p)} aria-label={`Quitar ${p.name} de la cola`}>Quitar de la cola</button>{/if}</li>
+        <li><span class="title">{p.name}</span><span class="count">{$t('common.songs',{count:p.total})}</span><span class={`note ${state.tone}`}>{state.label}</span>
+          {#if p.state==='waiting'}<button class="link drop" disabled={!!busy} on:click={()=>drop(p)} aria-label={$t('all.dropFrom',{name:p.name})}>{$t('all.drop')}</button>{/if}</li>
       {/each}
     </ul>
     <div class="actions">
-      {#if batch.status==='running'}<button disabled={!!busy} on:click={pause}>Pausar la cola</button>{/if}
-      {#if batch.status==='paused'}<button class="primary" disabled={!!busy} on:click={resume}>Continuar</button>{/if}
-      <button on:click={()=>showView('library')}>Ver importaciones y revisar</button>
-      {#if batch.status!=='running'}<button disabled={!!busy} on:click={discard}>{batch.status==='done'?'Importar otras listas':'Olvidar esta cola'}</button>{/if}
+      {#if batch.status==='running'}<button disabled={!!busy} on:click={pause}>{$t('all.pause')}</button>{/if}
+      {#if batch.status==='paused'}<button class="primary" disabled={!!busy} on:click={resume}>{$t('all.resume')}</button>{/if}
+      <button on:click={()=>showView('library')}>{$t('all.review')}</button>
+      {#if batch.status!=='running'}<button disabled={!!busy} on:click={discard}>{$t(batch.status==='done'?'all.again':'all.forget')}</button>{/if}
     </div>
-    {#if batch.status!=='done'}<p class="hint">Lo dudoso de cada playlist se revisa en Biblioteca → Playlists → Importar, sin esperar a que acabe la cola.</p>{/if}
+    {#if batch.status!=='done'}<p class="hint">{$t('all.reviewHint')}</p>{/if}
   {/if}
 </section>
 

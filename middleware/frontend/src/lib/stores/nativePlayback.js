@@ -1,4 +1,5 @@
 import {nativeTrack} from '../nativeTracks.js';
+import {tr} from '../i18n.js';
 import { mobile } from '../native.js';
 import { showToast } from './toastStore.js';
 import { writable } from 'svelte/store';
@@ -6,7 +7,7 @@ import { phoneOnline } from './connection.js';
 
 // Whether the native player has a song before and after the current one (a swipe that cannot
 // step springs back without asking).
-export const nativeSteps = writable({previous:false, next:false});
+export const nativeSteps = writable({previous:false, next:false, previousIndex:-1, nextIndex:-1});
 
 // Play/pause shows its new state on the tap, as the Kotlin button did; the next answers of the
 // native player are only believed once they agree, or after a moment if the tap did nothing.
@@ -14,7 +15,7 @@ let heldPlaying = null;
 export function holdPlaying(value) { heldPlaying = {value, until: performance.now() + 1500}; }
 
 export function command(action, args = {}) {
-  return mobile.command({action, ...args}).catch(() => showToast('No se pudo actualizar el reproductor.', 'error'));
+  return mobile.command({action, ...args}).catch(() => showToast(tr('player.updateFailed'), 'error'));
 }
 
 export function observeNativePlayer(stores) {
@@ -44,7 +45,7 @@ export function observeNativePlayer(stores) {
       stores.listenProblem.set(s.listenProblem || null);
       stores.sleepTimer.set(s.sleep);
       const preview = s.auditionId && nativeQueue.find(t => t.id === s.auditionId);
-      stores.previewState.set(preview ? {track:preview, status:s.buffering?'loading':s.playing?'playing':'paused', note:'Fragmento central · 10 segundos'} : null);
+      stores.previewState.set(preview ? {track:preview, status:s.buffering?'loading':s.playing?'playing':'paused', note:tr('player.previewNote')} : null);
       // As the Kotlin screens did: say it once, then clear it so the next song starts clean
       // and a later failure with the same text is reported again.
       if (s.error && s.error !== lastError) {
@@ -55,7 +56,8 @@ export function observeNativePlayer(stores) {
       stores.currentIndex.set(s.index);
       if (heldPlaying && (s.playing === heldPlaying.value || performance.now() > heldPlaying.until)) heldPlaying = null;
       if (!heldPlaying) stores.playing.set(s.playing);
-      nativeSteps.set({previous: !!s.canPrevious, next: !!s.canNext});
+      nativeSteps.set({previous: !!s.canPrevious, next: !!s.canNext,
+        previousIndex: Number.isInteger(s.previousIndex) ? s.previousIndex : -1, nextIndex: Number.isInteger(s.nextIndex) ? s.nextIndex : -1});
       stores.playbackProgress.set({currentTime:s.position/1000, duration:s.duration/1000, buffered:(s.buffered||0)/1000});
       stores.shuffleOn.set(s.shuffle);
       stores.repeatMode.set(s.repeat);

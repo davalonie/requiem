@@ -1,11 +1,12 @@
 <script>
+  import {t,tr} from '../lib/i18n.js';
   import MaterialIcon from '../components/MaterialIcon.svelte';
   import {pullRefresh} from '../lib/pullRefresh.js';
   import {mobile} from '../lib/native.js';
   import PhoneDownloads from '../components/PhoneDownloads.svelte';
   import PhoneAlbum from '../components/PhoneAlbum.svelte';
   import PhonePlaylist from '../components/PhonePlaylist.svelte';
-  import {albumList} from '../lib/albums.js';
+  import {allAlbums} from '../lib/albums.js';
   import FastScroll from '../components/FastScroll.svelte';
   import {scrollInitial,scrollMonth} from '../lib/fastScroll.js';
   // Biblioteca, as in the app: «Nueva playlist» and «Importar playlist» on top, then the chips Playlists · Albumes ·
@@ -21,19 +22,28 @@
   import PlaylistDetail from '../components/PlaylistDetail.svelte';
   import {coverArtUrl} from '../lib/api.js';
   import {loaders,albumEntry,count} from '../lib/lists.js';
-  const TABS=[['playlists','Playlists'],['albums','Albumes'],['artists','Artistas'],['songs','Canciones'],...(mobile?[['offline','En el telefono']]:[])];
+  import {library} from '../lib/api.js';
+  import {onMount} from 'svelte';
+  import {showView,currentView} from '../lib/stores/viewStore.js';
+  import {ALBUM_GRID,albumHash,parseAlbumRoute} from '../lib/albumRoute.js';
+  const TABS=[['playlists','search.playlists'],['albums','collection.albums'],['artists','search.artists'],['songs','search.songs'],...(mobile?[['offline','collection.offline']]:[])];
   const TAB_KEY='requiem:biblioteca';
   const savedTab=()=>{try{const t=localStorage.getItem(TAB_KEY);return TABS.some(([id])=>id===t)?t:'playlists';}catch{return 'playlists';}};
   let insidePlaylist=false,insideArtist=false,phone=null,phoneAlbum=null;
   let tab=savedTab(),playlistsPane,albums=null,error='',albumFilter='',albumSort='name',detail=null,token=0;
-  $: if ($libraryArtist) {tab='artists';phone=null;phoneAlbum=null;detail=null;}
+  $: if ($libraryArtist) {tab='artists';phone=null;phoneAlbum=null;detail=null;setAddress('');}
   async function loadAlbums(){
     if(albums)return;
     error='';
-    try{albums=await albumList({type:'alphabeticalByName',size:500});}catch(e){error=e.message;}
+    // The whole collection, not only the first 500: search and order cover every album.
+    try{albums=await allAlbums({type:'alphabeticalByName'});}catch(e){error=e.message;}
   }
-  async function openAlbum(a){
+  // Web addresses: the grid and each album have their own (albumRoute.js); opening an album is a history entry,
+  // so Back returns to the grid and Forward to the album. The app keeps its own back handling.
+  const setAddress=(hash,push=false)=>{if(mobile||location.hash===hash)return;history[push?'pushState':'replaceState'](push?{requiemAlbum:true}:history.state,'',hash||location.pathname+location.search);};
+  async function openAlbum(a,push=true){
     if(mobile){phoneAlbum=a;return;}
+    setAddress(albumHash(a.id),push);
     const mine=++token,entry=albumEntry(a);
     detail={entry,rows:[],loading:true,notice:''};
     try{const data=await loaders.album(entry);if(mine===token)detail={...detail,rows:data.rows,loading:false,meta:count(data.rows.length)};}
@@ -45,7 +55,39 @@
       :albumSort==='recent'&&mobile?(b.year||0)-(a.year||0)||a.name.localeCompare(b.name,'es'):albumSort==='recent'?String(b.created||'').localeCompare(String(a.created||'')):a.name.localeCompare(b.name,'es'));
   let albumGrid;
   $: albumLabels=albumSort==='recent'?shownAlbums.map(a=>scrollMonth(a.created)):shownAlbums.map(a=>scrollInitial(albumSort==='artist'?a.artist:a.name));
-  function select(id){tab=id;detail=null;insideArtist=false;if(id==='albums')void loadAlbums();if(id!=='liked')try{localStorage.setItem(TAB_KEY,id);}catch{}}
+  // By its id alone (reload, new tab, Forward): the album's name and cover come from the server.
+  async function openAlbumById(id){
+    const known=albums?.find(a=>a.id===id);
+    if(known)return openAlbum(known,false);
+    const mine=++token;
+    detail={entry:{...albumEntry({id,name:''}),title:tr('collection.album')},rows:[],loading:true,notice:''};
+    try{const album=(await library('getAlbum',{id})).album;if(mine===token)await openAlbum(album,false);}
+    catch(e){if(mine===token)detail={...detail,loading:false,notice:e.message};}
+  }
+  function closeAlbum(){
+    if(history.state?.requiemAlbum){history.back();return;}
+    token++;detail=null;setAddress(ALBUM_GRID);
+  }
+  function followAddress(){
+    const route=parseAlbumRoute(location.hash);
+    if(!route){if(detail){token++;detail=null;}return;}
+    showView('library');tab='albums';void loadAlbums();
+    if(route.album){if(detail?.entry.id!==route.album)void openAlbumById(route.album);}
+    else{token++;detail=null;}
+  }
+  onMount(()=>{
+    if(mobile)return;
+    const route=parseAlbumRoute(location.hash);
+    // An album opened from its address in a new tab gets the grid under it, so Back still returns to the grid.
+    // A reload keeps its history: the entry is already ours and the grid is already below it.
+    if(route?.album){if(!history.state?.requiemAlbum){history.replaceState(null,'',ALBUM_GRID);history.pushState({requiemAlbum:true},'',albumHash(route.album));}followAddress();}
+    else if(tab==='albums')setAddress(ALBUM_GRID);
+    addEventListener('popstate',followAddress);
+    return()=>removeEventListener('popstate',followAddress);
+  });
+  // Back in Biblioteca from another section: the address is the grid's or the open album's again.
+  $: if(!mobile&&$currentView==='library'&&!location.hash&&tab==='albums')setAddress(detail?albumHash(detail.entry.id):ALBUM_GRID);
+  function select(id){tab=id;detail=null;insideArtist=false;setAddress(id==='albums'?ALBUM_GRID:'');if(id==='albums')void loadAlbums();if(id!=='liked')try{localStorage.setItem(TAB_KEY,id);}catch{}}
   if(tab==='albums')void loadAlbums();
   // The two actions live in the Playlists pane (its dialogs); open it first when another chip is chosen.
   async function playlistAction(name){if(tab!=='playlists'){select('playlists');await tick();}playlistsPane?.[name]();}
@@ -56,21 +98,21 @@
 {:else if phoneAlbum}
   {#key phoneAlbum.id}<PhoneAlbum id={phoneAlbum.id} title={phoneAlbum.name} on:back={()=>phoneAlbum=null}/>{/key}
 {:else if detail}
-  <PlaylistDetail title={detail.entry.title} eyebrow="Album" description={detail.entry.description||''} meta={detail.meta||''}
-    covers={detail.entry.covers} variant="plain" rows={detail.rows} loading={detail.loading} notice={detail.notice}
-    on:back={()=>{token++;detail=null;}}><div slot="empty"><p>Este album no tiene canciones disponibles.</p></div></PlaylistDetail>
+  <PlaylistDetail title={detail.entry.title} eyebrow={$t('collection.album')} description={detail.entry.description||''} meta={detail.meta||''}
+    covers={detail.entry.covers} variant="plain" thumbs={false} rows={detail.rows} loading={detail.loading} notice={detail.notice}
+    on:back={closeAlbum}><div slot="empty"><p>{$t('collection.albumEmpty')}</p></div></PlaylistDetail>
 {:else}
 <section class="collection" hidden={mobile && (insidePlaylist && tab==='playlists' || insideArtist && tab==='artists' || tab==='liked')}>
-  <div class="heading"><h1>Biblioteca</h1></div>
+  <div class="heading"><h1>{$t('collection.title')}</h1></div>
   {#if tab==='liked'}
-    <button class="back" on:click={()=>select(savedTab())}><i aria-hidden="true" class="ph ph-arrow-left"></i> Biblioteca</button>
+    <button class="back" on:click={()=>select(savedTab())}><i aria-hidden="true" class="ph ph-arrow-left"></i> {$t('collection.title')}</button>
   {:else}
     <div class="actions">
-      <button class="assist" on:click={()=>playlistAction('openCreate')}><i aria-hidden="true" class="ph ph-plus"></i> Nueva playlist</button>
-      <button class="assist" on:click={()=>playlistAction('openImport')}><i aria-hidden="true" class="ph ph-download-simple"></i> Importar playlist</button>
+      <button class="assist" on:click={()=>playlistAction('openCreate')}><i aria-hidden="true" class="ph ph-plus"></i> {$t('playlists.new')}</button>
+      <button class="assist" on:click={()=>playlistAction('openImport')}><i aria-hidden="true" class="ph ph-download-simple"></i> {$t('playlists.import')}</button>
     </div>
-    <nav class="chips" aria-label="Contenido de la biblioteca">{#each TABS as [id,label]}
-      <button class="chip" class:on={tab===id} aria-pressed={tab===id} on:click={()=>select(id)}>{label}</button>
+    <nav class="chips" aria-label={$t('collection.tabs')}>{#each TABS as [id,label]}
+      <button class="chip" class:on={tab===id} aria-pressed={tab===id} on:click={()=>select(id)}>{$t(label)}</button>
     {/each}</nav>
   {/if}
 </section>
@@ -83,20 +125,20 @@
   <section use:pullRefresh={()=>{albums=null;return loadAlbums();}} class="collection body">
     <div class="toolbar">
       <label class="filter"><MaterialIcon name="search" />
-        <input type="search" bind:value={albumFilter} aria-label="Buscar en tus albumes" placeholder="Buscar en tus albumes"></label>
+        <input type="search" bind:value={albumFilter} aria-label={$t('collection.filterAlbums')} placeholder={$t('collection.filterAlbums')}></label>
       {#if mobile}
-        <div class="phone-chips" role="group" aria-label="Ordenar albumes">{#each [['name','Nombre'],['artist','Artista'],['recent','Mas recientes']] as [id,label]}<button aria-pressed={albumSort===id} on:click={()=>albumSort=id}>{label}</button>{/each}</div>
-        {#if albums && shownAlbums.length}<small class="total">{shownAlbums.length} {shownAlbums.length===1?'album':'albumes'}</small>{/if}
+        <div class="phone-chips" role="group" aria-label={$t('collection.sortAlbums')}>{#each [['name','playlists.byName'],['artist','tracks.byArtist'],['recent','collection.newest']] as [id,label]}<button aria-pressed={albumSort===id} on:click={()=>albumSort=id}>{$t(label)}</button>{/each}</div>
+        {#if albums && shownAlbums.length}<small class="total">{$t('collection.albumCount',{count:shownAlbums.length})}</small>{/if}
       {:else}<label class="sort"><i aria-hidden="true" class="ph ph-arrows-down-up"></i>
-        <select bind:value={albumSort} aria-label="Ordenar albumes"><option value="name">Nombre</option><option value="artist">Artista</option><option value="recent">Añadidos recientemente</option></select></label>{/if}
+        <select bind:value={albumSort} aria-label={$t('collection.sortAlbums')}><option value="name">{$t('playlists.byName')}</option><option value="artist">{$t('tracks.byArtist')}</option><option value="recent">{$t('collection.recentlyAdded')}</option></select></label>{/if}
     </div>
-    {#if error}<p class="none" role="alert">{error} <button class="retry" on:click={()=>{albums=null;void loadAlbums();}}>Reintentar</button></p>
-    {:else if !albums}<p class="none" role="status">Cargando albumes…</p>
-    {:else if !shownAlbums.length}<p class="none">{albumFilter?`Ningun album coincide con «${albumFilter}».`:'Todavia no hay albumes en tu biblioteca.'}</p>
+    {#if error}<p class="none" role="alert">{error} <button class="retry" on:click={()=>{albums=null;void loadAlbums();}}>{$t('common.retry')}</button></p>
+    {:else if !albums}<p class="none" role="status">{$t('collection.loadingAlbums')}</p>
+    {:else if !shownAlbums.length}<p class="none">{albumFilter?$t('collection.noAlbumMatch',{filter:albumFilter}):$t('collection.noAlbums')}</p>
     {:else}
       <FastScroll labels={albumLabels} list={albumGrid} />
       <div class="grid" bind:this={albumGrid}>{#each shownAlbums as a (a.id)}
-        <button class="album" aria-label={`Abrir ${a.name}`} on:click={()=>openAlbum(a)}>
+        <button class="album" aria-label={$t('home.open',{name:a.name})} on:click={()=>openAlbum(a)}>
           <Cover variant={mobile?"album":"plain"} covers={a.coverArt?[coverArtUrl(a.coverArt,300)]:[]} size={300} /><b>{a.name}</b><small>{a.artist}</small></button>
       {/each}</div>
     {/if}

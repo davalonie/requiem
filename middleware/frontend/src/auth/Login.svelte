@@ -1,8 +1,9 @@
 <script>
   import { APP_NAME } from '../lib/brand.js';
   import { createEventDispatcher, onMount } from 'svelte';
-  import { call, login, setSession } from '../lib/api.js';
+  import { call, createAdmin, login, setSession } from '../lib/api.js';
   import { mobileLogin } from '../lib/native.js';
+  import { t, tr } from '../lib/i18n.js';
 
   const dispatch = createEventDispatcher();
 
@@ -12,6 +13,8 @@
   let error = '';
   let passEl;
   let authentik = false;
+  // A new install with no administrator yet (#20): the same form creates the first account.
+  let setup = false;
   // On the phone the server is typed here, as in the Kotlin app; the browser already knows its own.
   let server = '';
   let defaultsRead = false;
@@ -24,6 +27,7 @@
       return;
     }
     call('/api/oidc/config').then(r => authentik = r.enabled).catch(() => {});
+    call('/api/setup').then(r => setup = r.needsAdmin).catch(() => {});
   });
   // The Authentik button appears once the typed server offers it.
   let authentikTimer;
@@ -31,9 +35,13 @@
   function checkAuthentik(typed) {
     clearTimeout(authentikTimer);
     authentik = false;
+    setup = false;
     authentikTimer = setTimeout(async () => {
-      const r = await mobileLogin.authentik({server: typed}).catch(() => ({enabled: false}));
-      if (typed === server) authentik = r.enabled;
+      const [r, s] = await Promise.all([
+        mobileLogin.authentik({server: typed}).catch(() => ({enabled: false})),
+        mobileLogin.setup({server: typed}).catch(() => ({needsAdmin: false})),
+      ]);
+      if (typed === server) { authentik = r.enabled; setup = s.needsAdmin; }
     }, 450);
   }
 
@@ -61,16 +69,20 @@
     error = '';
     if (mobileLogin) {
       // The phone keeps the session; it opens the library itself once signed in.
-      try { await mobileLogin.signIn({server, username: username.trim(), password}); password = ''; }
-      catch (e) { error = e.message || 'No se pudo conectar. Intentalo de nuevo.'; loading = false; }
+      try { await mobileLogin.signIn({server, username: username.trim(), password, setup}); password = ''; }
+      catch (e) { error = e.message || tr('login.failed'); loading = false; }
       return;
     }
     try {
-      const result = await login(username.trim(), password);
+      const result = await (setup ? createAdmin : login)(username.trim(), password);
       setSession(result);
       dispatch('success');
     } catch (e) {
-      error = e.status===401 ? 'Usuario o contraseña incorrectos.' : (e.message || 'No se pudo conectar. Intentalo de nuevo.');
+      error = e.status===401 ? tr('login.wrong')
+        : e.status===403 && !setup ? tr('login.disabled')
+        : e.status===409 && setup ? tr('login.adminExists')
+        : (e.message || tr('login.failed'));
+      if (e.status===409 && setup) setup = false;
       loading = false;
     }
   }
@@ -83,14 +95,14 @@
       <h1 class="font-london text-3xl text-requiem-text">{APP_NAME}</h1>
     </div>
     <div class="bg-requiem-surface rounded-2xl p-8 border border-white/5 shadow-2xl">
-      <h2 class="text-xl font-semibold mb-6 text-requiem-text">Iniciar sesion</h2>
+      <h2 class="text-xl font-semibold mb-6 text-requiem-text">{$t(setup ? 'login.setupTitle' : 'login.title')}</h2>
       {#if error}
         <div class="mb-4 p-3 rounded-xl bg-red-500/10 text-red-400 text-sm">{error}</div>
       {/if}
       <form on:submit|preventDefault={doLogin}>
         {#if mobileLogin}
           <label class="block mb-4">
-            <span class="block text-sm text-requiem-muted mb-1.5 font-medium">URL del servidor (p. ej. http://192.168.1.50:8000)</span>
+            <span class="block text-sm text-requiem-muted mb-1.5 font-medium">{$t('login.server')}</span>
             <input
               type="url"
               bind:value={server}
@@ -103,24 +115,24 @@
           </label>
         {/if}
         <label class="block mb-4">
-          <span class="block text-sm text-requiem-muted mb-1.5 font-medium">Usuario</span>
+          <span class="block text-sm text-requiem-muted mb-1.5 font-medium">{$t('login.user')}</span>
           <input
             type="text"
             bind:value={username}
             autocomplete="username"
-            placeholder="Usuario"
+            placeholder={$t('login.user')}
             autofocus
             on:keydown={e => { if (e.key === 'Enter') passEl?.focus(); }}
             class="w-full bg-requiem-bg text-requiem-text placeholder-requiem-muted rounded-xl py-3 px-4 focus:outline-hidden focus:ring-2 focus:ring-requiem-accent/50 transition-all border border-white/10"
           >
         </label>
         <label class="block mb-6">
-          <span class="block text-sm text-requiem-muted mb-1.5 font-medium">Contraseña</span>
+          <span class="block text-sm text-requiem-muted mb-1.5 font-medium">{$t('login.password')}</span>
           <input
             type="password"
             bind:value={password}
             bind:this={passEl}
-            autocomplete="current-password"
+            autocomplete={setup ? 'new-password' : 'current-password'}
             class="w-full bg-requiem-bg text-requiem-text placeholder-requiem-muted rounded-xl py-3 px-4 focus:outline-hidden focus:ring-2 focus:ring-requiem-accent/50 transition-all border border-white/10"
           >
         </label>
@@ -130,17 +142,17 @@
           class="w-full py-3 bg-requiem-accent hover:bg-requiem-accentHover text-requiem-bg font-semibold rounded-xl transition-colors disabled:opacity-70"
         >
           {#if loading}
-            <i class="ph ph-circle-notch animate-spin-slow mr-2"></i>Entrando…
+            <i class="ph ph-circle-notch animate-spin-slow mr-2"></i>{$t(setup ? 'login.creating' : 'login.submitting')}
           {:else}
-            Entrar
+            {$t(setup ? 'login.create' : 'login.submit')}
           {/if}
         </button>
       </form>
-      {#if authentik}
+      {#if authentik && !setup}
         <button class="w-full mt-3 py-3 border border-white/20 rounded-xl" disabled={loading}
-          on:click={signInWithAuthentik}>Entrar con Authentik</button>
+          on:click={signInWithAuthentik}>{$t('login.authentik')}</button>
       {/if}
     </div>
-    <p class="text-center text-sm text-requiem-muted mt-6">Usa tu usuario y contraseña de Navidrome</p>
+    <p class="text-center text-sm text-requiem-muted mt-6">{$t(setup ? 'login.setupHint' : 'login.hint')}</p>
   </div>
 </div>

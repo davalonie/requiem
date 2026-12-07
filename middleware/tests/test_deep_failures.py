@@ -14,8 +14,8 @@ from fastapi import HTTPException
 
 import db
 import jobs
-from homelab import audio_cache, integrations, listening, operations, store
-from homelab.models import PlaylistWrite, Track
+from homelab import audio_cache, operations, store
+from homelab.models import PlaylistWrite
 from services import safe_files
 from services.preview_stream import StreamInfoCache, parse_range, relay_ranged
 from services.session_stream import guarded
@@ -518,43 +518,3 @@ def test_playlist_index_returns_summaries_without_loading_track_payloads(private
         'item_count': 1, 'covers': [{'source': 'authorized_http', 'source_id': 'one', 'cover': None}]}]
     assert store.playlists('bob-id') == []
     assert store.playlist('alice-id', saved['id'])['items'] == saved['items']
-
-
-def test_unacknowledged_delivery_lease_recovers_without_restart(private, monkeypatch):
-    track = Track(source='authorized_http', source_id='one', artist='Fixture', title='Tone', duration=40)
-    event = listening.Listen(id=uuid4(), track=track, started_at=int(time.time())-30, listened_seconds=20)
-    listening.accept('alice-id', event)
-    with store.connection(write=True) as c:
-        c.execute("UPDATE outbox SET state='sending',next_try=0")
-    monkeypatch.setattr(integrations, 'account', lambda user: {'koito_url': 'http://private-koito'})
-    monkeypatch.setattr(integrations, 'koito_token', lambda user: 'fictional-token')
-    sent = []
-    def post(request):
-        sent.append(request.content)
-        return httpx.Response(200, json={'status':'ok'})
-    original = httpx.AsyncClient
-    monkeypatch.setattr(listening.httpx, 'AsyncClient', lambda **kw: original(transport=httpx.MockTransport(post), **kw))
-    asyncio.run(listening.deliver_pending())
-    asyncio.run(listening.deliver_pending())
-    assert len(sent) == 1
-    with store.connection() as c:
-        assert c.execute('SELECT state FROM outbox').fetchone()[0] == 'sent'
-
-
-def test_large_failed_outbox_does_not_starve_another_user(private, monkeypatch):
-    track = Track(source='authorized_http', source_id='one', artist='Fixture', title='Tone', duration=40)
-    for user, count in [('alice-id', 40), ('bob-id', 1)]:
-        for _ in range(count):
-            listening.accept(user, listening.Listen(id=uuid4(), track=track, started_at=int(time.time())-30, listened_seconds=20))
-    monkeypatch.setattr(integrations, 'account', lambda user: {'koito_url': 'http://' + user})
-    monkeypatch.setattr(integrations, 'koito_token', lambda user: 'fictional-token')
-    order = []
-    def post(request):
-        order.append(request.url.host)
-        return httpx.Response(503 if request.url.host == 'alice-id' else 200, json={'status':'ok'})
-    original = httpx.AsyncClient
-    monkeypatch.setattr(listening.httpx, 'AsyncClient', lambda **kw: original(transport=httpx.MockTransport(post), **kw))
-    asyncio.run(listening.deliver_pending())
-    assert order[:2] == ['alice-id', 'bob-id']
-    with store.connection() as c:
-        assert c.execute("SELECT state FROM outbox WHERE owner='bob-id'").fetchone()[0] == 'sent'

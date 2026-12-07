@@ -1,4 +1,5 @@
 <script>
+  import {t,tr} from '../lib/i18n.js';
   import { createEventDispatcher, onMount } from 'svelte';
   import { getArtist, getArtistSongs } from '../lib/api.js';
   import { fmtDuration } from '../lib/util.js';
@@ -64,7 +65,7 @@
   }
   function queueTrack(song) {
     return toQueueTrack({source:'youtube',source_id:song.videoId,title:song.title,
-      artist:song.artist || artist?.name || 'Desconocido',album:song.album || '',duration:song.duration || null}, song.thumbnail);
+      artist:song.artist || artist?.name || tr('search.unknown'),album:song.album || '',duration:song.duration || null}, song.thumbnail);
   }
   // On the phone a row slides right to queue the song, as in every list of the app.
   const queueSong=song=>{const t=queueTrack(song);void queuedNotice(addToQueue(t),t);};
@@ -73,18 +74,18 @@
 <div class="w-full animate-slide-up">
   <!-- Back -->
   <button
-    data-phone-back aria-label="Volver"
+    data-phone-back data-back aria-label={$t('common.return')}
     on:click={() => dispatch('back')}
     class="flex items-center gap-2 text-requiem-muted hover:text-requiem-text transition-colors mb-6 group"
   >
     <i class="ph ph-arrow-left text-lg group-hover:-translate-x-0.5 transition-transform"></i>
-    <span class="text-sm font-medium">Volver</span>
+    <span class="text-sm font-medium">{$t('common.return')}</span>
   </button>
 
   {#if loading}
     <div class="flex flex-col items-center justify-center py-24 opacity-50">
       <i class="ph ph-circle-notch text-4xl mb-4 animate-spin-slow"></i>
-      <p>Cargando artista…</p>
+      <p>{$t('artist.loading')}</p>
     </div>
   {:else if error}
     <div class="flex flex-col items-center justify-center py-24 text-red-400">
@@ -118,7 +119,7 @@
     {#if artist.topSongs?.length}
       {@const songs = allSongs ?? artist.topSongs}
       <section class="mb-10">
-        <h3 class="text-lg font-semibold mb-3 pl-1">{allSongs ? 'Canciones' : 'Canciones principales'}</h3>
+        <h3 class="text-lg font-semibold mb-3 pl-1">{$t(allSongs ? 'artist.songs' : 'artist.topSongs')}</h3>
         <div class="flex flex-col gap-1">
           {#each songs as song}
             <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
@@ -148,8 +149,8 @@
               <button
                 class="w-8 h-8 rounded-full flex items-center justify-center {mobile ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} hover:bg-white/10 transition-all text-requiem-muted hover:text-white shrink-0"
                 disabled={mobile && downloadRow($serverDownloads[song.videoId]).disabled}
-                title={mobile ? downloadRow($serverDownloads[song.videoId]).label : 'Descargar'}
-                aria-label={mobile ? downloadRow($serverDownloads[song.videoId]).label+' '+song.title : 'Descargar '+song.title}
+                title={mobile ? downloadRow($serverDownloads[song.videoId]).label : $t('dl.download')}
+                aria-label={mobile ? downloadRow($serverDownloads[song.videoId]).label+' '+song.title : $t('album.downloadTrack',{title:song.title})}
                 on:click|stopPropagation={() => openDownload(song)}
               >
                 <i class="ph {mobile ? downloadRow($serverDownloads[song.videoId]).icon : 'ph-download-simple'} text-base pointer-events-none"></i>
@@ -165,10 +166,10 @@
           >
             {#if loadingMore}
               <i class="ph ph-circle-notch animate-spin-slow"></i>
-              Cargando…
+              {$t('songs.loading')}
             {:else}
               <i class="ph ph-caret-down"></i>
-              Ver todas las canciones
+              {$t('artist.allSongs')}
             {/if}
           </button>
         {/if}
@@ -178,7 +179,7 @@
     <!-- Albums -->
     {#if artist.albums?.length}
       <section class="mb-10">
-        <h3 class="text-lg font-semibold mb-3 pl-1">Albumes</h3>
+        <h3 class="text-lg font-semibold mb-3 pl-1">{$t('search.albums')}</h3>
         <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
           {#each artist.albums as album}
             <button
@@ -208,7 +209,7 @@
     <!-- Singles & EPs -->
     {#if artist.singles?.length}
       <section class="mb-10">
-        <h3 class="text-lg font-semibold mb-3 pl-1">Sencillos y EP</h3>
+        <h3 class="text-lg font-semibold mb-3 pl-1">{$t('artist.singles')}</h3>
         <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
           {#each artist.singles as single}
             <button

@@ -17,6 +17,7 @@ class RequiemApplication : Application(), ImageLoaderFactory {
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
+        Texts.init(this)
         // On Wi-Fi, a few times a day, keep what is played most (see CachePrefillJob).
         com.requiem.app.offline.CachePrefillJob.schedule(this)
     }

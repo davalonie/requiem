@@ -1,6 +1,8 @@
 import { call } from './api.js';
 import { accountKey } from './homelab.js';
 let flushing=false;
+// One key per account and event: tabs never rewrite each other's queue. (The single array of older builds is
+// no longer read.)
 const key=owner=>`music:listens:${owner}`;
 const pendingPrefix=owner=>key(owner)+':event:';
 const rejectedPrefix=owner=>key(owner)+':rejected-event:';
@@ -23,25 +25,14 @@ function storeEvent(owner,event) {
   if(previous!==null && previous!==raw) throw new Error('Conflicting listening event');
   localStorage.setItem(name,raw);
 }
-function migrate(owner) {
-  const previous=localStorage.getItem(key(owner));
-  if(previous===null) return;
-  const values=JSON.parse(previous);
-  if(!Array.isArray(values)) throw new Error('Invalid listening outbox');
-  // One key per UUID avoids read/modify/write loss between browser tabs. Copy
-  // first; if storage is full or corrupt, preserve the original for recovery.
-  for(const event of values) storeEvent(owner,event);
-  localStorage.removeItem(key(owner));
-}
 export function rejectedListens(owner=accountKey()) {
   try {
-    return entries(rejectedPrefix(owner)).length + JSON.parse(localStorage.getItem(key(owner)+':rejected') || '[]').length;
+    return entries(rejectedPrefix(owner)).length;
   } catch {return 0;}
 }
 export function retainListen(owner, event) {
   if (!owner || owner!==accountKey()) return false;
   try {
-    migrate(owner);
     if (entries(pendingPrefix(owner)).length>=500) return false;
     storeEvent(owner,event);
   } catch {return false;}
@@ -52,7 +43,6 @@ export async function flushListens() {
   if (!owner || flushing) return;
   flushing=true;
   try {
-    migrate(owner);
     for (const [name,event] of entries(pendingPrefix(owner)).slice(0,25)) {
       if (owner!==accountKey()) break;
       const controller=new AbortController();

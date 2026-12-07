@@ -1,5 +1,6 @@
 package com.requiem.app.web
 
+import com.requiem.app.t
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
@@ -29,7 +30,7 @@ class ImportPlugin : Plugin() {
         runCatching {
             val address = host.auth().serverUrl.trimEnd('/') + "/?abrir=importar-todo"
             host.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(address)))
-        }.onSuccess { call.resolve() }.onFailure { call.reject("No se pudo abrir la importacion en el navegador.") }
+        }.onSuccess { call.resolve() }.onFailure { call.reject(t("No se pudo abrir la importación en el navegador.", "Could not open the import in the browser.")) }
     }
 
     @PluginMethod fun pickCover(call: PluginCall) = pick(call, true)
@@ -49,7 +50,7 @@ class ImportPlugin : Plugin() {
                 val types = if (cover) arrayOf("image/jpeg", "image/png", "image/webp") else arrayOf("audio/mpeg", "audio/mp3")
                 val intent = ActivityResultContracts.OpenDocument().createIntent(host, types)
                 startActivityForResult(call, intent, "picked")
-            }.onFailure { pickerAccount = null; call.reject("No se pudo abrir el selector de archivos.") }
+            }.onFailure { pickerAccount = null; call.reject(t("No se pudo abrir el selector de archivos.", "Could not open the file picker.")) }
         }
     }
 
@@ -83,8 +84,8 @@ class ImportPlugin : Plugin() {
                 check(authorized())
                 call.resolve(JSObject().put("cancelled", false))
             } catch (e: Exception) {
-                if (call.methodName == "pickCover") call.reject("No se pudo guardar la portada. Elige una imagen de hasta 8 MiB.")
-                else call.reject((e as? ManualInboxFailure)?.userMessage ?: "No se pudo guardar el MP3. Actualiza la bandeja antes de reintentar.")
+                if (call.methodName == "pickCover") call.reject(t("No se pudo guardar la portada. Elige una imagen de hasta 8 MiB.", "Could not save the cover. Choose an image of up to 8 MiB."))
+                else call.reject((e as? ManualInboxFailure)?.userMessage ?: t("No se pudo guardar el MP3. Actualiza la bandeja antes de reintentar.", "Could not save the MP3. Refresh the list before retrying."))
             }
         }
     }

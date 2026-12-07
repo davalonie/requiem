@@ -48,6 +48,7 @@ class PreferencesRepository @Inject constructor(
         val DATA_SAVER = stringPreferencesKey("data_saver")
         val KEEP_ON_WIFI = booleanPreferencesKey("keep_on_wifi")
         val PREVIEW_COPIES = stringPreferencesKey("preview_copies")
+        val SHUFFLE = booleanPreferencesKey("shuffle")
     }
 
     val serverUrl: Flow<String?> = context.dataStore.data.map { it[Keys.SERVER_URL] }
@@ -65,6 +66,13 @@ class PreferencesRepository @Inject constructor(
     /** "Ahorro de datos": no, on mobile data (default) or always; a bad connection saves anyway (DataSaving). */
     val dataSaver: Flow<com.requiem.app.playback.DataSaver> =
         context.dataStore.data.map { com.requiem.app.playback.DataSaver.of(it[Keys.DATA_SAVER]) }
+
+    /** The user's last choice of «Aleatorio» on this device (#30): the player starts with it after a cold start. */
+    val shuffle: Flow<Boolean> = context.dataStore.data.map { it[Keys.SHUFFLE] ?: false }
+
+    suspend fun saveShuffle(on: Boolean) {
+        context.dataStore.edit { it[Keys.SHUFFLE] = on }
+    }
 
     /** On Wi-Fi, keep the weekly list, favourites and most played on the phone (CachePrefill); on by default. */
     val keepOnWifi: Flow<Boolean> = context.dataStore.data.map { it[Keys.KEEP_ON_WIFI] ?: true }

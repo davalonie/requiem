@@ -1,4 +1,5 @@
 <script>
+  import {t,tr} from '../lib/i18n.js';
   import MaterialIcon from '../components/MaterialIcon.svelte';
   import {pullRefresh} from '../lib/pullRefresh.js';
   import PhoneSongControls from '../components/PhoneSongControls.svelte';
@@ -14,12 +15,12 @@
   import TrackList from '../components/TrackList.svelte';
 
   const SORT_OPTIONS = [
-    { key: 'added-desc', label: 'Añadidas recientemente' },
+    { key: 'added-desc', label: 'songs.recent' },
   ];
   const SORT_TOGGLES = [
     { keys: ['title-asc', 'title-desc'],       labels: ['A → Z', 'Z → A'] },
-    { keys: ['artist-asc', 'artist-desc'],     labels: ['Artista A → Z', 'Artista Z → A'] },
-    { keys: ['duration-asc', 'duration-desc'], labels: ['Mas cortas', 'Mas largas'] },
+    { keys: ['artist-asc', 'artist-desc'],     labels: ['songs.artistAZ', 'songs.artistZA'] },
+    { keys: ['duration-asc', 'duration-desc'], labels: ['songs.shortest', 'songs.longest'] },
   ];
 
   let songs = [];
@@ -74,10 +75,10 @@
 
 <div use:pullRefresh={load} class="phone-tracks likes-pane w-full max-w-5xl mx-auto p-4 md:p-8">
   {#if mobile}
-    <header class="phone-toolbar"><button class="phone-back" data-phone-back aria-label="Volver" on:click={leave}><img src="/requiem-192.png" width="32" height="32" alt=""></button><h1>Favoritos</h1><button class="phone-back" aria-label="Buscar en favoritos" on:click={()=>searching=!searching}><MaterialIcon name="search" /></button></header>
-    {#if songs.length || searching}<PhoneSongControls bind:filterQuery bind:sortKey songs={sorted} placeholder="Buscar en favoritos…" search={searching}/>{/if}
+    <header class="phone-toolbar"><button class="phone-back" data-phone-back data-back aria-label={$t('common.return')} on:click={leave}><img src="/requiem-192.png" width="32" height="32" alt=""></button><h1>{$t('liked.title')}</h1><button class="phone-back" aria-label={$t('liked.search')} on:click={()=>searching=!searching}><MaterialIcon name="search" /></button></header>
+    {#if songs.length || searching}<PhoneSongControls bind:filterQuery bind:sortKey songs={sorted} placeholder={$t('liked.filter')} search={searching}/>{/if}
   {:else}
-  <h2 class="font-london text-3xl pl-1 mb-4">Favoritos</h2>
+  <h2 class="font-london text-3xl pl-1 mb-4">{$t('liked.title')}</h2>
 
   {#if songs.length || loading}
     <div class="flex items-center gap-2 mb-3">
@@ -86,7 +87,7 @@
         <input
           type="text"
           bind:value={filterQuery}
-          placeholder="Buscar en favoritos…"
+          placeholder={$t('liked.filter')}
           class="w-full bg-requiem-surface text-requiem-text placeholder-requiem-muted rounded-xl py-2.5 pl-11 pr-4 focus:outline-hidden focus:ring-2 focus:ring-requiem-accent/50 border border-white/10 text-sm"
         >
       </div>
@@ -103,7 +104,7 @@
         <button
           on:click={() => setSortKey(opt.key)}
           class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors {sortKey === opt.key ? 'bg-requiem-accent text-requiem-bg' : 'bg-white/5 text-requiem-muted hover:bg-white/10 hover:text-requiem-text'}"
-        >{opt.label}</button>
+        >{$t(opt.label)}</button>
       {/each}
       {#each SORT_TOGGLES as tog}
         {@const activeIdx = tog.keys.indexOf(sortKey)}
@@ -112,7 +113,7 @@
           on:click={() => toggleSort(tog.keys)}
           class="shrink-0 flex items-center px-3 py-1.5 rounded-lg text-xs font-medium transition-colors {isActive ? 'bg-requiem-accent text-requiem-bg' : 'bg-white/5 text-requiem-muted hover:bg-white/10 hover:text-requiem-text'}"
         >
-          {isActive ? tog.labels[activeIdx] : tog.labels[0]}
+          {$t(isActive ? tog.labels[activeIdx] : tog.labels[0])}
           {#if isActive}
             <i class="ph {activeIdx === 0 ? 'ph-caret-up' : 'ph-caret-down'} text-[9px] ml-0.5"></i>
           {/if}
@@ -122,7 +123,8 @@
   {/if}
 
   {/if}
-  {#if loading}
+  <!-- Only the first load shows the spinner: a refresh keeps the list, and its selection, on screen. -->
+  {#if loading && !songs.length}
     <div class="flex items-center justify-center py-20 opacity-50">
       <i class="ph ph-circle-notch text-4xl animate-spin-slow"></i>
     </div>
@@ -132,12 +134,12 @@
       <p>{error}</p>
     </div>
   {:else if !songs.length && mobile}
-    <p class="phone-empty">Todavia no tienes favoritos</p>
+    <p class="phone-empty">{$t('liked.empty')}</p>
   {:else if !songs.length}
     <div class="flex flex-col items-center justify-center py-20 opacity-50">
       <i class="ph ph-heart text-6xl mb-4"></i>
-      <p class="text-lg">Todavia no tienes favoritos.</p>
-      <p class="text-sm mt-1">Heart a track in Library to add it here.</p>
+      <p class="text-lg">{$t('liked.emptyDot')}</p>
+      <p class="text-sm mt-1">{$t('liked.hint')}</p>
     </div>
   {:else}
     <TrackList artLeast={300} songs={sorted} scrollLabels={songLabels(sorted, sortKey)} tools={false} allStarred={true} onRefresh={load} />
