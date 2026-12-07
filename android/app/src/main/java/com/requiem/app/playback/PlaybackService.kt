@@ -50,6 +50,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -199,6 +200,8 @@ class PlaybackService : MediaLibraryService() {
                 previous = auth.namespace
             }
         }
+        // A cold start (the process was closed) comes back with the user's last choice of «Aleatorio» (#30).
+        playerScope.launch { player.shuffleModeEnabled = prefs.shuffle.first() }
         Scrobbler(player, repository, playerScope, prefs, listenOutbox).attach()
         playerScope.launch { prefs.dataSaver.collect { DataSaving.choice = it } }
 

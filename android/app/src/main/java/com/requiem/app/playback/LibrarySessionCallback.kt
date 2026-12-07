@@ -46,6 +46,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.guava.future
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
@@ -157,7 +158,11 @@ class LibrarySessionCallback @Inject constructor(
                 val exo = player.exoPlayer() ?: return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED))
                 exo.setShuffleOrder(androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder(order, kotlin.random.Random.nextLong()))
             }
-            CMD_SHUFFLE -> player.shuffleModeEnabled = !player.shuffleModeEnabled
+            CMD_SHUFFLE -> {
+                player.shuffleModeEnabled = !player.shuffleModeEnabled
+                val on = player.shuffleModeEnabled
+                scope.launch { prefs.saveShuffle(on) }
+            }
             CMD_REPEAT -> player.repeatMode = when (player.repeatMode) {
                 Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
                 Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE

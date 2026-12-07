@@ -23,3 +23,10 @@ fun orderWithNext(order: List<Int>, after: Int, inserted: Int): IntArray {
     adjusted.add((adjusted.indexOf(afterAdjusted) + 1).coerceAtLeast(0), inserted)
     return adjusted.toIntArray()
 }
+
+/**
+ * «Aleatorio» after the user presses it. An audition turns shuffle off for its ten seconds only, so a press during
+ * one changes the choice the queue gets back ([auditionShuffle]), not the audition's.
+ */
+fun nextShuffle(auditioning: Boolean, auditionShuffle: Boolean, playerShuffle: Boolean): Boolean =
+    !(if (auditioning) auditionShuffle else playerShuffle)

@@ -318,6 +318,17 @@ class MusicPlayer @Inject constructor(
         future.addListener({
             controller = future.get()
             wireListeners()
+            // The service may have been playing already (or have restored the saved choice) before the interface
+            // connected: no change event will tell, so read the state as it is.
+            future.get().let { c ->
+                _shuffleOn.value = c.shuffleModeEnabled
+                _repeatMode.value = when (c.repeatMode) {
+                    Player.REPEAT_MODE_ONE -> RepeatMode.ONE
+                    Player.REPEAT_MODE_ALL -> RepeatMode.ALL
+                    else -> RepeatMode.OFF
+                }
+                updatePlayOrder()
+            }
             val pending = pendingPlay
             if (pending != null) {
                 pendingPlay = null
@@ -800,9 +811,14 @@ class MusicPlayer @Inject constructor(
         snapshotProgress()
     }
 
+    /** The user's choice, kept on the device (#30). During an audition shuffle is off only for it: the choice
+     * applies when the queue comes back. */
     fun toggleShuffle() {
         val c = controller ?: return
-        c.shuffleModeEnabled = !c.shuffleModeEnabled
+        val auditioning = auditionSnapshot != null
+        val next = nextShuffle(auditioning, auditionShuffle, c.shuffleModeEnabled)
+        if (auditioning) auditionShuffle = next else c.shuffleModeEnabled = next
+        scope.launch { prefs.saveShuffle(next) }
     }
 
     fun toggleRepeat() {
