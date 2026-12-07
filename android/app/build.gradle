@@ -35,8 +35,8 @@ android {
         minSdk = 26
         targetSdk = 36
         // Above every earlier build (Kotlin app 10020, Capacitor test app 10021), so it installs as an update.
-        versionCode = Integer.parseInt(providers.gradleProperty("musicVersionCode").orElse('10080').get())
-        versionName = "0.8.0"
+        versionCode = Integer.parseInt(providers.gradleProperty("musicVersionCode").orElse('10090').get())
+        versionName = "0.9.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

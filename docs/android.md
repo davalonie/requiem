@@ -39,7 +39,7 @@ machine. Export:
 ```sh
 export MUSIC_KEYSTORE_FILE="$PWD/firma-android/test-signing.jks"
 export MUSIC_KEYSTORE_PASSWORD_FILE="$PWD/firma-android/test-signing.password"
-export MUSIC_KEY_ALIAS=requiem
+export MUSIC_KEY_ALIAS=laboratory   # the alias of your key: keytool -list -keystore firma-android/test-signing.jks
 ```
 
 If the key entry has its own password, set `MUSIC_KEY_PASSWORD`. Release builds refuse to run without a key.
@@ -69,7 +69,7 @@ itself with `npm run build -- --mode capacitor` (run `npm ci` in `middleware/fro
 | --- | --- | --- |
 | `musicApplicationId` | `io.github.davalonie.requiem` | Application ID (debug adds `.debug`) |
 | `musicAppName` | `Requiem` | Name under the icon |
-| `musicVersionCode` | `10080` (0.8.0) | Version code |
+| `musicVersionCode` | `10090` (0.9.0) | Version code |
 | `musicPrebuiltWeb` | — | Folder with an already built web |
 
 ## Installing and updating
@@ -79,8 +79,8 @@ adb install -r path/to/app-release.apk
 ```
 
 `-r` updates in place and keeps the session, the cache and the downloads. Never uninstall to update: it deletes
-everything the app keeps on the phone. 0.8.0 installs as an update of the 0.7.0 app (same ID and key, higher
-version code); in the lab emulator the update kept the session and the last queue.
+everything the app keeps on the phone. Requiem 0.9.0 has a new application ID, so it installs next to the old
+Armonia app instead of updating it; uninstall Armonia once you have moved.
 
 On first start, enter the HTTPS address of your server (`MUSIC_PUBLIC_ORIGIN`). Release builds only accept HTTPS;
 debug builds also accept HTTP, for the lab.
