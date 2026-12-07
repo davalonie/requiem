@@ -2,9 +2,9 @@
   import MaterialIcon from './MaterialIcon.svelte';
   import {mobile} from '../lib/native.js';
   import {
-    currentTrack, playing, shuffleOn, repeatMode, playbackProgress,
+    currentTrack, currentIndex, playing, shuffleOn, repeatMode, playbackProgress,
     next, prev, togglePlayPause, toggleShuffle, toggleRepeat, seekFraction,
-    trackArtUrl, isPreview, playbackState, sleepTimer,
+    trackArtUrl, isPreview, playbackState, sleepTimer, swipeTarget,
   } from '../lib/stores/playerStore.js';
   import { expandedPlayerOpen, queuePanelOpen } from '../lib/stores/uiStore.js';
   import { songMenu, phoneDownloadItem, addToPlaylist } from '../lib/trackActions.js';
@@ -32,6 +32,9 @@
   const EASE = 'cubic-bezier(.4,0,.2,1)';
 
   $: track = $currentTrack;
+  // The cover a swipe brings in (#16); title and controls stay where they are until the song changes.
+  let peek = null;
+  const onPeek = e => { const song = e.detail ? swipeTarget(e.detail) : null; peek = song ? {step: e.detail, url: trackArtUrl(song, mobile ? 1024 : 512)} : null; };
   $: preview = track ? isPreview(track) : false;
   $: artUrl = track && (!mobile || $expandedPlayerOpen) ? trackArtUrl(track, mobile ? 1024 : 512) : '';
   $: progress = $playbackProgress.duration
@@ -145,13 +148,20 @@
     </div>
 
     <!-- Album art -->
-    <div class="player-cover flex-1 flex items-center justify-center py-4 min-h-0 touch-pan-y" use:trackSwipe>
+    <div class="player-cover flex-1 flex items-center justify-center py-4 min-h-0 touch-pan-y"
+      use:trackSwipe={{key: `${$currentIndex}|${track?.id ?? ''}`}} on:trackpeek={onPeek}>
       {#if track}
         {#if mobile}
           <div class="cover-frame">{#if artUrl}{#key artUrl}<img draggable="false" src={artUrl} alt="" class="object-cover" on:error={e=>e.currentTarget.hidden=true}>{/key}{/if}</div>
         {:else}
         <img draggable="false" src={artUrl} alt="" class="w-full max-w-sm aspect-square rounded-xl shadow-[0_20px_60px_rgba(0,0,0,0.6)] object-cover">
         {/if}
+      {/if}
+      {#if peek}
+        <div class="cover-peek py-4" aria-hidden="true" style:--peek-from="{peek.step > 0 ? 100 : -100}%">
+          {#if mobile}<div class="cover-frame">{#if peek.url}<img draggable="false" src={peek.url} alt="" class="object-cover" on:error={e=>e.currentTarget.hidden=true}>{/if}</div>
+          {:else}<img draggable="false" src={peek.url} alt="" class="w-full max-w-sm aspect-square rounded-xl object-cover">{/if}
+        </div>
       {/if}
     </div>
 

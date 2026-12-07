@@ -1,5 +1,6 @@
 import { mobile } from '../native.js';
-import { command, observeNativePlayer, holdPlaying } from './nativePlayback.js';
+import { command, observeNativePlayer, holdPlaying, nativeSteps } from './nativePlayback.js';
+import { webStepIndex } from '../stepTarget.js';
 import { writable, derived, get } from 'svelte/store';
 import { call, streamUrl, coverArtUrl, library as libApi } from '../api.js';
 import { ListenClock } from '../listenClock.js';
@@ -295,6 +296,19 @@ function _load(autoplay=true) {
 
 export async function beginPlayRequest() {
   return mobile ? (await mobile.command({action:'beginPlay'})).epoch : undefined;
+}
+
+/** The song a swipe that way would play (#16): the native player's own answer on the phone. */
+export function swipeTarget(direction) {
+  const list = get(queue);
+  if (mobile) {
+    const steps = get(nativeSteps);
+    const at = direction > 0 ? steps.nextIndex : steps.previousIndex;
+    return at >= 0 ? list[at] || null : null;
+  }
+  const at = webStepIndex({index: get(currentIndex), length: list.length, shuffled: _shuffledQueue, shufflePos: _shufflePos,
+    shuffle: get(shuffleOn), repeat: get(repeatMode), elapsed: _audio?.currentTime || 0}, direction);
+  return at >= 0 ? list[at] || null : null;
 }
 
 export function swipeTrack(direction) {

@@ -236,3 +236,6 @@
 
 /* The cover follows a sideways swipe that changes song (lib/trackSwipe.js), as in the app. */
 .player-cover>*{translate:var(--track-swipe,0px) 0}
+/* The cover a swipe brings in (#16): one width to the side, following the finger. */
+.player-cover{position:relative}
+.player-cover>.cover-peek{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;translate:calc(var(--peek-from) + var(--track-swipe,0px)) 0;pointer-events:none}

@@ -289,7 +289,7 @@ class MusicPlugin : Plugin() {
         val progress = player.progress.value
         result.put("revision", revision).put("index", player.currentIndex.value)
             .put("position", progress.positionMs).put("duration", progress.durationMs).put("buffered", progress.bufferedMs).put("online", screen.network.online)
-            .put("playing", player.isPlaying.value).put("canPrevious", player.canStep(-1)).put("canNext", player.canStep(1)).put("shuffle", player.shuffleOn.value)
+            .put("playing", player.isPlaying.value).put("canPrevious", player.canStep(-1)).put("canNext", player.canStep(1)).put("previousIndex", player.stepIndex(-1)).put("nextIndex", player.stepIndex(1)).put("shuffle", player.shuffleOn.value)
             .put("repeat", player.repeatMode.value.name.lowercase()).put("similar", player.continueSimilar.value)
             .put("playlistKind", player.playingPlaylistKind).put("playlist", player.playingPlaylistId.value).put("from", player.playingFrom.value)
             .put("error", player.playbackError.value)

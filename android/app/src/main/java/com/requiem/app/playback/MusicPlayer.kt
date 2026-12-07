@@ -769,6 +769,13 @@ class MusicPlayer @Inject constructor(
         return if (step > 0) c.hasNextMediaItem() else c.hasPreviousMediaItem()
     }
 
+    /** The queue index a swipe that way lands on, as Media3 says (shuffle and repeat included); -1 for none (#16). */
+    fun stepIndex(step: Int): Int {
+        val c = controller ?: return -1
+        if (!canStep(step)) return -1
+        return if (step > 0) c.nextMediaItemIndex else c.previousMediaItemIndex
+    }
+
     fun step(step: Int): Boolean {
         if (!canStep(step)) return false
         if (step > 0) next() else controller?.seekToPreviousMediaItem()

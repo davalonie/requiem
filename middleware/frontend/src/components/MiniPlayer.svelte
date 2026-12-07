@@ -1,9 +1,9 @@
 <script>
   import {artSize} from '../lib/api.js';
   import {
-    currentTrack, playing, shuffleOn, repeatMode, playbackProgress,
+    currentTrack, currentIndex, playing, shuffleOn, repeatMode, playbackProgress,
     next, prev, togglePlayPause, toggleShuffle, toggleRepeat, seekFraction, closePlayer,
-    trackArtUrl,
+    trackArtUrl, swipeTarget,
   } from '../lib/stores/playerStore.js';
   import { expandedPlayerOpen, queuePanelOpen } from '../lib/stores/uiStore.js';
   import { fmtTime } from '../lib/util.js';
@@ -16,6 +16,9 @@
   // On a phone, as in the app: cover, title, + / ✓ and play, the progress along the bottom, and a sideways swipe
   // changes song. Wider, the full bar stays (previous, next, shuffle, repeat, queue, time), with + / ✓ for the heart.
   function openExpanded() { expandedPlayerOpen.set(true); }
+  // The song a swipe brings in (#16): drawn beside the row and moving with it, from the side it enters.
+  let peek = null;
+  const onPeek = e => { const track = e.detail ? swipeTarget(e.detail) : null; peek = track ? {step: e.detail, track} : null; };
 
   $: track = $currentTrack;
   $: visible = !!track;
@@ -30,7 +33,7 @@
 </script>
 
 <div
-  id="mini-player" use:trackSwipe style:touch-action="pan-y"
+  id="mini-player" use:trackSwipe={{key: `${$currentIndex}|${track?.id ?? ''}`}} on:trackpeek={onPeek} style:touch-action="pan-y"
   class="fixed bottom-0 w-full h-[64px] md:h-[90px] bg-requiem-surface border-t border-white/5 z-50 items-center px-4 md:px-6 gap-4 shadow-[0_-10px_30px_rgba(0,0,0,0.5)] user-select-none {visible ? 'flex' : 'hidden'}"
 >
   <!-- Progress bar -->
@@ -116,11 +119,34 @@
       <i class="ph ph-x text-xl"></i>
     </button>
   </div>
+  {#if peek}
+    <div class="mini-peek md:hidden" class:previous={peek.step < 0} aria-hidden="true">
+      <span class="peek-art">{#if trackArtUrl(peek.track, 96)}<img src={trackArtUrl(peek.track, artSize(48, 96))} alt="" on:error={e=>e.currentTarget.style.visibility='hidden'}>{/if}</span>
+      <span class="peek-text"><b>{peek.track.title ?? ''}</b><small>{peek.track.artist ?? ''}</small></span>
+    </div>
+  {/if}
 </div>
 
 <style>
   /* The whole row follows a sideways swipe, as the app's Row did; the progress bar stays put. */
   #mini-player > :not(.mini-progress) { translate: var(--track-swipe, 0px) 0; }
+  #mini-player { overflow-x: clip; }
+  /* The incoming song follows the finger with the rest: the next one as a whole row on the right, the previous one
+     close to the left of the current song, title first, so it can be read before letting go. Once the swipe
+     changes song it takes the row's place until the player has moved to it. */
+  #mini-player > .mini-peek { position: absolute; top: 0; bottom: 3px; left: 100%; width: 100%; display: flex; align-items: center;
+    gap: 1rem; padding: 0 1rem; translate: var(--track-swipe, 0px) 0; pointer-events: none; }
+  #mini-player > .mini-peek.previous { left: auto; right: 100%; width: max-content; max-width: calc(100% - 120px); }
+  #mini-player:global(.track-settling) > :not(.mini-progress):not(.mini-peek) { visibility: hidden; }
+  #mini-player:global(.track-settling) > .mini-peek { left: 0; right: auto; translate: none; }
+  .peek-art { width: 48px; height: 48px; flex: none; border-radius: 6px; overflow: hidden; background: #ffffff0d; }
+  .peek-art img { width: 100%; height: 100%; object-fit: cover; }
+  .peek-text { min-width: 0; display: flex; flex-direction: column; }
+  .peek-text b, .peek-text small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .peek-text b { font-size: .875rem; font-weight: 600; color: #fff; }
+  .peek-text small { font-size: .75rem; color: var(--color-requiem-muted); }
+  :global(.capacitor) #mini-player > .mini-peek { padding: 0 8px 2px 12px; gap: 12px; }
+  :global(.capacitor) .peek-art { width: 44px; height: 44px; border-radius: 8px; background: #2e2e2e; }
   /* ── Vinyl wrap ───────────────────────────────── */
   .vinyl-wrap {
     width: 80px;

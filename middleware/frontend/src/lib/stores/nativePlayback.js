@@ -6,7 +6,7 @@ import { phoneOnline } from './connection.js';
 
 // Whether the native player has a song before and after the current one (a swipe that cannot
 // step springs back without asking).
-export const nativeSteps = writable({previous:false, next:false});
+export const nativeSteps = writable({previous:false, next:false, previousIndex:-1, nextIndex:-1});
 
 // Play/pause shows its new state on the tap, as the Kotlin button did; the next answers of the
 // native player are only believed once they agree, or after a moment if the tap did nothing.
@@ -55,7 +55,8 @@ export function observeNativePlayer(stores) {
       stores.currentIndex.set(s.index);
       if (heldPlaying && (s.playing === heldPlaying.value || performance.now() > heldPlaying.until)) heldPlaying = null;
       if (!heldPlaying) stores.playing.set(s.playing);
-      nativeSteps.set({previous: !!s.canPrevious, next: !!s.canNext});
+      nativeSteps.set({previous: !!s.canPrevious, next: !!s.canNext,
+        previousIndex: Number.isInteger(s.previousIndex) ? s.previousIndex : -1, nextIndex: Number.isInteger(s.nextIndex) ? s.nextIndex : -1});
       stores.playbackProgress.set({currentTime:s.position/1000, duration:s.duration/1000, buffered:(s.buffered||0)/1000});
       stores.shuffleOn.set(s.shuffle);
       stores.repeatMode.set(s.repeat);
