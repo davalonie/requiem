@@ -20,6 +20,8 @@ networks:
     ipam:
       config:
         - subnet: ${MUSIC_LIBRARY_SUBNET:-10.253.248.0/28}
+          # Other containers take addresses only from here, so none can take Requiem's fixed address first.
+          ip_range: ${MUSIC_LIBRARY_IP_RANGE:-10.253.248.8/29}
 secrets:
   oidc_client_secret:
     file: ./secrets/oidc-client-secret

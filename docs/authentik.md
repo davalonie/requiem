@@ -38,7 +38,9 @@ the same issuer. If you already use `compose.metadata.yaml`, keep it in `COMPOSE
 
 The [overlay](../compose.authentik.yaml) mounts the secret through `MUSIC_OIDC_SECRET_FILE` and reserves
 `10.253.248.2/32` as Navidrome's trusted source on the private `library` network. If that subnet is taken, choose a
-free one with `MUSIC_LIBRARY_SUBNET` and an address in it with `MUSIC_PROXY_IP`. With an external Navidrome, set
+free one with `MUSIC_LIBRARY_SUBNET` and an address in it with `MUSIC_PROXY_IP`. The other containers of that network
+take their addresses from `MUSIC_LIBRARY_IP_RANGE` (`10.253.248.8/29`), which must be inside the subnet and leave
+`MUSIC_PROXY_IP` out. With an external Navidrome, set
 `ExtAuth.UserHeader=X-Requiem-User` and limit `ExtAuth.TrustedSources` to the address Requiem connects from. The
 entry proxy must keep the public Host header.
 [Navidrome external authentication](https://www.navidrome.org/docs/usage/integration/authentication/)
