@@ -9,7 +9,7 @@ services behind one interface:
   listening history, and imports
   from Spotify playlists and YouTube.
 
-![Library in the web app, with the lab's fictitious albums](docs/screenshots/biblioteca.png)
+![Albums in the web app's library, with the lab's fictitious music](docs/screenshots/web-library.png)
 
 ## What you can do
 
@@ -23,9 +23,14 @@ services behind one interface:
 - On Android: offline downloads, a song cache that fills on Wi-Fi with what you play most, data saving on mobile
   networks, and playback from Android Auto.
 
-The interface is in Spanish for now ([#17](https://github.com/davalonie/requiem/issues/17) tracks the English one).
+The interface is in English and Spanish: it follows the browser or the phone, or the language chosen in Settings.
 
-![Home in the web app](docs/screenshots/inicio.png)
+![An album playing in the web app](docs/screenshots/web-album.png)
+
+<p>
+  <img src="docs/screenshots/phone-home.png" alt="Home in the Android app" width="270">
+  <img src="docs/screenshots/phone-player.png" alt="The full player in the Android app" width="270">
+</p>
 
 ## How it fits together
 
