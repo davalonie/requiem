@@ -3,22 +3,22 @@
   // number-one artist, the Top 5 and the rest of the ranking by artists, songs or albums, and what you heard lately.
   import {mobile} from '../lib/native.js';
   import {search, library, call, coverArtUrl} from '../lib/api.js';
-  import {api, artUrl, toQueueTrack} from '../lib/homelab.js';
+  import {artUrl, toQueueTrack} from '../lib/homelab.js';
   import {currentView, openSearch,openLibraryArtist,openExternalArtist} from '../lib/stores/viewStore.js';
   import {playQueue,listenProblem} from '../lib/stores/playerStore.js';
   import {rejectedListens} from '../lib/listenDelivery.js';
-  import {listenTime, chartDate, whenHeard} from '../lib/listening.js';
+  import {listenTime, chartDate, whenHeard, summaryPath} from '../lib/listening.js';
   import {onMount} from 'svelte';
 
   const PERIODS = [['week', 'Semana'], ['month', 'Mes'], ['year', 'Año'], ['always', 'Siempre']];
   const KINDS = [['artists', 'Artistas'], ['songs', 'Canciones'], ['albums', 'Albumes']];
   let period = 'month', kind = 'artists', data = null, failed = false, version = 0;
-  let directory = new Map(), delivery = {}, retrying = false, retryError = '';
+  let directory = new Map();
 
   async function load() {
     const mine = ++version; data = null; failed = false;
     try {
-      const r = await call(`/api/listening/summary?period=${period}`);
+      const r = await call(summaryPath(period));
       if (mine === version) data = r;
     } catch { if (mine === version) failed = true; }
   }
@@ -27,7 +27,6 @@
       const r = await library('getArtists');
       directory = new Map((r.artists?.index || []).flatMap(i => i.artist || []).map(a => [a.name.toLowerCase(), a]));
     } catch { /* Without it the number one uses its song's cover. */ }
-    try { delivery = (await api.delivery()).delivery || {}; } catch { delivery = {}; }
   }
   let artistError='';
   let artistRequest=0;
@@ -54,25 +53,12 @@
   $: leadArtist = lead ? directory.get(lead.name.toLowerCase()) : null;
   $: leadImage = lead ? (leadArtist?.coverArt ? coverArtUrl(leadArtist.coverArt, 500) : artUrl(lead.track, 500)) : '';
   $: peak = Math.max(1, ...(data?.series || []).map(p => p.seconds));
-  $: pending = (delivery.pending || 0) + (delivery.sending || 0);
-  async function retry() {
-    retrying = true; retryError = '';
-    try { await call('/api/listening/retry', {method: 'POST'}); await loadSide(); }
-    catch (e) { retryError = e.message; }
-    finally { retrying = false; }
-  }
 </script>
 
 <section class="stats">
   <h1>Historial y estadisticas</h1>
   {#if artistError}<p role="status">{artistError}</p>{/if}
   {#if mobile && $listenProblem}<p role="alert">{$listenProblem}</p>{/if}
-  {#if pending || delivery.blocked}
-    <p class="note" role="status">{pending ? `${pending} ${pending === 1 ? 'escucha pendiente' : 'escuchas pendientes'} de sincronizar.` : ''}
-      {delivery.blocked ? `${delivery.blocked} necesitan revision.` : ''}
-      {#if delivery.blocked}<button class="link" disabled={retrying} on:click={retry}>Reintentar</button>{/if}</p>
-    {#if retryError}<p class="error" role="alert">{retryError}</p>{/if}
-  {/if}
   {#if rejectedListens()}<p class="note" role="status">{rejectedListens()} escuchas rechazadas se conservan en este navegador. Comprueba la fecha del dispositivo.</p>{/if}
 
   <nav class="chips" aria-label="Periodo">{#each PERIODS as [id, label]}
@@ -128,7 +114,6 @@
   .chip.on{background:#4a3d63;border-color:transparent;color:#fff}
   .muted{color:var(--color-requiem-muted)}
   .note{color:var(--color-requiem-muted);font-size:.88rem}
-  .error{color:#ffb4a8;font-size:.88rem}
   .link{color:var(--color-requiem-accent);font-weight:600;text-align:left;padding:4px 0}
   .progress{height:4px;border-radius:2px;background:#ffffff14;overflow:hidden}
   .progress span{display:block;height:100%;width:35%;background:var(--color-requiem-accent);animation:slide 1.1s ease-in-out infinite}

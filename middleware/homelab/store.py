@@ -30,20 +30,13 @@ CREATE TABLE IF NOT EXISTS play_events (
  owner TEXT NOT NULL, id TEXT NOT NULL, payload TEXT NOT NULL, created INTEGER NOT NULL,
  PRIMARY KEY(owner, id)
 );
-CREATE TABLE IF NOT EXISTS outbox (
- owner TEXT NOT NULL, event_id TEXT NOT NULL, destination TEXT NOT NULL,
- state TEXT NOT NULL DEFAULT 'pending', attempts INTEGER NOT NULL DEFAULT 0,
- next_try INTEGER NOT NULL DEFAULT 0, error TEXT,
- PRIMARY KEY(owner, event_id, destination),
- FOREIGN KEY(owner,event_id) REFERENCES play_events(owner,id) ON DELETE CASCADE
-);
 '''
 
 
 def init():
     with connection() as c:
         version = c.execute("PRAGMA user_version").fetchone()[0]
-        if version > 4:
+        if version > 5:
             raise RuntimeError("Music database is newer than this application")
         c.execute("CREATE TABLE IF NOT EXISTS playlist_covers (kind TEXT, id TEXT, owner TEXT NOT NULL, "
                   "token TEXT NOT NULL UNIQUE, image BLOB NOT NULL, PRIMARY KEY(kind,id))")
@@ -65,6 +58,11 @@ def init():
             c.execute("CREATE TABLE publication_intents (library TEXT NOT NULL, source TEXT NOT NULL, "
                       "path TEXT NOT NULL, PRIMARY KEY(library,source,path))")
             c.execute("PRAGMA user_version=4")
+        if version < 5:
+            # Listens were also queued for delivery to a Koito per user. The history is play_events itself now,
+            # so the queue goes; no listen is lost with it.
+            c.commit()
+            c.executescript("BEGIN IMMEDIATE; DROP TABLE IF EXISTS outbox; PRAGMA user_version=5; COMMIT;")
 
 
 @contextmanager

@@ -430,9 +430,9 @@ async def build_artists(user, active, personal, force):
 
 
 def _has_delivered_listen(user):
+    """A play saved in Requiem's own history: the profile can use it at once."""
     with store.connection() as c:
-        return c.execute("SELECT 1 FROM outbox WHERE owner=? AND destination='koito' AND state='sent' LIMIT 1",
-                         (user,)).fetchone() is not None
+        return c.execute("SELECT 1 FROM play_events WHERE owner=? LIMIT 1", (user,)).fetchone() is not None
 
 
 async def _run(user, sess, force, again):

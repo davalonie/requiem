@@ -1,12 +1,12 @@
 # Requiem
 
-Requiem is a self-hosted music stack with a web app and an Android app (with Android Auto). It puts four
+Requiem is a self-hosted music stack with a web app and an Android app (with Android Auto). It puts three
 services behind one interface:
 
 - **Navidrome** keeps the accounts and the music libraries.
-- **Koito** keeps each user's listening history (one private instance per user).
 - **Aurral** suggests music: a weekly list and artist mixes built from what you listen to.
-- **Requiem** (this repository) is the server and the interface that brings them together, plus imports
+- **Requiem** (this repository) is the server and the interface that brings them together, keeps each user's
+  listening history, and imports
   from Spotify playlists and YouTube.
 
 ![Library in the web app, with the lab's fictitious albums](docs/screenshots/biblioteca.png)
@@ -31,8 +31,9 @@ The interface is in Spanish for now ([#17](https://github.com/davalonie/requiem/
 
 ```text
  Web browser ─┐                        ┌─ Navidrome   accounts, libraries, playlists (Subsonic API)
-              ├─ HTTPS ─ Requiem ──────┼─ Koito ×N    listening history, one private instance per user
- Android app ─┘   (server + web UI)    ├─ Aurral      recommendations (weekly flow, similar artists)
+              ├─ HTTPS ─ Requiem ──────┼─ Aurral      recommendations (weekly flow, similar artists)
+ Android app ─┘   (server + web UI,    │
+                   listening history)  │
                                        └─ YouTube, Spotify, Last.fm (optional, via yt-dlp and a metadata proxy)
 ```
 

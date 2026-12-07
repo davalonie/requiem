@@ -42,13 +42,12 @@ def client(service, port):
     ids = subprocess.check_output(docker + ['ps','--filter','label=com.docker.compose.project='+args.project,
         '--filter','label=com.docker.compose.service='+service,'-q'],text=True).split()
     if len(ids) != 1:
-        raise RuntimeError('Expected one running '+service+' container (third user needs --profile third-user)')
+        raise RuntimeError('Expected one running '+service+' container')
     info = json.loads(subprocess.check_output(docker + ['inspect', ids[0]], text=True))[0]
     if Path(info['Config']['Labels']['com.docker.compose.project.working_dir']).resolve() != root:
         raise RuntimeError('Selected project belongs to another directory')
     address = next(n['IPAddress'] for n in info['NetworkSettings']['Networks'].values() if n['IPAddress'])
-    headers = {'Host': service} if service.startswith('koito') else {}
-    return httpx.Client(base_url=f'http://{address}:{port}', headers=headers, timeout=20, trust_env=False, follow_redirects=False)
+    return httpx.Client(base_url=f'http://{address}:{port}', timeout=20, trust_env=False, follow_redirects=False)
 
 
 def check(response, codes=(200, 201, 204)):
@@ -104,21 +103,11 @@ for name, slot in slots.items():
     else:
         own = check(ar.post('/api/auth/login', json={'username': name, 'password': state[name]}))
         check(ar.post('/api/auth/logout', headers={'Authorization': 'Bearer ' + own['token']}))
-    kc = client('koito-' + slot, 4110)
-    password = (root / 'secrets' / ('koito-' + slot + '.password')).read_text().strip()
-    check(kc.post('/apis/web/v1/login', json={'username': slot, 'password': password}))
-    tokenfile = root / 'secrets' / ('koito-' + slot + '.token')
-    if not tokenfile.read_text().strip():
-        key = check(kc.post('/apis/web/v1/user/apikeys', json={'label': 'Music Homelab private delivery'}))
-        tokenfile.write_text(key['key'] + '\n')
-    check(kc.post('/apis/web/v1/logout'))
     previous = config['users'].get(ids[name], {})
-    config['users'][ids[name]] = {'aurral_user_id': remote['id'], 'koito_url': 'http://koito-' + slot + ':4110',
-        'koito_token_file': '/run/secrets/koito_' + slot + '_token',
+    config['users'][ids[name]] = {'aurral_user_id': remote['id'],
         'bridge_key': previous.get('bridge_key', secrets.token_urlsafe(32))}
-    kc.close()
 (root / 'secrets/integrations.json').write_text(json.dumps(config, indent=2))
-print('Aurral: separate ordinary accounts with flow permission; Koito: separate credentials and instances')
+print('Aurral: separate ordinary accounts with flow permission; listening history stays in Requiem')
 check(ar.post('/api/auth/logout'))
 ar.close()
 nd.close()

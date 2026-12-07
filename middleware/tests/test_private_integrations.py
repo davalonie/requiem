@@ -26,10 +26,7 @@ def lab(tmp_path, monkeypatch):
     store.init()
     users = {}
     for name, remote in [('alice', 1), ('bob', 2)]:
-        token = tmp_path / (name + '.token')
-        token.write_text(name + '-private-koito-token')
-        users[name] = {'aurral_user_id': remote, 'koito_url': 'http://koito-' + name,
-                       'koito_token_file': str(token), 'bridge_key': name[0] * 43}
+        users[name] = {'aurral_user_id': remote, 'bridge_key': name[0] * 43}
     config = tmp_path / 'integrations.json'
     config.write_text(json.dumps({'users': users, 'aurral_url': 'http://aurral', 'bridge_origin': 'http://music:8001'}))
     monkeypatch.setenv('MUSIC_INTEGRATIONS_FILE', str(config))
@@ -146,16 +143,14 @@ def test_link_tokens_and_history_bridge_are_user_scoped(lab, transport, monkeypa
     assert all('private-koito-token' not in r.content.decode() for r in calls)
 
 
-def test_bridge_is_read_only_and_does_not_reveal_other_user(lab, transport):
-    def upstream(request):
-        assert request.url.host == 'koito-alice'
-        assert request.headers['Authorization'] == 'Token alice-private-koito-token'
-        assert request.url.path == '/apis/web/v1/top/artists'
-        return httpx.Response(200, json={'items': [{'name': 'Alice artist'}]})
-    transport(upstream)
+def test_bridge_is_read_only_and_does_not_reveal_other_user(lab):
+    lab[0].post('/api/listening/events', json=event(track={**event()['track'], 'artist': 'Alice artist'}))
     client = TestClient(internal_main.app)
     path = '/history/' + 'a' * 43 + '/apis/web/v1/top/artists'
-    assert client.get(path).json()['items'][0]['name'] == 'Alice artist'
+    entry = client.get(path).json()['items'][0]['item']
+    assert (entry['name'], entry['listen_count']) == ('Alice artist', 1)
+    assert client.get('/history/' + 'b' * 43 + '/apis/web/v1/top/artists').json() == {'items': [], 'has_next_page': False}
+    assert client.get(path, params={'period': 'decade'}).status_code == 422
     assert client.get('/history/alice/apis/web/v1/top/artists').status_code == 404
     assert client.get(path, params={'page': 100}).status_code == 422
     assert client.post(path, json=event()).status_code == 405
@@ -163,7 +158,7 @@ def test_bridge_is_read_only_and_does_not_reveal_other_user(lab, transport):
     assert client.get('/api/listening/top/artists').status_code == 404
 
 
-@pytest.mark.parametrize('field,value', [('koito_url', 'http://koito-alice'), ('aurral_user_id', 1), ('bridge_key', 'a' * 43)])
+@pytest.mark.parametrize('field,value', [('aurral_user_id', 1), ('bridge_key', 'a' * 43)])
 def test_configuration_prevents_shared_private_integrations(lab, field, value):
     _, path = lab
     data = json.loads(path.read_text())
@@ -190,10 +185,12 @@ def test_listens_threshold_idempotency_conflicts_and_isolation(lab):
     assert client.post('/api/listening/events', json=item).json()['duplicate'] is True
     assert client.post('/api/listening/events', json={**item, 'listened_seconds': 101}).status_code == 409
     client.as_user('bob')
-    assert client.get('/api/listening/status').json() == {'delivery': {}}
+    assert client.get('/api/listening/summary').json()['count'] == 0
     assert client.post('/api/listening/events', json=item).json()['duplicate'] is False
     client.as_user('alice')
-    assert client.get('/api/listening/status').json() == {'delivery': {'pending': 1}}
+    assert client.get('/api/listening/summary').json()['count'] == 1
+    # Saved means confirmed: there is no second delivery to follow.
+    assert client.get('/api/listening/status').status_code == 404
 
 
 @pytest.mark.parametrize('changes', [ {'listened_seconds': 0}, {'started_at': int(time.time()) + 10},
@@ -203,55 +200,10 @@ def test_invalid_listening_times_rejected(lab, changes):
     assert client.post('/api/listening/events', json=event(**changes)).status_code == 422
 
 
-def test_retry_preserves_event_and_never_resets_another_user(lab):
-    client, _ = lab
-    item = event()
-    for name in ('alice', 'bob'):
-        client.as_user(name)
-        assert client.post('/api/listening/events', json=item).status_code == 202
-    with store.connection(write=True) as c:
-        c.execute("UPDATE outbox SET state='blocked'")
-    client.as_user('alice')
-    assert client.post('/api/listening/retry').json() == {'queued': 1}
-    assert client.post('/api/listening/retry').json() == {'queued': 0}
-    assert client.post('/api/listening/events', json=item).json()['duplicate']
-    client.as_user('bob')
-    assert client.get('/api/listening/status').json() == {'delivery': {'blocked': 1}}
-
-
-def test_outbox_delivers_private_credentials_and_recovers_timeout(lab, transport):
-    client, _ = lab
-    sent = []
-    def upstream(request):
-        sent.append((request.url.host, request.headers['Authorization'], json.loads(request.content)))
-        if len(sent) == 1:
-            raise httpx.ReadTimeout('lost response', request=request)
-        return httpx.Response(200, json={'status': 'ok'})
-    transport(upstream)
-    item = event()
-    client.post('/api/listening/events', json=item)
-    asyncio.run(listening.deliver_pending())
-    assert client.get('/api/listening/status').json() == {'delivery': {'pending': 1}}
-    with store.connection(write=True) as c:
-        c.execute('UPDATE outbox SET next_try=0')
-    store.init()
-    listening.recover()
-    asyncio.run(listening.deliver_pending())
-    asyncio.run(listening.deliver_pending())
-    assert len(sent) == 2 and sent[0] == sent[1]
-    assert sent[0][0:2] == ('koito-alice', 'Token alice-private-koito-token')
-    assert sent[0][2]['payload'][0]['listened_at'] == item['started_at']
-    assert client.get('/api/listening/status').json() == {'delivery': {'sent': 1}}
-    client.as_user('bob')
-    client.post('/api/listening/events', json=event())
-    asyncio.run(listening.deliver_pending())
-    assert sent[2][0:2] == ('koito-bob', 'Token bob-private-koito-token')
-
-
 def test_upstream_redirect_and_errors_are_not_forwarded(lab, transport):
     transport(lambda req: httpx.Response(302, headers={'Location': 'https://third-party/secret'}))
     with pytest.raises(HTTPException) as error:
-        asyncio.run(integrations.koito_read('alice'))
+        asyncio.run(integrations.request_json(integrations.aurral_origin() + '/api/discover/flows'))
     assert error.value.status_code == 502
     assert 'secret' not in str(error.value)
 

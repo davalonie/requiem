@@ -12,25 +12,6 @@ x-restricted: &restricted
   logging:
     driver: json-file
     options: {max-size: 5m, max-file: "2"}
-x-koito: &koito
-  <<: *restricted
-  image: gabehf/koito:v0.3.2@sha256:3011de405ba2a5c56270928c2b0391add8aa3b3ed68363531b3c64b61f238857
-  healthcheck:
-    test: [CMD, /bin/bash, -c, 'exec 3<>/dev/tcp/127.0.0.1/4110 && printf "GET /apis/web/v1/health HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3 && read -t 5 -r line <&3 && [[ "$$line" == *" 200 "* ]]']
-    interval: 30s
-    timeout: 8s
-    retries: 5
-    start_period: 30s
-x-koito-env: &koito-env
-  KOITO_SQLITE_ENABLED: "true"
-  KOITO_LOGIN_GATE: "true"
-  KOITO_DISABLE_MUSICBRAINZ: "true"
-  KOITO_DISABLE_DEEZER: "true"
-  KOITO_DISABLE_COVER_ART_ARCHIVE: "true"
-  KOITO_ENABLE_LBZ_RELAY: "false"
-  KOITO_CONFIG_DIR: /etc/koito
-  KOITO_DEFAULT_PASSWORD_FILE: /run/secrets/koito_password
-  KOITO_LOG_LEVEL: warn
 services:
   music:
     <<: *restricted
@@ -41,7 +22,7 @@ services:
         REQUIEM_COMMIT: ${REQUIEM_COMMIT:-}
         MUSIC_APP_NAME: ${MUSIC_APP_NAME:-Requiem}
     ports: ["${MUSIC_BIND:-127.0.0.1}:${MUSIC_PORT:-8000}:8000"]
-    networks: [entry, library, recommendations, history_alice, history_bob, history_carol]
+    networks: [entry, library, recommendations]
     environment:
       NAVIDROME_URL: http://navidrome:4533
       MUSIC_DIR: /music
@@ -66,9 +47,6 @@ services:
       - credential_key
       - source: integrations
         target: integrations.json
-      - koito_alice_token
-      - koito_bob_token
-      - koito_carol_token
     healthcheck:
       test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=3)"]
       interval: 20s
@@ -96,40 +74,6 @@ services:
       interval: 30s
       timeout: 5s
       retries: 5
-  koito-alice:
-    <<: *koito
-    networks: [history_alice]
-    environment:
-      <<: *koito-env
-      KOITO_DEFAULT_USERNAME: alice
-      KOITO_ALLOWED_HOSTS: localhost,koito-alice
-    volumes: [./runtime/koito-alice:/etc/koito]
-    secrets:
-      - source: koito_alice_password
-        target: koito_password
-  koito-bob:
-    <<: *koito
-    networks: [history_bob]
-    environment:
-      <<: *koito-env
-      KOITO_DEFAULT_USERNAME: bob
-      KOITO_ALLOWED_HOSTS: localhost,koito-bob
-    volumes: [./runtime/koito-bob:/etc/koito]
-    secrets:
-      - source: koito_bob_password
-        target: koito_password
-  koito-carol:
-    <<: *koito
-    profiles: [third-user]
-    networks: [history_carol]
-    environment:
-      <<: *koito-env
-      KOITO_DEFAULT_USERNAME: carol
-      KOITO_ALLOWED_HOSTS: localhost,koito-carol
-    volumes: [./runtime/koito-carol:/etc/koito]
-    secrets:
-      - source: koito_carol_password
-        target: koito_password
   aurral:
     <<: *restricted
     image: ghcr.io/lklynet/aurral:2.13.0@sha256:75dd06805e3daefd49eb4f91d19f4110f0ef6eb1d2b13e48ae36120d113b48f0
@@ -158,17 +102,8 @@ networks:
   entry: {}
   library: {internal: true}
   recommendations: {internal: true}
-  history_alice: {internal: true}
-  history_bob: {internal: true}
-  history_carol: {internal: true}
 secrets:
   credential_key: {file: ./secrets/credential.key}
   integrations: {file: ./secrets/integrations.json}
-  koito_alice_password: {file: ./secrets/koito-alice.password}
-  koito_bob_password: {file: ./secrets/koito-bob.password}
-  koito_carol_password: {file: ./secrets/koito-carol.password}
-  koito_alice_token: {file: ./secrets/koito-alice.token}
-  koito_bob_token: {file: ./secrets/koito-bob.token}
-  koito_carol_token: {file: ./secrets/koito-carol.token}
   aurral_admin_password: {file: ./secrets/aurral-admin.password}
   aurral_api_key: {file: ./secrets/aurral.key}

@@ -1,8 +1,7 @@
 # Installation
 
 These steps install the full stack on Linux with Docker Engine and Compose. Run them from the root of this
-repository. The [main Compose file](../docker-compose.yml) starts Requiem with its web app, Navidrome, Aurral and
-two private Koito instances. Only Requiem is published, on `127.0.0.1:8000` by default.
+repository. The [main Compose file](../docker-compose.yml) starts Requiem with its web app, Navidrome and Aurral. Only Requiem is published, on `127.0.0.1:8000` by default.
 
 ## 1. Prepare directories and credentials
 
@@ -28,8 +27,6 @@ python3 -c 'from getpass import getpass; from pathlib import Path; Path("secrets
 Add `COMPOSE_FILE=docker-compose.yml:compose.metadata.yaml` to `.env` so later starts keep it. Aurral's metadata
 traffic then goes through a gateway in Requiem that only allows the metadata domains (see
 [architecture.md](architecture.md#networks)). You can skip this step and start with library and history only.
-
-For three accounts, also add `COMPOSE_PROFILES=third-user` to `.env` before starting.
 
 ## 3. Build and start
 

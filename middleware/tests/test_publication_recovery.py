@@ -106,7 +106,7 @@ def test_schema_three_upgrade_preserves_data_and_is_repeatable(lab):
     store.init()
     assert store.playlist('alice-id', playlist['id']) == playlist
     with store.connection() as c:
-        assert c.execute('PRAGMA user_version').fetchone()[0] == 4
+        assert c.execute('PRAGMA user_version').fetchone()[0] == 5
         assert c.execute('SELECT count(*) FROM publication_intents').fetchone()[0] == 0
 
 

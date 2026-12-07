@@ -31,3 +31,11 @@ export function whenHeard(at, now = new Date()) {
   if (day(date) === day(yesterday)) return `ayer ${time}`;
   return clean(date.toLocaleDateString('es-ES', {day: 'numeric', month: 'short'}));
 }
+
+/** This device's IANA time zone («Europe/Madrid»), so the server starts each day at the local midnight. */
+export function localZone() {
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; }
+}
+
+export const summaryPath = (period, zone = localZone()) =>
+  `/api/listening/summary?period=${encodeURIComponent(period)}${zone ? `&tz=${encodeURIComponent(zone)}` : ''}`;

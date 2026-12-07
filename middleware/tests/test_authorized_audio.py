@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 import db
 from auth import get_current_session
-from homelab import audio_cache, listening, store
+from homelab import audio_cache, store
 from routes import sources as source_routes
 from routes import tracks
 
@@ -135,11 +135,6 @@ def test_fetch_never_follows_redirect_or_accepts_non_audio(monkeypatch):
         with pytest.raises(Exception) as error:
             asyncio.run(audio_cache.fetch('https://source/', 100))
         assert getattr(error.value, 'status_code', None) == 502
-
-
-def test_artist_identifiers_are_forwarded_to_private_koito():
-    event = {'started_at': 100, 'track': {'artist': 'Fixture', 'title': 'Song', 'artist_mbids': ['11111111-1111-4111-8111-111111111111']}}
-    assert listening.payload(event)['payload'][0]['track_metadata']['additional_info']['artist_mbids'] == event['track']['artist_mbids']
 
 
 def test_saved_does_not_mean_indexed_and_existing_recordings_not_duplicated(cache, tmp_path, monkeypatch, auth_session):

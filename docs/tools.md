@@ -7,7 +7,7 @@ Every script in the repository, what it is for and how to run it. Paths are rela
 | Script | Purpose |
 | --- | --- |
 | `scripts/prepare.py` | Creates the local directories and the missing secrets of an install. Never replaces existing values |
-| `scripts/bootstrap.py --project NAME --users a b [c]` | First-install provisioning against the running stack: creates the Navidrome users, links each one to its Koito and Aurral account, and stores the generated passwords in `secrets/bootstrap-users.json`. Never prints credentials |
+| `scripts/bootstrap.py --project NAME --users a b [c]` | First-install provisioning against the running stack: creates the Navidrome users, links each one to its Aurral account, and stores the generated passwords in `secrets/bootstrap-users.json`. Never prints credentials |
 | `scripts/aurral-start.sh` | Aurral's entrypoint in the Compose stack: reads its secrets from files (Aurral 2.13.0 only takes them from the environment) and, with the metadata overlay, routes its metadata traffic through Requiem's gateway |
 
 ## Server maintenance (`middleware/tools/`)

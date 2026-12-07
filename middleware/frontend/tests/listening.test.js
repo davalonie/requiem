@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {listenTime, chartDate, whenHeard} from '../src/lib/listening.js';
+import {listenTime, chartDate, whenHeard, summaryPath, localZone} from '../src/lib/listening.js';
 
 test('listening time in minutes, then hours and minutes', () => {
   assert.equal(listenTime(59), '0 min');
@@ -22,4 +22,10 @@ test('when it was heard: today, yesterday or the day', () => {
   assert.equal(whenHeard(new Date(2026, 10, 20, 9, 5).getTime() / 1000, now), 'hoy 09:05');
   assert.equal(whenHeard(new Date(2026, 10, 19, 23, 40).getTime() / 1000, now), 'ayer 23:40');
   assert.equal(whenHeard(new Date(2026, 10, 12, 8, 0).getTime() / 1000, now), '12 nov');
+});
+
+test('the summary is asked with this device\'s time zone, so days start at the local midnight', () => {
+  assert.equal(summaryPath('month', 'Europe/Madrid'), '/api/listening/summary?period=month&tz=Europe%2FMadrid');
+  assert.equal(summaryPath('week', ''), '/api/listening/summary?period=week');
+  assert.equal(typeof localZone(), 'string');
 });

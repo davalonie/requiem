@@ -151,8 +151,6 @@ interface MusicApi {
     @POST("/api/mixed-playlists/{id}/export-navidrome") suspend fun export(@Path("id") id:String,@Header("X-Music-Owner") owner:String,@Body revision:Map<String,Int>): Response<JsonObject>
     @GET("/api/listening/summary") suspend fun summary(@Query("period") period: String): Response<ListeningSummary>
     @POST("/api/listening/events") suspend fun listen(@Header("X-Music-Owner") owner:String,@Body event:PlayEvent): Response<JsonObject>
-    @GET("/api/listening/top/{kind}") suspend fun top(@Path("kind") kind:String,@Query("period") period:String="month"): Response<JsonObject>
-    @GET("/api/listening/status") suspend fun delivery(): Response<JsonObject>
     @GET("/api/sources/{source}/{id}/capabilities") suspend fun capabilities(@Path("source") source:String,@Path("id") id:String,
         @Tag auth:com.requiem.app.data.repository.AuthSnapshot?=null): Response<Map<String,Boolean>>
     @POST("/api/sources/{id}/save") suspend fun saveSource(@Path("id") id:String,@Header("X-Music-Owner") owner:String): Response<JsonObject>

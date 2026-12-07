@@ -8,7 +8,7 @@ from fastapi import HTTPException
 
 import db
 from homelab import discovery_profile as d
-from homelab import integrations, store
+from homelab import integrations, listening_stats, store
 
 A = "a466063b-24a6-4235-bc95-352c93d8ce47"
 B = "3aa9e7cd-fe96-4fea-b200-19beeea963c7"
@@ -44,7 +44,7 @@ def run(work):
 
 
 def providers(monkeypatch, users):
-    async def ranking(user, **kw):
+    def ranking(user, *args, **kw):
         return {
             "items": [
                 {"item": {"id": i + 1, "name": name, "musicbrainz_id": mbid}}
@@ -56,7 +56,7 @@ def providers(monkeypatch, users):
         assert path.startswith("/api/artists/") and "/similar?" in path
         return {"artists": [{"name": "Similar " + user, "id": B, "image": "private-image", "secret": "never expose"}]}
 
-    monkeypatch.setattr(integrations, "koito_read", ranking)
+    monkeypatch.setattr(listening_stats, "top_artists", ranking)
     monkeypatch.setattr(integrations, "aurral_request", similar)
 
 
@@ -200,7 +200,7 @@ def test_injection_escaped_and_fuzzy_titles_not_evidence(lab, monkeypatch):
     assert run(d.identify("alice", {"name": "Real"}))["mbid"] is None
 
 
-def test_fixture_references_never_reenter_live_outbox(lab, monkeypatch):
+def test_fixture_references_never_reenter_the_history(lab, monkeypatch):
     from homelab import listening
 
     path = lab / "quarantine.json"
@@ -220,7 +220,7 @@ def test_fixture_references_never_reenter_live_outbox(lab, monkeypatch):
     )
     assert listening.accept("alice", ev)["ignored"] == "laboratory_reference"
     with store.connection() as c:
-        assert c.execute("SELECT count(*) FROM outbox").fetchone()[0] == 0
+        assert c.execute("SELECT count(*) FROM play_events").fetchone()[0] == 0
 
 
 def test_cancelled_slow_refresh_releases_lock(lab, monkeypatch):

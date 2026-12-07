@@ -10,7 +10,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 
 from db import init_db
-from homelab import audio_cache, listening, releases
+from homelab import audio_cache, releases
 from homelab import store as music_store
 from routes import (
     artist,
@@ -43,8 +43,6 @@ async def lifespan(_: FastAPI):
     init_db()
     music_store.init()
     releases.init()
-    listening.recover()
-    task = asyncio.create_task(listening.worker())
     cache_task = asyncio.create_task(audio_cache.worker())
     saver_task = asyncio.create_task(stream._low.worker())
     try:
@@ -53,9 +51,6 @@ async def lifespan(_: FastAPI):
         saver_task.cancel()
         with suppress(asyncio.CancelledError):
             await saver_task
-        task.cancel()
-        with suppress(asyncio.CancelledError):
-            await task
         cache_task.cancel()
         with suppress(asyncio.CancelledError):
             await cache_task
