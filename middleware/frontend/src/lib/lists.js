@@ -24,6 +24,8 @@ export const loaders={
 export const context=e=>['local','mixed','generated'].includes(e.type)?{kind:e.type,id:e.id}:null;
 
 export const likedEntry={type:'liked',id:'liked',title:'Tus favoritos',variant:'liked',eyebrow:'Lista'};
+// An album or a release shows its cover once, in its header: its song rows go without thumbnails. Lists mix records.
+export const rowThumbs=type=>type!=='album'&&type!=='release';
 export const albumEntry=a=>({type:'album',id:a.id,title:a.name,covers:a.coverArt?[coverArtUrl(a.coverArt,300)]:[],variant:'plain',eyebrow:'Album',description:a.artist});
 // A library playlist: native (Navidrome) or mixed (may hold external songs). One concept for the user.
 export const playlistEntry=p=>({type:p.kind,id:p.id,title:p.name,variant:'plain',eyebrow:'Lista',

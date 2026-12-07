@@ -33,6 +33,6 @@
       <PhoneDownloads {id} title={album.name} tracks={songs} kind="album"/>
       <ShuffleToggle/><PhonePlayButton disabled={!songs.length} label="Reproducir el album" on:click={()=>list.playFromHeader()} />
     </div>
-    <TrackList bind:this={list} {songs} tools={false} onRefresh={load}/>
+    <TrackList bind:this={list} {songs} thumbs={false} tools={false} onRefresh={load}/>
   {/if}
 </section>

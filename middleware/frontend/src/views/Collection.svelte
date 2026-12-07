@@ -98,7 +98,7 @@
   {#key phoneAlbum.id}<PhoneAlbum id={phoneAlbum.id} title={phoneAlbum.name} on:back={()=>phoneAlbum=null}/>{/key}
 {:else if detail}
   <PlaylistDetail title={detail.entry.title} eyebrow="Album" description={detail.entry.description||''} meta={detail.meta||''}
-    covers={detail.entry.covers} variant="plain" rows={detail.rows} loading={detail.loading} notice={detail.notice}
+    covers={detail.entry.covers} variant="plain" thumbs={false} rows={detail.rows} loading={detail.loading} notice={detail.notice}
     on:back={closeAlbum}><div slot="empty"><p>Este album no tiene canciones disponibles.</p></div></PlaylistDetail>
 {:else}
 <section class="collection" hidden={mobile && (insidePlaylist && tab==='playlists' || insideArtist && tab==='artists' || tab==='liked')}>

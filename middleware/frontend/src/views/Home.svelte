@@ -11,7 +11,7 @@
   import {phoneOnline} from '../lib/stores/connection.js';
   import {coverArtUrl} from '../lib/api.js';
   import {api} from '../lib/homelab.js';
-  import {loaders,context,count,likedEntry,albumEntry} from '../lib/lists.js';
+  import {loaders,context,count,likedEntry,albumEntry,rowThumbs} from '../lib/lists.js';
   import {playList,beginPlayRequest,playQueue} from '../lib/stores/playerStore.js';
   import {showToast} from '../lib/stores/toastStore.js';
   import Cover from '../components/Cover.svelte';
@@ -150,7 +150,7 @@
   </div>
 {:else if detail}
   <PlaylistDetail title={detail.title} eyebrow={detail.eyebrow} description={detail.description||''} meta={detail.meta||''}
-    covers={detail.covers||[]} variant={detail.variant} label={detail.label||''} rows={detail.rows||[]} context={context(detail)}
+    covers={detail.covers||[]} variant={detail.variant} label={detail.label||''} rows={detail.rows||[]} thumbs={rowThumbs(detail.type)} context={context(detail)}
     loading={detail.loading} notice={status.updating&&detail.type==='generated'?'Actualizando esta lista…':detail.notice||shortfall(detail,status)}
     busy={busy||(detail.type==='generated'&&status.updating)}
     onSave={detail.type==='generated'?save:null} onRefresh={detail.type==='generated'?refresh:null}

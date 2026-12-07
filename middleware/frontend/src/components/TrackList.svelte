@@ -1,8 +1,11 @@
 <script>
   import {artSize} from '../lib/api.js';
   import NowPlayingMark from './NowPlayingMark.svelte';
+  import NowPlayingBars from './NowPlayingBars.svelte';
   /** The smallest cover the Kotlin screen asks for here: 128 in playlists, 300 in Biblioteca. */
   export let artLeast = 128;
+  // An album shows its cover once in its header: its rows carry the track number instead of a thumbnail.
+  export let thumbs = true;
   import {swipeRow} from '../lib/swipeRow.js';
   import {addToQueue,undoPlayNext,songDownloads} from '../lib/stores/playerStore.js';
   import {queuedNotice} from '../lib/queueNotice.js';
@@ -256,6 +259,12 @@
         </div>
       {/if}
 
+      {#if !thumbs}
+        <!-- Track number / now-playing indicator, in the place of the thumbnail -->
+        <div class="track-number shrink-0 w-8 h-12 grid place-items-center text-sm tabular-nums text-requiem-muted">
+          {#if isActive}<NowPlayingBars height={14} />{:else if mobile}<span>{song.track || i + 1}</span>{:else}<span class="group-hover:hidden">{song.track || i + 1}</span><i aria-hidden="true" class="ph-fill ph-play hidden group-hover:block text-white"></i>{/if}
+        </div>
+      {:else}
       <!-- Art / now-playing indicator -->
       <div class="track-cover relative w-12 h-12 rounded-md overflow-hidden shrink-0 bg-requiem-surface">
         <span aria-hidden="true" class="absolute inset-0 grid place-items-center text-requiem-accent text-2xl">♫</span>{#if trackArtUrl(song, artSize(52, 64, artLeast))}<img src={trackArtUrl(song, artSize(52, 64, artLeast))} alt="" loading="lazy" referrerpolicy="no-referrer" class="relative w-full h-full object-cover" on:error={e=>e.currentTarget.style.visibility='hidden'}>{/if}
@@ -277,6 +286,7 @@
         {/if}
         {/if}
       </div>
+      {/if}
 
       <!-- Title / artist -->
       <div class="flex-1 min-w-0 pr-2">
