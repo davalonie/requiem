@@ -13,8 +13,22 @@ _cache = OrderedDict()
 _locks = WeakValueDictionary()
 
 
-def artist_index(listed, songs):
+def artist_index(listed, songs, portraits=None):
+    """{id: (entry, songs)}. An entry is Navidrome's artist when the credit names one (by id, or by a name only one
+    artist has); otherwise a `credit-…` entry by name. `portraits` ({Navidrome artist id: coverArt}, every role)
+    gives a collaborator without an artist page of its own the picture Navidrome has for that id."""
+    portraits = portraits or {}
+    by_id = {a["id"]: dict(a) for a in listed if a.get("id") and a.get("name")}
     by_name = {a["name"].strip().casefold(): dict(a) for a in listed if a.get("name")}
+    # Which Navidrome artists each name stands for, from the list and from structured credits.
+    name_ids = {}
+    for a in by_id.values():
+        name_ids.setdefault(a["name"].strip().casefold(), set()).add(a["id"])
+    for song in songs:
+        for field in ("artists", "albumArtists"):
+            for a in song.get(field) or []:
+                if a.get("name") and a.get("id"):
+                    name_ids.setdefault(a["name"].strip().casefold(), set()).add(a["id"])
     known = set(by_name)
     for song in songs:
         name = (song.get("artist") or "").strip().casefold()
@@ -41,15 +55,28 @@ def artist_index(listed, songs):
             elif all(parts) and sum(p.casefold() in known for p in parts) >= 2:
                 names = parts
                 compound.add(artist.casefold())
+        song_ids = {a["name"].strip().casefold(): a["id"] for field in ("albumArtists", "artists")
+                    for a in song.get(field) or [] if a.get("name") and a.get("id")}
         for name in dict.fromkeys(n.casefold() for n in names if n):
             display = next(n for n in names if n.casefold() == name)
-            entry = by_name.get(name) or {"id": "credit-" + hashlib.sha256(name.encode()).hexdigest(),
-                                         "name": display, "albumCount": 0}
-            entries.setdefault(name, (entry, {}))[1][song["id"]] = song
-    for name, entry in by_name.items():
-        if name not in compound:
-            entries.setdefault(name, (entry, {}))
-    return {entry["id"]: (entry, list(tracks.values())) for entry, tracks in entries.values()}
+            ident = song_ids.get(name)
+            if ident is None and len(name_ids.get(name, ())) == 1:
+                ident = next(iter(name_ids[name]))
+            if ident in by_id:
+                entry = by_id[ident]
+            elif ident:
+                entry = {"id": ident, "name": display, "albumCount": 0}
+                if portraits.get(ident):
+                    entry["coverArt"] = portraits[ident]
+            else:
+                entry = by_name.get(name) if len(name_ids.get(name, ())) <= 1 else None
+                entry = entry or {"id": "credit-" + hashlib.sha256(name.encode()).hexdigest(), "name": display,
+                                  "albumCount": 0}
+            entries.setdefault(entry["id"], (entry, {}))[1][song["id"]] = song
+    for entry in by_id.values():
+        if entry["name"].strip().casefold() not in compound:
+            entries.setdefault(entry["id"], (entry, {}))
+    return {ident: (entry, list(tracks.values())) for ident, (entry, tracks) in entries.items()}
 
 
 async def index(sess):
@@ -79,7 +106,17 @@ async def index(sess):
                 offset += len(batch)
                 if len(batch) < 500 or len(songs) == previous_count:
                     break
-            data = artist_index(listed, songs)
+            portraits = {}
+            offset = 0
+            while True:
+                page = await nd.subsonic_request("search3", sess, [("query", " "), ("artistOffset", str(offset)),
+                    ("artistCount", "500"), ("songCount", "0"), ("albumCount", "0")])
+                batch = page.get("searchResult3", {}).get("artist", [])
+                portraits.update({a["id"]: a["coverArt"] for a in batch if a.get("id") and a.get("coverArt")})
+                offset += len(batch)
+                if len(batch) < 500:
+                    break
+            data = artist_index(listed, songs, portraits)
             if len(songs) <= 10000:
                 _cache[key] = time.monotonic() + 60, data
                 _cache.move_to_end(key)
