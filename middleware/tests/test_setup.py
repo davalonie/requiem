@@ -27,6 +27,18 @@ def test_first_start_prepares_folders_and_keys_and_a_second_changes_nothing(tmp_
     assert setup.main(["setup", str(tmp_path)]) == 0
 
 
+def test_only_a_new_install_is_marked_as_managed(tmp_path):
+    new, updated = tmp_path / "new", tmp_path / "updated"
+    setup.prepare(new, os.getuid(), os.getgid())
+    assert (new / "keys" / setup.MANAGED).is_file()
+    # An install from before #19 already has Navidrome's data: it keeps its own users and sign-in.
+    (updated / "navidrome").mkdir(parents=True)
+    (updated / "navidrome" / "navidrome.db").write_text("users")
+    setup.prepare(updated, os.getuid(), os.getgid())
+    assert (updated / "keys" / "navidrome-admin.password").is_file() and not (updated / "keys" / setup.MANAGED).exists()
+    assert setup.prepare(new, os.getuid(), os.getgid()) == []
+
+
 def test_only_the_missing_key_is_created(tmp_path):
     setup.prepare(tmp_path, os.getuid(), os.getgid())
     (tmp_path / "keys" / "aurral.key").unlink()

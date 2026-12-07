@@ -161,6 +161,40 @@ Data and keys in `runtime/` stay. During the beta a new version may change the d
 `tools/release/deploy.py` updates only the `music` service with an encrypted backup first; see
 [tools.md](tools.md#release).
 
+### Updating an install made before `compose.yaml`
+
+Installs started with `docker-compose.yml` and `scripts/prepare.py` keep their Navidrome users and their usual
+sign-in: Requiem only manages accounts (and shows **Crear cuenta de administrador**) on installs the `init` service
+created from scratch. Before the first start with the new files:
+
+1. Copy the database folder: `cp -a runtime/music-app runtime/music-app.before-0.9`.
+2. In `.env`, replace `docker-compose.yml` with `compose.yaml` in `COMPOSE_FILE`, and keep your `MUSIC_IMAGE`.
+3. Keep Aurral's keys and the gateway's: `init` never replaces a key that exists.
+
+   ```sh
+   install -d -m 700 runtime/keys
+   cp -p secrets/aurral-admin.password secrets/aurral.key secrets/metadata-proxy.key runtime/keys/ 2>/dev/null
+   ```
+
+4. Keep Requiem's encryption key and the linked accounts where they were, with a local Compose file
+   `compose.local.yaml` added at the end of `COMPOSE_FILE`:
+
+   ```yaml
+   services:
+     music:
+       environment:
+         MUSIC_SECRET_KEY_FILE: /run/secrets/credential_key
+         MUSIC_INTEGRATIONS_FILE: /run/secrets/integrations.json
+       secrets:
+         - credential_key
+         - {source: integrations, target: integrations.json}
+   secrets:
+     credential_key: {file: ./secrets/credential.key}
+     integrations: {file: ./secrets/integrations.json}
+   ```
+
+If the encryption key is not found, Requiem refuses to start instead of making a new one.
+
 ## Older installs and an external Navidrome
 
 The [minimal Compose file](../compose.minimo.yaml) keeps the earlier layout (Requiem alone, or with its own

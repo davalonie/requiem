@@ -32,11 +32,17 @@ def keys_dir():
     return Path(value) if value else None
 
 
-def _key(name):
+def managed():
+    """Requiem manages the accounts only on an install the init service created from scratch (keys/managed).
+    One updated from an earlier layout keeps its Navidrome users and its usual sign-in."""
     folder = keys_dir()
-    if folder is None:
-        raise HTTPException(503, "this install does not manage its accounts (no MUSIC_KEYS_DIR)")
-    return (folder / name).read_text().strip()
+    return bool(folder and (folder / "managed").is_file())
+
+
+def _key(name):
+    if not managed():
+        raise HTTPException(503, "this install does not manage its accounts")
+    return (keys_dir() / name).read_text().strip()
 
 
 def init():
@@ -64,20 +70,20 @@ def set_state(username, state):
 
 def check_active(user_id):
     """Refuse signing in to an account an administrator disabled (#21)."""
-    # Installs that do not manage their accounts (no MUSIC_KEYS_DIR) have none to disable.
-    found = row(user_id=str(user_id)) if user_id and keys_dir() else None
+    # Installs that do not manage their accounts have none to disable.
+    found = row(user_id=str(user_id)) if user_id and managed() else None
     if found and found["state"] == "disabled":
         raise HTTPException(403, "this account is disabled")
 
 
 def is_admin(user_id):
-    found = row(user_id=str(user_id)) if user_id and keys_dir() else None
+    found = row(user_id=str(user_id)) if user_id and managed() else None
     return bool(found and found["role"] == "admin" and found["state"] == "active")
 
 
 def needs_admin():
     """A managed install with no administrator yet: the first person to open it creates one (documented)."""
-    if keys_dir() is None:
+    if not managed():
         return False
     init()
     with store.connection() as c:

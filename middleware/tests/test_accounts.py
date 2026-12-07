@@ -88,7 +88,7 @@ def stack(tmp_path, monkeypatch):
     monkeypatch.delenv("MUSIC_INTEGRATIONS_FILE", raising=False)
     keys = tmp_path / "keys"
     keys.mkdir()
-    for name in ("navidrome-admin.password", "aurral-admin.password", "aurral.key"):
+    for name in ("navidrome-admin.password", "aurral-admin.password", "aurral.key", "managed"):
         (keys / name).write_text(name + "-secret\n")
     monkeypatch.setenv("MUSIC_KEYS_DIR", str(keys))
     monkeypatch.setenv("MUSIC_AURRAL_URL", "http://aurral:3001")
@@ -104,6 +104,9 @@ def stack(tmp_path, monkeypatch):
 
 
 def test_without_managed_keys_there_is_no_setup(stack, monkeypatch):
+    # An install updated from an earlier layout gets runtime/keys but not the marker: its usual sign-in stays.
+    (stack[1] / "keys" / "managed").unlink()
+    assert accounts.needs_admin() is False and accounts.is_admin("nd1") is False
     monkeypatch.delenv("MUSIC_KEYS_DIR")
     assert accounts.needs_admin() is False
 
@@ -272,6 +275,9 @@ def test_scans_of_ordinary_accounts_are_started_by_the_technical_administrator(t
     assert seen[-1]["u"] == "bea"
     (tmp_path / "navidrome-admin.password").write_text("secreto\n")
     monkeypatch.setenv("MUSIC_KEYS_DIR", str(tmp_path))
+    asyncio.run(nd.start_scan("bea", "s", "t"))
+    assert seen[-1]["u"] == "bea"   # an updated install has no technical administrator in its Navidrome
+    (tmp_path / "managed").write_text("")
     asyncio.run(nd.start_scan("bea", "s", "t", ["2:artista"]))
     import hashlib
     assert seen[-1]["u"] == "requiem-admin" and seen[-1]["target"] == "2:artista"

@@ -136,7 +136,7 @@ def _scanner(username: str, salt: str, token: str) -> tuple[str, str, str]:
     the person's session, and a scan grants no access to anyone's library."""
     keys = os.environ.get("MUSIC_KEYS_DIR")
     secret = Path(keys) / "navidrome-admin.password" if keys else None
-    if secret is None or not secret.is_file():
+    if secret is None or not (secret.parent / "managed").is_file():
         return username, salt, token
     return (os.environ.get("MUSIC_NAVIDROME_ADMIN", "requiem-admin"), *make_credentials(secret.read_text().strip()))
 

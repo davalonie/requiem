@@ -28,10 +28,16 @@ def _own(path, uid, gid):
     os.chown(path, uid, gid)
 
 
+MANAGED = "managed"   # marks an install whose accounts Requiem manages
+
+
 def prepare(root, uid, gid):
     """Create what is missing under root, owned by uid:gid. Returns the paths created."""
     root = Path(root)
     created = []
+    # Navidrome's folder is new only on a new install. Only then does Requiem manage the accounts (#20): an install
+    # updated from an earlier layout keeps its own Navidrome users and its usual sign-in.
+    fresh = not (root / "navidrome").exists()
     for name in FOLDERS:
         folder = root / name
         if not folder.exists():
@@ -51,6 +57,11 @@ def prepare(root, uid, gid):
             f.write(secrets.token_urlsafe(40) + "\n")
         _own(path, uid, gid)
         created.append(path)
+    if fresh:
+        marker = root / "keys" / MANAGED
+        os.close(os.open(marker, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600))
+        _own(marker, uid, gid)
+        created.append(marker)
     return created
 
 
