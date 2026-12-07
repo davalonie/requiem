@@ -27,7 +27,7 @@ def fixed_origin(url):
 def configuration():
     """The private integrations: Aurral's address and, per user, their Aurral account and history key. A Compose
     install keeps the users in its database (created with each user) and takes the addresses from the environment;
-    MUSIC_INTEGRATIONS_FILE, the older file written by scripts/bootstrap.py, is still read and wins for its users."""
+    MUSIC_INTEGRATIONS_FILE, the older file written by the removed bootstrap script, is still read and wins for its users."""
     file = os.environ.get("MUSIC_INTEGRATIONS_FILE")
     config = json.loads(Path(file).read_text()) if file else {}
     if os.environ.get("MUSIC_AURRAL_URL"):

@@ -30,10 +30,18 @@ class LoginPlugin : Plugin() {
         }
     }
 
+    /** Whether the typed server is a new install still waiting for its first administrator (#20). */
+    @PluginMethod fun setup(call: PluginCall) {
+        screen.lifecycleScope.launch {
+            call.resolve(JSObject().put("needsAdmin", PasswordLogin.needsAdmin(call.getString("server").orEmpty())))
+        }
+    }
+
     @PluginMethod fun signIn(call: PluginCall) {
         screen.lifecycleScope.launch {
             val error = PasswordLogin.signIn(screen.api, screen.prefs, call.getString("server").orEmpty(),
-                call.getString("username").orEmpty(), call.getString("password").orEmpty())
+                call.getString("username").orEmpty(), call.getString("password").orEmpty(),
+                firstAdmin = call.getBoolean("setup", false) == true)
             if (error != null) call.reject(error)
             else { call.resolve(); screen.openLibrary() }
         }

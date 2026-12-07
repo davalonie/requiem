@@ -42,21 +42,17 @@ docker compose up --build -d --wait
 To use a published image instead of building, set `MUSIC_IMAGE=ghcr.io/davalonie/requiem:<version>` in `.env`
 and run `docker compose up -d --wait`.
 
-## 4. Create and link the accounts
+## 4. Create the administrator account
 
-From the Linux host, use Python 3.12 with `httpx`. If you already prepared the development environment, the last
-command is enough. Replace `alice bob` with one or two names of your choice (three with the profile above). Keep
-the order if you run it again.
+Open `http://localhost:8000` (or connect the Android app to the server). A new install shows **Crear cuenta de
+administrador**: choose a user name and a password and press **Crear cuenta**. Requiem creates that account as an
+ordinary Navidrome user with its own private library (`runtime/music/<id>`) and its own Aurral account, already
+linked, and signs you in. This account may add other people.
 
-```sh
-python3.12 -m venv .venv
-.venv/bin/python -m pip install -c middleware/requirements.lock httpx
-.venv/bin/python scripts/bootstrap.py --project requiem-stack --users alice bob
-```
-
-The generated passwords are stored in the private file `secrets/bootstrap-users.json`. Open
-`http://localhost:8000` and sign in. The first sign-in links the Aurral account that the bootstrap assigned. If you
-use other credentials or unlinked the account, connect it from **Ajustes → Recomendaciones**.
+**Do this before publishing the server.** Until the administrator exists, the first person who reaches the
+install can create it. Once created, every other browser or phone sees the usual sign-in, also after a restart.
+If a service fails during the setup, press **Crear cuenta** again with the same name and password: it completes the
+same account.
 
 ## 5. Reach it from your phone and other devices
 

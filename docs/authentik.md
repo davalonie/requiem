@@ -57,8 +57,8 @@ docker compose exec music python -m tools.bind_oidc \
 ```
 
 Requiem checks the password and the ID against Navidrome and stores the unique association
-`(issuer, subject) → user_id` in its own SQLite, with the derived Subsonic credential encrypted. The bootstrap also
-connects the Aurral account already assigned in the stack; for Aurral accounts with their own credentials, link
+`(issuer, subject) → user_id` in its own SQLite, with the derived Subsonic credential encrypted. Accounts created
+by Requiem already have their Aurral account linked; for Aurral accounts with their own credentials, link
 them once in **Ajustes → Recomendaciones**. Creating music users is still the administrator's job: an OIDC identity without an association is
 refused.
 

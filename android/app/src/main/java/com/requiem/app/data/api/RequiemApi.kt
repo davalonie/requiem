@@ -185,6 +185,10 @@ interface RequiemApi {
     @POST("/api/login")
     suspend fun login(@Body request: LoginRequest): Response<LoginResponse>
 
+    /** The first administrator of a new install (#20); answers like [login]. */
+    @POST("/api/setup/admin")
+    suspend fun createAdmin(@Body request: LoginRequest): Response<LoginResponse>
+
     @POST("/api/logout")
     suspend fun logout(): Response<Unit>
 

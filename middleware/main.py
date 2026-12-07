@@ -11,7 +11,7 @@ from starlette.requests import Request
 
 import db
 from db import init_db
-from homelab import audio_cache, releases
+from homelab import accounts, audio_cache, releases
 from homelab import store as music_store
 from routes import (
     artist,
@@ -33,6 +33,7 @@ from routes import (
 )
 from routes import auth as auth_routes
 from routes import listening as listening_routes
+from routes import setup as setup_routes
 from routes import sources as source_routes
 from services.credentials import check_key
 from services.safe_logging import install as install_safe_logging
@@ -45,6 +46,7 @@ async def lifespan(_: FastAPI):
     check_key(db.DB_PATH.parent)
     init_db()
     music_store.init()
+    accounts.init()
     releases.init()
     cache_task = asyncio.create_task(audio_cache.worker())
     saver_task = asyncio.create_task(stream._low.worker())
@@ -140,6 +142,7 @@ app.add_middleware(NoCacheStaticMiddleware)
 app.add_middleware(SecurityHeadersMiddleware)
 
 app.include_router(auth_routes.router)
+app.include_router(setup_routes.router)
 app.include_router(oidc.router)
 app.include_router(mixed_playlists.router)
 app.include_router(discover.router)

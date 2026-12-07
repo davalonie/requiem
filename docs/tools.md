@@ -6,7 +6,6 @@ Every script in the repository, what it is for and how to run it. Paths are rela
 
 | Script | Purpose |
 | --- | --- |
-| `scripts/bootstrap.py --project NAME --users a b [c]` | First-install provisioning against the running stack: creates the Navidrome users, links each one to its Aurral account, and stores the generated passwords in `secrets/bootstrap-users.json`. Never prints credentials |
 
 ## Server maintenance (`middleware/tools/`)
 

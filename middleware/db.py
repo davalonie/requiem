@@ -206,6 +206,12 @@ def delete_session(sid: str) -> None:
         c.execute("DELETE FROM sessions WHERE id = ?", (session_key(sid),))
 
 
+def delete_user_sessions(user_id: str) -> None:
+    """Every session of one account: after its password is reset or the account is disabled (#21)."""
+    with _conn() as c:
+        c.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
+
+
 @contextmanager
 def active_session(sess: dict):
     """A short transaction linearizes final file publication with local logout.

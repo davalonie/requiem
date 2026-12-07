@@ -1,0 +1,245 @@
+"""Requiem's accounts on a Compose install (#20, #21): each one is an ordinary Navidrome user with a private folder and
+library, and an Aurral account linked to its own history. Requiem creates them through a technical Navidrome
+administrator whose password the init service generated (#19); a native Navidrome administrator would see every
+library, so people never get that role. Requiem's own role (`admin`: may manage accounts) lives here.
+
+Creating an account is a sequence of steps that can each fail (Navidrome, the folder, Aurral). Every step looks for
+what an earlier attempt left, so trying again completes the same account and library instead of making new ones.
+"""
+import asyncio
+import os
+import secrets
+import time
+from pathlib import Path
+
+import httpx
+from fastapi import HTTPException
+
+import db
+from config import MUSIC_DIR, NAVIDROME_URL
+from homelab import integrations, store
+from services.credentials import cipher
+
+ADMIN_USER = os.environ.get("MUSIC_NAVIDROME_ADMIN", "requiem-admin")
+AURRAL_ADMIN = os.environ.get("MUSIC_AURRAL_ADMIN", "homelab-admin")
+_lock = asyncio.Lock()
+
+
+def keys_dir():
+    value = os.environ.get("MUSIC_KEYS_DIR")
+    return Path(value) if value else None
+
+
+def _key(name):
+    folder = keys_dir()
+    if folder is None:
+        raise HTTPException(503, "this install does not manage its accounts (no MUSIC_KEYS_DIR)")
+    return (folder / name).read_text().strip()
+
+
+def init():
+    with store.connection(write=True) as c:
+        c.execute("CREATE TABLE IF NOT EXISTS accounts (username TEXT PRIMARY KEY COLLATE NOCASE, user_id TEXT UNIQUE, "
+                  "role TEXT NOT NULL DEFAULT 'user', state TEXT NOT NULL DEFAULT 'active', library_id INTEGER, "
+                  "aurral TEXT NOT NULL DEFAULT 'pending', error TEXT, created INTEGER NOT NULL)")
+        # One row at most: who is creating the first administrator, so a second, concurrent attempt is refused.
+        c.execute("CREATE TABLE IF NOT EXISTS setup_claim (id INTEGER PRIMARY KEY CHECK (id = 1), "
+                  "username TEXT NOT NULL COLLATE NOCASE, created INTEGER NOT NULL)")
+
+
+def row(username=None, user_id=None):
+    init()
+    with store.connection() as c:
+        found = c.execute("SELECT * FROM accounts WHERE username=? OR user_id=?", (username, user_id)).fetchone()
+    return dict(found) if found else None
+
+
+def listing():
+    init()
+    with store.connection() as c:
+        return [dict(r) for r in c.execute("SELECT username,user_id,role,state,library_id,aurral,error,created "
+                                           "FROM accounts ORDER BY created")]
+
+
+def is_admin(user_id):
+    found = row(user_id=str(user_id)) if user_id else None
+    return bool(found and found["role"] == "admin" and found["state"] == "active")
+
+
+def needs_admin():
+    """A managed install with no administrator yet: the first person to open it creates one (documented)."""
+    if keys_dir() is None:
+        return False
+    init()
+    with store.connection() as c:
+        return c.execute("SELECT 1 FROM accounts WHERE role='admin' AND user_id IS NOT NULL").fetchone() is None
+
+
+def claim_setup(username):
+    """Reserve the first administrator for this name, atomically. A retry with the same name may go on."""
+    init()
+    with store.connection(write=True) as c:   # BEGIN IMMEDIATE: one claim at a time
+        if c.execute("SELECT 1 FROM accounts WHERE role='admin' AND user_id IS NOT NULL").fetchone():
+            raise HTTPException(409, "the administrator already exists")
+        held = c.execute("SELECT username FROM setup_claim WHERE id=1").fetchone()
+        if held and held[0].casefold() != username.casefold():
+            raise HTTPException(409, "another administrator is being created")
+        if not held:
+            c.execute("INSERT INTO setup_claim VALUES (1, ?, ?)", (username, int(time.time())))
+
+
+# ── Navidrome ────────────────────────────────────────────────────────────────
+
+async def _nd(client, method, path, token=None, **kw):
+    headers = {"x-nd-authorization": f"Bearer {token}"} if token else {}
+    r = await client.request(method, NAVIDROME_URL + path, headers=headers, **kw)
+    return r
+
+
+async def _nd_admin(client):
+    """The technical administrator's token; created on first use (Navidrome only allows it while it has no users)."""
+    password = _key("navidrome-admin.password")
+    r = await _nd(client, "POST", "/auth/login", json={"username": ADMIN_USER, "password": password})
+    if r.status_code == 401:
+        r = await _nd(client, "POST", "/auth/createAdmin", json={"username": ADMIN_USER, "password": password})
+    if r.status_code != 200:
+        raise HTTPException(502, f"Navidrome refused the technical administrator (HTTP {r.status_code})")
+    return r.json()["token"]
+
+
+def _ok(r, what):
+    if r.status_code not in (200, 201):
+        raise HTTPException(502, f"Navidrome could not {what} (HTTP {r.status_code})")
+    return r.json() if r.content else None
+
+
+async def _navidrome_user(client, token, username, password):
+    users = _ok(await _nd(client, "GET", "/api/user", token), "list users")
+    existing = next((u for u in users if u["userName"].casefold() == username.casefold()), None)
+    if existing is None:
+        return _ok(await _nd(client, "POST", "/api/user", token, json={
+            "userName": username, "name": username, "password": password, "isAdmin": False}), "create the user")
+    if existing.get("isAdmin"):
+        raise HTTPException(409, "that name belongs to a Navidrome administrator")
+    # Left by an earlier attempt that failed later: only whoever knows its password continues it.
+    check = await _nd(client, "POST", "/auth/login", json={"username": username, "password": password})
+    if check.status_code != 200:
+        raise HTTPException(409, "that user name is already taken")
+    return existing
+
+
+async def _library(client, token, user_id, username):
+    path = f"{MUSIC_DIR.rstrip('/')}/{user_id}"
+    Path(path).mkdir(mode=0o755, exist_ok=True)
+    libraries = _ok(await _nd(client, "GET", "/api/library", token), "list libraries")
+    library = next((lib for lib in libraries if lib["path"].rstrip("/") == path), None)
+    if library is None:
+        library = _ok(await _nd(client, "POST", "/api/library", token, json={
+            "name": f"{username} (privada)", "path": path, "defaultNewUsers": False}), "create the library")
+    _ok(await _nd(client, "PUT", f"/api/user/{user_id}/library", token, json={"libraryIds": [int(library["id"])]}),
+        "assign the library")
+    return int(library["id"])
+
+
+async def set_password(user_id, password):
+    async with httpx.AsyncClient(timeout=15, trust_env=False, follow_redirects=False) as client:
+        token = await _nd_admin(client)
+        user = _ok(await _nd(client, "GET", f"/api/user/{user_id}", token), "read the user")
+        _ok(await _nd(client, "PUT", f"/api/user/{user_id}", token, json={**user, "password": password}),
+            "change the password")
+    db.delete_user_sessions(str(user_id))
+
+
+# ── Aurral ───────────────────────────────────────────────────────────────────
+
+def _aurral_password(user_id, new=None):
+    """The random password of the user's Aurral account, kept encrypted so a later retry or relink can use it."""
+    box = cipher(db.DB_PATH.parent)
+    with store.connection(write=True) as c:
+        if new is not None:
+            c.execute("INSERT INTO credentials VALUES (?, 'aurral_password', '', ?) ON CONFLICT(owner,service) "
+                      "DO UPDATE SET token=excluded.token", (user_id, box.encrypt(new.encode()).decode()))
+            return new
+        found = c.execute("SELECT token FROM credentials WHERE owner=? AND service='aurral_password'", (user_id,)).fetchone()
+    return box.decrypt(found[0].encode()).decode() if found else None
+
+
+async def _aurral(user_id, username):
+    origin = integrations.aurral_origin()
+    async with httpx.AsyncClient(timeout=15, trust_env=False, follow_redirects=False) as client:
+        admin_password = _key("aurral-admin.password")
+        # Aurral's first configuration; it answers 403 once done.
+        await client.post(origin + "/api/onboarding/complete", headers={"X-API-Key": _key("aurral.key")}, json={
+            "authUser": AURRAL_ADMIN, "authPassword": admin_password,
+            "security": {"localNetworkBypass": {"enabled": False}}, "downloadFolderPath": "/config/library"})
+        r = await client.post(origin + "/api/auth/login", json={"username": AURRAL_ADMIN, "password": admin_password})
+        if r.status_code != 200:
+            raise HTTPException(502, f"Aurral refused its administrator (HTTP {r.status_code})")
+        auth = {"Authorization": "Bearer " + r.json()["token"]}
+        try:
+            users = (await client.get(origin + "/api/users/", headers=auth)).json()
+            remote = next((u for u in users if u.get("username", "").casefold() == username.casefold()), None)
+            password = _aurral_password(user_id)
+            if remote is None:
+                password = _aurral_password(user_id, secrets.token_urlsafe(24))
+                r = await client.post(origin + "/api/users/", headers=auth, json={
+                    "username": username, "password": password, "role": "user", "permissions": {
+                        "accessFlow": True, "addArtist": False, "addAlbum": False, "deleteArtist": False,
+                        "deleteAlbum": False, "deleteTrack": False, "changeMonitoring": False}})
+                if r.status_code not in (200, 201):
+                    raise HTTPException(502, f"Aurral could not create the account (HTTP {r.status_code})")
+                remote = r.json()
+            elif password is None:
+                raise HTTPException(409, "an Aurral account with that name exists and was not created by Requiem")
+        finally:
+            await client.post(origin + "/api/auth/logout", headers=auth)
+    with store.connection(write=True) as c:
+        c.execute("INSERT INTO integration_accounts VALUES (?,?,?) ON CONFLICT(owner) DO UPDATE SET "
+                  "aurral_user_id=excluded.aurral_user_id", (user_id, str(remote["id"]), secrets.token_urlsafe(32)))
+    await integrations.link_aurral(user_id, username, password)
+
+
+# ── Creating an account ──────────────────────────────────────────────────────
+
+def _save(username, **fields):
+    init()
+    with store.connection(write=True) as c:
+        c.execute("INSERT INTO accounts(username, created) VALUES (?, ?) ON CONFLICT(username) DO NOTHING",
+                  (username, int(time.time())))
+        for name, value in fields.items():
+            c.execute(f"UPDATE accounts SET {name}=? WHERE username=?", (value, username))
+
+
+async def provision(username, password, role="user"):
+    """Create (or complete) the account. Navidrome and the library are required; Aurral may stay pending."""
+    async with _lock:
+        async with httpx.AsyncClient(timeout=15, trust_env=False, follow_redirects=False) as client:
+            try:
+                token = await _nd_admin(client)
+                user = await _navidrome_user(client, token, username, password)
+                _save(username, user_id=user["id"])
+                library = await _library(client, token, user["id"], username)
+            except httpx.HTTPError as exc:
+                raise HTTPException(502, "Navidrome is not reachable") from exc
+        known = row(username=username)
+        _save(username, library_id=library, role="admin" if role == "admin" or known["role"] == "admin" else "user",
+              error=None)
+        if role == "admin":
+            with store.connection(write=True) as c:
+                c.execute("DELETE FROM setup_claim")
+        await finish_recommendations(username)
+        return row(username=username)
+
+
+async def finish_recommendations(username):
+    """The Aurral part of an account: done now, or left pending with its reason for «Reintentar»."""
+    account = row(username=username)
+    if not integrations.configuration().get("aurral_url"):
+        _save(username, aurral="off")
+        return
+    try:
+        await _aurral(account["user_id"], account["username"])
+        _save(username, aurral="ready", error=None)
+    except (HTTPException, httpx.HTTPError, KeyError, ValueError) as exc:
+        detail = exc.detail if isinstance(exc, HTTPException) else type(exc).__name__
+        _save(username, aurral="pending", error=str(detail))

@@ -76,6 +76,13 @@ export const login = (username, password) =>
     body: JSON.stringify({ username, password }),
   });
 
+// The first administrator of a new install (#20); signs in like login().
+export const createAdmin = (username, password) =>
+  authCall("/api/setup/admin", {
+    method: "POST",
+    body: JSON.stringify({ username, password }),
+  });
+
 export const logout = () => mobile ? mobile.logout() : authCall("/api/logout", { method: "POST" });
 
 export const me = () => authCall("/api/me");

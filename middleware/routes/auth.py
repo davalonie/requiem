@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from auth import COOKIE_NAME, check_web_request, get_current_session
 from config import COOKIE_SECURE
 from db import create_session, delete_session
-from homelab import integrations
+from homelab import accounts, integrations
 from homelab.models import owner as identity_owner
 from services import stream_buffer
 from services.navidrome_client import (
@@ -127,4 +127,5 @@ async def logout(response: Response, sess: dict = Depends(get_current_session)):
 
 @router.get("/api/me")
 async def me(sess: dict = Depends(get_current_session)):
-    return {"username": sess["username"], "userId": sess.get("user_id")}
+    # `admin`: Requiem's own role (#20), read live so a revoked one stops at once.
+    return {"username": sess["username"], "userId": sess.get("user_id"), "admin": accounts.is_admin(sess.get("user_id"))}

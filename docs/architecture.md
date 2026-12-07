@@ -34,8 +34,10 @@ port 443. TLS stays end to end.
 - A user signs in with their **Navidrome** user and password (or with Authentik, see
   [authentik.md](authentik.md)). Requiem keeps an encrypted per-user Subsonic credential and uses it for every
   library request, also in background jobs.
-- `scripts/bootstrap.py` creates the Navidrome users and links each one to an Aurral
-  account (`secrets/integrations.json`).
+- Requiem creates the accounts itself (`homelab/accounts.py`) through a technical Navidrome administrator: each
+  person is an ordinary Navidrome user with a private library, plus an Aurral account linked to their history.
+  Requiem's own administrator role (who may add people) is kept in its database, never as a Navidrome admin,
+  because a Navidrome admin sees every library.
 - Each user only sees the library folders Navidrome assigns to them. See [access.md](access.md).
 
 ## Ports inside `music`

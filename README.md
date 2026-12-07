@@ -47,12 +47,10 @@ On Linux with Docker Engine and Compose, from the root of this repository:
 ```sh
 cp -n .env.example .env
 docker compose up --build -d --wait               # the init service prepares folders and keys
-python3.12 -m venv .venv && .venv/bin/python -m pip install -c middleware/requirements.lock httpx
-.venv/bin/python scripts/bootstrap.py --project requiem-stack --users alice bob
 ```
 
-Open `http://localhost:8000` and sign in with one of the generated accounts (their passwords are in
-`secrets/bootstrap-users.json`). The full guide, with Last.fm metadata, a third user and older installs, is in
+Open `http://localhost:8000` and create the administrator account (do it before publishing the server: until then,
+anyone who reaches it can). The full guide, with Last.fm metadata and older installs, is in
 [Installation](docs/installation.md).
 
 The Android app is built with `python3 tools/android/build_android.py` and installed with
