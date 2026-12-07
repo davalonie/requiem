@@ -11,8 +11,11 @@ from homelab import integrations, setup, store
 from services.credentials import check_key, cipher
 
 
-def test_first_start_prepares_folders_and_keys_and_a_second_changes_nothing(tmp_path):
+def test_first_start_prepares_folders_and_keys_and_a_second_changes_nothing(tmp_path, monkeypatch):
     uid, gid = os.getuid(), os.getgid()
+    # The container's user is whoever runs the tests (1001 on the CI runner), not the default 1000.
+    monkeypatch.setenv("MUSIC_UID", str(uid))
+    monkeypatch.setenv("MUSIC_GID", str(gid))
     created = setup.prepare(tmp_path, uid, gid)
     assert {p.name for p in created} >= {"music-app", "navidrome", "aurral", "keys", "shared", *setup.KEYS}
     keys = {name: (tmp_path / "keys" / name).read_text() for name in setup.KEYS}
