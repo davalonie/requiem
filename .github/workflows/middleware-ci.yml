@@ -25,10 +25,31 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           npm test
           npm run build
-      - name: Install FFmpeg for audio tests
+      # The audio tests use the same static FFmpeg as the image, cached by its pinned reference.
+      - name: Find the image's FFmpeg
+        id: ffmpeg
+        run: echo "ref=$(grep -m1 -oE 'mwader/static-ffmpeg:[^ ]+' middleware/Dockerfile)" >> "$GITHUB_OUTPUT"
+      - name: Restore FFmpeg from the cache
+        id: ffmpeg-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/ffmpeg
+          key: ffmpeg-${{ steps.ffmpeg.outputs.ref }}
+      - name: Copy FFmpeg out of its image
+        if: steps.ffmpeg-cache.outputs.cache-hit != 'true'
+        env: {FFMPEG_REF: "${{ steps.ffmpeg.outputs.ref }}"}
         run: |
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends ffmpeg
+          mkdir -p ~/ffmpeg
+          id=$(docker create "$FFMPEG_REF")
+          docker cp "$id:/ffmpeg" ~/ffmpeg/ffmpeg
+          docker cp "$id:/ffprobe" ~/ffmpeg/ffprobe
+          docker rm "$id"
+      # Without FFmpeg the audio tests skip, so a missing binary must fail here.
+      - name: Put FFmpeg on the path
+        run: |
+          echo "$HOME/ffmpeg" >> "$GITHUB_PATH"
+          ~/ffmpeg/ffmpeg -hide_banner -version | head -1
+          ~/ffmpeg/ffprobe -hide_banner -version | head -1
       - name: Backend checks
         working-directory: middleware
         run: |

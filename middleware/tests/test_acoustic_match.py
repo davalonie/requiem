@@ -73,11 +73,18 @@ def test_real_decoder_lossless_whole_track_and_budget(tmp_path):
         w.writeframes(b''.join(struct.pack('<h',int(5000*math.sin(2*math.pi*(220+55*(i//rate%5))*i/rate))) for i in range(32*rate)))
     flac = tmp_path/'same.flac'
     subprocess.run(['ffmpeg','-v','error','-i',str(path),str(flac)],check=True,timeout=10)
+    muxers = subprocess.run(['ffmpeg','-hide_banner','-muxers'],capture_output=True,text=True,check=True,timeout=10).stdout
+    chromaprint = any(line.split()[1:2]==['chromaprint'] for line in muxers.splitlines())
     async def run():
         first=await a._pcm('reference.wav',tmp_path)
         second=await a._pcm('same.flac',tmp_path)
         assert first['hash']==second['hash'] and first['seconds']==32
-        assert a.alignment(first['fingerprint'],second['fingerprint'])['bit_distance']==0
+        if chromaprint:
+            assert a.alignment(first['fingerprint'],second['fingerprint'])['bit_distance']==0
+        else:
+            # The image's static FFmpeg has no chromaprint muxer: the diagnostic fingerprint stays empty.
+            assert first['fingerprint']==second['fingerprint']==[]
+            assert a.alignment(first['fingerprint'],second['fingerprint']) is None
         with pytest.raises(ValueError):
             await a._pcm('../outside.wav',tmp_path)
     asyncio.run(run())
