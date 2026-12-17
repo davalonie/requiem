@@ -39,6 +39,8 @@ CLAUDE.md
 node_modules/
 dist/
 build/
+.build/
+/ios/xtool/
 .gradle/
 .ruff_cache/
 runtime/

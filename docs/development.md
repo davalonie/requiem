@@ -80,8 +80,16 @@ apply.
 
 | Workflow | Runs on | What it does |
 | --- | --- | --- |
-| [Backend and web validation](../.github/workflows/middleware-ci.yml) | Pushes and pull requests that touch `middleware/` | Ruff, pytest, web tests and build |
-| [Android validation](../.github/workflows/android-build.yml) | Pushes and pull requests that touch `android/` or `middleware/frontend/` | Debug APK, JVM tests and the instrumentation APK, without signing secrets |
+| [Pull request validation](../.github/workflows/pull-request.yml) | Every pull request | Selects the checks below by path and reports their combined result as the required `validate` check |
+| [Backend and web validation](../.github/workflows/middleware-ci.yml) | Pushes to `main` and pull requests that touch `middleware/` | Ruff, pytest, web tests and build |
+| [Android validation](../.github/workflows/android-build.yml) | Pushes to `main` and pull requests that touch `android/` or `middleware/frontend/` | Debug APK, JVM tests and the instrumentation APK, without signing secrets |
+| [iOS validation](../.github/workflows/ios-ci.yml) | Pushes to `main` and pull requests that touch `ios/` | Checks the package manifest and Swift syntax on Linux |
+| [Build iOS for simulator](../.github/workflows/ios-build.yml) | Manual | Builds the Swift package with Xcode on macOS without signing |
 | [Validate Docker image](../.github/workflows/docker-publish.yml) | Manual | Builds the image without pushing |
+
+Changes to a validation workflow also trigger its checks. Changes to the pull request workflow run all three
+checks. For a docs-only pull request, `validate` passes once path selection succeeds. You can also run each
+component workflow manually for diagnostics. The iOS syntax check does not type-check Apple APIs.
+To compile for the simulator, select **Actions → Build iOS for simulator → Run workflow**.
 
 Publishing the image and the signed APK is a manual operator task; see [tools.md](tools.md#release).
