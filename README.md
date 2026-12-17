@@ -63,6 +63,34 @@ back up and how to update.
 The Android app is built with `python3 tools/android/build_android.py` and installed with
 `adb install -r`. See [Android app](docs/android.md).
 
+## Requiem 1.0 roadmap
+
+The web and Android apps are available today. The [iOS prototype](ios/) is experimental.
+The [roadmap](ROADMAP.md) tracks the move to shared playback rules and new desktop
+and mobile clients. The diagram shows the target design.
+
+```mermaid
+flowchart TD
+    UI["Shared Svelte interface"] <--> API["Requiem server · Python"]
+    UI <--> T["Tauri 2"]
+    UI <--> W["Browser · HTML5 audio"]
+    T <--> A["Android · Kotlin and Media3"]
+    T <--> I["iOS · Swift and AVPlayer"]
+    T <--> D["Linux, Windows and macOS · Rust and libmpv"]
+    A & I & D <--> R["Requiem Core · native Rust"]
+    W <--> B["Requiem Core · WebAssembly"]
+```
+
+| Client | Current status | Planned playback integration |
+| --- | --- | --- |
+| Browser | Available | Rust via WebAssembly |
+| Android | Available with Capacitor | Tauri 2 with Media3 and Android Auto |
+| iOS | Swift prototype | Tauri 2 with AVPlayer |
+| Linux, Windows and macOS | Planned | Tauri 2 with libmpv |
+
+See the [technical plan](docs/multiplatform/README.md), [tracking issue](https://github.com/davalonie/requiem/issues/59)
+and [contribution guide](CONTRIBUTING.md).
+
 ## Documentation
 
 | Guide | What it covers |
