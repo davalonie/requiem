@@ -1,9 +1,5 @@
-name: iOS validation
+name: Build iOS for simulator
 on:
-  push:
-    branches: [main]
-    paths: ["ios/**", ".github/workflows/ios-build.yml"]
-  workflow_call:
   workflow_dispatch:
 permissions:
   contents: read

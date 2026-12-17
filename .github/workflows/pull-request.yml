@@ -32,7 +32,7 @@ jobs:
           {
             select_check backend middleware .github/workflows/middleware-ci.yml
             select_check android android middleware/frontend .github/workflows/android-build.yml
-            select_check ios ios .github/workflows/ios-build.yml
+            select_check ios ios .github/workflows/ios-ci.yml
           } >> "$GITHUB_OUTPUT"
 
   backend:
@@ -48,7 +48,7 @@ jobs:
   ios:
     needs: changes
     if: needs.changes.outputs.ios == 'true'
-    uses: ./.github/workflows/ios-build.yml
+    uses: ./.github/workflows/ios-ci.yml
 
   # Branch protection requires this single check, including on docs-only PRs.
   validate:
