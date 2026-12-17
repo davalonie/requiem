@@ -1,8 +1,5 @@
 name: iOS validation
 on:
-  push:
-    branches: [main]
-    paths: ["ios/**", ".github/workflows/ios-ci.yml"]
   workflow_call:
   workflow_dispatch:
 permissions:
