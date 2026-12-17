@@ -99,8 +99,28 @@ fi
 if ! revision "$sdk/platform-tools" 37.0.1; then
     package platform-tools_r37.0.1-linux.zip d230f13842f60f782a8645f9c813f8f845bf36089ea7289f28c48f17979313f1 platform-tools "$sdk/platform-tools"
 fi
-if ! revision "$sdk/emulator" 37.3.8; then
+emulator_version=37.3.8
+if ! revision "$sdk/emulator" "$emulator_version"; then
     package emulator-linux_x64-16847572.zip 0127e7c763f8db1915095cc761cfb6504b94cc8846b618c9faf973fd04780426 emulator "$sdk/emulator"
+fi
+revision "$sdk/emulator" "$emulator_version"
+# El ZIP del emulador carece de package.xml. Sin ese registro, sdkmanager
+# instala otro emulador al resolver la dependencia de la imagen de Android.
+if [[ ! -f "$sdk/emulator/package.xml" ]]; then
+    IFS=. read -r major minor micro <<< "$emulator_version"
+    cat > "$staging/emulator-package.xml" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<repo:repository xmlns:repo="http://schemas.android.com/repository/android/common/02"
+                 xmlns:generic="http://schemas.android.com/repository/android/generic/02"
+                 xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <localPackage path="emulator">
+    <type-details xsi:type="generic:genericDetailsType"/>
+    <revision><major>$major</major><minor>$minor</minor><micro>$micro</micro></revision>
+    <display-name>Android Emulator</display-name>
+  </localPackage>
+</repo:repository>
+EOF
+    mv -T "$staging/emulator-package.xml" "$sdk/emulator/package.xml"
 fi
 packages=()
 revision "$sdk/platforms/android-37.0" 2 || packages+=("platforms;android-37.0")
@@ -113,7 +133,7 @@ revision "$sdk/platforms/android-37.0" 2
 revision "$sdk/build-tools/36.0.0" 36.0.0
 revision "$sdk/system-images/android-35/default/x86_64" 2
 revision "$sdk/platform-tools" 37.0.1
-revision "$sdk/emulator" 37.3.8
+revision "$sdk/emulator" "$emulator_version"
 
 [[ -x "$venv/bin/python" ]] || "$python" -m venv "$venv"
 "$venv/bin/python" -m pip install -r "$root/middleware/requirements-dev.txt" playwright==1.65.0
