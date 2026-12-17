@@ -1,0 +1,64 @@
+name: Pull request validation
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  changes:
+    runs-on: ubuntu-24.04
+    outputs:
+      backend: ${{ steps.paths.outputs.backend }}
+      android: ${{ steps.paths.outputs.android }}
+      ios: ${{ steps.paths.outputs.ios }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: {persist-credentials: false, fetch-depth: 2}
+      - name: Select checks for the changes introduced by the PR merge
+        id: paths
+        shell: bash
+        run: |
+          # The first parent of GitHub's test merge is the base branch.
+          select_check() {
+            local job=$1
+            shift
+            if git diff --quiet --no-renames HEAD^1 HEAD -- .github/workflows/pull-request.yml "$@"; then
+              echo "$job=false"
+            else
+              status=$?
+              [[ $status == 1 ]] || return "$status"
+              echo "$job=true"
+            fi
+          }
+          {
+            select_check backend middleware .github/workflows/middleware-ci.yml
+            select_check android android middleware/frontend .github/workflows/android-build.yml
+            select_check ios ios .github/workflows/ios-build.yml
+          } >> "$GITHUB_OUTPUT"
+
+  backend:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    uses: ./.github/workflows/middleware-ci.yml
+
+  android:
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
+    uses: ./.github/workflows/android-build.yml
+
+  ios:
+    needs: changes
+    if: needs.changes.outputs.ios == 'true'
+    uses: ./.github/workflows/ios-build.yml
+
+  # Branch protection requires this single check, including on docs-only PRs.
+  validate:
+    if: always()
+    needs: [changes, backend, android, ios]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require every selected check to pass
+        run: |
+          test "${{ needs.changes.result }}" = success
+          test "${{ needs.backend.result }}" = "${{ needs.changes.outputs.backend == 'true' && 'success' || 'skipped' }}"
+          test "${{ needs.android.result }}" = "${{ needs.changes.outputs.android == 'true' && 'success' || 'skipped' }}"
+          test "${{ needs.ios.result }}" = "${{ needs.changes.outputs.ios == 'true' && 'success' || 'skipped' }}"
