@@ -1,8 +1,0 @@
-Target dependency graph (4 targets)
-Target 'AllExcludingTests' in project 'Aggregate'
-➜ Explicit dependency on target 'Requiem-App-product' in project 'Requiem-Builder'
-Target 'Requiem-App-product' in project 'Requiem-Builder'
-➜ Explicit dependency on target 'Requiem-product' in project 'Requiem'
-Target 'Requiem-product' in project 'Requiem'
-➜ Explicit dependency on target 'Requiem' in project 'Requiem'
-Target 'Requiem' in project 'Requiem' (no dependencies)
