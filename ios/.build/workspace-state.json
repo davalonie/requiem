@@ -1,0 +1,27 @@
+{
+  "object" : {
+    "artifacts" : [
+
+    ],
+    "dependencies" : [
+      {
+        "basedOn" : null,
+        "packageRef" : {
+          "identity" : "ios",
+          "kind" : "fileSystem",
+          "location" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios",
+          "name" : "ios"
+        },
+        "state" : {
+          "name" : "fileSystem",
+          "path" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios"
+        },
+        "subpath" : "ios"
+      }
+    ],
+    "prebuilts" : [
+
+    ]
+  },
+  "version" : 7
+}

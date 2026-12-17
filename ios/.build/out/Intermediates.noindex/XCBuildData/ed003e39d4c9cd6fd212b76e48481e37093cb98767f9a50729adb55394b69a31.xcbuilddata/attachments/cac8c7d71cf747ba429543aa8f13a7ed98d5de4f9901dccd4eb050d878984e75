@@ -1,0 +1,69 @@
+{
+  "" : {
+    "diagnostics" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/Requiem-primary.dia",
+    "emit-module-dependencies" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/Requiem-primary-emit-module.d",
+    "emit-module-diagnostics" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/Requiem-primary-emit-module.dia",
+    "pch" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/Requiem-primary-Bridging-header.pch",
+    "swift-dependencies" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/Requiem-primary.swiftdeps"
+  },
+  "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/Sources/Requiem/ContentView.swift" : {
+    "const-values" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/ContentView.swiftconstvalues",
+    "dependencies" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/ContentView.d",
+    "diagnostics" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/ContentView.dia",
+    "index-unit-output-path" : "/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/ContentView.o",
+    "llvm-bc" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/ContentView.bc",
+    "object" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/ContentView.o",
+    "swift-dependencies" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/ContentView.swiftdeps",
+    "swiftmodule" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/ContentView~partial.swiftmodule"
+  },
+  "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/Sources/Requiem/HomeView.swift" : {
+    "const-values" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/HomeView.swiftconstvalues",
+    "dependencies" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/HomeView.d",
+    "diagnostics" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/HomeView.dia",
+    "index-unit-output-path" : "/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/HomeView.o",
+    "llvm-bc" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/HomeView.bc",
+    "object" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/HomeView.o",
+    "swift-dependencies" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/HomeView.swiftdeps",
+    "swiftmodule" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/HomeView~partial.swiftmodule"
+  },
+  "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/Sources/Requiem/PlaceholderViews.swift" : {
+    "const-values" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/PlaceholderViews.swiftconstvalues",
+    "dependencies" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/PlaceholderViews.d",
+    "diagnostics" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/PlaceholderViews.dia",
+    "index-unit-output-path" : "/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/PlaceholderViews.o",
+    "llvm-bc" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/PlaceholderViews.bc",
+    "object" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/PlaceholderViews.o",
+    "swift-dependencies" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/PlaceholderViews.swiftdeps",
+    "swiftmodule" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/PlaceholderViews~partial.swiftmodule"
+  },
+  "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/Sources/Requiem/PlayerView.swift" : {
+    "const-values" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/PlayerView.swiftconstvalues",
+    "dependencies" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/PlayerView.d",
+    "diagnostics" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/PlayerView.dia",
+    "index-unit-output-path" : "/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/PlayerView.o",
+    "llvm-bc" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/PlayerView.bc",
+    "object" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/PlayerView.o",
+    "swift-dependencies" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/PlayerView.swiftdeps",
+    "swiftmodule" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/PlayerView~partial.swiftmodule"
+  },
+  "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/Sources/Requiem/RequiemApp.swift" : {
+    "const-values" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/RequiemApp.swiftconstvalues",
+    "dependencies" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/RequiemApp.d",
+    "diagnostics" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/RequiemApp.dia",
+    "index-unit-output-path" : "/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/RequiemApp.o",
+    "llvm-bc" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/RequiemApp.bc",
+    "object" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/RequiemApp.o",
+    "swift-dependencies" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/RequiemApp.swiftdeps",
+    "swiftmodule" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/RequiemApp~partial.swiftmodule"
+  },
+  "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/Sources/Requiem/Theme.swift" : {
+    "const-values" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/Theme.swiftconstvalues",
+    "dependencies" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/Theme.d",
+    "diagnostics" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/Theme.dia",
+    "index-unit-output-path" : "/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/Theme.o",
+    "llvm-bc" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/Theme.bc",
+    "object" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/Theme.o",
+    "swift-dependencies" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/Theme.swiftdeps",
+    "swiftmodule" : "/home/aleamor/Documentos/ProyectoApple/requiem-main/ios/.build/out/Intermediates.noindex/Requiem.build/Debug-iphoneos/Requiem-t.build/Objects-normal/arm64/Theme~partial.swiftmodule"
+  }
+}

@@ -1,0 +1,4 @@
+module Requiem {
+header "Requiem-Swift.h"
+export *
+}
