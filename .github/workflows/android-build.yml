@@ -1,8 +1,5 @@
 name: Android validation
 on:
-  push:
-    branches: [main]
-    paths: ["android/**", "middleware/frontend/**", ".github/workflows/android-build.yml"]
   workflow_call:
   workflow_dispatch:
 permissions:

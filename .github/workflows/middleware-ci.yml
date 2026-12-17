@@ -1,8 +1,5 @@
 name: Backend and web validation
 on:
-  push:
-    branches: [main]
-    paths: ["middleware/**", ".github/workflows/middleware-ci.yml"]
   workflow_call:
   workflow_dispatch:
 permissions:

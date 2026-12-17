@@ -78,12 +78,14 @@ apply.
 
 ## Continuous integration
 
+All changes to `main` go through a pull request. Checks run on the pull request and do not repeat after merge.
+
 | Workflow | Runs on | What it does |
 | --- | --- | --- |
 | [Pull request validation](../.github/workflows/pull-request.yml) | Every pull request | Selects the checks below by path and reports their combined result as the required `validate` check |
-| [Backend and web validation](../.github/workflows/middleware-ci.yml) | Pushes to `main` and pull requests that touch `middleware/` | Ruff, pytest, web tests and build |
-| [Android validation](../.github/workflows/android-build.yml) | Pushes to `main` and pull requests that touch `android/` or `middleware/frontend/` | Debug APK, JVM tests and the instrumentation APK, without signing secrets |
-| [iOS validation](../.github/workflows/ios-ci.yml) | Pushes to `main` and pull requests that touch `ios/` | Checks the package manifest and Swift syntax on Linux |
+| [Backend and web validation](../.github/workflows/middleware-ci.yml) | Pull requests that touch `middleware/` | Ruff, pytest, web tests and build |
+| [Android validation](../.github/workflows/android-build.yml) | Pull requests that touch `android/` or `middleware/frontend/` | Debug APK, JVM tests and the instrumentation APK, without signing secrets |
+| [iOS validation](../.github/workflows/ios-ci.yml) | Pull requests that touch `ios/` | Checks the package manifest and Swift syntax on Linux |
 | [Build iOS for simulator](../.github/workflows/ios-build.yml) | Manual | Builds the Swift package with Xcode on macOS without signing |
 | [Validate Docker image](../.github/workflows/docker-publish.yml) | Manual | Builds the image without pushing |
 
