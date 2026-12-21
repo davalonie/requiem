@@ -10,6 +10,9 @@ const MAX_METADATA: usize = 2 * 1024 * 1024;
 /// How long a library call may wait for one of the eight connections. A page of covers queues
 /// here instead of failing; the request's own deadline still bounds the wait.
 const LIBRARY_WAIT: Duration = Duration::from_secs(10);
+/// Library audio responses open at once, across accounts: a song playing, the next one being
+/// kept and a few seeks each, for a household.
+const AUDIO_SLOTS: usize = 24;
 
 #[derive(Clone)]
 pub struct Clients {
@@ -19,6 +22,10 @@ pub struct Clients {
     /// Audio of administrator-authorised sources (#78): their own pool, no redirects.
     sources: Client,
     source_slots: Arc<Semaphore>,
+    /// Audio from the library (#83): its own pool and slots, so a song paced over minutes never
+    /// holds one of the eight connections covers and lists wait for.
+    audio: Client,
+    audio_slots: Arc<Semaphore>,
     library_slots: Arc<Semaphore>,
     public_slots: Arc<Semaphore>,
     stop: CancellationToken,
@@ -70,6 +77,16 @@ impl Clients {
                 .build()
                 .map_err(|_| std::io::Error::other("HTTP client unavailable"))?,
             source_slots: Arc::new(Semaphore::new(2)),
+            audio: Client::builder()
+                .no_proxy()
+                .redirect(Policy::none())
+                .pool_idle_timeout(Duration::from_secs(30))
+                .pool_max_idle_per_host(4)
+                .connect_timeout(Duration::from_secs(10))
+                .read_timeout(Duration::from_secs(30))
+                .build()
+                .map_err(|_| std::io::Error::other("HTTP client unavailable"))?,
+            audio_slots: Arc::new(Semaphore::new(AUDIO_SLOTS)),
             library_slots: Arc::new(Semaphore::new(8)),
             public_slots: Arc::new(Semaphore::new(4)),
             stop,
@@ -130,6 +147,36 @@ impl Clients {
         if response.status().is_redirection()
             && response.status() != reqwest::StatusCode::NOT_MODIFIED
         {
+            return Err(TransportError::Unreachable);
+        }
+        Ok((response, slot))
+    }
+
+    /// Library audio (`rest/stream`) whose body the caller relays. Its slot travels with the
+    /// response. Redirects are refused: the bytes come from the configured library only.
+    pub(crate) async fn audio_open(
+        &self,
+        query: &[(&str, &str)],
+        range: Option<&str>,
+    ) -> Result<(reqwest::Response, OwnedSemaphorePermit), TransportError> {
+        let mut url = self.library_url("rest/stream");
+        url.query_pairs_mut().extend_pairs(query);
+        let slot = tokio::select! {
+            biased;
+            ()=self.stop.cancelled()=>return Err(TransportError::Cancelled),
+            slot=tokio::time::timeout(LIBRARY_WAIT, self.audio_slots.clone().acquire_owned())=>
+                slot.map_err(|_|TransportError::TimedOut)?.map_err(unreachable)?,
+        };
+        let mut request = self.audio.get(url);
+        if let Some(range) = range {
+            request = request.header(reqwest::header::RANGE, range);
+        }
+        let response = tokio::select! {
+            biased;
+            ()=self.stop.cancelled()=>return Err(TransportError::Cancelled),
+            r=request.send()=>r.map_err(|e| if e.is_timeout() {TransportError::TimedOut} else {TransportError::Unreachable})?,
+        };
+        if response.status().is_redirection() {
             return Err(TransportError::Unreachable);
         }
         Ok((response, slot))

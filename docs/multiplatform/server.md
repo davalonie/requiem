@@ -375,6 +375,59 @@ Other crates:
   would save (1 s on a cold search).
 - yt-dlp stays for audio either way.
 
+## Audio (#83)
+
+### Library songs
+
+`GET /api/stream/{track_id}` and `POST /api/stream/preparar` are served by Rust.
+
+- **Same answers as 0.X.** The `stream` scenario in tests/reference compares every step with
+  0.X:
+  - status, headers and the bytes' hash;
+  - the Navidrome calls, in order.
+
+  It covers a whole song, ranges (open, suffix, beyond the end, malformed, two ranges), another
+  account's song, a shared recording, an offline download, the retired variant, no session, and
+  Navidrome down. The only difference is declared: `Retry-After: 1` on a retryable 503.
+- **One range.** One byte range is checked before anything else (416 with 0.X's text). The
+  access check (`getSong`, 3 s) comes before the first byte.
+- **Variants** (`X-Requiem-Variante`). A variant is always the same bytes for a song: one that
+  cannot be made this time answers 503, never other bytes under its name.
+  - `original`: the library's file, with the range relayed as asked.
+  - `ligera`: the file without the cover embedded in its MP4 header. The header is rebuilt in
+    memory, without the `covr` items and with the chunk offsets shifted. The audio after it
+    comes from the original, from the mapped range.
+    - Rebuilt headers are kept by (song, size) up to 48 MiB.
+    - A song with nothing to remove is its own light copy, named `original`.
+    - On three M4A files made with ffmpeg, the rebuilt header was byte for byte 0.X's
+      (`light_of_files`).
+  - `ahorro`: Opus at 64 kbit/s in MP4, with its index first, made by ffmpeg with 0.X's options
+    and repeatable byte for byte.
+    - Made when first asked (a request waits for it up to 15 s), or ahead with `preparar` at a
+      lower priority.
+    - Kept in `cache/ahorro` in the data directory, as in 0.X: 500 MB at most, four days
+      without use, never below 2 GB of free disk. The hourly maintenance sweeps them.
+  - `baja` is retired: always 503.
+- **Pacing.** 0.X's three steps:
+  - the first piece at once;
+  - the header and some audio quickly, in 16 KiB pieces;
+  - the rest at a steady rate taken from the app's measure of its path.
+
+  On mobile data, at most 30 s ahead of playback. Offline downloads are not paced.
+  `rates()` and the time of every piece equal 0.X's own numbers (`fixtures/pacing-0x.json`, on a
+  whole song, on mobile data, and on a song resumed from the middle of its header).
+- **Revocation.** An open response checks the session every half second and the library's
+  permission every 5 s.
+  - It ends with an error, never a clean end, when either is gone. So a revoked transfer never
+    looks like a complete offline download.
+  - A check that cannot be answered is tolerated for 5 s (session) or 20 s (library).
+  - Measured in the tests: signing out ended a paced response within 1.5 s, a song withdrawn
+    from the library within 6 s.
+- **Its own connections.** Library audio has its own pool of 24 connections, so a song paced
+  over minutes never holds one of the eight that covers and lists wait for.
+- **One log line per response**, without accounts, addresses or media identifiers: range, bytes
+  sent, first byte, outcome, variant and rates.
+
 ## Resource ownership
 
 On Unix the server locks its data directory for its lifetime. Both files pass the read-only

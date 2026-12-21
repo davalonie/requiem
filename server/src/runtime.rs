@@ -26,6 +26,8 @@ pub struct Config {
     pub storage: requiem_store::Config,
     pub sources: crate::SourcesConfig,
     pub(crate) helper: crate::helper::Config,
+    pub(crate) pacing: crate::stream::pacing::Pacing,
+    pub(crate) low: crate::stream::low::LowConfig,
 }
 
 impl Default for Config {
@@ -40,6 +42,8 @@ impl Default for Config {
             storage: requiem_store::Config::default(),
             sources: crate::SourcesConfig::default(),
             helper: crate::helper::Config::default(),
+            pacing: crate::stream::pacing::Pacing::default(),
+            low: crate::stream::low::LowConfig::default(),
         }
     }
 }
@@ -79,6 +83,8 @@ impl Config {
         cfg.access = crate::AccessConfig::from_env()?;
         cfg.sources = crate::SourcesConfig::from_env()?;
         cfg.helper = crate::helper::Config::from_env()?;
+        cfg.pacing = crate::stream::pacing::Pacing::from_env()?;
+        cfg.low = crate::stream::low::LowConfig::from_env()?;
         Ok(cfg)
     }
 }
@@ -95,6 +101,7 @@ pub struct Server {
     pub(crate) playlists: crate::playlists::Playlists,
     pub(crate) helper: Arc<crate::helper::Helper>,
     pub(crate) searches: crate::search::Searches,
+    pub(crate) audio: crate::stream::Audio,
     stop: CancellationToken,
     #[cfg(unix)]
     _lock: std::fs::File,
@@ -140,6 +147,7 @@ impl Server {
                     Arc::new(crate::helper::RealClock),
                 ),
                 searches: crate::search::Searches::default(),
+                audio: crate::stream::Audio::new(config.low.placed(&config.data)),
                 access,
                 config,
                 store,
@@ -181,6 +189,7 @@ impl Server {
             .merge(crate::listening::routes())
             .merge(crate::playlists::routes())
             .merge(crate::search::routes())
+            .merge(crate::stream::routes())
             .route("/api/stats", get(session::stats))
             .with_state(self.clone())
             .merge(crate::public_routes())
@@ -247,6 +256,9 @@ impl Server {
                     if self.store.maintain(now_ms()).await.is_err(){
                         eprintln!("database maintenance failed, will retry next hour");
                     }
+                    // Data-saving copies past their time, even when nobody asks for one (#83).
+                    let low = self.audio.low.clone();
+                    let _ = task::spawn_blocking(move || low.sweep()).await;
                 }
                 _=helper.tick()=>{
                     self.helper.check_idle().await;

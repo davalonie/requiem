@@ -37,6 +37,16 @@
    "reason": "1.0 errors carry the shared ContractError fields code and retryable. Where 0.X clients show the reason, detail keeps the 0.X text, so 0.X clients read the same message."
   },
   {
+   "id": "retry-after-on-retryable",
+   "issue": "#83",
+   "scenario": "stream",
+   "where": [
+    "steps.retired-variant.headers.retry-after",
+    "steps.while-navidrome-down.headers.retry-after"
+   ],
+   "reason": "1.0 marks every retryable 503 with Retry-After: 1, so a player waits before asking again. 0.X sent none. The status and the detail text are the same."
+  },
+  {
    "id": "preference-track-full-shape",
    "issue": "#78",
    "scenario": "*",

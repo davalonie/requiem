@@ -8,6 +8,7 @@ mod listening;
 mod playlists;
 mod recommend;
 mod search;
+mod stream;
 pub use library::SourcesConfig;
 pub mod http;
 mod runtime;

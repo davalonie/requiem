@@ -25,6 +25,9 @@ jobs:
         run: |
           cargo fmt --all --check
           cargo clippy --workspace --all-targets --locked -- -D warnings
+      # The data-saving audio copies (#83) are made with ffmpeg in the server tests.
+      - name: ffmpeg for the audio tests
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       # Core, contract examples (tests/contracts) and the server's differential checks against tests/reference.
       - name: Tests
         run: cargo test --workspace --locked

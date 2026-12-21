@@ -55,6 +55,8 @@ pub(crate) struct Nd {
     refuse_scans: AtomicBool,
     gate: Mutex<Option<Arc<Notify>>>,
     entered: Notify,
+    /// Each song's file, served by `rest/stream` with one byte range (#83).
+    pub(crate) audio: Mutex<std::collections::HashMap<String, Vec<u8>>>,
 }
 
 fn md5(text: &str) -> String {
@@ -239,6 +241,62 @@ async fn handle(
                 Some(s) => ok(json!({"song":public(s)})),
                 None => failed(70),
             }
+        }
+        "stream" => {
+            let visible_song = nd
+                .songs
+                .lock()
+                .await
+                .iter()
+                .any(|s| s["id"] == json!(get("id")) && visible(s));
+            let audio = nd.audio.lock().await;
+            let (true, Some(file)) = (visible_song, audio.get(&get("id"))) else {
+                return failed(70);
+            };
+            let total = file.len() as u64;
+            let range = headers
+                .get(header::RANGE)
+                .and_then(|v| v.to_str().ok())
+                .and_then(|r| r.strip_prefix("bytes="))
+                .and_then(|r| r.split_once('-'))
+                .map(|(a, b)| (a.to_owned(), b.to_owned()));
+            let Some((a, b)) = range else {
+                return (
+                    [
+                        (header::CONTENT_TYPE, "audio/mp4"),
+                        (header::ACCEPT_RANGES, "bytes"),
+                    ],
+                    file.clone(),
+                )
+                    .into_response();
+            };
+            let (first, last) = if a.is_empty() {
+                (total.saturating_sub(b.parse().unwrap()), total - 1)
+            } else {
+                let first: u64 = a.parse().unwrap();
+                let last = b.parse().map_or(total - 1, |l: u64| l.min(total - 1));
+                (first, last)
+            };
+            if first >= total {
+                return (
+                    StatusCode::RANGE_NOT_SATISFIABLE,
+                    [(header::CONTENT_RANGE, format!("bytes */{total}"))],
+                )
+                    .into_response();
+            }
+            (
+                StatusCode::PARTIAL_CONTENT,
+                [
+                    (header::CONTENT_TYPE, "audio/mp4".to_owned()),
+                    (header::ACCEPT_RANGES, "bytes".to_owned()),
+                    (
+                        header::CONTENT_RANGE,
+                        format!("bytes {first}-{last}/{total}"),
+                    ),
+                ],
+                file[first as usize..=last as usize].to_vec(),
+            )
+                .into_response()
         }
         "getAlbum" => ok(json!({"album":{"id":get("id"),"name":"Costa","song":[]}})),
         "getAlbumList2" => ok(json!({"albumList2":{"album":[{"id":"al-1","name":"Costa"}]}})),
@@ -486,7 +544,7 @@ impl Lab {
     fn music(&self) -> std::path::PathBuf {
         self.dir.path().canonicalize().unwrap().join("music")
     }
-    async fn song(&self, id: &str, lib: i64, title: &str, artist: &str) {
+    pub(crate) async fn song(&self, id: &str, lib: i64, title: &str, artist: &str) {
         self.nd.songs.lock().await.push(
             json!({"id":id,"title":title,"artist":artist,"album":"Costa",
             "_lib":lib,"_path":format!("{artist}/{title}.mp3")}),
