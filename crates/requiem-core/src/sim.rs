@@ -137,6 +137,23 @@ impl SimPlayer {
                         });
                     }
                 }
+                Action::Preview {
+                    load_id,
+                    track,
+                    limit_ms,
+                } => {
+                    self.current = Some(Loaded {
+                        load_id: load_id.clone(),
+                        track_id: track.id.clone(),
+                        duration_ms: track.duration_ms.unwrap_or(*limit_ms).min(*limit_ms),
+                        position_ms: 0,
+                    });
+                    self.playing = true;
+                    events.push(PlayerEvent::Playing {
+                        load_id: load_id.clone(),
+                        position_ms: 0,
+                    });
+                }
                 Action::Preload { load_id, track, .. } => {
                     self.preloaded = Some(Loaded {
                         load_id: load_id.clone(),

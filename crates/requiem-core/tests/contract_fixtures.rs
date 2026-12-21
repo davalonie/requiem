@@ -94,6 +94,14 @@ impl Recorder {
         self.feed(note, Input::Player { envelope });
     }
 
+    fn restart(&mut self) {
+        let saved = serde_json::to_string(&self.core.save()).unwrap();
+        self.core = Session::restore(serde_json::from_str(&saved).unwrap()).unwrap();
+        self.player = SimPlayer::new(self.config.session_id.clone(), self.player.now_ms);
+        self.steps
+            .push(json!({"restart":true,"expectSnapshot":self.core.snapshot()}));
+    }
+
     fn wait(&mut self, note: &str, ms: u64) {
         for event in self.player.advance(ms) {
             self.feed(note, Input::Player { envelope: event });
@@ -324,6 +332,17 @@ fn every_shared_example_replays_exactly() {
         let doc: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
         let mut core = Session::new(serde_json::from_value(doc["config"].clone()).unwrap());
         for (i, step) in doc["steps"].as_array().unwrap().iter().enumerate() {
+            if step["restart"] == true {
+                let saved = serde_json::to_string(&core.save()).unwrap();
+                core = Session::restore(serde_json::from_str(&saved).unwrap()).unwrap();
+                assert_eq!(
+                    json!(core.snapshot()),
+                    step["expectSnapshot"],
+                    "{} step {i}",
+                    path.display()
+                );
+                continue;
+            }
             let input: Input = serde_json::from_value(step["input"].clone()).unwrap();
             let output = serde_json::to_value(core.handle(input)).unwrap();
             assert_eq!(output, step["expect"], "{} step {i}", path.display());
@@ -335,4 +354,154 @@ fn every_shared_example_replays_exactly() {
             path.display()
         );
     }
+}
+
+#[test]
+fn smart_shuffle_from_the_middle_and_restore() {
+    let mut r = Recorder::new(false);
+    let mut songs = album(&["b", "a", "b", "c", "d"]);
+    if let Command::ReplaceQueue {
+        start_index,
+        tracks,
+        ..
+    } = &mut songs
+    {
+        *start_index = 1;
+        tracks[3].artist = "C".into();
+        tracks[4].artist = "D".into();
+    }
+    r.command("start from a in the middle", Origin::Ui, songs);
+    r.command(
+        "queue x then y by hand",
+        Origin::Ui,
+        Command::Enqueue {
+            tracks: vec![track("x", "X", 180), track("y", "Y", 180)],
+        },
+    );
+    r.command(
+        "keep both hand-picked entries ahead of shuffle",
+        Origin::Ui,
+        Command::SetShuffle {
+            mode: ShuffleMode::Smart,
+        },
+    );
+    assert_eq!(
+        &r.core.snapshot().order[..3],
+        &[EntryId::new("e2"), EntryId::new("e6"), EntryId::new("e7")]
+    );
+    r.command(
+        "insert z ahead of x",
+        Origin::Ui,
+        Command::PlayNext {
+            tracks: vec![track("z", "Z", 180)],
+        },
+    );
+    r.command(
+        "undo z only",
+        Origin::Ui,
+        Command::UndoQueued {
+            entry_id: EntryId::new("e8"),
+        },
+    );
+    r.wait("save at 4500 ms", 4500);
+    r.restart();
+    r.command(
+        "next after reopening",
+        Origin::MediaButton,
+        Command::Next {
+            expected_current: None,
+        },
+    );
+    assert_eq!(r.player.playing_track(), Some("x"));
+    r.finish("smart-manual-restore","Shuffle from the middle starts with the current song, x and y, even after undo and restart. Both b entries survive.");
+}
+
+#[test]
+fn preview_and_edit_the_shuffled_order() {
+    let mut r = Recorder::new(true);
+    r.command("play a list", Origin::Ui, album(&["a", "b", "c", "d"]));
+    r.wait("queue position", 2600);
+    r.command(
+        "audition p",
+        Origin::Ui,
+        Command::Preview {
+            track: track("p", "P", 90),
+            resume_after: true,
+        },
+    );
+    r.command(
+        "change shuffle during preview",
+        Origin::Ui,
+        Command::SetShuffle {
+            mode: ShuffleMode::Classic,
+        },
+    );
+    r.wait("end preview", 10000);
+    let last = r.core.snapshot().order.last().unwrap().clone();
+    r.command(
+        "bring the last entry forward",
+        Origin::Ui,
+        Command::Move {
+            entry_id: last,
+            after: None,
+        },
+    );
+    r.command(
+        "recover original list",
+        Origin::Ui,
+        Command::SetShuffle {
+            mode: ShuffleMode::Off,
+        },
+    );
+    assert_eq!(r.core.snapshot().position_ms, 2600);
+    assert_eq!(r.core.snapshot().order[1], EntryId::new("e2"));
+    r.finish("preview-shuffle-move","Shuffle chosen during a preview applies to the queue. Moving an entry while shuffled leaves list order intact.");
+}
+
+#[test]
+fn append_undo_and_edit_suggestions() {
+    let mut r = Recorder::new(false);
+    r.command(
+        "build an empty queue without autoplay",
+        Origin::Ui,
+        Command::PlayNext {
+            tracks: vec![track("a", "A", 180)],
+        },
+    );
+    r.command("start playback", Origin::Ui, Command::Play);
+    r.answer(
+        "two distinct suggestions",
+        &r.last_request(),
+        &["b", "b", "c"],
+    );
+    r.command(
+        "insert before automatic tail",
+        Origin::Ui,
+        Command::Append {
+            tracks: vec![track("d", "D", 180)],
+        },
+    );
+    r.command(
+        "remove one suggestion",
+        Origin::Ui,
+        Command::Remove {
+            entry_ids: vec![EntryId::new("e2")],
+        },
+    );
+    r.command(
+        "skip immediately",
+        Origin::MediaButton,
+        Command::Next {
+            expected_current: None,
+        },
+    );
+    r.answer("discard excluded b", &r.last_request(), &["b", "e", "f"]);
+    assert_eq!(r.core.snapshot().entries.len(), 5);
+    r.command(
+        "disable automatic continuation",
+        Origin::Ui,
+        Command::SetContinuation { enabled: false },
+    );
+    assert_eq!(r.core.snapshot().entries.len(), 2);
+    r.finish("append-and-exclude","Append precedes pending suggestions. A removed suggestion stays excluded during a refill and turning continuation off leaves the manual list.");
 }

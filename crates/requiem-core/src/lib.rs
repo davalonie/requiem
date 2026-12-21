@@ -5,6 +5,7 @@
 //! carry out plus an acknowledgement. Core performs no I/O and reads no clock or entropy, so the same inputs
 //! give the same state and actions natively, in WASM and in tests.
 
+mod queue;
 pub mod rng;
 mod session;
 pub mod sim;

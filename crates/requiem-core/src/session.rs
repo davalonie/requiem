@@ -1,6 +1,6 @@
 //! One playback session: inputs in, logical state plus actions out (#62).
 
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 
 use requiem_contract::{
     AccountKey, Ack, Action, CONTRACT_VERSION, Capabilities, Command, CommandEnvelope, CommandId,
@@ -10,7 +10,12 @@ use requiem_contract::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::rng::SplitMix64;
+use crate::{queue, rng::SplitMix64};
+use requiem_contract::Source;
+
+const MAX_EXCLUSIONS: usize = 200;
+const MAX_GROUPED_SKIPS: usize = 64;
+const PREVIEW_MS: Millis = 10_000;
 
 /// Tunable rules. Defaults follow #59 and the current Android behaviour.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -79,6 +84,8 @@ pub struct Saved {
     pub next_load: u64,
     pub next_request: u64,
     pub shuffle_round: u64,
+    #[serde(default, skip_serializing_if = "VecDeque::is_empty")]
+    pub excluded: VecDeque<(Source, String)>,
     pub seed: u64,
     pub rules: Rules,
 }
@@ -100,9 +107,12 @@ pub struct Session {
     next_load: u64,
     next_request: u64,
     shuffle_round: u64,
+    excluded: VecDeque<(Source, String)>,
+    preview_load: Option<LoadId>,
     active: Option<(LoadId, EntryId)>,
     preload: Option<(LoadId, EntryId)>,
     retries: u8,
+    consecutive_failures: usize,
     recent: VecDeque<(CommandId, Outcome)>,
     burst: Option<Burst>,
     /// The continuation returned nothing for this generation: do not ask again until the queue changes.
@@ -123,6 +133,7 @@ impl Session {
             duration_ms: None,
             playback: PlaybackState::Idle,
             play_when_ready: false,
+            preview: None,
             shuffle: ShuffleMode::Off,
             repeat: RepeatMode::Off,
             context: None,
@@ -142,9 +153,12 @@ impl Session {
             next_load: 1,
             next_request: 1,
             shuffle_round: 0,
+            excluded: VecDeque::new(),
+            preview_load: None,
             active: None,
             preload: None,
             retries: 0,
+            consecutive_failures: 0,
             recent: VecDeque::new(),
             burst: None,
             exhausted: None,
@@ -159,7 +173,11 @@ impl Session {
     pub fn save(&self) -> Saved {
         Saved {
             schema: SAVED_SCHEMA,
-            snapshot: self.s.clone(),
+            snapshot: Snapshot {
+                preview: None,
+                ..self.s.clone()
+            },
+            excluded: self.excluded.clone(),
             next_entry: self.next_entry,
             next_load: self.next_load,
             next_request: self.next_request,
@@ -172,20 +190,44 @@ impl Session {
     /// Rebuild a session after a restart. The engine lost every load, so playback is paused at the
     /// saved position; any request in flight is forgotten and asked again when needed.
     pub fn restore(saved: Saved) -> Result<Self, ContractError> {
-        if saved.schema != SAVED_SCHEMA || saved.snapshot.version > CONTRACT_VERSION {
+        if saved.schema != SAVED_SCHEMA || saved.snapshot.version != CONTRACT_VERSION {
             return Err(ContractError::new(ErrorCode::RestoreInvalid));
         }
         let s = &saved.snapshot;
         let ids: std::collections::HashSet<&EntryId> =
             s.entries.iter().map(|e| &e.entry_id).collect();
         let order_ids: std::collections::HashSet<&EntryId> = s.order.iter().collect();
+        let current = s.order.iter().position(|id| Some(id) == s.current.as_ref());
+        let counter = |n: u64| n > 0 && n < u64::MAX / 2;
+        let manual: HashSet<_> = s.manual.iter().collect();
         let valid = ids.len() == s.entries.len()
             && order_ids.len() == s.order.len()
             && ids == order_ids
-            && s.current.as_ref().is_none_or(|c| ids.contains(c))
-            && s.manual
-                .iter()
-                .all(|m| ids.contains(m) && Some(m) != s.current.as_ref());
+            && s.preview.is_none()
+            && [saved.next_entry, saved.next_load, saved.next_request]
+                .into_iter()
+                .all(counter)
+            && [
+                s.revision,
+                s.continuation.queue_generation,
+                saved.shuffle_round,
+            ]
+            .into_iter()
+            .all(|n| n < u64::MAX / 2)
+            && saved.excluded.len() <= MAX_EXCLUSIONS
+            && manual.len() == s.manual.len()
+            && s.entries.iter().all(|e| {
+                (!manual.contains(&e.entry_id) || e.origin == EntryOrigin::Manual)
+                    && e.entry_id
+                        .as_str()
+                        .strip_prefix('e')
+                        .and_then(|v| v.parse::<u64>().ok())
+                        .is_some_and(|n| n > 0 && n < saved.next_entry)
+            })
+            && match current {
+                Some(i) => s.order[i + 1..].starts_with(&s.manual),
+                None => s.current.is_none() && s.order.is_empty() && s.manual.is_empty(),
+            };
         if !valid {
             return Err(ContractError::new(ErrorCode::RestoreInvalid));
         }
@@ -197,6 +239,7 @@ impl Session {
             rules: saved.rules.clone(),
         });
         session.s = saved.snapshot;
+        session.excluded = saved.excluded;
         session.s.playback = if session.s.current.is_some() {
             PlaybackState::Paused
         } else {
@@ -213,7 +256,19 @@ impl Session {
     }
 
     pub fn handle(&mut self, input: Input) -> Output {
-        let before = self.s.clone();
+        // Ticks and progress are frequent and cannot change queue revisions.
+        // Never clone a whole library for a playback clock update.
+        let before = match &input {
+            Input::Tick { .. }
+            | Input::Player {
+                envelope:
+                    PlayerEventEnvelope {
+                        event: PlayerEvent::Progress { .. },
+                        ..
+                    },
+            } => None,
+            _ => Some(self.s.clone()),
+        };
         let mut out = Output::default();
         let at = match &input {
             Input::Command { envelope } => envelope.at_ms,
@@ -222,7 +277,9 @@ impl Session {
             | Input::Tick { at_ms }
             | Input::AccountChanged { at_ms, .. } => *at_ms,
         };
-        self.settle_skips(at, &mut out.actions);
+        if !matches!(&input, Input::AccountChanged { account, .. } if *account != self.s.account) {
+            self.settle_skips(at, &mut out.actions);
+        }
         match input {
             Input::Command { envelope } => out.ack = Some(self.command(envelope, &mut out.actions)),
             Input::Player { envelope } => self.player(envelope, &mut out.actions),
@@ -232,7 +289,12 @@ impl Session {
                 self.account_changed(account, &mut out.actions)
             }
         }
-        if logical(&before) != logical(&self.s) {
+        if before.is_some_and(|mut old| {
+            old.position_ms = self.s.position_ms;
+            old.duration_ms = self.s.duration_ms;
+            old.continuation.discarded_batches = self.s.continuation.discarded_batches;
+            old != self.s
+        }) {
             self.s.revision += 1;
         }
         if let Some(ack) = out.ack.as_mut() {
@@ -276,6 +338,32 @@ impl Session {
             return reject(ErrorCode::StaleRevision);
         }
         match env.command.clone() {
+            Command::Preview {
+                track,
+                resume_after,
+            } => {
+                self.cancel_preload(actions);
+                self.s.continuation.waiting_to_advance = false;
+                self.s.play_when_ready &= resume_after;
+                self.active = None;
+                self.s.playback = PlaybackState::Paused;
+                self.s.preview = Some(track.clone());
+                let load_id = self.allocate_load();
+                self.preview_load = Some(load_id.clone());
+                actions.push(Action::Preview {
+                    load_id,
+                    track,
+                    limit_ms: PREVIEW_MS,
+                });
+                Outcome::Applied
+            }
+            Command::EndPreview => {
+                if self.preview_load.is_none() {
+                    return Outcome::AlreadySatisfied;
+                }
+                self.end_preview(actions);
+                Outcome::Applied
+            }
             Command::Play => {
                 let Some(current) = self.s.current.clone() else {
                     return reject(ErrorCode::EmptyQueue);
@@ -290,6 +378,12 @@ impl Session {
                 Outcome::Applied
             }
             Command::Pause => {
+                self.s.continuation.waiting_to_advance = false;
+                if self.preview_load.is_some() {
+                    self.s.play_when_ready = false;
+                    self.end_preview(actions);
+                    return Outcome::Applied;
+                }
                 self.s.play_when_ready = false;
                 if let Some((load, _)) = &self.active {
                     actions.push(Action::Pause {
@@ -322,6 +416,9 @@ impl Session {
                 let Some(current) = self.s.current.clone() else {
                     return reject(ErrorCode::EmptyQueue);
                 };
+                if self.s.continuation.waiting_to_advance {
+                    return Outcome::AlreadySatisfied;
+                }
                 // Leaving an entry before it ended is a skip, whoever pressed Next.
                 if self.s.playback != PlaybackState::Ended {
                     self.record_skip(current, env.at_ms);
@@ -337,6 +434,7 @@ impl Session {
                 let Some(i) = self.current_index() else {
                     return reject(ErrorCode::EmptyQueue);
                 };
+                self.s.continuation.waiting_to_advance = false;
                 let target = if self.s.position_ms > self.rules.previous_restart_ms {
                     None
                 } else if i > 0 {
@@ -368,7 +466,6 @@ impl Session {
                 if !self.s.order.contains(&entry_id) {
                     return reject(ErrorCode::UnknownEntry);
                 }
-                self.s.manual.retain(|m| *m != entry_id);
                 self.s.play_when_ready = true;
                 self.load(entry_id, 0, actions);
                 Outcome::Applied
@@ -384,6 +481,13 @@ impl Session {
                     return reject(ErrorCode::InvalidCommand);
                 }
                 self.cancel_preload(actions);
+                let carried = self
+                    .current_index()
+                    .map(|i| queue::carry(&mut self.s, i))
+                    .unwrap_or_default();
+                self.excluded.clear();
+                self.consecutive_failures = 0;
+                self.burst = None;
                 self.s.continuation.queue_generation += 1;
                 self.s.continuation.pending_request = None;
                 self.s.continuation.waiting_to_advance = false;
@@ -397,8 +501,9 @@ impl Session {
                 self.s.context = context;
                 self.s.last_error = None;
                 let start = self.s.order[start_index].clone();
-                if self.s.shuffle == ShuffleMode::Classic {
-                    self.s.current = Some(start.clone());
+                self.s.current = Some(start.clone());
+                self.insert_manual(carried, 0);
+                if self.s.shuffle != ShuffleMode::Off {
                     self.reshuffle();
                 }
                 self.s.play_when_ready = play;
@@ -411,11 +516,13 @@ impl Session {
                 if tracks.is_empty() {
                     return reject(ErrorCode::InvalidCommand);
                 }
-                let new: Vec<Entry> = tracks
-                    .into_iter()
-                    .map(|t| self.entry(t, EntryOrigin::Manual))
-                    .collect();
-                let ids: Vec<EntryId> = new.iter().map(|e| e.entry_id.clone()).collect();
+                let origin = if matches!(env.command, Command::Append { .. }) {
+                    EntryOrigin::Appended
+                } else {
+                    EntryOrigin::Manual
+                };
+                let new: Vec<Entry> = tracks.into_iter().map(|t| self.entry(t, origin)).collect();
+                self.exhausted = None;
                 let was_empty = self.s.current.is_none();
                 match env.command {
                     Command::PlayNext { .. } => self.insert_manual(new, 0),
@@ -423,10 +530,7 @@ impl Session {
                         let at = self.s.manual.len();
                         self.insert_manual(new, at)
                     }
-                    _ => {
-                        self.s.entries.extend(new);
-                        self.s.order.extend(ids.iter().cloned());
-                    }
+                    _ => queue::append(&mut self.s, new),
                 }
                 if was_empty {
                     // A queue built by hand from nothing: the first entry becomes current, not playing.
@@ -447,7 +551,7 @@ impl Session {
                 if from <= i
                     || after
                         .as_ref()
-                        .is_some_and(|a| !self.s.order.contains(a) || *a == entry_id)
+                        .is_some_and(|a| !self.s.order[i..].contains(a) || *a == entry_id)
                 {
                     return reject(ErrorCode::InvalidCommand);
                 }
@@ -463,7 +567,13 @@ impl Session {
                     .expect("anchor exists")
                     + 1;
                 self.s.order.insert(to, moved.clone());
-                if let Some(li) = self.s.entries.iter().position(|e| e.entry_id == moved) {
+                if self.s.shuffle == ShuffleMode::Off {
+                    let li = self
+                        .s
+                        .entries
+                        .iter()
+                        .position(|e| e.entry_id == moved)
+                        .expect("listed");
                     let entry = self.s.entries.remove(li);
                     let la = self
                         .s
@@ -474,52 +584,39 @@ impl Session {
                         + 1;
                     self.s.entries.insert(la, entry);
                 }
-                // A manual entry keeps its priority only while it stays inside the manual run.
-                let run_end = i + 1 + self.s.manual.len();
-                if self.s.manual.contains(&moved) && to >= run_end {
-                    self.s.manual.retain(|m| *m != moved);
-                }
-                let upcoming = self.s.order[i + 1..].to_vec();
-                self.s
-                    .manual
-                    .sort_by_key(|m| upcoming.iter().position(|e| e == m));
+                self.sync_manual();
                 self.after_queue_change(actions);
                 Outcome::Applied
             }
+            Command::UndoQueued { entry_id } => {
+                let Some(i) = self.current_index() else {
+                    return Outcome::AlreadySatisfied;
+                };
+                if !self.s.order[i + 1..].contains(&entry_id) {
+                    return Outcome::AlreadySatisfied;
+                }
+                if !matches!(
+                    self.origin_of(&entry_id),
+                    Some(EntryOrigin::Manual | EntryOrigin::Appended)
+                ) {
+                    return reject(ErrorCode::InvalidCommand);
+                }
+                self.remove(&[entry_id], actions);
+                Outcome::Applied
+            }
             Command::Remove { entry_ids } => {
+                if entry_ids.is_empty() {
+                    return reject(ErrorCode::InvalidCommand);
+                }
                 if entry_ids.iter().any(|e| !self.s.order.contains(e)) {
                     return reject(ErrorCode::UnknownEntry);
                 }
-                let removing_current = self
-                    .s
-                    .current
-                    .as_ref()
-                    .is_some_and(|c| entry_ids.contains(c));
-                let follower = if removing_current {
-                    self.next_target(&entry_ids)
-                } else {
-                    None
-                };
-                self.s.entries.retain(|e| !entry_ids.contains(&e.entry_id));
-                self.s.order.retain(|e| !entry_ids.contains(e));
-                self.s.manual.retain(|e| !entry_ids.contains(e));
-                if removing_current {
-                    match follower {
-                        Some(next) => self.load(next, 0, actions),
-                        None => {
-                            self.stop(actions);
-                            self.s.current = self.s.order.first().cloned();
-                        }
-                    }
-                } else {
-                    self.after_queue_change(actions);
-                }
+                self.remove(&entry_ids, actions);
                 Outcome::Applied
             }
             Command::SetShuffle { mode } => match mode {
-                ShuffleMode::Smart => reject(ErrorCode::Unsupported),
                 _ if mode == self.s.shuffle => Outcome::AlreadySatisfied,
-                ShuffleMode::Classic => {
+                ShuffleMode::Classic | ShuffleMode::Smart => {
                     self.s.shuffle = mode;
                     self.reshuffle();
                     self.after_queue_change(actions);
@@ -534,12 +631,21 @@ impl Session {
             },
             Command::SetRepeat { mode } => {
                 self.s.repeat = mode;
+                if mode == RepeatMode::All {
+                    self.s.continuation.pending_request = None;
+                    self.s.continuation.waiting_to_advance = false;
+                }
                 self.after_queue_change(actions);
                 Outcome::Applied
             }
             Command::SetContinuation { enabled } => {
+                if enabled == self.s.continuation.enabled {
+                    return Outcome::AlreadySatisfied;
+                }
                 self.s.continuation.enabled = enabled;
+                self.exhausted = None;
                 if !enabled {
+                    self.drop_upcoming_suggestions();
                     self.s.continuation.pending_request = None;
                     self.s.continuation.waiting_to_advance = false;
                 }
@@ -555,17 +661,37 @@ impl Session {
         if env.session_id != self.s.session_id || env.version > CONTRACT_VERSION {
             return;
         }
+        if let Some(load) = &self.preview_load {
+            if env.event.load_id() == load {
+                match env.event {
+                    PlayerEvent::Ended { .. } | PlayerEvent::Error { .. } => {
+                        self.end_preview(actions)
+                    }
+                    PlayerEvent::Interrupted { .. } | PlayerEvent::Paused { .. } => {
+                        self.s.play_when_ready = false;
+                        self.end_preview(actions);
+                    }
+                    _ => {}
+                }
+            }
+            return;
+        }
         let active = self.active.as_ref().map(|(l, _)| l.clone());
         match env.event {
-            PlayerEvent::Transitioned { to_load_id, .. } => {
-                if Some(&to_load_id) == active.as_ref() {
+            PlayerEvent::Transitioned {
+                to_load_id,
+                from_load_id,
+            } => {
+                if from_load_id.is_some() && from_load_id != active
+                    || self.preload.as_ref().map(|(l, _)| l) != Some(&to_load_id)
+                {
                     return; // Already reconciled.
                 }
-                let Some((load, entry)) = self.preload.take().filter(|(l, _)| *l == to_load_id)
-                else {
+                let Some((load, entry)) = self.preload.take() else {
                     return;
                 };
                 self.active = Some((load, entry.clone()));
+                self.s.duration_ms = self.track_of(&entry).and_then(|t| t.duration_ms);
                 self.enter(entry);
                 self.s.playback = PlaybackState::Playing;
                 self.after_queue_change(actions);
@@ -585,6 +711,7 @@ impl Session {
             }
             PlayerEvent::Playing { position_ms, .. } => {
                 self.retries = 0;
+                self.consecutive_failures = 0;
                 self.s.position_ms = position_ms;
                 self.s.playback = PlaybackState::Playing;
             }
@@ -624,10 +751,14 @@ impl Session {
                 } else {
                     self.s.last_error =
                         Some(ContractError::for_entry(code, entry.clone(), retryable));
+                    // Repeat-all must stop if every entry fails to load.
+                    self.consecutive_failures += 1;
                     match self.next_target(&[]) {
-                        Some(next) => self.load(next, 0, actions),
-                        None => {
-                            self.active = None;
+                        Some(next) if self.consecutive_failures < self.s.order.len() => {
+                            self.load(next, 0, actions)
+                        }
+                        _ => {
+                            self.stop(actions);
                             self.s.playback = PlaybackState::Failed;
                         }
                     }
@@ -647,21 +778,24 @@ impl Session {
             && batch.queue_generation == c.queue_generation
             && batch.context == self.s.context;
         if !fits {
-            self.s.continuation.discarded_batches += 1;
+            self.s.continuation.discarded_batches =
+                self.s.continuation.discarded_batches.saturating_add(1);
             return;
         }
         self.s.continuation.pending_request = None;
-        let known: Vec<(requiem_contract::Source, String)> = self
+        let mut known: HashSet<_> = self
             .s
             .entries
             .iter()
             .map(|e| (e.track.source, e.track.id.clone()))
             .collect();
+        known.extend(self.excluded.iter().cloned());
         let fresh: Vec<Track> = batch
             .candidates
             .into_iter()
             .map(|c| c.track)
-            .filter(|t| !known.contains(&(t.source, t.id.clone())))
+            .filter(|t| known.insert((t.source, t.id.clone())))
+            .take(self.rules.batch_size as usize)
             .collect();
         if fresh.is_empty() {
             self.exhausted = Some(self.s.continuation.queue_generation);
@@ -727,10 +861,13 @@ impl Session {
         }
         self.stop(actions);
         self.burst = None;
+        self.recent.clear();
+        self.excluded.clear();
         self.s.account = account;
-        self.s.entries.clear();
-        self.s.order.clear();
-        self.s.manual.clear();
+        self.consecutive_failures = 0;
+        self.s.entries = Vec::new();
+        self.s.order = Vec::new();
+        self.s.manual = Vec::new();
         self.s.current = None;
         self.s.context = None;
         self.s.position_ms = 0;
@@ -747,6 +884,9 @@ impl Session {
             skipped: Vec::new(),
             last_at: at,
         });
+        if burst.skipped.len() == MAX_GROUPED_SKIPS {
+            burst.skipped.remove(0);
+        }
         burst.skipped.push(entry);
         burst.last_at = at;
     }
@@ -755,7 +895,7 @@ impl Session {
         if self
             .burst
             .as_ref()
-            .is_some_and(|b| at >= b.last_at + self.rules.skip_window_ms)
+            .is_some_and(|b| at.saturating_sub(b.last_at) >= self.rules.skip_window_ms)
         {
             let burst = self.burst.take().expect("checked");
             actions.push(Action::ReportSkips {
@@ -766,6 +906,106 @@ impl Session {
     }
 
     // ── Queue mechanics ────────────────────────────────────────────────────
+
+    fn allocate_load(&mut self) -> LoadId {
+        let id = LoadId(format!("l{}", self.next_load));
+        self.next_load += 1;
+        id
+    }
+
+    fn end_preview(&mut self, actions: &mut Vec<Action>) {
+        if let Some(id) = self.s.current.clone() {
+            self.load(id, self.s.position_ms, actions);
+        } else {
+            self.stop(actions);
+        }
+    }
+
+    /// Only the contiguous hand-picked run immediately after current has priority.
+    fn sync_manual(&mut self) {
+        self.s.manual.clear();
+        let Some(i) = self.current_index() else {
+            return;
+        };
+        let manual: HashSet<_> = self
+            .s
+            .entries
+            .iter()
+            .filter(|e| e.origin == EntryOrigin::Manual)
+            .map(|e| &e.entry_id)
+            .collect();
+        self.s.manual.extend(
+            self.s.order[i + 1..]
+                .iter()
+                .take_while(|id| manual.contains(id))
+                .cloned(),
+        );
+    }
+
+    fn drop_ids(&mut self, ids: &HashSet<EntryId>) {
+        if ids.is_empty() {
+            return;
+        }
+        self.s.entries.retain(|e| !ids.contains(&e.entry_id));
+        self.s.order.retain(|id| !ids.contains(id));
+        self.s.manual.retain(|id| !ids.contains(id));
+    }
+
+    fn drop_upcoming_suggestions(&mut self) {
+        let Some(i) = self.current_index() else {
+            return;
+        };
+        let upcoming: HashSet<_> = self.s.order[i + 1..].iter().collect();
+        let drop = self
+            .s
+            .entries
+            .iter()
+            .filter(|e| e.origin == EntryOrigin::Suggestion && upcoming.contains(&e.entry_id))
+            .map(|e| e.entry_id.clone())
+            .collect();
+        self.drop_ids(&drop);
+        self.sync_manual();
+    }
+
+    fn remove(&mut self, ids: &[EntryId], actions: &mut Vec<Action>) {
+        let removing_current = self.s.current.as_ref().is_some_and(|id| ids.contains(id));
+        let next = removing_current.then(|| self.next_target(ids)).flatten();
+        let drop = ids.iter().cloned().collect::<HashSet<_>>();
+        for entry in &self.s.entries {
+            if entry.origin == EntryOrigin::Suggestion && drop.contains(&entry.entry_id) {
+                if self.excluded.len() == MAX_EXCLUSIONS {
+                    self.excluded.pop_front();
+                }
+                self.excluded
+                    .push_back((entry.track.source, entry.track.id.clone()));
+            }
+        }
+        self.drop_ids(&drop);
+        if removing_current {
+            if let Some(next) = next {
+                self.load(next, 0, actions);
+                return;
+            }
+            self.stop(actions);
+            self.s.current = self.s.order.first().cloned();
+            self.s.position_ms = 0;
+            self.s.duration_ms = self
+                .s
+                .current
+                .as_ref()
+                .and_then(|id| self.track_of(id))
+                .and_then(|t| t.duration_ms);
+            if self.s.current.is_none() {
+                self.s.continuation.pending_request = None;
+                self.s.continuation.queue_generation += 1;
+                self.excluded.clear();
+                self.s.context = None;
+                self.burst = None;
+            }
+        }
+        self.sync_manual();
+        self.after_queue_change(actions);
+    }
 
     fn advance(&mut self, actions: &mut Vec<Action>) {
         match self.next_target(&[]) {
@@ -817,9 +1057,7 @@ impl Session {
             other => {
                 self.preload = other;
                 self.cancel_preload(actions);
-                let load_id = LoadId(format!("l{}", self.next_load));
-                self.next_load += 1;
-                load_id
+                self.allocate_load()
             }
         };
         let track = self
@@ -843,8 +1081,11 @@ impl Session {
 
     /// Make `entry` current: consume it from the manual run and drop old played suggestions.
     fn enter(&mut self, entry: EntryId) {
-        self.s.manual.retain(|m| *m != entry);
+        self.preview_load = None;
+        self.s.preview = None;
+        self.s.continuation.waiting_to_advance = false;
         self.s.current = Some(entry);
+        self.sync_manual();
         self.s.position_ms = 0;
         self.trim_played_suggestions();
     }
@@ -853,19 +1094,32 @@ impl Session {
         let Some(i) = self.current_index() else {
             return;
         };
-        let played: Vec<EntryId> = self.s.order[..i]
+        if i <= self.rules.played_suggestions_kept {
+            return;
+        }
+        let suggestions: HashSet<_> = self
+            .s
+            .entries
             .iter()
-            .filter(|id| self.origin_of(id) == Some(EntryOrigin::Suggestion))
+            .filter(|e| e.origin == EntryOrigin::Suggestion)
+            .map(|e| &e.entry_id)
+            .collect();
+        let drop: HashSet<_> = self.s.order[..i]
+            .iter()
+            .rev()
+            .filter(|id| suggestions.contains(id))
+            .skip(self.rules.played_suggestions_kept)
             .cloned()
             .collect();
-        if played.len() > self.rules.played_suggestions_kept {
-            let drop = &played[..played.len() - self.rules.played_suggestions_kept];
-            self.s.order.retain(|e| !drop.contains(e));
-            self.s.entries.retain(|e| !drop.contains(&e.entry_id));
-        }
+        self.drop_ids(&drop);
     }
 
     fn after_queue_change(&mut self, actions: &mut Vec<Action>) {
+        // A queue edit can satisfy an outstanding Next before the server replies.
+        if self.s.continuation.waiting_to_advance && self.next_target(&[]).is_some() {
+            self.advance(actions);
+            return;
+        }
         self.maybe_request(actions);
         self.refresh_preload(actions);
     }
@@ -884,8 +1138,7 @@ impl Session {
         }
         self.cancel_preload(actions);
         if let Some(entry) = target {
-            let load_id = LoadId(format!("l{}", self.next_load));
-            self.next_load += 1;
+            let load_id = self.allocate_load();
             let track = self
                 .track_of(&entry)
                 .cloned()
@@ -907,7 +1160,9 @@ impl Session {
 
     fn stop(&mut self, actions: &mut Vec<Action>) {
         self.cancel_preload(actions);
-        if self.active.take().is_some() {
+        self.s.continuation.waiting_to_advance = false;
+        self.s.preview = None;
+        if self.active.take().is_some() || self.preview_load.take().is_some() {
             actions.push(Action::Stop);
         }
         self.s.play_when_ready = false;
@@ -915,6 +1170,9 @@ impl Session {
     }
 
     fn insert_manual(&mut self, new: Vec<Entry>, run_offset: usize) {
+        if new.is_empty() {
+            return;
+        }
         let ids: Vec<EntryId> = new.iter().map(|e| e.entry_id.clone()).collect();
         match self.current_index() {
             Some(i) => {
@@ -940,24 +1198,14 @@ impl Session {
         }
     }
 
-    /// Classic shuffle: played entries and the current one keep their place, the manual run follows in
-    /// its order, and the rest is shuffled with the session seed and a round counter.
     fn reshuffle(&mut self) {
         let Some(i) = self.current_index() else {
             return;
         };
-        let manual = self.s.manual.clone();
-        let mut rest: Vec<EntryId> = self.s.order[i + 1..]
-            .iter()
-            .filter(|e| !manual.contains(e))
-            .cloned()
-            .collect();
         self.shuffle_round += 1;
-        SplitMix64::new(self.seed ^ self.shuffle_round.wrapping_mul(0xA24B_AED4_963E_E407))
-            .shuffle(&mut rest);
-        self.s.order.truncate(i + 1);
-        self.s.order.extend(manual);
-        self.s.order.extend(rest);
+        let mut rng =
+            SplitMix64::new(self.seed ^ self.shuffle_round.wrapping_mul(0xA24B_AED4_963E_E407));
+        queue::shuffle(&mut self.s, i, &mut rng);
     }
 
     /// Back to list order from the current entry, keeping the pending manual run right after it.
@@ -966,7 +1214,7 @@ impl Session {
             self.s.order = self.s.entries.iter().map(|e| e.entry_id.clone()).collect();
             return;
         };
-        let manual = self.s.manual.clone();
+        let manual: HashSet<_> = self.s.manual.iter().collect();
         let mut order: Vec<EntryId> = self
             .s
             .entries
@@ -979,8 +1227,9 @@ impl Session {
             .position(|e| *e == current)
             .expect("current listed")
             + 1;
-        order.splice(at..at, manual);
+        order.splice(at..at, self.s.manual.iter().cloned());
         self.s.order = order;
+        self.trim_played_suggestions();
     }
 
     fn entry(&mut self, track: Track, origin: EntryOrigin) -> Entry {
@@ -1017,14 +1266,4 @@ impl Session {
             .find(|e| e.entry_id == *id)
             .map(|e| e.origin)
     }
-}
-
-/// The snapshot without the fields that change every second: they do not raise the revision.
-fn logical(s: &Snapshot) -> Snapshot {
-    let mut copy = s.clone();
-    copy.position_ms = 0;
-    copy.duration_ms = None;
-    copy.continuation.discarded_batches = 0;
-    copy.revision = 0;
-    copy
 }

@@ -1,0 +1,525 @@
+{
+  "config": {
+    "account": "acct-7f3a",
+    "capabilities": {
+      "backgroundPlayback": true,
+      "cacheSettings": false,
+      "fileImport": false,
+      "gaplessPreload": false,
+      "mediaControls": true,
+      "offlineDownloads": false,
+      "systemVolume": false,
+      "tray": false
+    },
+    "rules": {
+      "batchSize": 10,
+      "loadRetries": 1,
+      "lowWater": 2,
+      "playedSuggestionsKept": 50,
+      "previousRestartMs": 3000,
+      "rememberedCommands": 64,
+      "seedsPerRequest": 3,
+      "skipWindowMs": 1500
+    },
+    "seed": 59,
+    "sessionId": "s1"
+  },
+  "contractVersion": 1,
+  "description": "Append precedes pending suggestions. A removed suggestion stays excluded during a refill and turning continuation off leaves the manual list.",
+  "finalSnapshot": {
+    "account": "acct-7f3a",
+    "capabilities": {
+      "backgroundPlayback": true,
+      "cacheSettings": false,
+      "fileImport": false,
+      "gaplessPreload": false,
+      "mediaControls": true,
+      "offlineDownloads": false,
+      "systemVolume": false,
+      "tray": false
+    },
+    "continuation": {
+      "discardedBatches": 0,
+      "enabled": false,
+      "queueGeneration": 0,
+      "waitingToAdvance": false
+    },
+    "current": "e4",
+    "durationMs": 180000,
+    "entries": [
+      {
+        "entryId": "e1",
+        "origin": "manual",
+        "track": {
+          "album": "Costa",
+          "artist": "A",
+          "durationMs": 180000,
+          "id": "a",
+          "source": "navidrome",
+          "title": "A"
+        }
+      },
+      {
+        "entryId": "e4",
+        "origin": "appended",
+        "track": {
+          "album": "Costa",
+          "artist": "D",
+          "durationMs": 180000,
+          "id": "d",
+          "source": "navidrome",
+          "title": "D"
+        }
+      }
+    ],
+    "manual": [],
+    "order": [
+      "e1",
+      "e4"
+    ],
+    "playWhenReady": true,
+    "playback": "playing",
+    "positionMs": 0,
+    "repeat": "off",
+    "revision": 12,
+    "sessionId": "s1",
+    "shuffle": "off",
+    "version": 1
+  },
+  "name": "append-and-exclude",
+  "steps": [
+    {
+      "expect": {
+        "ack": {
+          "commandId": "c1",
+          "result": "applied",
+          "revision": 1
+        },
+        "actions": [
+          {
+            "request": {
+              "account": "acct-7f3a",
+              "count": 10,
+              "queueGeneration": 0,
+              "queueRevision": 0,
+              "requestId": "g0-r1",
+              "seeds": [
+                {
+                  "album": "Costa",
+                  "artist": "A",
+                  "durationMs": 180000,
+                  "id": "a",
+                  "source": "navidrome",
+                  "title": "A"
+                }
+              ]
+            },
+            "type": "requestSuggestions"
+          }
+        ],
+        "revision": 1
+      },
+      "input": {
+        "envelope": {
+          "atMs": 1000,
+          "commandId": "c1",
+          "origin": "ui",
+          "sessionId": "s1",
+          "tracks": [
+            {
+              "album": "Costa",
+              "artist": "A",
+              "durationMs": 180000,
+              "id": "a",
+              "source": "navidrome",
+              "title": "A"
+            }
+          ],
+          "type": "playNext",
+          "version": 1
+        },
+        "input": "command"
+      },
+      "note": "build an empty queue without autoplay"
+    },
+    {
+      "expect": {
+        "ack": {
+          "commandId": "c2",
+          "result": "applied",
+          "revision": 2
+        },
+        "actions": [
+          {
+            "entryId": "e1",
+            "loadId": "l1",
+            "play": true,
+            "positionMs": 0,
+            "track": {
+              "album": "Costa",
+              "artist": "A",
+              "durationMs": 180000,
+              "id": "a",
+              "source": "navidrome",
+              "title": "A"
+            },
+            "type": "load"
+          }
+        ],
+        "revision": 2
+      },
+      "input": {
+        "envelope": {
+          "atMs": 1000,
+          "commandId": "c2",
+          "origin": "ui",
+          "sessionId": "s1",
+          "type": "play",
+          "version": 1
+        },
+        "input": "command"
+      },
+      "note": "start playback"
+    },
+    {
+      "expect": {
+        "actions": [],
+        "revision": 3
+      },
+      "input": {
+        "envelope": {
+          "atMs": 1000,
+          "durationMs": 180000,
+          "loadId": "l1",
+          "sessionId": "s1",
+          "type": "ready",
+          "version": 1
+        },
+        "input": "player"
+      },
+      "note": "player confirms"
+    },
+    {
+      "expect": {
+        "actions": [],
+        "revision": 4
+      },
+      "input": {
+        "envelope": {
+          "atMs": 1000,
+          "loadId": "l1",
+          "positionMs": 0,
+          "sessionId": "s1",
+          "type": "playing",
+          "version": 1
+        },
+        "input": "player"
+      },
+      "note": "player confirms"
+    },
+    {
+      "expect": {
+        "actions": [],
+        "revision": 5
+      },
+      "input": {
+        "atMs": 1000,
+        "batch": {
+          "account": "acct-7f3a",
+          "candidates": [
+            {
+              "availability": "sourceAvailable",
+              "candidateId": "cand-b",
+              "track": {
+                "album": "Costa",
+                "artist": "Ola Lenta",
+                "durationMs": 210000,
+                "id": "b",
+                "source": "navidrome",
+                "title": "B"
+              }
+            },
+            {
+              "availability": "sourceAvailable",
+              "candidateId": "cand-b",
+              "track": {
+                "album": "Costa",
+                "artist": "Ola Lenta",
+                "durationMs": 210000,
+                "id": "b",
+                "source": "navidrome",
+                "title": "B"
+              }
+            },
+            {
+              "availability": "sourceAvailable",
+              "candidateId": "cand-c",
+              "track": {
+                "album": "Costa",
+                "artist": "Ola Lenta",
+                "durationMs": 210000,
+                "id": "c",
+                "source": "navidrome",
+                "title": "C"
+              }
+            }
+          ],
+          "queueGeneration": 0,
+          "requestId": "g0-r1",
+          "version": 1
+        },
+        "input": "suggestions"
+      },
+      "note": "two distinct suggestions"
+    },
+    {
+      "expect": {
+        "ack": {
+          "commandId": "c3",
+          "result": "applied",
+          "revision": 6
+        },
+        "actions": [],
+        "revision": 6
+      },
+      "input": {
+        "envelope": {
+          "atMs": 1000,
+          "commandId": "c3",
+          "origin": "ui",
+          "sessionId": "s1",
+          "tracks": [
+            {
+              "album": "Costa",
+              "artist": "D",
+              "durationMs": 180000,
+              "id": "d",
+              "source": "navidrome",
+              "title": "D"
+            }
+          ],
+          "type": "append",
+          "version": 1
+        },
+        "input": "command"
+      },
+      "note": "insert before automatic tail"
+    },
+    {
+      "expect": {
+        "ack": {
+          "commandId": "c4",
+          "result": "applied",
+          "revision": 7
+        },
+        "actions": [],
+        "revision": 7
+      },
+      "input": {
+        "envelope": {
+          "atMs": 1000,
+          "commandId": "c4",
+          "entryIds": [
+            "e2"
+          ],
+          "origin": "ui",
+          "sessionId": "s1",
+          "type": "remove",
+          "version": 1
+        },
+        "input": "command"
+      },
+      "note": "remove one suggestion"
+    },
+    {
+      "expect": {
+        "ack": {
+          "commandId": "c5",
+          "result": "applied",
+          "revision": 8
+        },
+        "actions": [
+          {
+            "entryId": "e4",
+            "loadId": "l2",
+            "play": true,
+            "positionMs": 0,
+            "track": {
+              "album": "Costa",
+              "artist": "D",
+              "durationMs": 180000,
+              "id": "d",
+              "source": "navidrome",
+              "title": "D"
+            },
+            "type": "load"
+          },
+          {
+            "request": {
+              "account": "acct-7f3a",
+              "count": 10,
+              "queueGeneration": 0,
+              "queueRevision": 7,
+              "requestId": "g0-r2",
+              "seeds": [
+                {
+                  "album": "Costa",
+                  "artist": "A",
+                  "durationMs": 180000,
+                  "id": "a",
+                  "source": "navidrome",
+                  "title": "A"
+                },
+                {
+                  "album": "Costa",
+                  "artist": "D",
+                  "durationMs": 180000,
+                  "id": "d",
+                  "source": "navidrome",
+                  "title": "D"
+                },
+                {
+                  "album": "Costa",
+                  "artist": "Ola Lenta",
+                  "durationMs": 210000,
+                  "id": "c",
+                  "source": "navidrome",
+                  "title": "C"
+                }
+              ]
+            },
+            "type": "requestSuggestions"
+          }
+        ],
+        "revision": 8
+      },
+      "input": {
+        "envelope": {
+          "atMs": 1000,
+          "commandId": "c5",
+          "origin": "mediaButton",
+          "sessionId": "s1",
+          "type": "next",
+          "version": 1
+        },
+        "input": "command"
+      },
+      "note": "skip immediately"
+    },
+    {
+      "expect": {
+        "actions": [],
+        "revision": 9
+      },
+      "input": {
+        "envelope": {
+          "atMs": 1000,
+          "durationMs": 180000,
+          "loadId": "l2",
+          "sessionId": "s1",
+          "type": "ready",
+          "version": 1
+        },
+        "input": "player"
+      },
+      "note": "player confirms"
+    },
+    {
+      "expect": {
+        "actions": [],
+        "revision": 10
+      },
+      "input": {
+        "envelope": {
+          "atMs": 1000,
+          "loadId": "l2",
+          "positionMs": 0,
+          "sessionId": "s1",
+          "type": "playing",
+          "version": 1
+        },
+        "input": "player"
+      },
+      "note": "player confirms"
+    },
+    {
+      "expect": {
+        "actions": [],
+        "revision": 11
+      },
+      "input": {
+        "atMs": 1000,
+        "batch": {
+          "account": "acct-7f3a",
+          "candidates": [
+            {
+              "availability": "sourceAvailable",
+              "candidateId": "cand-b",
+              "track": {
+                "album": "Costa",
+                "artist": "Ola Lenta",
+                "durationMs": 210000,
+                "id": "b",
+                "source": "navidrome",
+                "title": "B"
+              }
+            },
+            {
+              "availability": "sourceAvailable",
+              "candidateId": "cand-e",
+              "track": {
+                "album": "Costa",
+                "artist": "Ola Lenta",
+                "durationMs": 210000,
+                "id": "e",
+                "source": "navidrome",
+                "title": "E"
+              }
+            },
+            {
+              "availability": "sourceAvailable",
+              "candidateId": "cand-f",
+              "track": {
+                "album": "Costa",
+                "artist": "Ola Lenta",
+                "durationMs": 210000,
+                "id": "f",
+                "source": "navidrome",
+                "title": "F"
+              }
+            }
+          ],
+          "queueGeneration": 0,
+          "requestId": "g0-r2",
+          "version": 1
+        },
+        "input": "suggestions"
+      },
+      "note": "discard excluded b"
+    },
+    {
+      "expect": {
+        "ack": {
+          "commandId": "c6",
+          "result": "applied",
+          "revision": 12
+        },
+        "actions": [],
+        "revision": 12
+      },
+      "input": {
+        "envelope": {
+          "atMs": 1000,
+          "commandId": "c6",
+          "enabled": false,
+          "origin": "ui",
+          "sessionId": "s1",
+          "type": "setContinuation",
+          "version": 1
+        },
+        "input": "command"
+      },
+      "note": "disable automatic continuation"
+    }
+  ]
+}

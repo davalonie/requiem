@@ -549,21 +549,6 @@ fn queue_edits_based_on_an_old_revision_are_rejected() {
 }
 
 #[test]
-fn smart_shuffle_is_reported_as_unsupported_until_63() {
-    let mut h = Harness::new(false);
-    h.command(replace(&[track("a", "A", 200)], 0));
-    let ack = h.command(Command::SetShuffle {
-        mode: ShuffleMode::Smart,
-    });
-    assert_eq!(
-        ack.outcome,
-        Outcome::Rejected {
-            error: ContractError::new(ErrorCode::Unsupported)
-        }
-    );
-}
-
-#[test]
 fn a_corrupt_saved_state_is_refused() {
     let mut h = Harness::new(false);
     h.command(replace(&[track("a", "A", 200), track("b", "B", 200)], 0));
@@ -580,7 +565,7 @@ fn a_long_session_keeps_refilling_and_bounds_played_suggestions() {
     let mut h = Harness::new(false);
     h.command(replace(&[track("seed", "S", 200)], 0));
     let mut served = 0;
-    for _ in 0..40 {
+    for _ in 0..400 {
         if let Some(request) = h.requests.last().cloned().filter(|r| {
             h.core.snapshot().continuation.pending_request.as_deref() == Some(r.request_id.as_str())
         }) {
@@ -605,4 +590,400 @@ fn a_long_session_keeps_refilling_and_bounds_played_suggestions() {
     assert!(played_suggestions <= Rules::default().played_suggestions_kept + 1);
     h.command(Command::SetContinuation { enabled: false });
     assert!(h.core.snapshot().continuation.pending_request.is_none());
+}
+
+fn next() -> Command {
+    Command::Next {
+        expected_current: None,
+    }
+}
+fn song(id: &str) -> Track {
+    track(id, id, 200)
+}
+
+#[test]
+fn smart_spaces_artists_or_albums_without_losing_duplicate_entries() {
+    for by_album in [false, true] {
+        let songs: Vec<_> = ["Aa", " aa ", "Aa", "B", "B", "B"]
+            .iter()
+            .map(|name| {
+                let mut t = track("same", if by_album { "artist" } else { name }, 200);
+                t.album = Some(if by_album {
+                    name.to_string()
+                } else {
+                    "compilation".into()
+                });
+                t
+            })
+            .collect();
+        for seed in 0..20 {
+            let mut h = Harness::new(false);
+            let mut saved = h.core.save();
+            saved.seed = seed;
+            h.core = Session::restore(saved).unwrap();
+            h.command(replace(&songs, 1));
+            assert_eq!(
+                h.command(Command::SetShuffle {
+                    mode: ShuffleMode::Smart
+                })
+                .outcome,
+                Outcome::Applied
+            );
+            let s = h.core.snapshot();
+            assert_eq!(s.order[0], EntryId::new("e2"));
+            let groups: Vec<_> = s
+                .order
+                .iter()
+                .map(|id| {
+                    let t = &s.entries.iter().find(|e| e.entry_id == *id).unwrap().track;
+                    if by_album {
+                        t.album.as_ref().unwrap()
+                    } else {
+                        &t.artist
+                    }
+                    .trim()
+                    .to_lowercase()
+                })
+                .collect();
+            assert_eq!(groups, ["aa", "b", "aa", "b", "aa", "b"]);
+            assert_eq!(s.order.len(), 6);
+            assert_eq!(
+                Session::restore(h.core.save()).unwrap().snapshot().order,
+                s.order
+            );
+        }
+    }
+}
+
+#[test]
+fn shuffled_edits_preserve_the_list_and_undo_targets_one_upcoming_occurrence() {
+    for mode in [ShuffleMode::Classic, ShuffleMode::Smart] {
+        let mut h = Harness::new(true);
+        h.command(replace(&[song("1"), song("2"), song("3")], 1));
+        h.command(Command::Enqueue {
+            tracks: vec![song("A"), song("A")],
+        });
+        h.command(Command::SetShuffle { mode });
+        let s = h.core.snapshot();
+        assert_eq!(&h.order_tracks()[..3], ["2", "A", "A"]);
+        let list = s.entries.clone();
+        let second = s.manual[1].clone();
+        let last = s.order.last().cloned();
+        h.command(Command::Move {
+            entry_id: second.clone(),
+            after: last,
+        });
+        assert_eq!(h.core.snapshot().entries, list);
+        assert_eq!(h.core.snapshot().manual.len(), 1);
+        h.command(Command::Enqueue {
+            tracks: vec![song("C")],
+        });
+        assert_eq!(&h.order_tracks()[..3], ["2", "A", "C"]);
+        h.command(Command::UndoQueued { entry_id: second });
+        assert_eq!(h.order_tracks().iter().filter(|t| *t == "A").count(), 1);
+        h.command(next());
+        let current = h.core.snapshot().current.clone().unwrap();
+        assert_eq!(
+            h.command(Command::UndoQueued { entry_id: current }).outcome,
+            Outcome::AlreadySatisfied
+        );
+        h.command(Command::SetShuffle {
+            mode: ShuffleMode::Off,
+        });
+        assert_eq!(h.order_tracks(), ["1", "2", "A", "C", "3"]);
+    }
+}
+
+#[test]
+fn replace_carries_only_pending_hand_picked_entries_in_play_order() {
+    let mut h = Harness::new(false);
+    h.command(replace(&[song("a"), song("b")], 0));
+    h.command(Command::Enqueue {
+        tracks: vec![song("x"), song("y"), song("z")],
+    });
+    h.command(Command::Append {
+        tracks: vec![song("tail")],
+    });
+    h.command(next());
+    h.command(Command::Move {
+        entry_id: EntryId::new("e4"),
+        after: Some(EntryId::new("e2")),
+    });
+    h.command(replace(&[song("1"), song("2"), song("3")], 1));
+    assert_eq!(h.order_tracks(), ["1", "2", "z", "y", "3"]);
+    h.command(next());
+    h.command(Command::Enqueue {
+        tracks: vec![song("more")],
+    });
+    assert_eq!(h.order_tracks(), ["1", "2", "z", "y", "more", "3"]);
+    h.command(Command::SkipTo {
+        entry_id: EntryId::new("e9"),
+    });
+    assert!(h.core.snapshot().manual.is_empty());
+}
+
+#[test]
+fn an_empty_queue_has_no_phantom_load_and_accepts_play_next() {
+    let mut h = Harness::new(true);
+    assert!(matches!(
+        h.command(next()).outcome,
+        Outcome::Rejected { .. }
+    ));
+    h.command(Command::SetShuffle {
+        mode: ShuffleMode::Smart,
+    });
+    h.command(Command::PlayNext {
+        tracks: vec![song("a")],
+    });
+    assert!(h.loads.is_empty());
+    let request = h.requests[0].clone();
+    h.command(Command::Remove {
+        entry_ids: vec![EntryId::new("e1")],
+    });
+    h.answer(&request, &["late"]);
+    assert!(h.order_tracks().is_empty());
+    Session::restore(h.core.save()).unwrap();
+}
+
+#[test]
+fn preview_preserves_position_and_shuffle_preference_and_cannot_cross_accounts() {
+    let mut h = Harness::new(true);
+    h.command(replace(&[song("a"), song("b"), song("c")], 1));
+    h.wait(4500);
+    h.command(Command::Preview {
+        track: song("p"),
+        resume_after: true,
+    });
+    let preview = h.player.current_load().unwrap().clone();
+    h.command(Command::SetShuffle {
+        mode: ShuffleMode::Smart,
+    });
+    h.wait(5000);
+    assert_eq!(h.player.playing_track(), Some("p"));
+    let saved = h.core.save();
+    assert!(saved.snapshot.preview.is_none());
+    assert_eq!(saved.snapshot.position_ms, 4500);
+    h.wait(5000);
+    assert_eq!(h.player.playing_track(), Some("b"));
+    assert_eq!(h.core.snapshot().position_ms, 4500);
+    assert_eq!(h.core.snapshot().shuffle, ShuffleMode::Smart);
+    h.command(Command::Preview {
+        track: song("p2"),
+        resume_after: true,
+    });
+    h.feed(Input::AccountChanged {
+        account: AccountKey::new("other"),
+        at_ms: 16000,
+    });
+    h.feed(Input::Player {
+        envelope: PlayerEventEnvelope {
+            version: CONTRACT_VERSION,
+            session_id: SessionId::new("s1"),
+            at_ms: 17000,
+            entry_id: None,
+            event: PlayerEvent::Ended { load_id: preview },
+        },
+    });
+    assert!(h.player.playing_track().is_none());
+    assert!(h.core.snapshot().preview.is_none());
+}
+
+#[test]
+fn repeat_one_affects_natural_end_and_repeat_all_wraps_without_continuation() {
+    let mut h = Harness::new(true);
+    h.command(replace(&[song("a"), song("b")], 0));
+    let req = h.requests[0].clone();
+    h.command(Command::SetRepeat {
+        mode: RepeatMode::One,
+    });
+    h.wait(200_000);
+    assert_eq!(h.current_track().unwrap(), "a");
+    h.command(next());
+    assert_eq!(h.current_track().unwrap(), "b");
+    h.command(Command::SetRepeat {
+        mode: RepeatMode::All,
+    });
+    h.answer(&req, &["stale"]);
+    h.wait(200_000);
+    assert_eq!(h.current_track().unwrap(), "a");
+    h.command(Command::Previous {
+        expected_current: None,
+    });
+    assert_eq!(h.current_track().unwrap(), "b");
+    assert_eq!(h.requests.len(), 1);
+}
+
+#[test]
+fn a_new_manual_song_satisfies_pending_next_before_the_batch_and_pause_cancels_the_wait() {
+    for pause in [false, true] {
+        let mut h = Harness::new(true);
+        h.command(replace(&[song("a")], 0));
+        let req = h.requests[0].clone();
+        h.command(next());
+        assert_eq!(h.command(next()).outcome, Outcome::AlreadySatisfied);
+        if pause {
+            h.command(Command::Pause);
+        }
+        h.command(Command::PlayNext {
+            tracks: vec![song("x")],
+        });
+        h.answer(&req, &["s", "s", "a", "x", "t"]);
+        assert_eq!(h.order_tracks(), ["a", "x", "s", "t"]);
+        assert_eq!(
+            h.player.playing_track(),
+            if pause { None } else { Some("x") }
+        );
+        h.command(Command::Append {
+            tracks: vec![song("z")],
+        });
+        assert_eq!(h.order_tracks(), ["a", "x", "z", "s", "t"]);
+        h.command(Command::SetContinuation { enabled: false });
+        assert_eq!(h.order_tracks(), ["a", "x", "z"]);
+    }
+}
+
+#[test]
+fn exclusions_survive_restore_but_are_bounded_and_local_to_the_queue() {
+    let mut h = Harness::new(false);
+    h.command(replace(&[song("seed")], 0));
+    for n in 0usize..220 {
+        let req = h.requests.last().unwrap().clone();
+        h.answer(
+            &req,
+            &[&format!("s{n}"), &format!("s{}", n.saturating_sub(1))],
+        );
+        assert_eq!(h.order_tracks().len(), 2);
+        h.command(Command::Remove {
+            entry_ids: vec![h.core.snapshot().order[1].clone()],
+        });
+    }
+    let saved = h.core.save();
+    assert_eq!(saved.excluded.len(), 200);
+    h.core = Session::restore(saved).unwrap();
+    h.command(Command::Play);
+    let req = h.requests.last().unwrap().clone();
+    h.answer(&req, &["s219", "s0", "t"]);
+    assert_eq!(h.order_tracks(), ["seed", "s0", "t"]);
+    h.command(replace(&[song("seed")], 0));
+    let req = h.requests.last().unwrap().clone();
+    h.answer(&req, &["s219", "t"]);
+    assert_eq!(h.order_tracks(), ["seed", "s219", "t"]);
+}
+
+#[test]
+fn restore_rejects_inconsistent_priority_identity_and_counter_data() {
+    let mut h = Harness::new(false);
+    h.command(replace(&[song("1"), song("2")], 0));
+    h.command(Command::Enqueue {
+        tracks: vec![song("x"), song("y")],
+    });
+    let saved = h.core.save();
+    for change in [
+        (|s: &mut requiem_core::Saved| s.snapshot.manual.reverse()) as fn(&mut requiem_core::Saved),
+        |s| s.snapshot.manual.push(s.snapshot.manual[0].clone()),
+        |s| s.snapshot.current = None,
+        |s| s.snapshot.order[0] = s.snapshot.order[1].clone(),
+        |s| s.next_entry = 4,
+        |s| s.next_request = 0,
+        |s| s.next_load = u64::MAX,
+        |s| s.schema += 1,
+        |s| s.snapshot.version = 0,
+    ] {
+        let mut invalid = saved.clone();
+        change(&mut invalid);
+        assert_eq!(
+            Session::restore(invalid).unwrap_err().code,
+            ErrorCode::RestoreInvalid
+        );
+    }
+    for bad in ["", "null", "{}", "{", "{\"song\":{}}"] {
+        assert!(serde_json::from_str::<requiem_core::Saved>(bad).is_err());
+    }
+}
+
+#[test]
+fn repeat_all_does_not_turn_failed_loads_into_an_endless_loop() {
+    let mut h = Harness::new(true);
+    h.command(Command::SetRepeat {
+        mode: RepeatMode::All,
+    });
+    for id in ["a", "b"] {
+        h.player.script(
+            id,
+            Behaviour::FailsToLoad {
+                code: ErrorCode::SourceUnavailable,
+                retryable: false,
+            },
+        );
+    }
+    h.command(replace(&[song("a"), song("b")], 0));
+    assert_eq!(h.loads.len(), 2);
+    assert_eq!(h.core.snapshot().playback, PlaybackState::Failed);
+}
+
+#[test]
+fn account_change_discards_pending_skip_reports_and_command_ids() {
+    let mut h = Harness::new(false);
+    h.command(replace(&[song("a"), song("b")], 0));
+    h.command(next());
+    h.feed(Input::AccountChanged {
+        account: AccountKey::new("other"),
+        at_ms: 5000,
+    });
+    h.commands = 0;
+    assert_eq!(
+        h.command(replace(&[song("c")], 0)).outcome,
+        Outcome::Applied
+    );
+    assert!(h.skips.is_empty());
+    assert_eq!(h.order_tracks(), ["c"]);
+}
+
+#[test]
+fn arrival_of_a_cancelled_gapless_transition_keeps_the_replacement_preload() {
+    let mut h = Harness::new(true);
+    h.command(replace(&[song("a"), song("b"), song("c")], 0));
+    let stale = h
+        .player
+        .log
+        .iter()
+        .find_map(|action| match action {
+            Action::Preload { load_id, .. } => Some(load_id.clone()),
+            _ => None,
+        })
+        .unwrap();
+    h.command(Command::PlayNext {
+        tracks: vec![song("x")],
+    });
+    h.feed(Input::Player {
+        envelope: PlayerEventEnvelope {
+            version: CONTRACT_VERSION,
+            session_id: SessionId::new("s1"),
+            at_ms: 0,
+            entry_id: None,
+            event: PlayerEvent::Transitioned {
+                from_load_id: h.player.current_load().cloned(),
+                to_load_id: stale,
+            },
+        },
+    });
+    h.wait(200_000);
+    assert_eq!(h.current_track().unwrap(), "x");
+    assert_eq!(h.player.playing_track(), Some("x"));
+}
+
+#[test]
+fn smart_shuffle_keeps_every_entry_of_a_large_single_artist_playlist() {
+    let mut h = Harness::new(false);
+    let tracks: Vec<_> = (0..5000)
+        .map(|i| track(&i.to_string(), "single artist", 120))
+        .collect();
+    h.command(replace(&tracks, 4900));
+    h.command(Command::SetShuffle {
+        mode: ShuffleMode::Smart,
+    });
+    let s = h.core.snapshot();
+    assert_eq!(s.order.len(), tracks.len());
+    assert_eq!(s.order[0], EntryId::new("e4901"));
+    Session::restore(h.core.save()).unwrap();
 }

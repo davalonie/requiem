@@ -84,6 +84,8 @@ pub enum EntryOrigin {
     Context,
     /// Added by hand with Play next or Add to queue.
     Manual,
+    /// Explicitly added at the end, outside the priority run.
+    Appended,
     /// Appended by the continuation from a suggestion batch.
     Suggestion,
 }
@@ -125,7 +127,7 @@ pub enum ShuffleMode {
     Off,
     /// Uniform order with a seeded generator. Current entry and manual run stay first.
     Classic,
-    /// Classic plus artist and album spacing (#63). Not implemented by Core 1 yet.
+    /// Seeded shuffle with artist and album spacing.
     Smart,
 }
 
@@ -197,7 +199,7 @@ pub enum Command {
     Enqueue {
         tracks: Vec<Track>,
     },
-    /// At the end of the whole queue.
+    /// After the list, before trailing suggestions.
     Append {
         tracks: Vec<Track>,
     },
@@ -210,6 +212,17 @@ pub enum Command {
     Remove {
         entry_ids: Vec<EntryId>,
     },
+    /// Undo one upcoming insertion by occurrence, even if it moved.
+    UndoQueued {
+        entry_id: EntryId,
+    },
+    /// Audition without replacing or advancing the normal queue.
+    Preview {
+        track: Track,
+        #[serde(default)]
+        resume_after: bool,
+    },
+    EndPreview,
     SetShuffle {
         mode: ShuffleMode,
     },
@@ -236,6 +249,7 @@ impl Command {
                 | Command::Append { .. }
                 | Command::Move { .. }
                 | Command::Remove { .. }
+                | Command::UndoQueued { .. }
                 | Command::SkipTo { .. }
         )
     }
@@ -361,6 +375,12 @@ pub enum Action {
         track: Track,
         position_ms: Millis,
         play: bool,
+    },
+    /// A separate temporary load. The adapter clips it and reports Ended.
+    Preview {
+        load_id: LoadId,
+        track: Track,
+        limit_ms: Millis,
     },
     Preload {
         entry_id: EntryId,
@@ -528,6 +548,8 @@ pub struct Snapshot {
     pub duration_ms: Option<Millis>,
     pub playback: PlaybackState,
     pub play_when_ready: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preview: Option<Track>,
     pub shuffle: ShuffleMode,
     pub repeat: RepeatMode,
     #[serde(default, skip_serializing_if = "Option::is_none")]

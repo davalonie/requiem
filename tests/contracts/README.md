@@ -46,7 +46,8 @@ server ──SuggestionBatch──▶ session            session ──Snapshot 
 ```
 
 Feed each `input` to a session built from `config` and compare its output with `expect`, then the
-final snapshot. Steps noted *player confirms* are the simulated player's answers
+final snapshot. A step with `"restart": true` instead round-trips the saved JSON through
+`save` and `restore` and compares the resulting snapshot with `expectSnapshot`. Steps noted *player confirms* are the simulated player's answers
 (`requiem_core::sim::SimPlayer`), written out so that no player is needed to replay them.
 
 | File | What it shows |
@@ -56,6 +57,20 @@ final snapshot. Steps noted *player confirms* are the simulated player's answers
 | `late-batch-after-replace` | An answer for a replaced queue is discarded without changing the revision. |
 | `manual-shuffle-headset-next` | The first shared scenario of #59: X and Y added by hand stay first after shuffle. A headset Next and a gapless transition each advance once. |
 | `load-error-retry-skip` | A retryable load error is retried once with a new load id, then the entry is skipped and the error kept. |
+| `smart-manual-restore` | Start in the middle, keep hand-picked priority, undo Play next, restart at 4500 ms and advance to X. |
+| `preview-shuffle-move` | Shuffle during a preview, resume, move a song and recover list order. |
+| `append-and-exclude` | Start with an empty queue, append before suggestions, remove a suggestion, refill and disable continuation. |
+
+## Run in WebAssembly
+
+Use Node.js and the `wasm-bindgen` CLI matching the version of `wasm-bindgen` in Cargo.lock.
+From the repository root run
+
+```sh
+cargo build -p requiem-wasm --target wasm32-unknown-unknown --release --locked
+wasm-bindgen --target nodejs --out-dir target/wasm-test target/wasm32-unknown-unknown/release/requiem_wasm.wasm
+node tests/contracts/replay-wasm.cjs target/wasm-test/requiem_wasm.js
+```
 
 ## Regenerating
 

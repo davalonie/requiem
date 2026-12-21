@@ -11,7 +11,9 @@ without a network connection or a real decoder. Field names below are the JSON w
 | Sender → receiver | Messages | Meaning |
 | --- | --- | --- |
 | Svelte or system controls → session | `play`, `pause`, `stop`, `seek`, `next`, `previous`, `skipTo` | User intent, including remote controls |
-| Svelte → session | `replaceQueue`, `playNext`, `enqueue`, `append`, `move`, `remove`, `setShuffle`, `setRepeat`, `setContinuation` | Edit the logical queue through the Core |
+| Svelte → session | `replaceQueue`, `playNext`, `enqueue`, `append`, `move`, `remove`, `undoQueued`, `setShuffle`, `setRepeat`, `setContinuation` | Edit the logical queue through the Core |
+| Svelte → session | `preview`, `endPreview` | Audition a track, optionally requesting `resumeAfter` |
+| Core → player adapter | `preview` | Play a temporary `loadId` for at most `limitMs` and report its end or error |
 | Core → player adapter | `load`, `preload`, `cancelPreload`, `play`, `pause`, `stop`, `seek` | Execute an effect supported by the device |
 | Core → session | `requestSuggestions`, `reportSkips` | Ask the server for continuation; send one grouped skip signal |
 | Server → session | suggestion batch | Candidates for the request it echoes |
@@ -26,7 +28,9 @@ without a network connection or a real decoder. Field names below are the JSON w
   Use `commandId` for retries and `loadId` to distinguish successive loads of the same entry.
 - Express positions and durations in integer milliseconds. Use `null` for unknown duration.
   A snapshot includes queue entries, play order, current entry, position, playback state,
-  repeat mode, shuffle, pending manual entries and capabilities.
+  repeat mode, shuffle, pending manual entries and capabilities. The optional `preview`
+  track is transient. Support the `appended` entry origin separately from `manual` when
+  implementing [the queue rules](core.md#playback-queue-in-10-63).
 - Serialize changes per session. Acknowledge a command separately from the player's
   confirmation: `applied`, `alreadySatisfied`, `duplicate` or `rejected` with a code. Queue
   edits carry `baseRevision`; a stale one is rejected with `staleRevision`. `next` and
