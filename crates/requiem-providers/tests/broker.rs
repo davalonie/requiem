@@ -754,3 +754,125 @@ fn only_well_formed_identifiers_can_be_built() {
     assert!(WikidataId::parse("P18").is_none());
     assert!(serde_json::from_str::<Mbid>("\"not-an-id\"").is_err());
 }
+
+/// The calendar of #89: iTunes for dates, MusicBrainz for identity, both behind the same quota and cache.
+fn store(request: &HttpRequest) -> Reply {
+    let url = request.url.as_str();
+    if url.starts_with("https://itunes.apple.com/lookup?id=1029880803&") {
+        json_reply(json!({"resultCount": 2, "results": [
+            {"wrapperType": "artist", "artistId": 1029880803, "artistName": "Recycled J"},
+            {"wrapperType": "collection", "collectionId": 7, "collectionName": "IMPAGABLES - Single",
+             "artistName": "Recycled J", "artistId": 1029880803, "releaseDate": "2026-12-11T08:00:00Z",
+             "trackCount": 1, "artworkUrl100": "https://is1.example/a.jpg"}
+        ]}))
+    } else if url.starts_with("https://itunes.apple.com/search?") {
+        json_reply(json!({"resultCount": 1, "results": [
+            {"wrapperType": "artist", "artistId": 1029880803, "artistName": "Recycled J"}
+        ]}))
+    } else {
+        canned(request)
+    }
+}
+
+fn store_artist() -> Query {
+    Query::StoreArtist {
+        id: 1029880803,
+        storefront: Storefront::parse("es").unwrap(),
+    }
+}
+
+#[test]
+fn the_store_calendar_is_shared_by_every_account_and_keeps_no_media() {
+    let mut b = broker();
+    let mut t = fake(store);
+    let first = b.resolve(
+        Capability::ReleaseCalendar,
+        &store_artist(),
+        &UserChoice::default(),
+        0,
+        &mut t,
+    );
+    let Some(Answer::StoreReleases { items, truncated }) = first.answer() else {
+        panic!("store releases expected: {first:?}")
+    };
+    assert!(!truncated);
+    assert_eq!(items[0].date, "2026-12-11");
+    assert_eq!(t.log.len(), 1);
+    assert_eq!(t.log[0].provider, ProviderId::ItunesSearch);
+    assert!(
+        !serde_json::to_string(&b.cached())
+            .unwrap()
+            .contains("is1.example")
+    );
+
+    // A day later minus one second, another account reads the same answer without a request.
+    let other = b.resolve(
+        Capability::ReleaseCalendar,
+        &store_artist(),
+        &UserChoice::default(),
+        86_399_000,
+        &mut t,
+    );
+    assert!(other.from_cache);
+    assert_eq!(t.log.len(), 1);
+
+    // MusicBrainz still serves the calendar by MBID: the two sources complement each other.
+    let mb = b.resolve(
+        Capability::ReleaseCalendar,
+        &Query::Artist(mbid(C_TANGANA)),
+        &UserChoice::default(),
+        1_000,
+        &mut t,
+    );
+    assert!(matches!(mb.answer(), Some(Answer::ReleaseGroups { .. })));
+    assert_eq!(t.log.last().unwrap().provider, ProviderId::MusicBrainz);
+}
+
+#[test]
+fn the_store_quota_spaces_requests_for_every_account() {
+    let mut b = broker();
+    let mut t = fake(store);
+    let name = |n: &str| Query::StoreArtistName {
+        name: n.into(),
+        storefront: Storefront::parse("es").unwrap(),
+    };
+    let first = b.resolve(
+        Capability::StoreArtists,
+        &name("Recycled J"),
+        &UserChoice::default(),
+        0,
+        &mut t,
+    );
+    assert!(matches!(first.answer(), Some(Answer::StoreArtists(_))));
+    let soon = b.resolve(
+        Capability::StoreArtists,
+        &name("Natos y Waor"),
+        &UserChoice::default(),
+        1_000,
+        &mut t,
+    );
+    assert_eq!(
+        soon.resolution,
+        Resolution::Unavailable(Unavailable::Busy { retry_at_ms: 3_100 })
+    );
+    assert_eq!(t.log.len(), 1);
+}
+
+#[test]
+fn a_person_who_turns_the_store_off_sends_it_nothing() {
+    let mut b = broker();
+    let mut t = fake(store);
+    let no_store = UserChoice {
+        disabled: BTreeSet::from([ProviderId::ItunesSearch]),
+        ..UserChoice::default()
+    };
+    let r = b.resolve(
+        Capability::ReleaseCalendar,
+        &store_artist(),
+        &no_store,
+        0,
+        &mut t,
+    );
+    assert_eq!(r.resolution, Resolution::Unavailable(Unavailable::Disabled));
+    assert!(t.log.is_empty());
+}

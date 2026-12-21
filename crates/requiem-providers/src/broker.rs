@@ -48,7 +48,8 @@ const DAY: u64 = 24 * 60 * MINUTE;
 
 impl Settings {
     /// Defaults measured for #86: MusicBrainz asks for one request per second and answers 503 when busy;
-    /// ListenBrainz allows 30 requests per window and says so in its headers.
+    /// ListenBrainz allows 30 requests per window and says so in its headers; Apple asks for about 20 calls
+    /// per minute to the iTunes Search API.
     pub fn new(user_agent: impl Into<String>) -> Self {
         use Capability as C;
         use ProviderId as P;
@@ -65,6 +66,7 @@ impl Settings {
             (P::CoverArtArchive, policy(10_000, 0)),
             (P::Wikidata, policy(10_000, 100)),
             (P::WikimediaCommons, policy(10_000, 100)),
+            (P::ItunesSearch, policy(10_000, 3_100)),
         ]);
         let priority = BTreeMap::from([
             (C::ArtistIdentity, vec![P::MusicBrainz]),
@@ -73,7 +75,8 @@ impl Settings {
             (C::SimilarArtists, vec![P::ListenBrainzLabs]),
             (C::RadioRecordings, vec![P::ListenBrainz]),
             (C::RecordingDetails, vec![P::ListenBrainz]),
-            (C::ReleaseCalendar, vec![P::MusicBrainz]),
+            (C::StoreArtists, vec![P::ItunesSearch]),
+            (C::ReleaseCalendar, vec![P::ItunesSearch, P::MusicBrainz]),
             (C::CoverArt, vec![P::CoverArtArchive]),
             (C::ArtistImage, vec![P::Wikidata, P::WikimediaCommons]),
         ]);
@@ -94,6 +97,7 @@ impl Settings {
                 },
             ),
             (C::RecordingDetails, fresh(30, 7)),
+            (C::StoreArtists, fresh(30, 7)),
             (
                 C::ReleaseCalendar,
                 Freshness {

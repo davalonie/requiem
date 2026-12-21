@@ -2,11 +2,13 @@
 //! Status codes, timeouts, quotas and cache are handled once, in the broker.
 
 mod coverart;
+mod itunes;
 mod listenbrainz;
 mod musicbrainz;
 mod wikimedia;
 
 pub use coverart::CoverArtArchive;
+pub use itunes::{ItunesSearch, LOOKUP_LIMIT};
 pub use listenbrainz::{ListenBrainz, ListenBrainzLabs, RECORDINGS_PER_REQUEST};
 pub use musicbrainz::MusicBrainz;
 pub use wikimedia::{Wikidata, WikimediaCommons};
@@ -41,6 +43,7 @@ pub fn all() -> Vec<Box<dyn Adapter>> {
         Box::new(CoverArtArchive),
         Box::new(Wikidata),
         Box::new(WikimediaCommons),
+        Box::new(ItunesSearch),
     ]
 }
 

@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-/// The services evaluated for #54 and #86. Deezer and Last.fm are out of 1.0 (#59).
+/// The services evaluated for #54, #86 and #89. Deezer and Last.fm are out of 1.0 (#59).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ProviderId {
@@ -12,16 +12,19 @@ pub enum ProviderId {
     CoverArtArchive,
     Wikidata,
     WikimediaCommons,
+    /// Apple's iTunes Search API, for release dates only (#89).
+    ItunesSearch,
 }
 
 impl ProviderId {
-    pub const ALL: [ProviderId; 6] = [
+    pub const ALL: [ProviderId; 7] = [
         Self::MusicBrainz,
         Self::ListenBrainz,
         Self::ListenBrainzLabs,
         Self::CoverArtArchive,
         Self::Wikidata,
         Self::WikimediaCommons,
+        Self::ItunesSearch,
     ];
 
     /// The only host a request for this provider may reach.
@@ -33,6 +36,7 @@ impl ProviderId {
             Self::CoverArtArchive => "coverartarchive.org",
             Self::Wikidata => "www.wikidata.org",
             Self::WikimediaCommons => "commons.wikimedia.org",
+            Self::ItunesSearch => "itunes.apple.com",
         }
     }
 
@@ -60,6 +64,9 @@ pub enum Capability {
     RadioRecordings,
     /// Title, credits, length and release of recordings.
     RecordingDetails,
+    /// Which artist profiles of a store carry a name, to read their releases (homonyms included).
+    StoreArtists,
+    /// Releases of one artist with their dates: MusicBrainz release groups or a store's collections.
     ReleaseCalendar,
     CoverArt,
     ArtistImage,
@@ -131,6 +138,35 @@ impl From<WikidataId> for String {
     }
 }
 
+/// A store country, ISO 3166-1 alpha-2 in lower case: catalogues and release dates differ per country.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct Storefront(String);
+
+impl Storefront {
+    pub fn parse(text: &str) -> Option<Self> {
+        let t = text.trim();
+        (t.len() == 2 && t.bytes().all(|b| b.is_ascii_alphabetic()))
+            .then(|| Self(t.to_ascii_lowercase()))
+    }
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl TryFrom<String> for Storefront {
+    type Error = String;
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        Self::parse(&value).ok_or(value)
+    }
+}
+
+impl From<Storefront> for String {
+    fn from(value: Storefront) -> Self {
+        value.0
+    }
+}
+
 /// How far LB Radio may wander from the seed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -157,11 +193,24 @@ impl RadioMode {
 pub enum Query {
     ArtistName(String),
     Artist(Mbid),
-    Radio { artist: Mbid, mode: RadioMode },
+    Radio {
+        artist: Mbid,
+        mode: RadioMode,
+    },
     Recordings(Vec<Mbid>),
     ReleaseGroup(Mbid),
     WikidataImage(WikidataId),
     CommonsFile(String),
+    /// An artist name searched in a store's catalogue.
+    StoreArtistName {
+        name: String,
+        storefront: Storefront,
+    },
+    /// One artist profile of a store, by its public catalogue number.
+    StoreArtist {
+        id: u64,
+        storefront: Storefront,
+    },
 }
 
 impl Query {
@@ -264,6 +313,43 @@ pub struct LicensedImage {
     pub reusable: bool,
 }
 
+/// An artist profile of a store. A store has no MBIDs: the caller confirms the profile by comparing its
+/// releases with MusicBrainz and the local library, never by the name alone.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StoreArtist {
+    pub id: u64,
+    pub name: String,
+    pub genre: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum StoreReleaseKind {
+    Album,
+    Ep,
+    Single,
+}
+
+/// One release of a store, metadata only. Artwork, previews and store links have no field here: their use
+/// is governed by the store's own terms and needs its own authorisation (#51, #89).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StoreRelease {
+    pub id: u64,
+    /// As the store names it, with " - Single" or " - EP" removed.
+    pub title: String,
+    pub kind: StoreReleaseKind,
+    /// `YYYY-MM-DD`: the day of release in the storefront, which may be a re-upload of an older record.
+    pub date: String,
+    pub track_count: Option<u32>,
+    /// The credited artist as the store shows it: a collaboration may name several.
+    pub credit: String,
+    pub credit_id: Option<u64>,
+    /// The ℗ or © year of the record, a hint at the original date when the store date is a reissue.
+    pub copyright_year: Option<u16>,
+}
+
 /// What a provider found. Lists are never empty: an empty list is [`Outcome::Empty`].
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", tag = "type", content = "value")]
@@ -286,6 +372,12 @@ pub enum Answer {
     },
     ImageFile(String),
     Image(LicensedImage),
+    StoreArtists(Vec<StoreArtist>),
+    StoreReleases {
+        items: Vec<StoreRelease>,
+        /// The store returned as many releases as it allows in one answer: older ones may be missing.
+        truncated: bool,
+    },
 }
 
 /// The result of one attempt at one provider.

@@ -9,12 +9,14 @@
 //! YouTube Music and the comparison with it are done afterwards by `tools/lab/provider_study.py`.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use requiem_providers::*;
 use serde_json::{Value, json};
 
-const USER_AGENT: &str = "provider-study/0.1";
+mod support;
+
+use support::{Net, Study, USER_AGENT};
 
 /// The #54 sample, Hard GZ, a low-coverage artist of the same scene and a well-known homonym.
 const SEEDS: [(&str, &str); 8] = [
@@ -35,144 +37,6 @@ const RADIO_RUNS: [RadioMode; 4] = [
 ];
 const EXACT_CANDIDATES: usize = 3;
 const COVERS_PER_ARTIST: usize = 5;
-
-struct Net {
-    agent: ureq::Agent,
-    capability: Capability,
-    calls: Vec<Value>,
-}
-
-fn host_of(url: &str) -> &str {
-    url.split("://")
-        .nth(1)
-        .and_then(|r| r.split('/').next())
-        .unwrap_or("")
-}
-
-impl Transport for Net {
-    fn send(
-        &mut self,
-        request: &HttpRequest,
-        timeout_ms: u64,
-    ) -> Result<HttpResponse, TransportError> {
-        let started = Instant::now();
-        let mut url = request.url.clone();
-        let mut result = Err(TransportError::Unreachable);
-        for _ in 0..4 {
-            let mut call = self
-                .agent
-                .get(&url)
-                .config()
-                .timeout_global(Some(Duration::from_millis(timeout_ms)))
-                .build();
-            for (k, v) in &request.headers {
-                call = call.header(k.as_str(), v.as_str());
-            }
-            result = match call.call() {
-                Ok(mut response) => {
-                    let status = response.status().as_u16();
-                    let headers: Vec<(String, String)> = response
-                        .headers()
-                        .iter()
-                        .filter_map(|(k, v)| {
-                            Some((k.as_str().to_owned(), v.to_str().ok()?.to_owned()))
-                        })
-                        .collect();
-                    if (300..400).contains(&status) {
-                        let location = headers
-                            .iter()
-                            .find(|(k, _)| k.eq_ignore_ascii_case("location"))
-                            .map(|(_, v)| v.clone());
-                        match location {
-                            Some(next)
-                                if next.starts_with("https://")
-                                    && request.provider.allows(host_of(&next)) =>
-                            {
-                                url = next;
-                                continue;
-                            }
-                            _ => Err(TransportError::Unreachable),
-                        }
-                    } else {
-                        let body = response
-                            .body_mut()
-                            .with_config()
-                            .limit(20 * 1024 * 1024)
-                            .read_to_vec();
-                        body.map(|body| HttpResponse {
-                            status,
-                            headers,
-                            body,
-                        })
-                        .map_err(|e| match e {
-                            ureq::Error::Timeout(_) => TransportError::TimedOut,
-                            _ => TransportError::Unreachable,
-                        })
-                    }
-                }
-                Err(ureq::Error::Timeout(_)) => Err(TransportError::TimedOut),
-                Err(_) => Err(TransportError::Unreachable),
-            };
-            break;
-        }
-        let outcome = match &result {
-            Ok(r) => json!(r.status),
-            Err(e) => json!(format!("{e:?}")),
-        };
-        self.calls.push(json!({
-            "provider": request.provider, "capability": self.capability, "status": outcome,
-            "ms": started.elapsed().as_millis() as u64, "bytes": result.as_ref().map(|r| r.body.len()).unwrap_or(0),
-        }));
-        result
-    }
-}
-
-struct Study {
-    broker: Broker,
-    net: Net,
-    clock: Instant,
-    user: UserChoice,
-}
-
-impl Study {
-    fn now(&self) -> u64 {
-        self.clock.elapsed().as_millis() as u64
-    }
-
-    /// Resolve, waiting out quotas and busy answers, and retrying timeouts and dropped connections
-    /// after 15, 30 and 60 s. Denials and malformed answers are final.
-    fn ask(&mut self, capability: Capability, query: Query) -> Resolved {
-        self.net.capability = capability;
-        let mut last = None;
-        let mut retries = 0;
-        for _ in 0..12 {
-            let now = self.now();
-            let resolved = self
-                .broker
-                .resolve(capability, &query, &self.user, now, &mut self.net);
-            match resolved.resolution {
-                Resolution::Unavailable(Unavailable::Busy { retry_at_ms }) => {
-                    std::thread::sleep(Duration::from_millis(retry_at_ms.saturating_sub(now) + 10));
-                }
-                Resolution::Unavailable(Unavailable::Failed)
-                    if retries < 3
-                        && resolved.attempts.iter().all(|a| {
-                            matches!(
-                                a.outcome,
-                                Some(Outcome::TimedOut | Outcome::Transient { .. })
-                            )
-                        }) =>
-                {
-                    std::thread::sleep(Duration::from_secs(15 << retries));
-                    retries += 1;
-                }
-                _ => return resolved,
-            }
-            last = Some(resolved);
-        }
-        last.expect("at least one attempt")
-    }
-}
 
 fn norm(text: &str) -> String {
     text.chars()
@@ -349,11 +213,7 @@ fn main() {
         .next()
         .unwrap_or_else(|| "runtime/provider-study/rust.json".into());
     let only: Vec<String> = args.collect();
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .max_redirects(0)
-        .http_status_as_error(false)
-        .build()
-        .into();
+    let agent = support::agent();
     let mut settings = Settings::new(USER_AGENT);
     // Repeated LB Radio runs measure its stability: they must reach the provider, not the cache.
     settings.freshness.insert(
