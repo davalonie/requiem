@@ -161,13 +161,26 @@ below.
 - **`imports`.** The header of an import: source kind and reference, batch and target playlist.
   `origin_complete` is NULL when the source cannot tell whether it gave every item, and
   `origin_total` is what it declared.
+  - Since migration 7 it also holds what the import's worker needs to resume: the Navidrome
+    playlist it fills (`playlist_ref`), the songs that playlist had when the import last wrote
+    it (`playlist_base`), whether a creation was asked and not answered (`create_intent`), the
+    phase, what the source said about itself (`source_info`) and the measured stage timings.
 - **`import_positions`.** One row per position of the source, in order. Repeats keep their own
   position, even when they share a file.
-  - Each row carries the reported item (`report_id`), the origin's stable item id and the
-    state.
-  - States: `pending`, `no_match`, `review`, `matched`, `skipped`, `downloading`,
-    `download_failed`, `indexing`, `ready`.
-  - Each row also has the chosen track, the match used and its own revision.
+  - Each row carries the reported item (`report_id`), the item exactly as the source gave it
+    (`source_track`, with performers, album artist and track details), the origin's stable
+    item id and the state.
+  - States, as the web shows them (migration 7): `pending`, `searching`, `downloading`,
+    `indexing`, `ready`, `review`, `not_found`, `search_failed`, `download_failed`, `skipped`,
+    `source_unavailable`.
+  - Each row also has the library song (`track_id`), the chosen recording
+    (`selected_track_id`), the decision (`confirmed`, `skipped`), the outcome (`downloaded`,
+    `existing`), the reason, the review order, the review details 0.X showed (`detail`) and its
+    own revision.
+  - **Why migration 7.** The design reviewed in #76 had no destination playlist and fewer
+    states than the web distinguishes. Porting 0.X's worker needed both, so migration 7
+    replaces the import tables (refusing to run if any import row exists, which no release
+    has written) and keeps every index and trigger.
 - **`import_candidates`.** The ranked candidates of a position, with score and evidence.
 - **`import_decisions`.** Each choice as a row: accept, reject, skip, download or undo, with who
   decided (`user`, `rule`, `remembered`). Choices are stored even when nothing can run them
@@ -177,9 +190,11 @@ below.
 - **`downloads`.** What entered a library, kept beyond the job, so the same video is not
   downloaded twice.
 - **`inbox_items`** and **`publication_intents`.** The manual inbox, and the journal of the
-  shared song store (#18).
-- **At start**, jobs left `running` become `error: interrupted by restart`, as captured from
-  0.X. Queued jobs resume.
+  shared song store (#18). An inbox item keeps the origin's name and id after the import is
+  deleted, as 0.X did.
+- **At start**, a running playlist import becomes `paused` in phase `interrupted`, with its
+  revision unchanged, so «Continuar» resumes it. Other jobs left `running` become
+  `error: interrupted by restart`, as captured from 0.X. Queued jobs resume.
 
 ### Personal derived data
 

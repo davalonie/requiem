@@ -198,7 +198,8 @@ def build_new(path, data):
                             "VALUES (?,?,'playlist_import',?,?,?,1) RETURNING id",
                             (uuid.UUID(imp["id"]).bytes, OWNERS[imp["owner"]], imp["state"], imp["created"] * 1000,
                              imp["created"] * 1000)).fetchone()[0]
-            c.execute("INSERT INTO imports VALUES (?, NULL, 'file', 'list.csv', 'Imported list', NULL, NULL, NULL)", (jid,))
+            c.execute("INSERT INTO imports(job_id, source_kind, source_ref, source_name) "
+                      "VALUES (?, 'file', 'list.csv', 'Imported list')", (jid,))
             for i, p in enumerate(imp["positions"]):
                 c.execute("INSERT INTO import_positions(job_id, position, report_id, state, track_id, updated_at_ms) VALUES (?,?,?,?,?,0)",
                           (jid, i, report_ids[p["track"]["source_id"]], p["state"],

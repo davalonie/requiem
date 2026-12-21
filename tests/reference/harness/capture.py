@@ -105,15 +105,18 @@ def _raw_body(step: dict) -> bytes | None:
 
 
 def _lookup(document, path: str):
-    """Minimal ``$.a.b`` reader for saving values between steps."""
+    """Minimal ``$.a.b`` reader for saving values between steps; a number indexes a list (``$.items.2.x``)."""
     value = document
     for part in path.removeprefix("$.").split("."):
-        value = value[part]
+        value = value[int(part)] if isinstance(value, list) else value[part]
     return value
 
 
 def _expand(value, variables):
     if isinstance(value, str):
+        # A whole "{name}" keeps the saved value's type, so a saved revision is sent as a number.
+        if value.startswith("{") and value.endswith("}") and value[1:-1] in variables:
+            return variables[value[1:-1]]
         for name, saved in variables.items():
             value = value.replace("{" + name + "}", str(saved))
         return value
@@ -162,6 +165,9 @@ def _run(scenario: dict, temp_root: Path) -> dict:
     clock = Clock(world.EPOCH)
     ids = world.SeededIds(world.SEED)
     time.time, time.time_ns = clock.time, clock.time_ns
+    # 0.X reads perf_counter only to report stage timings (imports, Server-Timing): a stopped one makes
+    # them 0 on every run, so captures stay byte-for-byte reproducible.
+    time.perf_counter = lambda: 0.0
     uuid.uuid4 = ids.uuid4
     secrets.token_bytes = ids.token_bytes
 

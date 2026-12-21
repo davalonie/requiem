@@ -2064,6 +2064,7 @@ dependencies = [
  "lofty",
  "md-5",
  "openidconnect",
+ "regex",
  "requiem-contract",
  "requiem-engine",
  "requiem-providers",

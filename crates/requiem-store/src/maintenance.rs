@@ -67,7 +67,9 @@ fn prune_facts(c: &Connection, now: i64) -> Result<()> {
             AND NOT EXISTS (SELECT 1 FROM track_preferences WHERE track_id=tracks.id)
             AND NOT EXISTS (SELECT 1 FROM library_tracks WHERE track_id=tracks.id)
             AND NOT EXISTS (SELECT 1 FROM import_positions WHERE track_id=tracks.id)
+            AND NOT EXISTS (SELECT 1 FROM import_positions WHERE selected_track_id=tracks.id)
             AND NOT EXISTS (SELECT 1 FROM import_candidates WHERE track_id=tracks.id)
+            AND NOT EXISTS (SELECT 1 FROM inbox_items WHERE track_id=tracks.id)
             AND NOT EXISTS (SELECT 1 FROM downloads WHERE track_id=tracks.id)
             AND NOT EXISTS (SELECT 1 FROM generated_entries WHERE track_id=tracks.id)",
             [],

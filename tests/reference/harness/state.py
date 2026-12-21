@@ -51,6 +51,16 @@ def logical(data_dir: Path, navidrome) -> dict:
                         for r in _rows(requiem, "SELECT owner, key, payload FROM music_preferences")],
         "listens": listens,
         "mixed_playlists": playlists,
+        # An import's header: who owns it, its state and the playlist it fills (#85).
+        "imports": [{"owner": r["owner"], "id": r["id"], "name": p["name"], "status": p["status"],
+                     "total": p["total"], "playlist_id": p["playlist_id"]}
+                    for r in _rows(requiem, "SELECT id, owner, payload FROM playlist_imports")
+                    for p in [json.loads(r["payload"])]],
+        # A song left out of an import, waiting for the person to supply it (#85).
+        "manual_inbox": [{"owner": r["owner"], "origin_import_id": r["origin_import_id"],
+                          "origin_index": r["origin_index"], "status": p["status"], "title": p["track"]["title"]}
+                         for r in _rows(requiem, "SELECT owner, origin_import_id, origin_index, payload FROM manual_inbox")
+                         for p in [json.loads(r["payload"])]],
         "navidrome": navidrome.state(),
     }
 
@@ -111,6 +121,18 @@ def logical_v1(data_dir: Path, navidrome) -> dict:
                                           "r.source, r.source_id FROM listens l JOIN accounts a ON a.id=l.account_id "
                                           "JOIN track_reports r ON r.id=l.report_id")],
         "mixed_playlists": playlists,
+        "imports": [{"owner": "nd:" + r["uid"], "id": str(uuid.UUID(bytes=r["public_id"])), "name": r["source_name"],
+                     "status": r["state"], "total": r["total"], "playlist_id": r["playlist_ref"]}
+                    for r in _rows(facts, "SELECT j.public_id, a.navidrome_user_id AS uid, j.state, i.source_name, "
+                                          "i.playlist_ref, (SELECT count(*) FROM import_positions p "
+                                          "WHERE p.job_id=j.id) AS total FROM imports i JOIN jobs j ON j.id=i.job_id "
+                                          "JOIN accounts a ON a.id=j.account_id ORDER BY j.id")],
+        "manual_inbox": [{"owner": "nd:" + r["uid"], "origin_import_id": str(uuid.UUID(bytes=r["origin_public"])),
+                          "origin_index": r["origin_position"], "status": "saved" if r["state"] == "ready" else "pending",
+                          "title": json.loads(r["source_track"]).get("title")}
+                         for r in _rows(facts, "SELECT a.navidrome_user_id AS uid, i.origin_public, i.origin_position, "
+                                               "i.state, i.source_track FROM inbox_items i "
+                                               "JOIN accounts a ON a.id=i.account_id WHERE i.state<>'discarded'")],
         "navidrome": navidrome.state(),
     }
 

@@ -9,6 +9,7 @@ mod downloads;
 #[cfg(test)]
 mod downloads_tests;
 mod files;
+pub(crate) mod imports;
 mod preferences;
 mod proxy;
 mod scan;
@@ -92,6 +93,7 @@ pub(crate) fn routes() -> Router<App> {
         .route("/api/downloads/{job_id}", delete(downloads::remove))
         .route("/api/downloads/{job_id}/retry", post(downloads::retry))
         .layer(axum::extract::DefaultBodyLimit::max(64 * 1024))
+        .merge(imports::routes())
 }
 
 /// Per-key async locks that disappear with their last holder: the map never outgrows the work
@@ -133,6 +135,7 @@ pub(crate) struct Library {
     pub(crate) saves: sources::Saves,
     pub(crate) catalogue: Catalogue,
     pub(crate) downloads: downloads::Downloads,
+    pub(crate) imports: imports::Imports,
 }
 impl Library {
     pub(crate) fn new(config: &crate::Config) -> Self {
@@ -147,6 +150,7 @@ impl Library {
                     .ok()
                     .and_then(|v| v.parse().ok()),
             ),
+            imports: imports::Imports::default(),
         }
     }
 }

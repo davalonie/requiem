@@ -1,6 +1,7 @@
 """Operations for the server's helper tests (REQUIEM_HELPER_EXTRA=fake_ops). Never loaded in
 production: they sleep, crash, leave a child process or a temporary file on purpose."""
 
+import json
 import os
 import subprocess
 import time
@@ -97,6 +98,21 @@ def music(op, Failure):
     def search(job, args):
         query = args["query"]
         called()
+        # A catalogue of answers by query (REQUIEM_HELPER_FAKE_SEARCH): a list of results, or
+        # {"sleep": seconds, "results": [...]} for a search that takes a while.
+        catalogue = os.environ.get("REQUIEM_HELPER_FAKE_SEARCH")
+        if catalogue:
+            with open(catalogue) as f:
+                known = json.load(f)
+            if query in known:
+                answer = known[query]
+                if isinstance(answer, dict):
+                    end = time.monotonic() + answer.get("sleep", 0)
+                    while time.monotonic() < end:
+                        job.check()
+                        time.sleep(0.01)
+                    answer = answer.get("results", [])
+                return answer[:args["limit"]]
         if query == "falla":
             raise Failure("transient", "provider unreachable", True)
         if query == "lento":

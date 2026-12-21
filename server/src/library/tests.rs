@@ -48,7 +48,7 @@ pub(crate) struct Nd {
     music: std::path::PathBuf,
     pub(crate) songs: Mutex<Vec<Value>>,
     starred: Mutex<HashSet<(String, String)>>,
-    playlists: Mutex<Vec<Value>>,
+    pub(crate) playlists: Mutex<Vec<Value>>,
     pub(crate) calls: Mutex<Vec<Call>>,
     scans: AtomicU64,
     pub(crate) down: AtomicBool,
@@ -125,8 +125,10 @@ impl Nd {
                         continue;
                     };
                     let id = format!("s-{}-{}", user.library, songs.len());
+                    // Whole seconds, cut off, as Navidrome reports them.
+                    let seconds = tagged.properties().duration().as_secs();
                     songs.push(json!({"id":id,"title":tag.title(),"artist":tag.artist(),"album":tag.album(),
-                        "_lib":user.library,"_path":rel,"_file":true}));
+                        "duration":seconds,"_lib":user.library,"_path":rel,"_file":true}));
                 }
             }
         }
@@ -398,7 +400,18 @@ async fn handle(
             .iter()
             .find(|p| p["id"] == json!(get("id")) && p["_owner"] == json!(uid))
         {
-            Some(p) => ok(json!({"playlist":public(p)})),
+            Some(p) => {
+                let songs = nd.songs.lock().await;
+                let entries: Vec<Value> = p["_songs"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|id| songs.iter().find(|s| &s["id"] == id).map(public))
+                    .collect();
+                let mut answer = public(p);
+                answer["entry"] = json!(entries);
+                ok(json!({ "playlist": answer }))
+            }
             None => failed(70),
         },
         "createPlaylist" => {
@@ -408,6 +421,19 @@ async fn handle(
                 .filter(|id| songs.iter().any(|s| s["id"] == json!(id) && visible(s)))
                 .collect();
             let mut lists = nd.playlists.lock().await;
+            // With a playlist id, Navidrome replaces that playlist's songs.
+            let target = get("playlistId");
+            if !target.is_empty() {
+                let Some(p) = lists
+                    .iter_mut()
+                    .find(|p| p["id"] == json!(target) && p["_owner"] == json!(uid))
+                else {
+                    return failed(70);
+                };
+                p["songCount"] = json!(ids.len());
+                p["_songs"] = json!(ids);
+                return ok(json!({}));
+            }
             let id = format!("pl-{}", lists.len() + 1);
             let p = json!({"id":id,"name":get("name"),"owner":name,"songCount":ids.len(),"_owner":uid,"_songs":ids});
             lists.push(p.clone());

@@ -72,6 +72,27 @@ pub(crate) async fn wait_until_idle(s: &Server, who: &Credential, timeout: Durat
     }
 }
 
+/// Start a scan (targeted when `targets` says where) and wait until Navidrome is idle again, at
+/// most `timeout`: what a playlist import does before looking its new songs up (0.X
+/// `trigger_scan_and_wait`, which slept instead). Errors are swallowed: the lookups that follow
+/// tell whether the songs arrived.
+pub(crate) async fn scan_and_settle(
+    s: &Server,
+    grant: &Credential,
+    targets: &[String],
+    timeout: Duration,
+) {
+    let Ok(who) = scanner(s, grant).await else {
+        return;
+    };
+    let pairs: Vec<(&str, &str)> = targets.iter().map(|t| ("target", t.as_str())).collect();
+    if scan_call(s, &who, "startScan", &pairs).await.is_err() {
+        return;
+    }
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    wait_until_idle(s, &who, timeout).await;
+}
+
 /// `<libraryId>:<folder relative to the library>` for a targeted scan (Navidrome 0.59+), or None
 /// when it cannot be said (outside the library, or the library itself). A folder that no longer
 /// exists becomes its nearest existing ancestor: Navidrome skips a missing target without dropping

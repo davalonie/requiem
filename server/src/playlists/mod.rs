@@ -25,6 +25,7 @@ mod covers;
 mod membership;
 mod mixed;
 mod navidrome;
+pub(crate) use navidrome::Writing;
 mod recent;
 #[cfg(test)]
 mod tests;
@@ -114,7 +115,7 @@ fn unavailable() -> ApiError {
 }
 
 /// 0.X `subsonic_request`: a strict playlist call. A refusal is never an empty answer.
-async fn strict(
+pub(crate) async fn strict(
     s: &Server,
     grant: &Credential,
     verb: &str,
@@ -130,7 +131,12 @@ async fn strict(
 
 /// A Navidrome playlist this person owns (0.X `owned_playlist`): 404 when it is not visible,
 /// 403 when someone else owns it.
-async fn owned(s: &Server, p: &session::Principal, grant: &Credential, id: &str) -> Result<Value> {
+pub(crate) async fn owned(
+    s: &Server,
+    p: &session::Principal,
+    grant: &Credential,
+    id: &str,
+) -> Result<Value> {
     let body = strict(s, grant, "getPlaylist", &[("id", id)]).await?;
     let playlist = body.get("playlist").cloned().unwrap_or(Value::Null);
     if playlist["owner"].as_str() != Some(p.name.as_str()) {
@@ -143,7 +149,7 @@ async fn owned(s: &Server, p: &session::Principal, grant: &Credential, id: &str)
 }
 
 /// The song ids of a Navidrome playlist, in order.
-fn song_ids(playlist: &Value) -> Vec<String> {
+pub(crate) fn song_ids(playlist: &Value) -> Vec<String> {
     playlist["entry"]
         .as_array()
         .map(|list| {

@@ -1,0 +1,383 @@
+{
+ "name": "imports",
+ "description": "Playlist imports from an owner's export: songs already in the library, an unavailable position, a provider that cannot be reached, decisions, the manual inbox, recovery into an existing playlist, history and ownership.",
+ "routes": [
+  "POST /api/import/file",
+  "POST /api/import/spotify",
+  "GET /api/imports",
+  "GET /api/import/{import_id}",
+  "DELETE /api/import/{import_id}",
+  "POST /api/import/{import_id}/decision",
+  "POST /api/import/{import_id}/cancel",
+  "POST /api/import/{import_id}/attach",
+  "GET /api/manual-inbox"
+ ],
+ "steps": [
+  {
+   "id": "login-ana",
+   "method": "POST",
+   "path": "/api/login",
+   "json": {
+    "username": "ana",
+    "password": "ana-reference-pass"
+   },
+   "save": {
+    "ana": "$.sessionId"
+   }
+  },
+  {
+   "id": "login-bruno",
+   "method": "POST",
+   "path": "/api/login",
+   "json": {
+    "username": "bruno",
+    "password": "bruno-reference-pass"
+   },
+   "save": {
+    "bruno": "$.sessionId"
+   }
+  },
+  {
+   "id": "ana-import-file",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/import/file",
+   "json": {
+    "name": "Viaje",
+    "content": "Track Name,Artist Name(s),Album Name,Duration (ms),Track URI\nBrisa,Faro Sur,Costa,200000,spotify:track:aaa\nMarea,Faro Sur,Costa,245500,spotify:track:bbb\nDesconocida,Ola Lenta,,180000,spotify:track:ccc\n,,,,spotify:track:ddd\nBrisa,Faro Sur,Costa,200000,spotify:track:aaa\n"
+   },
+   "save": {
+    "imp": "$.importId"
+   }
+  },
+  {
+   "id": "after-first",
+   "tick": 60
+  },
+  {
+   "id": "ana-imports",
+   "as": "ana",
+   "method": "GET",
+   "path": "/api/imports"
+  },
+  {
+   "id": "ana-import-detail",
+   "as": "ana",
+   "method": "GET",
+   "path": "/api/import/{imp}",
+   "save": {
+    "rev": "$.revision",
+    "irev": "$.items.2.choiceRevision",
+    "pl": "$.playlistId"
+   }
+  },
+  {
+   "id": "bruno-import-foreign",
+   "as": "bruno",
+   "method": "GET",
+   "path": "/api/import/{imp}"
+  },
+  {
+   "id": "bruno-imports",
+   "as": "bruno",
+   "method": "GET",
+   "path": "/api/imports"
+  },
+  {
+   "id": "ana-decision-stale",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/import/{imp}/decision",
+   "json": {
+    "revision": 0,
+    "action": "retry",
+    "index": 2
+   }
+  },
+  {
+   "id": "ana-decision-bad-index",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/import/{imp}/decision",
+   "json": {
+    "revision": "{rev}",
+    "itemRevision": 0,
+    "action": "skip",
+    "index": 9
+   }
+  },
+  {
+   "id": "ana-decision-ready",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/import/{imp}/decision",
+   "json": {
+    "revision": "{rev}",
+    "itemRevision": 0,
+    "action": "skip",
+    "index": 0
+   }
+  },
+  {
+   "id": "ana-confirm-no-candidate",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/import/{imp}/decision",
+   "json": {
+    "revision": "{rev}",
+    "itemRevision": "{irev}",
+    "action": "confirm",
+    "index": 2,
+    "source_id": "abcdefghijk"
+   }
+  },
+  {
+   "id": "ana-decision-invalid",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/import/{imp}/decision",
+   "json": {
+    "revision": "{rev}",
+    "action": "dance",
+    "index": 2
+   }
+  },
+  {
+   "id": "before-skip",
+   "tick": 60
+  },
+  {
+   "id": "ana-skip",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/import/{imp}/decision",
+   "json": {
+    "revision": "{rev}",
+    "itemRevision": "{irev}",
+    "action": "skip",
+    "index": 2
+   }
+  },
+  {
+   "id": "ana-skip-stale",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/import/{imp}/decision",
+   "json": {
+    "revision": "{rev}",
+    "itemRevision": "{irev}",
+    "action": "skip",
+    "index": 2
+   }
+  },
+  {
+   "id": "ana-manual-inbox",
+   "as": "ana",
+   "method": "GET",
+   "path": "/api/manual-inbox"
+  },
+  {
+   "id": "before-recovery",
+   "tick": 60
+  },
+  {
+   "id": "ana-import-into",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/import/file",
+   "json": {
+    "name": "Viaje recuperado",
+    "content": "Track Name,Artist Name(s),Album Name,Duration (ms),Track URI\nBrisa,Faro Sur,Costa,200000,spotify:track:aaa\nMarea,Faro Sur,Costa,245500,spotify:track:bbb\nDesconocida,Ola Lenta,,180000,spotify:track:ccc\n,,,,spotify:track:ddd\nBrisa,Faro Sur,Costa,200000,spotify:track:aaa\n",
+    "playlistId": "{pl}"
+   },
+   "save": {
+    "imp2": "$.importId"
+   }
+  },
+  {
+   "id": "bruno-import-into-foreign",
+   "as": "bruno",
+   "method": "POST",
+   "path": "/api/import/file",
+   "json": {
+    "name": "Ajena",
+    "content": "Track Name,Artist Name(s),Album Name,Duration (ms),Track URI\nBrisa,Faro Sur,Costa,200000,spotify:track:aaa\nMarea,Faro Sur,Costa,245500,spotify:track:bbb\nDesconocida,Ola Lenta,,180000,spotify:track:ccc\n,,,,spotify:track:ddd\nBrisa,Faro Sur,Costa,200000,spotify:track:aaa\n",
+    "playlistId": "{pl}"
+   }
+  },
+  {
+   "id": "ana-import-into-missing",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/import/file",
+   "json": {
+    "name": "Perdida",
+    "content": "Track Name,Artist Name(s),Album Name,Duration (ms),Track URI\nBrisa,Faro Sur,Costa,200000,spotify:track:aaa\nMarea,Faro Sur,Costa,245500,spotify:track:bbb\nDesconocida,Ola Lenta,,180000,spotify:track:ccc\n,,,,spotify:track:ddd\nBrisa,Faro Sur,Costa,200000,spotify:track:aaa\n",
+    "playlistId": "pl-zz"
+   }
+  },
+  {
+   "id": "after-recovery",
+   "tick": 60
+  },
+  {
+   "id": "ana-recovered-detail",
+   "as": "ana",
+   "method": "GET",
+   "path": "/api/import/{imp2}",
+   "save": {
+    "rev2": "$.revision",
+    "irev2": "$.items.2.choiceRevision"
+   }
+  },
+  {
+   "id": "ana-retry",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/import/{imp2}/decision",
+   "json": {
+    "revision": "{rev2}",
+    "itemRevision": "{irev2}",
+    "action": "retry",
+    "index": 2
+   }
+  },
+  {
+   "id": "ana-attach-stale",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/import/{imp2}/attach",
+   "json": {
+    "revision": 0,
+    "playlistId": "{pl}"
+   }
+  },
+  {
+   "id": "before-cancel",
+   "tick": 60
+  },
+  {
+   "id": "ana-imports-two",
+   "as": "ana",
+   "method": "GET",
+   "path": "/api/imports"
+  },
+  {
+   "id": "ana-cancel-finished",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/import/{imp}/cancel",
+   "save": {
+    "rev3": "$.revision"
+   }
+  },
+  {
+   "id": "bruno-cancel-foreign",
+   "as": "bruno",
+   "method": "POST",
+   "path": "/api/import/{imp}/cancel"
+  },
+  {
+   "id": "ana-delete-stale",
+   "as": "ana",
+   "method": "DELETE",
+   "path": "/api/import/{imp}",
+   "json": {
+    "revision": 0
+   }
+  },
+  {
+   "id": "bruno-delete-foreign",
+   "as": "bruno",
+   "method": "DELETE",
+   "path": "/api/import/{imp}",
+   "json": {
+    "revision": "{rev3}"
+   }
+  },
+  {
+   "id": "ana-delete",
+   "as": "ana",
+   "method": "DELETE",
+   "path": "/api/import/{imp}",
+   "json": {
+    "revision": "{rev3}"
+   }
+  },
+  {
+   "id": "ana-import-deleted",
+   "as": "ana",
+   "method": "GET",
+   "path": "/api/import/{imp}"
+  },
+  {
+   "id": "ana-manual-inbox-kept",
+   "as": "ana",
+   "method": "GET",
+   "path": "/api/manual-inbox"
+  },
+  {
+   "id": "ana-import-empty-file",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/import/file",
+   "json": {
+    "name": "Vacía",
+    "content": "  \n\n"
+   }
+  },
+  {
+   "id": "ana-import-bad-line",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/import/file",
+   "json": {
+    "name": "Mala",
+    "content": "solo un titulo\n"
+   }
+  },
+  {
+   "id": "ana-import-lines",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/import/file",
+   "json": {
+    "name": "  ",
+    "content": "Faro Sur - Intro\nNadie - Nada\n"
+   },
+   "save": {
+    "imp3": "$.importId"
+   }
+  },
+  {
+   "id": "ana-lines-detail",
+   "as": "ana",
+   "method": "GET",
+   "path": "/api/import/{imp3}"
+  },
+  {
+   "id": "ana-import-long-name",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/import/file",
+   "json": {
+    "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "content": "A - B\n"
+   }
+  },
+  {
+   "id": "ana-import-spotify-bad-url",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/import/spotify",
+   "json": {
+    "url": "https://example.com/lista"
+   }
+  },
+  {
+   "id": "anonymous-imports",
+   "method": "GET",
+   "path": "/api/imports"
+  }
+ ]
+}

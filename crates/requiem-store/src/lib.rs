@@ -27,9 +27,22 @@ pub fn now_ms() -> i64 {
 
 /// Jobs left `running` by a stopped server become errors, as 0.X does on start. A single download
 /// waits for its turn in memory, so a queued one is interrupted too; other queued jobs stay queued
-/// and resume. Returns how many were interrupted.
+/// and resume. A playlist import is paused instead, in phase `interrupted`, with its revision
+/// unchanged: 0.X offers to resume it, and the person's choices stay valid. Returns how many were
+/// interrupted.
 pub fn recover_interrupted_jobs(conn: &rusqlite::Connection, now_ms: i64) -> Result<usize> {
-    let interrupted = "state = 'running' OR (state = 'queued' AND kind = 'download')";
+    let imports = conn.execute(
+        "UPDATE imports SET phase = 'interrupted' WHERE job_id IN \
+         (SELECT id FROM jobs WHERE state = 'running' AND kind = 'playlist_import')",
+        [],
+    )?;
+    // updated_at_ms stays: 0.X lists imports by their last saved change, and loading one is not.
+    conn.execute(
+        "UPDATE jobs SET state = 'paused' WHERE state = 'running' AND kind = 'playlist_import'",
+        [],
+    )?;
+    let interrupted = "(state = 'running' AND kind != 'playlist_import') \
+                       OR (state = 'queued' AND kind = 'download')";
     conn.execute(
         &format!(
             "UPDATE downloads SET stage = NULL, completed_at_ms = ?1 \
@@ -37,11 +50,12 @@ pub fn recover_interrupted_jobs(conn: &rusqlite::Connection, now_ms: i64) -> Res
         ),
         [now_ms],
     )?;
-    Ok(conn.execute(
+    let others = conn.execute(
         &format!(
             "UPDATE jobs SET state = 'error', error = 'interrupted by restart', finished_at_ms = ?1, \
              updated_at_ms = ?1, revision = revision + 1 WHERE {interrupted}"
         ),
         [now_ms],
-    )?)
+    )?;
+    Ok(imports + others)
 }

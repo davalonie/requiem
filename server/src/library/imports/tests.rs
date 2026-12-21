@@ -1,0 +1,515 @@
+//! Playlist imports (#85) end to end against the library fixture: the helper's fake search (a
+//! catalogue by query) and fake download, and the fixture Navidrome's scanner and playlists. The
+//! answers and refusals on the paths without audio are compared with 0.X in tests/reference
+//! (`imports`); these cover downloads, indexing, choices, pauses and recovery.
+use super::*;
+use crate::library::tests::Lab;
+use axum::http::Method;
+use std::time::{Duration, Instant};
+
+const HEADER: &str = "Track Name,Artist Name(s),Album Name,Duration (ms)\n";
+
+struct Fixture {
+    lab: Lab,
+    log: std::path::PathBuf,
+    _dir: tempfile::TempDir,
+}
+
+async fn fixture(catalogue: Value) -> Fixture {
+    let dir = tempfile::tempdir().unwrap();
+    let log = dir.path().join("fetched.log");
+    let search = dir.path().join("search.json");
+    std::fs::write(&search, catalogue.to_string()).unwrap();
+    let (fetched, answers) = (log.clone(), search.clone());
+    let lab = Lab::new_with(None, move |cfg| {
+        cfg.sources.youtube = vec!["stream".into(), "persist".into()];
+        let env = &mut cfg.helper.env;
+        env.push(("REQUIEM_HELPER_FAKE_DOWNLOAD".into(), "1".into()));
+        env.push((
+            "REQUIEM_HELPER_FAKE_DOWNLOAD_LOG".into(),
+            fetched.to_string_lossy().into_owned(),
+        ));
+        env.push((
+            "REQUIEM_HELPER_FAKE_SEARCH".into(),
+            answers.to_string_lossy().into_owned(),
+        ));
+    })
+    .await;
+    Fixture {
+        lab,
+        log,
+        _dir: dir,
+    }
+}
+
+fn found(video: &str, title: &str, artist: &str) -> Value {
+    json!({"videoId": video, "title": title, "channel": artist, "duration": 1,
+           "album": "Costa", "thumbnail": null})
+}
+
+/// A song already in ana's library, with the duration Navidrome reports.
+async fn library_song(lab: &Lab, id: &str, title: &str, artist: &str) {
+    lab.nd
+        .songs
+        .lock()
+        .await
+        .push(json!({"id": id, "title": title, "artist": artist,
+        "album": "Costa", "duration": 1, "_lib": 1, "_path": format!("{artist}/{title}.m4a")}));
+}
+
+async fn start(lab: &Lab, token: &str, content: &str, target: Option<&str>) -> String {
+    let mut body = json!({"name": "Viaje", "content": content});
+    if let Some(target) = target {
+        body["playlistId"] = json!(target);
+    }
+    let (status, v) = lab
+        .json(Method::POST, "/api/import/file", token, Some(body))
+        .await;
+    assert_eq!(status, 200, "{v}");
+    v["importId"].as_str().unwrap().to_owned()
+}
+
+/// The import once its worker has stopped and left its reservation.
+async fn stopped(lab: &Lab, token: &str, id: &str) -> Value {
+    let begin = Instant::now();
+    loop {
+        let (status, v) = lab
+            .json(Method::GET, &format!("/api/import/{id}"), token, None)
+            .await;
+        assert_eq!(status, 200, "{v}");
+        if v["status"] != "running" && lab.s.library.imports.lock().is_empty() {
+            return v;
+        }
+        assert!(
+            begin.elapsed() < Duration::from_secs(60),
+            "still running: {v}"
+        );
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+}
+
+async fn decide(lab: &Lab, token: &str, id: &str, body: Value) -> (u16, Value) {
+    lab.json(
+        Method::POST,
+        &format!("/api/import/{id}/decision"),
+        token,
+        Some(body),
+    )
+    .await
+}
+
+async fn playlist_songs(lab: &Lab, id: &str) -> Vec<Value> {
+    lab.nd
+        .playlists
+        .lock()
+        .await
+        .iter()
+        .find(|p| p["id"] == json!(id))
+        .map(|p| p["_songs"].as_array().unwrap().clone())
+        .unwrap_or_default()
+}
+
+fn fetched(log: &std::path::Path) -> Vec<String> {
+    std::fs::read_to_string(log)
+        .unwrap_or_default()
+        .lines()
+        .map(str::to_owned)
+        .collect()
+}
+
+#[tokio::test]
+async fn an_import_downloads_indexes_and_writes_its_playlist() {
+    let f = fixture(json!({
+        "Faro Sur Lluvia": [found("vidlluvia01", "Lluvia", "Faro Sur")],
+        "Ola Lenta Marea": [found("vidmarea001", "Marea", "Ola Lenta")],
+    }))
+    .await;
+    let lab = &f.lab;
+    library_song(lab, "s-brisa", "Brisa", "Faro Sur").await;
+    let ana = lab.login("ana").await;
+    let content = format!("{HEADER}Brisa,Faro Sur,Costa,1000\nLluvia,Faro Sur,Costa,1000\n");
+    let id = start(lab, &ana, &content, None).await;
+    let v = stopped(lab, &ana, &id).await;
+    assert_eq!(v["status"], "done", "{v}");
+    assert_eq!(v["phase"], "complete");
+    assert_eq!(
+        (v["existing"].clone(), v["downloaded"].clone()),
+        (json!(1), json!(1))
+    );
+    assert_eq!(v["ready"], 2);
+    assert_eq!(v["error"], Value::Null);
+    assert_eq!(v["hasPendingWork"], false);
+    // One save per step, as 0.X counted: start, each position, the chosen recording, its index,
+    // the creation intent, the created playlist and the end.
+    assert_eq!(v["revision"], 8);
+    let downloaded = &v["items"][1];
+    assert_eq!(downloaded["outcome"], "downloaded");
+    assert_eq!(downloaded["selected"]["source_id"], "vidlluvia01");
+    assert_eq!(fetched(&f.log), ["vidlluvia01"]);
+    let playlist = v["playlistId"].as_str().unwrap().to_owned();
+    assert_eq!(
+        playlist_songs(lab, &playlist).await,
+        [json!("s-brisa"), downloaded["song_id"].clone()]
+    );
+    assert_eq!(lab.calls("createPlaylist").await.len(), 1);
+
+    // A longer version of the same list completes that playlist: the songs it holds are kept in
+    // place, only the new one is downloaded, and the playlist is rewritten once.
+    let longer = format!("{content}Marea,Ola Lenta,Costa,1000\n");
+    let again = start(lab, &ana, &longer, Some(&playlist)).await;
+    let v = stopped(lab, &ana, &again).await;
+    assert_eq!(v["status"], "done", "{v}");
+    assert_eq!(
+        (v["existing"].clone(), v["downloaded"].clone()),
+        (json!(2), json!(1))
+    );
+    assert_eq!(fetched(&f.log), ["vidlluvia01", "vidmarea001"]);
+    let songs = playlist_songs(lab, &playlist).await;
+    assert_eq!(songs.len(), 3);
+    assert_eq!(songs[2], v["items"][2]["song_id"]);
+    let writes = lab.calls("createPlaylist").await;
+    assert_eq!(writes.len(), 2);
+    assert!(
+        writes[1]
+            .1
+            .contains(&("playlistId".into(), playlist.clone()))
+    );
+}
+
+#[tokio::test]
+async fn a_question_is_answered_by_a_choice_and_an_omission_waits_in_the_manual_inbox() {
+    let f = fixture(json!({
+        "Ola Lenta Marea": [found("vidmarea001", "Marea", "Ola Lenta"),
+                            found("vidmarea002", "Marea", "Ola Lenta")],
+        // Without a choice the next queries are tried too.
+        "Marea Ola Lenta Costa": [],
+        "\"Marea\" Ola Lenta": [],
+        "Ola Lenta Nada": [],
+        "\"Nada\" Ola Lenta": [],
+    }))
+    .await;
+    let lab = &f.lab;
+    let ana = lab.login("ana").await;
+    let content = format!("{HEADER}Marea,Ola Lenta,Costa,1000\nNada,Ola Lenta,,1000\n");
+    let id = start(lab, &ana, &content, None).await;
+    let v = stopped(lab, &ana, &id).await;
+    assert_eq!(
+        (v["status"].clone(), v["phase"].clone()),
+        (json!("done"), json!("review"))
+    );
+    assert_eq!(
+        (v["needsReview"].clone(), v["errors"].clone()),
+        (json!(1), json!(1))
+    );
+    assert_eq!(v["playlistId"], Value::Null, "no song yet, no playlist");
+    let question = &v["items"][0];
+    assert_eq!(
+        (question["state"].clone(), question["reason"].clone()),
+        (json!("review"), json!("ambiguous"))
+    );
+    assert_eq!(question["comparison_reason"], "multiple_compatible_sources");
+    assert_eq!(question["candidates"].as_array().unwrap().len(), 2);
+    assert_eq!(v["items"][1]["state"], "not_found");
+    assert!(
+        fetched(&f.log).is_empty(),
+        "nothing is downloaded without a choice"
+    );
+
+    let revision = question["choiceRevision"].as_i64().unwrap();
+    let stale = decide(
+        lab,
+        &ana,
+        &id,
+        json!({"revision": 0, "action": "confirm", "index": 0,
+        "source_id": "vidmarea002", "itemRevision": revision + 1}),
+    )
+    .await;
+    assert_eq!(stale.0, 409, "{}", stale.1);
+    let (status, chosen) = decide(
+        lab,
+        &ana,
+        &id,
+        json!({"revision": 0, "action": "confirm",
+        "index": 0, "source_id": "vidmarea002", "itemRevision": revision}),
+    )
+    .await;
+    assert_eq!(status, 200, "{chosen}");
+    assert_eq!(chosen["status"], "running");
+    let v = stopped(lab, &ana, &id).await;
+    let item = &v["items"][0];
+    assert_eq!(
+        (item["state"].clone(), item["decision"].clone()),
+        (json!("ready"), json!("confirmed"))
+    );
+    assert_eq!(fetched(&f.log), ["vidmarea002"]);
+    let playlist = v["playlistId"].as_str().unwrap();
+    assert_eq!(
+        playlist_songs(lab, playlist).await,
+        [item["song_id"].clone()]
+    );
+
+    let omitted = v["items"][1]["choiceRevision"].as_i64().unwrap();
+    let (status, skipped) = decide(
+        lab,
+        &ana,
+        &id,
+        json!({"revision": 0, "action": "skip",
+        "index": 1, "itemRevision": omitted}),
+    )
+    .await;
+    assert_eq!(status, 200, "{skipped}");
+    assert_eq!(skipped["items"][1]["manualPending"], true);
+    assert_eq!(skipped["status"], "done", "an omission starts no work");
+    let (_, inbox) = lab.json(Method::GET, "/api/manual-inbox", &ana, None).await;
+    let entry = &inbox["items"][0];
+    assert_eq!(entry["track"]["title"], "Nada");
+    assert_eq!(
+        (
+            entry["originImportId"].clone(),
+            entry["originIndex"].clone()
+        ),
+        (json!(id), json!(1))
+    );
+    assert_eq!(
+        (entry["status"].clone(), entry["revision"].clone()),
+        (json!("pending"), json!(0))
+    );
+    let bruno = lab.login("bruno").await;
+    let (_, theirs) = lab
+        .json(Method::GET, "/api/manual-inbox", &bruno, None)
+        .await;
+    assert_eq!(theirs, json!({"items": []}), "the inbox is private");
+    let path = format!("/api/manual-inbox/{}", entry["id"].as_str().unwrap());
+    let (status, _) = lab
+        .json(Method::DELETE, &path, &ana, Some(json!({"revision": 1})))
+        .await;
+    assert_eq!(status, 409);
+    let (status, _) = lab
+        .json(Method::DELETE, &path, &bruno, Some(json!({"revision": 0})))
+        .await;
+    assert_eq!(status, 404);
+    let (status, v) = lab
+        .json(Method::DELETE, &path, &ana, Some(json!({"revision": 0})))
+        .await;
+    assert_eq!((status, v), (200, json!({"deleted": true})));
+    let (_, inbox) = lab.json(Method::GET, "/api/manual-inbox", &ana, None).await;
+    assert_eq!(inbox, json!({"items": []}));
+}
+
+#[tokio::test]
+async fn one_import_runs_per_person_and_a_paused_one_continues() {
+    let f = fixture(json!({
+        "Faro Sur Lento": {"sleep": 2, "results": [found("vidlento001", "Lento", "Faro Sur")]},
+        "Ola Lenta Marea": [found("vidmarea001", "Marea", "Ola Lenta")],
+    }))
+    .await;
+    let lab = &f.lab;
+    let (ana, bruno) = (lab.login("ana").await, lab.login("bruno").await);
+    let id = start(
+        lab,
+        &ana,
+        &format!("{HEADER}Lento,Faro Sur,Costa,1000\n"),
+        None,
+    )
+    .await;
+    let body = json!({"name": "Otra", "content": format!("{HEADER}Marea,Ola Lenta,Costa,1000\n")});
+    let (status, refused) = lab
+        .json(Method::POST, "/api/import/file", &ana, Some(body.clone()))
+        .await;
+    assert_eq!(status, 429, "{refused}");
+    assert_eq!(
+        refused["detail"],
+        "an import is already running for this user"
+    );
+    let (status, theirs) = lab
+        .json(Method::POST, "/api/import/file", &bruno, Some(body))
+        .await;
+    assert_eq!(
+        status, 200,
+        "another person's import runs meanwhile: {theirs}"
+    );
+
+    let (status, paused) = lab
+        .json(
+            Method::POST,
+            &format!("/api/import/{id}/cancel"),
+            &ana,
+            None,
+        )
+        .await;
+    assert_eq!(status, 200, "{paused}");
+    assert_eq!(paused["acceptingDecisions"], false);
+    let begin = Instant::now();
+    let v = loop {
+        let (_, v) = lab
+            .json(Method::GET, &format!("/api/import/{id}"), &ana, None)
+            .await;
+        if v["status"] != "running" {
+            break v;
+        }
+        assert!(begin.elapsed() < Duration::from_secs(30));
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    };
+    assert_eq!(
+        (v["status"].clone(), v["resumeAvailable"].clone()),
+        (json!("error"), json!(true))
+    );
+    assert_eq!(v["phase"], "paused");
+    assert!(
+        fetched(&f.log).iter().all(|v| v != "vidlento001"),
+        "nothing downloaded after the pause"
+    );
+    stopped(lab, &bruno, theirs["importId"].as_str().unwrap()).await;
+
+    let (status, resumed) = decide(
+        lab,
+        &ana,
+        &id,
+        json!({"revision": v["revision"], "action": "resume"}),
+    )
+    .await;
+    assert_eq!(status, 200, "{resumed}");
+    let v = stopped(lab, &ana, &id).await;
+    assert_eq!(
+        (v["status"].clone(), v["ready"].clone()),
+        (json!("done"), json!(1)),
+        "{v}"
+    );
+    assert!(fetched(&f.log).contains(&"vidlento001".to_owned()));
+}
+
+#[tokio::test]
+async fn an_unanswered_creation_is_recovered_by_attaching_the_playlist() {
+    let f = fixture(json!({})).await;
+    let lab = &f.lab;
+    library_song(lab, "s-brisa", "Brisa", "Faro Sur").await;
+    let ana = lab.login("ana").await;
+    let id = start(
+        lab,
+        &ana,
+        &format!("{HEADER}Brisa,Faro Sur,Costa,1000\n"),
+        None,
+    )
+    .await;
+    let v = stopped(lab, &ana, &id).await;
+    let created = v["playlistId"].as_str().unwrap().to_owned();
+    // The creation's answer was lost: the import paused knowing only that it asked.
+    let public = downloads::parse_public(&id).unwrap();
+    lab.s
+        .store
+        .facts
+        .write(move |c| {
+            c.execute(
+                "UPDATE jobs SET state='paused',error='playlist creation uncertain; attach the \
+                 existing playlist to recover' WHERE public_id=?",
+                [public.as_slice()],
+            )?;
+            c.execute(
+                "UPDATE imports SET playlist_ref=NULL,create_intent=1,phase='recovery' \
+                 WHERE job_id=(SELECT id FROM jobs WHERE public_id=?)",
+                [public.as_slice()],
+            )?;
+            Ok(())
+        })
+        .unwrap()
+        .await
+        .unwrap();
+    let (_, v) = lab
+        .json(Method::GET, &format!("/api/import/{id}"), &ana, None)
+        .await;
+    let revision = v["revision"].as_i64().unwrap();
+    let path = format!("/api/import/{id}/attach");
+    let attach = |revision: i64, playlist: &str| {
+        let body = json!({"revision": revision, "playlistId": playlist});
+        lab.json(Method::POST, &path, &ana, Some(body))
+    };
+    let (status, stale) = attach(revision + 1, &created).await;
+    assert_eq!(
+        (status, stale["detail"].clone()),
+        (409, json!("import changed; reload before attaching"))
+    );
+    lab.nd
+        .playlists
+        .lock()
+        .await
+        .push(json!({"id": "pl-other", "name": "Otra", "owner": "ana",
+        "_owner": "u-ana", "_songs": []}));
+    let (status, differs) = attach(revision, "pl-other").await;
+    assert_eq!(
+        (status, differs["detail"].clone()),
+        (409, json!("existing playlist differs from imported songs"))
+    );
+    let (_, v) = lab
+        .json(Method::GET, &format!("/api/import/{id}"), &ana, None)
+        .await;
+    assert_eq!(v["status"], "error", "still paused");
+    assert_eq!(v["revision"], revision + 2, "reserved, then released");
+    let (status, v) = attach(revision + 2, &created).await;
+    assert_eq!(status, 200, "{v}");
+    assert_eq!(
+        (v["status"].clone(), v["error"].clone()),
+        (json!("done"), Value::Null)
+    );
+    assert_eq!(v["playlistId"], json!(created));
+    assert_eq!(
+        lab.calls("createPlaylist").await.len(),
+        1,
+        "never created twice"
+    );
+}
+
+#[tokio::test]
+async fn the_owners_export_completes_a_partial_import() {
+    let f = fixture(json!({"Ola Lenta Marea": [found("vidmarea001", "Marea", "Ola Lenta")]})).await;
+    let lab = &f.lab;
+    library_song(lab, "s-brisa", "Brisa", "Faro Sur").await;
+    let ana = lab.login("ana").await;
+    let first = format!("{HEADER}Brisa,Faro Sur,Costa,1000\n");
+    let id = start(lab, &ana, &first, None).await;
+    let v = stopped(lab, &ana, &id).await;
+    let playlist = v["playlistId"].as_str().unwrap().to_owned();
+    let different = format!("{HEADER}Otra,Faro Sur,Costa,1000\nMarea,Ola Lenta,Costa,1000\n");
+    let (status, refused) = decide(
+        lab,
+        &ana,
+        &id,
+        json!({"revision": v["revision"],
+        "action": "refresh_source", "content": different}),
+    )
+    .await;
+    assert_eq!(status, 409, "{refused}");
+    let (_, v) = lab
+        .json(Method::GET, &format!("/api/import/{id}"), &ana, None)
+        .await;
+    assert_eq!(v["total"], 1, "the original positions are kept");
+    let complete = format!("{first}Marea,Ola Lenta,Costa,1000\n");
+    let (status, v) = decide(
+        lab,
+        &ana,
+        &id,
+        json!({"revision": v["revision"],
+        "action": "refresh_source", "content": complete}),
+    )
+    .await;
+    assert_eq!(status, 200, "{v}");
+    let v = stopped(lab, &ana, &id).await;
+    assert_eq!(
+        (v["total"].clone(), v["ready"].clone()),
+        (json!(2), json!(2)),
+        "{v}"
+    );
+    assert_eq!(playlist_songs(lab, &playlist).await.len(), 2);
+}
+
+#[test]
+fn three_imports_run_at_once_and_one_per_person() {
+    let imports = Imports::default();
+    assert!(imports.reserve(1, 10).is_ok());
+    let same = imports.reserve(1, 11).err().unwrap();
+    assert_eq!(same.status(), StatusCode::TOO_MANY_REQUESTS);
+    assert!(imports.reserve(2, 12).is_ok() && imports.reserve(3, 13).is_ok());
+    let full = imports.reserve(4, 14).err().unwrap();
+    assert_eq!(full.2.as_deref(), Some("import queue is full"));
+    imports.release(10);
+    assert!(imports.reserve(4, 14).is_ok());
+}

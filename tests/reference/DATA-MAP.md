@@ -17,8 +17,8 @@ Classes: **fact** (user data to migrate), **job** (recoverable work), **cache** 
 | `oidc_links` | `issuer`+`subject` → `user_id` | fact + secret | `oidc_links` | #77. Keep the link and re-encrypt the credential. |
 | `oidc_tickets` | `key` | job (minutes) | none | #77. Drop on migration. |
 | `downloads` | column `username` holding `nd:` + Navidrome id | fact/job | `downloads` | #85, done. A `download` job plus a `downloads` row owned by the account id; the song as asked for in `track_reports`; the file relative to the library. In-flight rows become `error` at start-up (captured in `jobs`). |
-| `playlist_imports` | `owner` = `nd:` + id, JSON `payload` | job | to do (#85 scenarios) | #85. Keep decisions and recovery. |
-| `manual_inbox` | `owner`, unique (`owner`, `origin_import_id`, `origin_index`) | job | to do | #85 |
+| `playlist_imports` | `owner` = `nd:` + id, JSON `payload` | job | `imports` | #85, done. A `playlist_import` job, its `imports` header (destination, phase, source info) and one `import_positions` row per position with its candidates; `paused` stays `paused`. |
+| `manual_inbox` | `owner`, unique (`owner`, `origin_import_id`, `origin_index`) | job | `manual_inbox` | #85, done. `inbox_items`, keeping the origin's name and id; `saved` is the state `ready`. |
 | `import_batches` | `owner`, JSON `payload` | job | to do | #85 |
 | `music_preferences` | (`owner`, `key`) with string prefixes `recent:`, `track:`, home settings… | fact | `preferences` | #76. Split by kind. 5,000-item cap for `track:`, 20 for `recent:`. |
 

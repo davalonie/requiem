@@ -554,11 +554,68 @@ A YouTube video saved into the person's own library, with 0.X's routes, answers 
   - A synthetic m4a tagged the same way and scanned by Navidrome 0.64.2 in the lab read as
     one album artist, two performers (from ARTISTS), the year from ORIGINALDATE, and a cover.
 
+## Playlist imports (#85)
+
+A playlist read from Spotify or from the owner's own export, matched against the person's
+library, completed from YouTube Music and written as a Navidrome playlist, with 0.X's routes,
+answers and recovery: `POST /api/import/spotify`, `POST /api/import/file`, `GET /api/imports`,
+`GET|DELETE /api/import/{id}`, `POST /api/import/{id}/decision|cancel|attach`, and
+`GET /api/manual-inbox`, `DELETE /api/manual-inbox/{id}`.
+
+- **Sources** (`library::imports::source`):
+  - **The owner's export.** A CSV with a header row (Exportify's English and Spanish column
+    names) or one `Artist - Title` per line, up to 5,000 positions. The text helpers reproduce
+    the Python built-ins 0.X used (`csv`, `str.strip`, `str.splitlines`, `float`), so the same
+    file gives the same positions.
+  - **Spotify.** The public embed page, at most 500 positions, flagged
+    `embed_partial_or_unknown` when it cannot say it gave everything. With
+    `MUSIC_SPOTIFY_METADATA_TOKEN_FILE` or `MUSIC_SPOTIFY_CLIENT_FILE`, the documented Web API
+    instead, page by page with its snapshot checked at the end.
+- **The worker**, per position, as 0.X's:
+  1. The library: a strict `search3` by title, ranked with the import matcher of
+     `requiem-engine`. Lookups go one at a time in position order.
+  2. YouTube Music: up to three queries through the helper until one gives a recording the
+     matcher accepts on its own. Two searches run at once per import.
+  3. The audio: `downloads::publish`, the same path as a single download, with one retry after
+     a transient provider failure. Two per import, inside the three shared slots.
+  4. Indexing: a scan, then the song looked up again, with rechecks after 3, 6, 12 and 24 s.
+  5. The playlist: created once, or rewritten in place only while it still holds what the
+     import last wrote.
+
+  A position the matcher cannot decide waits for the person (`review`, `not_found`,
+  `search_failed`, `download_failed`).
+- **Choices** (`decision`): `confirm` a candidate, `skip` (the song waits in the manual inbox),
+  `retry`, `search` with a query, `resume`, `refresh_source` (read the source again, or the
+  owner's export, without moving a position already imported) and `create_new` (only when the
+  destination disappeared). A choice names the position's revision, so choices on other
+  positions are accepted while the import runs; one on a position being processed is refused.
+- **Limits.** One running import per person and three in all (429 beyond).
+- **Recovery.** Pausing waits for a song being linked. A restart pauses a running import in
+  phase `interrupted`. An unanswered creation is never repeated: `attach` names the playlist,
+  which must hold exactly the imported songs.
+- **Differences from 0.X**, intentional:
+  - **Acoustic comparison.** 0.X could compare audio against an operator manifest
+    (`MUSIC_ACOUSTIC_MANIFEST`). No installation configured one, and 1.0 has none: every
+    position reports `no_reference`, as 0.X did without a manifest.
+  - **Indexing wait.** 0.X started a scan and slept 1.5 s. 1.0 waits until Navidrome reports
+    the scan finished (at most 30 s), so fewer rechecks are needed.
+  - **Timings.** Measured seconds; 0.X also timed the provider's HTTP request inside a search.
+- **Covered by:**
+  - `library::imports::source` against `server/tests/import_sources.json`, what 0.X's reader
+    answered for 43 exports, embed pages, Web API tracks and links (written by
+    `server/tests/import_sources.py`);
+  - `library::imports::tests` with the helper's fake search and download and the fixture
+    Navidrome: a full import and its completion into the same playlist, a question answered by
+    a choice, an omission in the manual inbox, one import per person, a pause and «Continuar»,
+    `attach`, `refresh_source` and the global limit;
+  - the `imports` reference scenario, which compares answers, refusals, Navidrome calls in
+    order and the final state with 0.X.
+
 ## Resource ownership
 
 On Unix the server locks its data directory for its lifetime. Both files pass the read-only
 preflight before the writer threads start. Unresolved conversions and broken foreign keys
-prevent activation. Running jobs, and queued single downloads, are marked interrupted before serving. Other queued
+prevent activation. Running jobs, and queued single downloads, are marked interrupted before serving (a running playlist import is paused instead, to be resumed). Other queued
 work stays queued. Maintenance runs at startup and once per hour, using persisted task deadlines.
 
 The server owns two reusable HTTP pools. OIDC uses the configured identity origin and shares the public request budget. Only the configured library origin may receive a

@@ -94,15 +94,21 @@ left from the Compose UI are no longer called.
 
 Against Rust (#85): every scenario passes with its declared differences. All but audio (#83)
 and jobs compare in full, including the final state of accounts, sessions, OIDC links,
-preferences, recent playlists, listens, mixed playlists and downloads. In jobs only
-`/api/imports` is pending (#85).
+preferences, recent playlists, listens, mixed playlists, downloads, imports and the manual
+inbox.
+- 0.X's test client ran an import before answering; 1.0 runs it after. The replay waits until
+  no import is running before recording a step (`settle` in `harness/rust.py`), so the
+  Navidrome calls an import makes are recorded with the step that started it.
+- The capture stops `time.perf_counter`, which 0.X read only to report stage timings, so the
+  timings are 0 and captures stay byte-for-byte reproducible.
 
-Nine scenarios cover sessions and sign-in, listening history and its time zones, audio ranges,
+Ten scenarios cover playlist imports from a file (choices, omissions, recovery into an
+existing playlist, deletion and refusals), sessions and sign-in, listening history and its time zones, audio ranges,
 Navidrome playlist edits, membership, covers, recent playlists and export, mixed and
 Navidrome playlists, preferences, recovery of interrupted downloads, and the library proxy
 with covers, the performer index, the source catalogue and the scan. A step may send a non-JSON body (an image) as `body_b64`. A scenario may declare
 the source catalogue (`sources`), `youtube_capabilities` and `technical_admin` (the installer's
 Navidrome administrator). Saving a source and removing a track touch real files and are
-covered by the server's library tests and the Navidrome lab. Search, imports, OIDC flows,
+covered by the server's library tests and the Navidrome lab. Search, import batches, OIDC flows,
 administration and the home lists still need scenarios. Each owning issue adds its own
 before porting the route.

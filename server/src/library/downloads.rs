@@ -114,15 +114,21 @@ impl Request {
     }
 }
 
-/// The song as one job downloads it.
-#[derive(Clone)]
-struct Order {
-    video: String,
-    artist: String,
-    title: String,
-    album: String,
-    origin: String,
-    force: bool,
+/// The song as one job downloads it. A playlist import also passes what its source said about the
+/// recording, and that wins over the provider's own metadata (0.X `download(artists=…, details=…)`).
+#[derive(Clone, Default)]
+pub(crate) struct Order {
+    pub(crate) video: String,
+    pub(crate) artist: String,
+    pub(crate) title: String,
+    pub(crate) album: String,
+    pub(crate) origin: String,
+    pub(crate) force: bool,
+    pub(crate) artists: Vec<String>,
+    pub(crate) album_artist: Option<String>,
+    pub(crate) track: Option<u32>,
+    pub(crate) disc: Option<u32>,
+    pub(crate) date: Option<String>,
 }
 
 fn job_not_found() -> ApiError {
@@ -136,7 +142,7 @@ fn in_progress() -> ApiError {
 }
 
 /// A random version-4 UUID, the form of 0.X's job ids.
-fn new_public_id() -> Result<[u8; 16]> {
+pub(crate) fn new_public_id() -> Result<[u8; 16]> {
     let mut bytes = [0u8; 16];
     getrandom::fill(&mut bytes).map_err(|_| ApiError::busy())?;
     bytes[6] = (bytes[6] & 0x0f) | 0x40;
@@ -277,6 +283,7 @@ pub(super) async fn start(
         album: body.album,
         origin: body.source,
         force: body.force,
+        ..Order::default()
     };
     let job = create(&s, &p, &owned, &order, None).await?;
     let public = public_text(&job.1);
@@ -391,30 +398,40 @@ fn spawn(s: App, p: session::Principal, grant: Credential, job: i64, order: Orde
         };
         match outcome {
             Ok(()) | Err(Stop::Cancelled) => {}
-            Err(Stop::Failed(reason)) => {
-                let _ = finish(&s, job, "error", Some(reason), None).await;
+            Err(stop) => {
+                let _ = finish(&s, job, "error", stop.reason(), None).await;
             }
         }
         s.library.downloads.forget(job);
     });
 }
 
-enum Stop {
+/// Why a download stopped.
+pub(crate) enum Stop {
     Cancelled,
     Failed(String),
+    /// The provider may answer next time (0.X `is_retryable`): an import tries once more.
+    Transient(String),
+    /// Refused by a permission, the session or a song saved meanwhile.
+    Refused(ApiError),
 }
 impl From<ApiError> for Stop {
     fn from(e: ApiError) -> Self {
-        // A refusal says why (a revoked permission, a song saved meanwhile); anything else is
-        // 0.X's generic reason, never an upstream body.
-        match (e.0, e.2) {
-            (StatusCode::FORBIDDEN | StatusCode::CONFLICT, Some(text)) => {
-                Stop::Failed(text.into_owned())
-            }
-            (StatusCode::INSUFFICIENT_STORAGE, _) => {
-                Stop::Failed("library storage limit reached".into())
-            }
-            _ => Stop::Failed("download unavailable".into()),
+        Stop::Refused(e)
+    }
+}
+impl Stop {
+    /// The job's error text. A refusal says why (a revoked permission, a song saved meanwhile);
+    /// anything else is 0.X's generic reason, never an upstream body.
+    pub(crate) fn reason(self) -> Option<String> {
+        match self {
+            Stop::Cancelled => None,
+            Stop::Failed(text) | Stop::Transient(text) => Some(text),
+            Stop::Refused(e) => Some(match (e.0, e.2) {
+                (StatusCode::FORBIDDEN | StatusCode::CONFLICT, Some(text)) => text.into_owned(),
+                (StatusCode::INSUFFICIENT_STORAGE, _) => "library storage limit reached".into(),
+                _ => "download unavailable".into(),
+            }),
         }
     }
 }
@@ -425,7 +442,7 @@ impl From<requiem_store::StoreError> for Stop {
     }
 }
 
-type Step<T> = std::result::Result<T, Stop>;
+pub(crate) type Step<T> = std::result::Result<T, Stop>;
 
 async fn stage(s: &Server, job: i64, state: &'static str, stage: Option<&'static str>) -> Step<()> {
     let changed = s
@@ -513,6 +530,57 @@ async fn run(
     active: &Active,
 ) -> Step<()> {
     stage(s, job, "running", Some("downloading")).await?;
+    let published = publish(s, p, grant, order, &active.gate, Some(job)).await?;
+    stage(s, job, "running", Some("tagging")).await?;
+    // Songs already matching these tags (a forced repeat), so the wait below only succeeds once
+    // the new file is indexed.
+    let known = scan::matching_songs(s, grant, &order.artist, &order.title)
+        .await
+        .unwrap_or_default();
+    stage(s, job, "running", Some("scanning")).await?;
+    if let Ok(who) = scan::scanner(s, grant).await {
+        let folder = published.owned.root.join(&published.folder);
+        let targets =
+            scan::scan_target(published.owned.navidrome_id, &published.owned.root, &folder)
+                .into_iter()
+                .collect();
+        scan::scan_until(
+            s,
+            &who,
+            scan::Wait {
+                targets,
+                fallback: true,
+            },
+            || async {
+                let now = scan::matching_songs(s, grant, &order.artist, &order.title).await?;
+                Ok(now.difference(&known).next().is_some())
+            },
+        )
+        .await;
+    }
+    finish(s, job, "done", None, published.size).await?;
+    Ok(())
+}
+
+/// A song now in the person's library.
+pub(crate) struct Published {
+    pub(crate) owned: Owned,
+    /// The artist folder inside the library, where a scan should look.
+    pub(crate) folder: String,
+    pub(crate) size: Option<i64>,
+}
+
+/// Fetch (or reuse the stored copy of) one video, tag it and link it into the person's library,
+/// with one of the three shared download slots. `gate` is held while linking and holds `true` once
+/// the work is cancelled. A single download's `job` row records the destination.
+pub(crate) async fn publish(
+    s: &Server,
+    p: &session::Principal,
+    grant: &Credential,
+    order: &Order,
+    gate: &tokio::sync::Mutex<bool>,
+    job: Option<i64>,
+) -> Step<Published> {
     let _slot = s
         .library
         .downloads
@@ -521,6 +589,9 @@ async fn run(
         .acquire_owned()
         .await
         .map_err(|_| Stop::Failed("download unavailable".into()))?;
+    if *gate.lock().await {
+        return Err(Stop::Cancelled);
+    }
     let owned = authorize(s, p, grant, &order.video).await?;
     let source = format!("youtube:{}", order.video);
     let _reservation = s.library.saves.reserve(owned.local_id, source.clone())?;
@@ -568,10 +639,12 @@ async fn run(
                  ON CONFLICT DO NOTHING",
                 params![library, intent_source, intent_path, now_ms()],
             )?;
-            c.execute(
-                "UPDATE downloads SET file_path=? WHERE job_id=?",
-                params![intent_path, job],
-            )?;
+            if let Some(job) = job {
+                c.execute(
+                    "UPDATE downloads SET file_path=? WHERE job_id=?",
+                    params![intent_path, job],
+                )?;
+            }
             Ok(())
         })
         .map_err(ApiError::from);
@@ -584,7 +657,7 @@ async fn run(
         return Err(e.into());
     }
     {
-        let gate = active.gate.lock().await;
+        let gate = gate.lock().await;
         if *gate {
             drop(gate);
             release(stored).await;
@@ -613,34 +686,11 @@ async fn run(
         .await
         .ok()
         .and_then(|m| i64::try_from(m.len()).ok());
-    stage(s, job, "running", Some("tagging")).await?;
-    // Songs already matching these tags (a forced repeat), so the wait below only succeeds once
-    // the new file is indexed.
-    let known = scan::matching_songs(s, grant, &order.artist, &order.title)
-        .await
-        .unwrap_or_default();
-    stage(s, job, "running", Some("scanning")).await?;
-    if let Ok(who) = scan::scanner(s, grant).await {
-        let folder = owned.root.join(&artist);
-        let targets = scan::scan_target(owned.navidrome_id, &owned.root, &folder)
-            .into_iter()
-            .collect();
-        scan::scan_until(
-            s,
-            &who,
-            scan::Wait {
-                targets,
-                fallback: true,
-            },
-            || async {
-                let now = scan::matching_songs(s, grant, &order.artist, &order.title).await?;
-                Ok(now.difference(&known).next().is_some())
-            },
-        )
-        .await;
-    }
-    finish(s, job, "done", None, size).await?;
-    Ok(())
+    Ok(Published {
+        owned,
+        folder: artist,
+        size,
+    })
 }
 
 /// A private staging folder on disk under the data directory, never in memory.
@@ -686,6 +736,11 @@ async fn fetch(
         .await
         .map_err(|e| match e {
             Failure::Cancelled => Stop::Cancelled,
+            Failure::Remote {
+                message,
+                retryable: true,
+                ..
+            } => Stop::Transient(message),
             Failure::Remote { message, .. } => Stop::Failed(message),
             Failure::TimedOut => Stop::Failed("download size or time limit reached".into()),
             _ => Stop::Failed("download unavailable".into()),
@@ -711,18 +766,30 @@ async fn fetch(
     } else {
         requested.to_owned()
     };
-    let tags = tag::Tags {
-        artist: order.artist.clone(),
-        title: order.title.clone(),
-        album,
-        album_artist: meta["albumArtist"].as_str().map(str::to_owned),
-        artists: tag::clean_artists(
+    // The source's credits win over the provider's (0.X `artists or clean_artists(metadata)`).
+    let artists = if order.artists.is_empty() {
+        tag::clean_artists(
             meta["artists"]
                 .as_array()
                 .into_iter()
                 .flatten()
                 .filter_map(Value::as_str),
-        ),
+        )
+    } else {
+        order.artists.clone()
+    };
+    let tags = tag::Tags {
+        artist: order.artist.clone(),
+        title: order.title.clone(),
+        album,
+        album_artist: order
+            .album_artist
+            .clone()
+            .or_else(|| meta["albumArtist"].as_str().map(str::to_owned)),
+        artists,
+        track: order.track,
+        disc: order.disc,
+        date: order.date.clone(),
         ..tag::Tags::default()
     };
     let (root, reserve, music, key) = (
@@ -927,6 +994,7 @@ pub(super) async fn retry(
         album: r.album.clone(),
         origin: r.origin.clone(),
         force: false,
+        ..Order::default()
     };
     let job = create(&s, &p, &owned, &order, Some(r.job)).await?;
     let text = public_text(&job.1);

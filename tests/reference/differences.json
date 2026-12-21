@@ -157,6 +157,14 @@
    "issue": "#85",
    "reason": "1.0 names every job with a UUID, as a real 0.X installation did (uuid4). The reference world seeds readable ids (dl-half, dl-done) that cannot exist in 1.0, so harness/rust.py seeds them under fixed UUIDs (ALIASES), sends the UUID in requests and names the world id again in answers and state before comparing. An id that is not a UUID names no job in 1.0 (404), as an unknown id did in 0.X.",
    "covered_by": "harness/rust.py ALIASES"
+  },
+  {
+   "id": "import-timings-measured",
+   "issue": "#85",
+   "scenario": "imports",
+   "where": ["steps.*.body.json.timings*", "steps.*.body.json.items[[]*].timings*",
+             "steps.*.body.json.imports[[]*].timings*"],
+   "reason": "Stage timings are measured seconds, different on every run of either backend. 1.0 measures the same stages (playlist, library_lookup, search, acoustic, audio_total, indexing, playlist_update, retry_backoff, wall); 0.X also split out search_provider_http inside search, which 1.0's helper does not time separately."
   }
  ]
 }

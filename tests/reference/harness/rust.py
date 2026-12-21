@@ -63,6 +63,10 @@ PORTED = {
     "GET /api/preview/{video_id}", "POST /api/preview/{video_id}/prepare", "GET /api/external/{source_id}",
     "POST /api/download", "GET /api/status/{job_id}", "POST /api/jobs/{job_id}/cancel", "GET /api/downloads",
     "DELETE /api/downloads/{job_id}", "POST /api/downloads/{job_id}/retry",
+    "POST /api/import/spotify", "POST /api/import/file", "GET /api/imports", "GET /api/import/{import_id}",
+    "DELETE /api/import/{import_id}", "POST /api/import/{import_id}/decision",
+    "POST /api/import/{import_id}/cancel", "POST /api/import/{import_id}/attach",
+    "GET /api/manual-inbox", "DELETE /api/manual-inbox/{ident}",
 }
 
 # 1.0 names jobs with UUIDs, as a real 0.X installation did (uuid4). The reference world's readable
@@ -341,6 +345,20 @@ def run(scenario_path: Path, binary: Path | None = None) -> dict:
         shutil.rmtree(temp_root, ignore_errors=True)
 
 
+def settle(data_dir: Path, limit: float = 120) -> None:
+    """Wait until no import is running. 0.X's test client ran an import before answering; 1.0 runs it
+    after, so its effects are recorded with the step that started it."""
+    deadline = time.monotonic() + limit
+    while time.monotonic() < deadline:
+        running = state._rows(data_dir / "requiem.db",
+                              "SELECT count(*) AS n FROM jobs WHERE kind='playlist_import' AND state='running'")
+        if not running or running[0]["n"] == 0:
+            time.sleep(0.1)  # The worker leaves its reservation right after its last save.
+            return
+        time.sleep(0.05)
+    raise RuntimeError("an import did not finish")
+
+
 def _replay(scenario: dict, server: Server, fake) -> dict:
     variables: dict[str, str] = {}
     steps = []
@@ -373,6 +391,7 @@ def _replay(scenario: dict, server: Server, fake) -> dict:
             response = client.request(step["method"], _alias(_expand(step["path"], variables)), headers=headers,
                                       json=_expand(step["json"], variables) if "json" in step else None,
                                       content=_raw_body(step))
+            settle(server.data)
             record = {
                 "id": step["id"],
                 "request": {"method": step["method"], "path": step["path"], "client": step.get("client", "app"),
