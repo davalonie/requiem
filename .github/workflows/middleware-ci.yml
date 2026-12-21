@@ -59,8 +59,8 @@ jobs:
           python -m harness.inventory --check
           ruff check .
           pytest -q
-      # The #86 provider study analysis; its tests use fakes, no network.
+      # The #86 provider and calendar studies; their tests use fakes, no network.
       - name: Provider study analysis
         run: |
-          ruff check --config middleware/pyproject.toml tools/lab/provider_study.py tools/lab/test_provider_study.py
-          (cd tools/lab && pytest -q -p no:cacheprovider test_provider_study.py)
+          ruff check --config middleware/pyproject.toml tools/lab/provider_study.py tools/lab/calendar_study.py tools/lab/test_provider_study.py tools/lab/test_calendar_study.py
+          (cd tools/lab && pytest -q -p no:cacheprovider test_provider_study.py test_calendar_study.py)

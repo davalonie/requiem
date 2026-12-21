@@ -31,7 +31,7 @@ jobs:
             fi
           }
           {
-            select_check backend middleware frontend tests/reference tools/lab/provider_study.py tools/lab/test_provider_study.py .github/workflows/middleware-ci.yml
+            select_check backend middleware frontend tests/reference tools/lab/provider_study.py tools/lab/test_provider_study.py tools/lab/calendar_study.py tools/lab/test_calendar_study.py .github/workflows/middleware-ci.yml
             select_check android android frontend .github/workflows/android-build.yml
             select_check ios ios .github/workflows/ios-ci.yml
             select_check rust Cargo.toml Cargo.lock rust-toolchain.toml crates server tests/contracts tests/reference/captures .github/workflows/rust-ci.yml
