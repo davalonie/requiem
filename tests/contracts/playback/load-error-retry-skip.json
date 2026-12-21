@@ -1,0 +1,304 @@
+{
+  "config": {
+    "account": "acct-7f3a",
+    "capabilities": {
+      "backgroundPlayback": true,
+      "cacheSettings": false,
+      "fileImport": false,
+      "gaplessPreload": false,
+      "mediaControls": true,
+      "offlineDownloads": false,
+      "systemVolume": false,
+      "tray": false
+    },
+    "rules": {
+      "batchSize": 10,
+      "loadRetries": 1,
+      "lowWater": 2,
+      "playedSuggestionsKept": 50,
+      "previousRestartMs": 3000,
+      "rememberedCommands": 64,
+      "seedsPerRequest": 3,
+      "skipWindowMs": 1500
+    },
+    "seed": 59,
+    "sessionId": "s1"
+  },
+  "contractVersion": 1,
+  "description": "A retryable load error is retried once with a new load id, then the entry is skipped and the error is kept in the snapshot for the interface to localise.",
+  "finalSnapshot": {
+    "account": "acct-7f3a",
+    "capabilities": {
+      "backgroundPlayback": true,
+      "cacheSettings": false,
+      "fileImport": false,
+      "gaplessPreload": false,
+      "mediaControls": true,
+      "offlineDownloads": false,
+      "systemVolume": false,
+      "tray": false
+    },
+    "context": {
+      "id": "al-costa",
+      "kind": "album"
+    },
+    "continuation": {
+      "discardedBatches": 0,
+      "enabled": true,
+      "pendingRequest": "g1-r1",
+      "queueGeneration": 1,
+      "waitingToAdvance": false
+    },
+    "current": "e2",
+    "durationMs": 200000,
+    "entries": [
+      {
+        "entryId": "e1",
+        "origin": "context",
+        "track": {
+          "album": "Costa",
+          "artist": "Faro Sur",
+          "durationMs": 200000,
+          "id": "roto",
+          "source": "navidrome",
+          "title": "ROTO"
+        }
+      },
+      {
+        "entryId": "e2",
+        "origin": "context",
+        "track": {
+          "album": "Costa",
+          "artist": "Faro Sur",
+          "durationMs": 200000,
+          "id": "bien",
+          "source": "navidrome",
+          "title": "BIEN"
+        }
+      }
+    ],
+    "lastError": {
+      "code": "sourceUnavailable",
+      "entryId": "e1",
+      "retryable": true
+    },
+    "manual": [],
+    "order": [
+      "e1",
+      "e2"
+    ],
+    "playWhenReady": true,
+    "playback": "playing",
+    "positionMs": 0,
+    "repeat": "off",
+    "revision": 4,
+    "sessionId": "s1",
+    "shuffle": "off",
+    "version": 1
+  },
+  "name": "load-error-retry-skip",
+  "steps": [
+    {
+      "expect": {
+        "ack": {
+          "commandId": "c1",
+          "result": "applied",
+          "revision": 1
+        },
+        "actions": [
+          {
+            "entryId": "e1",
+            "loadId": "l1",
+            "play": true,
+            "positionMs": 0,
+            "track": {
+              "album": "Costa",
+              "artist": "Faro Sur",
+              "durationMs": 200000,
+              "id": "roto",
+              "source": "navidrome",
+              "title": "ROTO"
+            },
+            "type": "load"
+          },
+          {
+            "request": {
+              "account": "acct-7f3a",
+              "context": {
+                "id": "al-costa",
+                "kind": "album"
+              },
+              "count": 10,
+              "queueGeneration": 1,
+              "queueRevision": 0,
+              "requestId": "g1-r1",
+              "seeds": [
+                {
+                  "album": "Costa",
+                  "artist": "Faro Sur",
+                  "durationMs": 200000,
+                  "id": "roto",
+                  "source": "navidrome",
+                  "title": "ROTO"
+                },
+                {
+                  "album": "Costa",
+                  "artist": "Faro Sur",
+                  "durationMs": 200000,
+                  "id": "bien",
+                  "source": "navidrome",
+                  "title": "BIEN"
+                }
+              ]
+            },
+            "type": "requestSuggestions"
+          }
+        ],
+        "revision": 1
+      },
+      "input": {
+        "envelope": {
+          "atMs": 1000,
+          "commandId": "c1",
+          "context": {
+            "id": "al-costa",
+            "kind": "album"
+          },
+          "origin": "ui",
+          "play": true,
+          "positionMs": 0,
+          "sessionId": "s1",
+          "startIndex": 0,
+          "tracks": [
+            {
+              "album": "Costa",
+              "artist": "Faro Sur",
+              "durationMs": 200000,
+              "id": "roto",
+              "source": "navidrome",
+              "title": "ROTO"
+            },
+            {
+              "album": "Costa",
+              "artist": "Faro Sur",
+              "durationMs": 200000,
+              "id": "bien",
+              "source": "navidrome",
+              "title": "BIEN"
+            }
+          ],
+          "type": "replaceQueue",
+          "version": 1
+        },
+        "input": "command"
+      },
+      "note": "play: the first entry cannot load"
+    },
+    {
+      "expect": {
+        "actions": [
+          {
+            "entryId": "e1",
+            "loadId": "l2",
+            "play": true,
+            "positionMs": 0,
+            "track": {
+              "album": "Costa",
+              "artist": "Faro Sur",
+              "durationMs": 200000,
+              "id": "roto",
+              "source": "navidrome",
+              "title": "ROTO"
+            },
+            "type": "load"
+          }
+        ],
+        "revision": 1
+      },
+      "input": {
+        "envelope": {
+          "atMs": 1000,
+          "code": "sourceUnavailable",
+          "loadId": "l1",
+          "retryable": true,
+          "sessionId": "s1",
+          "type": "error",
+          "version": 1
+        },
+        "input": "player"
+      },
+      "note": "player confirms"
+    },
+    {
+      "expect": {
+        "actions": [
+          {
+            "entryId": "e2",
+            "loadId": "l3",
+            "play": true,
+            "positionMs": 0,
+            "track": {
+              "album": "Costa",
+              "artist": "Faro Sur",
+              "durationMs": 200000,
+              "id": "bien",
+              "source": "navidrome",
+              "title": "BIEN"
+            },
+            "type": "load"
+          }
+        ],
+        "revision": 2
+      },
+      "input": {
+        "envelope": {
+          "atMs": 1000,
+          "code": "sourceUnavailable",
+          "loadId": "l2",
+          "retryable": true,
+          "sessionId": "s1",
+          "type": "error",
+          "version": 1
+        },
+        "input": "player"
+      },
+      "note": "player confirms"
+    },
+    {
+      "expect": {
+        "actions": [],
+        "revision": 3
+      },
+      "input": {
+        "envelope": {
+          "atMs": 1000,
+          "durationMs": 200000,
+          "loadId": "l3",
+          "sessionId": "s1",
+          "type": "ready",
+          "version": 1
+        },
+        "input": "player"
+      },
+      "note": "player confirms"
+    },
+    {
+      "expect": {
+        "actions": [],
+        "revision": 4
+      },
+      "input": {
+        "envelope": {
+          "atMs": 1000,
+          "loadId": "l3",
+          "positionMs": 0,
+          "sessionId": "s1",
+          "type": "playing",
+          "version": 1
+        },
+        "input": "player"
+      },
+      "note": "player confirms"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+name: Rust validation
+on:
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rust:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: {persist-credentials: false}
+      # rustup reads rust-toolchain.toml and installs the pinned compiler, components and wasm32 target.
+      - name: Install the pinned toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: cargo-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+      - name: Format and lints
+        run: |
+          cargo fmt --all --check
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+      # Core, contract examples (tests/contracts) and the server's differential checks against tests/reference.
+      - name: Tests
+        run: cargo test --workspace --locked
+      # #60: the browser build compiles alone and pulls in neither the server nor its runtime.
+      - name: WASM build stays independent of the server
+        run: |
+          cargo build -p requiem-wasm --target wasm32-unknown-unknown --release --locked
+          if cargo tree -p requiem-wasm --target wasm32-unknown-unknown -e normal | grep -Ei 'tokio|axum|hyper|requiem-server'; then
+            echo 'The WASM build depends on server crates.' >&2
+            exit 1
+          fi

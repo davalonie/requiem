@@ -10,6 +10,7 @@ jobs:
       backend: ${{ steps.paths.outputs.backend }}
       android: ${{ steps.paths.outputs.android }}
       ios: ${{ steps.paths.outputs.ios }}
+      rust: ${{ steps.paths.outputs.rust }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with: {persist-credentials: false, fetch-depth: 2}
@@ -33,6 +34,7 @@ jobs:
             select_check backend middleware frontend tests/reference .github/workflows/middleware-ci.yml
             select_check android android frontend .github/workflows/android-build.yml
             select_check ios ios .github/workflows/ios-ci.yml
+            select_check rust Cargo.toml Cargo.lock rust-toolchain.toml crates server tests/contracts tests/reference/captures .github/workflows/rust-ci.yml
           } >> "$GITHUB_OUTPUT"
 
   backend:
@@ -50,10 +52,15 @@ jobs:
     if: needs.changes.outputs.ios == 'true'
     uses: ./.github/workflows/ios-ci.yml
 
+  rust:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    uses: ./.github/workflows/rust-ci.yml
+
   # Branch protection requires this single check, including on docs-only PRs.
   validate:
     if: always()
-    needs: [changes, backend, android, ios]
+    needs: [changes, backend, android, ios, rust]
     runs-on: ubuntu-24.04
     steps:
       - name: Require every selected check to pass
@@ -62,3 +69,4 @@ jobs:
           test "${{ needs.backend.result }}" = "${{ needs.changes.outputs.backend == 'true' && 'success' || 'skipped' }}"
           test "${{ needs.android.result }}" = "${{ needs.changes.outputs.android == 'true' && 'success' || 'skipped' }}"
           test "${{ needs.ios.result }}" = "${{ needs.changes.outputs.ios == 'true' && 'success' || 'skipped' }}"
+          test "${{ needs.rust.result }}" = "${{ needs.changes.outputs.rust == 'true' && 'success' || 'skipped' }}"

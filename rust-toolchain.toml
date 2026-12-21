@@ -1,0 +1,6 @@
+# Same compiler for every developer and CI job (#60). Update deliberately, with the workspace checks.
+[toolchain]
+channel = "1.100.1"
+components = ["clippy", "rustfmt"]
+targets = ["wasm32-unknown-unknown"]
+profile = "minimal"

@@ -1,0 +1,338 @@
+//! Shared playback examples (#61): `tests/contracts/playback/*.json`.
+//!
+//! Each file holds a session configuration and every input with the exact output Core must produce, then the
+//! final snapshot. Any binding (native, WASM, a platform's own test) replays the inputs and compares. The
+//! files are written from these scenarios with `REQUIEM_BLESS=1 cargo test -p requiem-core --test
+//! contract_fixtures`; without it the test fails if Core and the files disagree. Review `git diff` after blessing.
+
+use std::path::PathBuf;
+
+use requiem_contract::*;
+use requiem_core::sim::{Behaviour, SimPlayer};
+use requiem_core::{Config, Rules, Session};
+use serde_json::{Value, json};
+
+fn dir() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/contracts/playback")
+}
+
+fn track(id: &str, artist: &str, seconds: u64) -> Track {
+    Track {
+        source: Source::Navidrome,
+        id: id.into(),
+        title: id.to_uppercase(),
+        artist: artist.into(),
+        album: Some("Costa".into()),
+        duration_ms: Some(seconds * 1000),
+    }
+}
+
+struct Recorder {
+    config: Config,
+    core: Session,
+    player: SimPlayer,
+    steps: Vec<Value>,
+    commands: u32,
+}
+
+impl Recorder {
+    fn new(gapless: bool) -> Self {
+        let config = Config {
+            session_id: SessionId::new("s1"),
+            account: AccountKey::new("acct-7f3a"),
+            seed: 59,
+            capabilities: Capabilities {
+                gapless_preload: gapless,
+                background_playback: true,
+                media_controls: true,
+                ..Capabilities::default()
+            },
+            rules: Rules::default(),
+        };
+        Self {
+            core: Session::new(config.clone()),
+            config,
+            player: SimPlayer::new(SessionId::new("s1"), 1_000),
+            steps: Vec::new(),
+            commands: 0,
+        }
+    }
+
+    fn feed(&mut self, note: &str, input: Input) -> requiem_core::Output {
+        let out = self.core.handle(input.clone());
+        self.steps
+            .push(json!({"note": note, "input": input, "expect": out}));
+        let events = self.player.apply(&out.actions);
+        for event in events {
+            self.feed("player confirms", Input::Player { envelope: event });
+        }
+        out
+    }
+
+    fn command(&mut self, note: &str, origin: Origin, command: Command) -> requiem_core::Output {
+        self.commands += 1;
+        let envelope = CommandEnvelope {
+            version: CONTRACT_VERSION,
+            session_id: SessionId::new("s1"),
+            command_id: CommandId(format!("c{}", self.commands)),
+            origin,
+            base_revision: None,
+            at_ms: self.player.now_ms,
+            command,
+        };
+        self.feed(note, Input::Command { envelope })
+    }
+
+    fn player_event(&mut self, note: &str, event: PlayerEvent) {
+        let envelope = PlayerEventEnvelope {
+            version: CONTRACT_VERSION,
+            session_id: SessionId::new("s1"),
+            at_ms: self.player.now_ms,
+            entry_id: None,
+            event,
+        };
+        self.feed(note, Input::Player { envelope });
+    }
+
+    fn wait(&mut self, note: &str, ms: u64) {
+        for event in self.player.advance(ms) {
+            self.feed(note, Input::Player { envelope: event });
+        }
+    }
+
+    fn answer(&mut self, note: &str, request: &SuggestionRequest, ids: &[&str]) {
+        let batch = SuggestionBatch {
+            version: CONTRACT_VERSION,
+            request_id: request.request_id.clone(),
+            account: request.account.clone(),
+            queue_generation: request.queue_generation,
+            context: request.context.clone(),
+            candidates: ids
+                .iter()
+                .map(|id| Suggestion {
+                    candidate_id: format!("cand-{id}"),
+                    track: track(id, "Ola Lenta", 210),
+                    availability: Availability::SourceAvailable,
+                })
+                .collect(),
+        };
+        let at_ms = self.player.now_ms;
+        self.feed(note, Input::Suggestions { batch, at_ms });
+    }
+
+    fn last_request(&self) -> SuggestionRequest {
+        self.steps
+            .iter()
+            .rev()
+            .flat_map(|s| {
+                s["expect"]["actions"]
+                    .as_array()
+                    .cloned()
+                    .unwrap_or_default()
+            })
+            .find_map(|a| {
+                (a["type"] == "requestSuggestions")
+                    .then(|| serde_json::from_value(a["request"].clone()).unwrap())
+            })
+            .expect("a request was made")
+    }
+
+    fn finish(self, name: &str, description: &str) {
+        let document = json!({
+            "name": name,
+            "description": description,
+            "contractVersion": CONTRACT_VERSION,
+            "config": self.config,
+            "steps": self.steps,
+            "finalSnapshot": self.core.snapshot(),
+        });
+        let text = serde_json::to_string_pretty(&document).unwrap() + "\n";
+        let path = dir().join(format!("{name}.json"));
+        if std::env::var_os("REQUIEM_BLESS").is_some() {
+            std::fs::create_dir_all(dir()).unwrap();
+            std::fs::write(&path, text).unwrap();
+        } else {
+            let frozen = std::fs::read_to_string(&path)
+                .unwrap_or_else(|_| panic!("missing {}", path.display()));
+            assert_eq!(
+                frozen, text,
+                "{name}: Core and the shared example disagree; review, then bless"
+            );
+        }
+    }
+}
+
+fn album(ids: &[&str]) -> Command {
+    Command::ReplaceQueue {
+        tracks: ids.iter().map(|id| track(id, "Faro Sur", 200)).collect(),
+        start_index: 0,
+        position_ms: 0,
+        context: Some(QueueContext {
+            kind: ContextKind::Album,
+            id: Some("al-costa".into()),
+        }),
+        play: true,
+    }
+}
+
+#[test]
+fn headset_next_with_a_late_ended() {
+    let mut r = Recorder::new(false);
+    r.command("play an album", Origin::Ui, album(&["a", "b", "c"]));
+    let old = r.player.current_load().cloned().unwrap();
+    r.wait("playing", 5_000);
+    r.command(
+        "headset Next while a plays",
+        Origin::MediaButton,
+        Command::Next {
+            expected_current: None,
+        },
+    );
+    r.player_event(
+        "the engine's ended for the old load of a arrives late: no effect",
+        PlayerEvent::Ended { load_id: old },
+    );
+    r.finish(
+        "headset-next-late-ended",
+        "The docs/multiplatform/platform-contract.md example: one headset Next loads b; the late `ended` of a's load is discarded; b plays once.",
+    );
+}
+
+#[test]
+fn single_song_next_at_start() {
+    let mut r = Recorder::new(false);
+    r.command(
+        "play one song: continuation is requested at once",
+        Origin::Ui,
+        album(&["solo"]),
+    );
+    let request = r.last_request();
+    r.command(
+        "Next at second zero, suggestions not here yet",
+        Origin::MediaButton,
+        Command::Next {
+            expected_current: None,
+        },
+    );
+    r.answer(
+        "the batch arrives: its first entry plays",
+        &request,
+        &["s1", "s2", "s3"],
+    );
+    r.finish(
+        "single-song-next-at-start",
+        "Required by #61: a one-song queue, Next at second zero while the continuation is pending. The session waits and plays the first suggestion when it arrives.",
+    );
+}
+
+#[test]
+fn late_batch_after_replacing_the_queue() {
+    let mut r = Recorder::new(false);
+    r.command("play one song", Origin::Ui, album(&["solo"]));
+    let stale = r.last_request();
+    r.command(
+        "the person starts another album before the answer",
+        Origin::Ui,
+        album(&["m", "n", "o"]),
+    );
+    r.answer(
+        "the answer for the replaced queue arrives: discarded",
+        &stale,
+        &["late1", "late2"],
+    );
+    r.finish(
+        "late-batch-after-replace",
+        "Required by #61: a suggestion batch for an older queue generation is discarded and counted; the new queue is untouched and its revision does not change.",
+    );
+}
+
+#[test]
+fn manual_entries_shuffle_headset_next() {
+    let mut r = Recorder::new(true);
+    r.command(
+        "play an album with B twice",
+        Origin::Ui,
+        album(&["a", "b", "c", "b"]),
+    );
+    r.command(
+        "add X by hand",
+        Origin::Ui,
+        Command::Enqueue {
+            tracks: vec![track("x", "Xenia", 200)],
+        },
+    );
+    r.command(
+        "add Y by hand",
+        Origin::Ui,
+        Command::Enqueue {
+            tracks: vec![track("y", "Yago", 200)],
+        },
+    );
+    r.command(
+        "shuffle: a, then x, y, then the rest",
+        Origin::Ui,
+        Command::SetShuffle {
+            mode: ShuffleMode::Classic,
+        },
+    );
+    r.command(
+        "headset Next",
+        Origin::MediaButton,
+        Command::Next {
+            expected_current: None,
+        },
+    );
+    r.wait(
+        "x ends; the engine moves to the preloaded y by itself",
+        200_000,
+    );
+    r.finish(
+        "manual-shuffle-headset-next",
+        "The first shared scenario of #59: manual X and Y keep priority over shuffle; a headset Next and a gapless transition each advance once.",
+    );
+}
+
+#[test]
+fn load_error_retry_then_skip() {
+    let mut r = Recorder::new(false);
+    r.player.script(
+        "roto",
+        Behaviour::FailsToLoad {
+            code: ErrorCode::SourceUnavailable,
+            retryable: true,
+        },
+    );
+    r.command(
+        "play: the first entry cannot load",
+        Origin::Ui,
+        album(&["roto", "bien"]),
+    );
+    r.finish(
+        "load-error-retry-skip",
+        "A retryable load error is retried once with a new load id, then the entry is skipped and the error is kept in the snapshot for the interface to localise.",
+    );
+}
+
+#[test]
+fn every_shared_example_replays_exactly() {
+    // The runner other bindings copy: replay inputs, compare outputs and the final snapshot.
+    if std::env::var_os("REQUIEM_BLESS").is_some() {
+        return; // The files are being rewritten by the other tests.
+    }
+    for file in std::fs::read_dir(dir()).unwrap() {
+        let path = file.unwrap().path();
+        let doc: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        let mut core = Session::new(serde_json::from_value(doc["config"].clone()).unwrap());
+        for (i, step) in doc["steps"].as_array().unwrap().iter().enumerate() {
+            let input: Input = serde_json::from_value(step["input"].clone()).unwrap();
+            let output = serde_json::to_value(core.handle(input)).unwrap();
+            assert_eq!(output, step["expect"], "{} step {i}", path.display());
+        }
+        assert_eq!(
+            serde_json::to_value(core.snapshot()).unwrap(),
+            doc["finalSnapshot"],
+            "{}",
+            path.display()
+        );
+    }
+}

@@ -1,0 +1,21 @@
+[package]
+name = "requiem-wasm"
+description = "Requiem Core for the browser through wasm-bindgen (#68)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+# Only Core and the contract: no server, network or Python dependency may reach the browser build (#60).
+[dependencies]
+requiem-contract.workspace = true
+requiem-core.workspace = true
+serde_json.workspace = true
+wasm-bindgen.workspace = true
+
+[lints]
+workspace = true

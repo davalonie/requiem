@@ -68,3 +68,6 @@ runtime/
 
 # Local Compose overrides of an install (docs/installation.md)
 /compose.local.yaml
+
+# Rust
+/target/

@@ -1,0 +1,19 @@
+[package]
+name = "requiem-core"
+description = "Platform-independent playback decisions: queue, progression and recovery (#62, #63)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# No I/O, clock, randomness source, threads or platform crates: the host supplies time and seed.
+[dependencies]
+requiem-contract.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

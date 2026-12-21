@@ -1,0 +1,372 @@
+{
+  "config": {
+    "account": "acct-7f3a",
+    "capabilities": {
+      "backgroundPlayback": true,
+      "cacheSettings": false,
+      "fileImport": false,
+      "gaplessPreload": false,
+      "mediaControls": true,
+      "offlineDownloads": false,
+      "systemVolume": false,
+      "tray": false
+    },
+    "rules": {
+      "batchSize": 10,
+      "loadRetries": 1,
+      "lowWater": 2,
+      "playedSuggestionsKept": 50,
+      "previousRestartMs": 3000,
+      "rememberedCommands": 64,
+      "seedsPerRequest": 3,
+      "skipWindowMs": 1500
+    },
+    "seed": 59,
+    "sessionId": "s1"
+  },
+  "contractVersion": 1,
+  "description": "Required by #61: a one-song queue, Next at second zero while the continuation is pending. The session waits and plays the first suggestion when it arrives.",
+  "finalSnapshot": {
+    "account": "acct-7f3a",
+    "capabilities": {
+      "backgroundPlayback": true,
+      "cacheSettings": false,
+      "fileImport": false,
+      "gaplessPreload": false,
+      "mediaControls": true,
+      "offlineDownloads": false,
+      "systemVolume": false,
+      "tray": false
+    },
+    "context": {
+      "id": "al-costa",
+      "kind": "album"
+    },
+    "continuation": {
+      "discardedBatches": 0,
+      "enabled": true,
+      "queueGeneration": 1,
+      "waitingToAdvance": false
+    },
+    "current": "e2",
+    "durationMs": 210000,
+    "entries": [
+      {
+        "entryId": "e1",
+        "origin": "context",
+        "track": {
+          "album": "Costa",
+          "artist": "Faro Sur",
+          "durationMs": 200000,
+          "id": "solo",
+          "source": "navidrome",
+          "title": "SOLO"
+        }
+      },
+      {
+        "entryId": "e2",
+        "origin": "suggestion",
+        "track": {
+          "album": "Costa",
+          "artist": "Ola Lenta",
+          "durationMs": 210000,
+          "id": "s1",
+          "source": "navidrome",
+          "title": "S1"
+        }
+      },
+      {
+        "entryId": "e3",
+        "origin": "suggestion",
+        "track": {
+          "album": "Costa",
+          "artist": "Ola Lenta",
+          "durationMs": 210000,
+          "id": "s2",
+          "source": "navidrome",
+          "title": "S2"
+        }
+      },
+      {
+        "entryId": "e4",
+        "origin": "suggestion",
+        "track": {
+          "album": "Costa",
+          "artist": "Ola Lenta",
+          "durationMs": 210000,
+          "id": "s3",
+          "source": "navidrome",
+          "title": "S3"
+        }
+      }
+    ],
+    "manual": [],
+    "order": [
+      "e1",
+      "e2",
+      "e3",
+      "e4"
+    ],
+    "playWhenReady": true,
+    "playback": "playing",
+    "positionMs": 0,
+    "repeat": "off",
+    "revision": 7,
+    "sessionId": "s1",
+    "shuffle": "off",
+    "version": 1
+  },
+  "name": "single-song-next-at-start",
+  "steps": [
+    {
+      "expect": {
+        "ack": {
+          "commandId": "c1",
+          "result": "applied",
+          "revision": 1
+        },
+        "actions": [
+          {
+            "entryId": "e1",
+            "loadId": "l1",
+            "play": true,
+            "positionMs": 0,
+            "track": {
+              "album": "Costa",
+              "artist": "Faro Sur",
+              "durationMs": 200000,
+              "id": "solo",
+              "source": "navidrome",
+              "title": "SOLO"
+            },
+            "type": "load"
+          },
+          {
+            "request": {
+              "account": "acct-7f3a",
+              "context": {
+                "id": "al-costa",
+                "kind": "album"
+              },
+              "count": 10,
+              "queueGeneration": 1,
+              "queueRevision": 0,
+              "requestId": "g1-r1",
+              "seeds": [
+                {
+                  "album": "Costa",
+                  "artist": "Faro Sur",
+                  "durationMs": 200000,
+                  "id": "solo",
+                  "source": "navidrome",
+                  "title": "SOLO"
+                }
+              ]
+            },
+            "type": "requestSuggestions"
+          }
+        ],
+        "revision": 1
+      },
+      "input": {
+        "envelope": {
+          "atMs": 1000,
+          "commandId": "c1",
+          "context": {
+            "id": "al-costa",
+            "kind": "album"
+          },
+          "origin": "ui",
+          "play": true,
+          "positionMs": 0,
+          "sessionId": "s1",
+          "startIndex": 0,
+          "tracks": [
+            {
+              "album": "Costa",
+              "artist": "Faro Sur",
+              "durationMs": 200000,
+              "id": "solo",
+              "source": "navidrome",
+              "title": "SOLO"
+            }
+          ],
+          "type": "replaceQueue",
+          "version": 1
+        },
+        "input": "command"
+      },
+      "note": "play one song: continuation is requested at once"
+    },
+    {
+      "expect": {
+        "actions": [],
+        "revision": 2
+      },
+      "input": {
+        "envelope": {
+          "atMs": 1000,
+          "durationMs": 200000,
+          "loadId": "l1",
+          "sessionId": "s1",
+          "type": "ready",
+          "version": 1
+        },
+        "input": "player"
+      },
+      "note": "player confirms"
+    },
+    {
+      "expect": {
+        "actions": [],
+        "revision": 3
+      },
+      "input": {
+        "envelope": {
+          "atMs": 1000,
+          "loadId": "l1",
+          "positionMs": 0,
+          "sessionId": "s1",
+          "type": "playing",
+          "version": 1
+        },
+        "input": "player"
+      },
+      "note": "player confirms"
+    },
+    {
+      "expect": {
+        "ack": {
+          "commandId": "c2",
+          "result": "applied",
+          "revision": 4
+        },
+        "actions": [],
+        "revision": 4
+      },
+      "input": {
+        "envelope": {
+          "atMs": 1000,
+          "commandId": "c2",
+          "origin": "mediaButton",
+          "sessionId": "s1",
+          "type": "next",
+          "version": 1
+        },
+        "input": "command"
+      },
+      "note": "Next at second zero, suggestions not here yet"
+    },
+    {
+      "expect": {
+        "actions": [
+          {
+            "entryId": "e2",
+            "loadId": "l2",
+            "play": true,
+            "positionMs": 0,
+            "track": {
+              "album": "Costa",
+              "artist": "Ola Lenta",
+              "durationMs": 210000,
+              "id": "s1",
+              "source": "navidrome",
+              "title": "S1"
+            },
+            "type": "load"
+          }
+        ],
+        "revision": 5
+      },
+      "input": {
+        "atMs": 1000,
+        "batch": {
+          "account": "acct-7f3a",
+          "candidates": [
+            {
+              "availability": "sourceAvailable",
+              "candidateId": "cand-s1",
+              "track": {
+                "album": "Costa",
+                "artist": "Ola Lenta",
+                "durationMs": 210000,
+                "id": "s1",
+                "source": "navidrome",
+                "title": "S1"
+              }
+            },
+            {
+              "availability": "sourceAvailable",
+              "candidateId": "cand-s2",
+              "track": {
+                "album": "Costa",
+                "artist": "Ola Lenta",
+                "durationMs": 210000,
+                "id": "s2",
+                "source": "navidrome",
+                "title": "S2"
+              }
+            },
+            {
+              "availability": "sourceAvailable",
+              "candidateId": "cand-s3",
+              "track": {
+                "album": "Costa",
+                "artist": "Ola Lenta",
+                "durationMs": 210000,
+                "id": "s3",
+                "source": "navidrome",
+                "title": "S3"
+              }
+            }
+          ],
+          "context": {
+            "id": "al-costa",
+            "kind": "album"
+          },
+          "queueGeneration": 1,
+          "requestId": "g1-r1",
+          "version": 1
+        },
+        "input": "suggestions"
+      },
+      "note": "the batch arrives: its first entry plays"
+    },
+    {
+      "expect": {
+        "actions": [],
+        "revision": 6
+      },
+      "input": {
+        "envelope": {
+          "atMs": 1000,
+          "durationMs": 210000,
+          "loadId": "l2",
+          "sessionId": "s1",
+          "type": "ready",
+          "version": 1
+        },
+        "input": "player"
+      },
+      "note": "player confirms"
+    },
+    {
+      "expect": {
+        "actions": [],
+        "revision": 7
+      },
+      "input": {
+        "envelope": {
+          "atMs": 1000,
+          "loadId": "l2",
+          "positionMs": 0,
+          "sessionId": "s1",
+          "type": "playing",
+          "version": 1
+        },
+        "input": "player"
+      },
+      "note": "player confirms"
+    }
+  ]
+}
