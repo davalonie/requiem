@@ -120,7 +120,11 @@ below.
 
 `listens`:
 - **Who and what.** `account_id`; `event_id` (the client's UUID, 16 bytes); `track_id` (the
-  shared track); `report_id` (the evidence as reported).
+  shared track); `report_id` (the evidence as reported). For a Navidrome song,
+  `resolved_report_id` (migration 4) holds the same song as that person's library described it
+  when the play arrived (`getSong`, and the artists' MusicBrainz ids). Summaries read it when it
+  exists, as 0.X read its canonical track. A song gone from the library leaves it empty and
+  the play still counts. Maintenance keeps any report a listen resolves to.
 - **Two dates.** `played_at_ms`, when it started playing, comes from the client.
   `received_at_ms` is when the server accepted it.
 - **Duplicates.** The same event id in two accounts is two listens: the unique key starts with

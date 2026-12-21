@@ -21,7 +21,7 @@ const FIXTURE:&str="
 INSERT INTO accounts VALUES (1,'a','Alice','user','active',0,0),(2,'b','Bob','user','active',0,0);
 INSERT INTO tracks(id,source,source_id,title,artist_credit,first_seen_at_ms) VALUES(1,'youtube','video','Song','Artist',0);
 INSERT INTO track_reports(id,digest,source,source_id,title,artist_credit,album) VALUES(1,zeroblob(16),'youtube','video','Song','Artist','Album');
-INSERT INTO listens VALUES(1,1,zeroblob(16),1,1,10,20,5,zeroblob(16)),(2,2,zeroblob(16),1,1,15,30,7,zeroblob(16));
+INSERT INTO listens VALUES(1,1,zeroblob(16),1,1,10,20,5,zeroblob(16),NULL),(2,2,zeroblob(16),1,1,15,30,7,zeroblob(16),NULL);
 INSERT INTO jobs(id,public_id,account_id,kind,state,created_at_ms,updated_at_ms) VALUES(1,zeroblob(16),1,'playlist_import','running',1,1);
 INSERT INTO imports(job_id,source_kind,source_ref,source_name) VALUES(1,'file','csv','sample');
 INSERT INTO import_positions(job_id,position,report_id,state,updated_at_ms) VALUES(1,1,1,'review',0),(1,2,1,'review',0);";
@@ -212,6 +212,10 @@ async fn maintenance_preserves_facts_and_rolls_over_per_account() -> Result<()> 
             UPDATE tracks SET recording_id=1;
             INSERT INTO tracks(source,source_id,title,artist_credit,first_seen_at_ms) VALUES('youtube','orphan','title','artist',1);
             INSERT INTO artists(name) VALUES('orphan');
+            -- A listen's resolved report (#80) is kept; a report nothing names is not.
+            INSERT INTO track_reports(id,digest,source,source_id,title,artist_credit,album)
+            VALUES(2,randomblob(16),'youtube','video','Song','Artist',''),(3,randomblob(16),'youtube','video','Old','Artist','');
+            UPDATE listens SET resolved_report_id=2 WHERE id=1;
             INSERT INTO recent_playlists VALUES (2,'local','other','other',0);
             WITH RECURSIVE seq(x) AS (VALUES(1) UNION ALL SELECT x+1 FROM seq WHERE x<35)
             INSERT INTO recommendations(account_id,created_at_ms,value) SELECT 1,x,'{}' FROM seq;
@@ -229,9 +233,16 @@ async fn maintenance_preserves_facts_and_rolls_over_per_account() -> Result<()> 
             for table in ["jobs", "imports", "artists", "sessions"] {
                 assert_eq!(count(c, &format!("select count(*) from {table}"))?, 0);
             }
-            for table in ["tracks", "recordings", "track_reports", "migration_issues"] {
+            for table in ["tracks", "recordings", "migration_issues"] {
                 assert_eq!(count(c, &format!("select count(*) from {table}"))?, 1);
             }
+            assert_eq!(
+                c.query_row("select group_concat(id) from track_reports", [], |r| r
+                    .get::<_, String>(
+                    0
+                ))?,
+                "1,2"
+            );
             assert_eq!(count(c, "select count(*) from recording_isrcs")?, 2);
             assert_eq!(
                 count(c, "select count(*) from downloads where job_id is null")?,
