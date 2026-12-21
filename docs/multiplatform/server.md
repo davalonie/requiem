@@ -105,6 +105,38 @@ covers with their validators, the performer index, the scan and revocation. The 
 under `strace -e trace=connect`, and the run fails if it connects to anything but the
 configured Navidrome and source.
 
+## Listening history (#80)
+
+- `POST /api/listening/events` keeps one confirmed play and answers 202. The rules are 0.X's:
+  - A play counts from half the song or four minutes, whichever comes first.
+  - Songs shorter than 30 s never count.
+  - The play started at most 90 days ago and lasted no longer than the time since.
+  - The client's event id identifies the play within the account. A retry with the same
+    content answers `duplicate: true`. Other content under the same id answers 409 with the
+    detail the web reads.
+  - The session is checked before the payload and again inside the write.
+  - A Navidrome song is described by that person's library before it is kept. A song gone
+    from the library (code 70) still counts. If Navidrome cannot answer, the result is 502
+    and the client retries later.
+  - No provider is asked anything.
+- `GET /api/listening/summary?period=week|month|year|always&tz=<IANA>` builds the totals,
+  the chart series, the 40 most recent plays and the complete rankings of artists, songs and
+  albums:
+  - Days, weeks (from Monday) and months start at midnight in the listener's zone, across
+    clock changes. An unknown zone is UTC.
+  - A credit counts for its first performer.
+  - The album of singles is not ranked.
+  - Answers above 1 KiB are compressed with gzip when the client accepts it.
+- Declared differences:
+  - Plays are kept to the millisecond.
+  - The artist identities and the discovery quarantine that 0.X fed for Aurral are not written.
+- Covered by:
+  - the `listening` and `listening-zones` reference scenarios, the second crossing both
+    2026 clock changes, the date line and a play delivered 87 days late;
+  - the module's tests;
+  - the Navidrome lab, which checks the library's description of a song, a resend and the
+    isolation of summaries.
+
 ## Resource ownership
 
 On Unix the server locks its data directory for its lifetime. Both files pass the read-only

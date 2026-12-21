@@ -166,6 +166,7 @@ impl Server {
         let routes = Router::new()
             .merge(crate::access::routes())
             .merge(crate::library::routes())
+            .merge(crate::listening::routes())
             .route("/api/stats", get(session::stats))
             .with_state(self.clone())
             .merge(crate::public_routes())

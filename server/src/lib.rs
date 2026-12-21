@@ -3,6 +3,7 @@ mod access;
 pub use access::AccessConfig;
 mod catalog;
 mod library;
+mod listening;
 pub use library::SourcesConfig;
 pub mod http;
 mod runtime;
