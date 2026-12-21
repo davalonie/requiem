@@ -29,7 +29,8 @@ tower-http = { version = "0.6", features = ["fs", "limit"] }
 tokio-util = { version = "0.7", features = ["rt"] }
 axum.workspace = true
 serde.workspace = true
-serde_json.workspace = true
+# Exact float parsing: a play re-serialised for its content hash must match 0.X byte for byte.
+serde_json = { workspace = true, features = ["float_roundtrip"] }
 tokio = { workspace = true, features = ["process", "fs", "io-util"] }
 futures-util = "0.3"
 unicode-normalization = "0.1"

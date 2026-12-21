@@ -11,7 +11,7 @@ mod proxy;
 mod scan;
 mod sources;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use crate::{ApiError, Server, access::Credential, session};
 use axum::{

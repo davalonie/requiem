@@ -1,6 +1,7 @@
 use super::*;
 use requiem_store::schema::REQUIEM;
 use rusqlite::Connection;
+use std::collections::HashSet;
 
 fn listen(body: Value) -> Listen {
     serde_json::from_value(body).unwrap()
@@ -114,6 +115,10 @@ fn the_first_performer_is_the_ranked_artist() {
     }
 }
 
+fn sum(c: &Connection, account: i64, period: Period, now_ms: i64, tz: &str) -> Value {
+    serde_json::from_slice(&build(c, account, period, now_ms, &zone(tz)).unwrap()).unwrap()
+}
+
 fn history(plays: &[(i64, &str, &str, &str, i64)]) -> Connection {
     let file = tempfile::NamedTempFile::new().unwrap();
     let mut c = Connection::open(file.path()).unwrap();
@@ -141,8 +146,8 @@ fn days_start_at_the_listeners_midnight() {
     // 2026-11-30 22:30 UTC is 23:30 in Madrid: the same day in both.
     let late = 1_796_077_800;
     let c = history(&[(late, "Bajamar", "Lúa Norte", "Mareas", 200)]);
-    let madrid = build(&c, 1, Period::Week, NOW * 1000, &zone("Europe/Madrid")).unwrap();
-    let utc = build(&c, 1, Period::Week, NOW * 1000, &zone("")).unwrap();
+    let madrid = sum(&c, 1, Period::Week, NOW * 1000, "Europe/Madrid");
+    let utc = sum(&c, 1, Period::Week, NOW * 1000, "");
     let day = |v: &Value| {
         v["series"]
             .as_array()
@@ -157,15 +162,14 @@ fn days_start_at_the_listeners_midnight() {
     let just_after = 1_796_079_660; // 2026-11-30 23:01 UTC, 00:01 in Madrid on 1 December.
     let c = history(&[(just_after, "Bajamar", "Lúa Norte", "Mareas", 200)]);
     assert_eq!(
-        day(&build(&c, 1, Period::Week, NOW * 1000, &zone("Europe/Madrid")).unwrap()),
+        day(&sum(&c, 1, Period::Week, NOW * 1000, "Europe/Madrid")),
         "2026-12-01"
     );
     assert_eq!(
-        day(&build(&c, 1, Period::Week, NOW * 1000, &zone("UTC")).unwrap()),
+        day(&sum(&c, 1, Period::Week, NOW * 1000, "UTC")),
         "2026-11-30"
     );
-    let series =
-        build(&c, 1, Period::Week, NOW * 1000, &zone("Nowhere/Unknown")).unwrap()["series"].clone();
+    let series = sum(&c, 1, Period::Week, NOW * 1000, "Nowhere/Unknown")["series"].clone();
     assert_eq!(
         series.as_array().unwrap().len(),
         7,
@@ -182,7 +186,7 @@ fn a_month_across_the_clock_change_keeps_every_day_once() {
         (1_792_281_600, "Pleamar", "Otro Grupo", "", 300), // 2026-10-18 00:00 UTC
         (1_792_890_000, "Espuma", "Otro Grupo", "", 300), // 2026-10-25 01:00 UTC, the change itself
     ]);
-    let month = build(&c, 1, Period::Month, now * 1000, &zone("Europe/Madrid")).unwrap();
+    let month = sum(&c, 1, Period::Month, now * 1000, "Europe/Madrid");
     let dates: Vec<&str> = month["series"]
         .as_array()
         .unwrap()
@@ -192,7 +196,7 @@ fn a_month_across_the_clock_change_keeps_every_day_once() {
     assert_eq!(dates.len(), 30);
     assert_eq!((dates[0], dates[29]), ("2026-10-12", "2026-11-10"));
     assert_eq!(month["count"], 2);
-    let year = build(&c, 1, Period::Year, now * 1000, &zone("Europe/Madrid")).unwrap();
+    let year = sum(&c, 1, Period::Year, now * 1000, "Europe/Madrid");
     let weeks = year["series"].as_array().unwrap();
     assert!(weeks.iter().all(|w| {
         let d: Date = w["date"].as_str().unwrap().parse().unwrap();
@@ -217,7 +221,7 @@ fn rankings_follow_time_then_name_and_recent_is_bounded() {
         plays.push((NOW - 10_000 - n, "Pleamar", "Otro Grupo", "", 10));
     }
     let c = history(&plays);
-    let v = build(&c, 1, Period::Week, NOW * 1000, &zone("UTC")).unwrap();
+    let v = sum(&c, 1, Period::Week, NOW * 1000, "UTC");
     let names = |kind: &str| -> Vec<String> {
         v[kind]
             .as_array()
@@ -243,7 +247,7 @@ fn rankings_follow_time_then_name_and_recent_is_bounded() {
     assert_eq!(v["recent"].as_array().unwrap().len(), 40);
     assert_eq!(v["recent"][0]["track"]["title"], "Lisboa");
     assert_eq!(v["count"], 103);
-    let other = build(&c, 2, Period::Always, NOW * 1000, &zone("UTC")).unwrap();
+    let other = sum(&c, 2, Period::Always, NOW * 1000, "UTC");
     assert_eq!(
         (
             other["count"].clone(),
@@ -251,4 +255,282 @@ fn rankings_follow_time_then_name_and_recent_is_bounded() {
         ),
         (json!(0), 1)
     );
+}
+
+// ── Through HTTP, against the library fixture ──
+
+use crate::library::tests::Lab;
+use axum::http::Method;
+use std::sync::atomic::Ordering;
+
+fn play(id: &str, source: &str, source_id: &str, title: &str, seconds: f64) -> Value {
+    json!({"id":id,"started_at":now_ms() / 1000 - 600,"listened_seconds":seconds,
+        "track":{"source":source,"source_id":source_id,"title":title,"artist":"Faro Sur","duration":200}})
+}
+const A: &str = "7a2e1c40-0000-4000-8000-000000000001";
+const B: &str = "7a2e1c40-0000-4000-8000-000000000002";
+
+async fn post(lab: &Lab, token: &str, body: Value) -> (u16, Value) {
+    lab.json(Method::POST, "/api/listening/events", token, Some(body))
+        .await
+}
+async fn week(lab: &Lab, token: &str) -> Value {
+    lab.json(
+        Method::GET,
+        "/api/listening/summary?period=week&tz=Europe/Madrid",
+        token,
+        None,
+    )
+    .await
+    .1
+}
+
+#[tokio::test]
+async fn library_plays_are_described_by_the_library_and_kept_once() {
+    let lab = Lab::new(None).await;
+    lab.nd
+        .songs
+        .lock()
+        .await
+        .push(json!({"id":"s-a1","title":"Brisa","artist":"Faro Sur",
+        "album":"Costa","duration":200,"isrc":["not-an-isrc","ESA012600001"],
+        "artists":[{"id":"ar-mb-1"},{"id":"ar-plain"},{"id":"ar-mb-1"}],"_lib":1,"_path":"x.mp3"}));
+    let (ana, bruno) = (lab.login("ana").await, lab.login("bruno").await);
+    let event = play(A, "navidrome", "s-a1", "Otro título", 100.0);
+    assert_eq!(
+        post(&lab, &ana, event.clone()).await,
+        (202, json!({"accepted":true,"duplicate":false}))
+    );
+    assert_eq!(lab.calls("getSong").await.len(), 1);
+    assert_eq!(lab.calls("getArtist").await.len(), 2, "each artist once");
+    // A lost confirmation: the client sends it again and it counts once, without asking again.
+    assert_eq!(
+        post(&lab, &ana, event.clone()).await,
+        (202, json!({"accepted":true,"duplicate":true}))
+    );
+    assert_eq!(lab.calls("getSong").await.len(), 1);
+    let mut changed = event.clone();
+    changed["listened_seconds"] = json!(150);
+    assert_eq!(
+        post(&lab, &ana, changed).await,
+        (
+            409,
+            json!({"code":"invalidCommand","retryable":false,"detail":"event id already used with different content"})
+        )
+    );
+    // The same event id is another play in another account; a song outside bruno's library
+    // (code 70) still counts with the client's description.
+    let gone = play(A, "navidrome", "s-a1", "Lo que bruno oyó", 100.0);
+    assert_eq!(post(&lab, &bruno, gone).await.0, 202);
+
+    let mine = week(&lab, &ana).await;
+    assert_eq!(mine["count"], 1);
+    let track = &mine["songs"][0]["track"];
+    assert_eq!(mine["songs"][0]["name"], "Brisa");
+    assert_eq!(track["isrc"], "ESA012600001");
+    assert_eq!(
+        track["artist_mbids"],
+        json!(["6b1f0d5e-0000-4000-8000-000000000001"])
+    );
+    assert_eq!(
+        week(&lab, &bruno).await["songs"][0]["name"],
+        "Lo que bruno oyó"
+    );
+
+    // A phone signed in as bruno still holding ana's queue: refused before anything is kept.
+    let (status, _, body) = lab
+        .call(
+            Method::POST,
+            "/api/listening/events",
+            &bruno,
+            Some(play(B, "youtube", "yt-ref-0001", "Remoto", 100.0)),
+            &[("x-music-owner", "u-ana")],
+        )
+        .await;
+    assert_eq!(
+        (
+            status,
+            serde_json::from_slice::<Value>(&body).unwrap()["code"].clone()
+        ),
+        (409, json!("accountChanged"))
+    );
+    assert_eq!(week(&lab, &bruno).await["count"], 1);
+
+    // Navidrome down: a new library play is not kept (502) and stays in the client queue, which
+    // retries anything but 422 and the content conflict. A known one is still a duplicate.
+    lab.nd.down.store(true, Ordering::SeqCst);
+    let new = play(B, "navidrome", "s-a1", "Brisa", 100.0);
+    assert_eq!(
+        post(&lab, &ana, new).await,
+        (
+            502,
+            json!({"code":"networkUnavailable","retryable":false,"detail":"local recording metadata unavailable"})
+        )
+    );
+    assert_eq!(post(&lab, &ana, event).await.1["duplicate"], true);
+    lab.nd.down.store(false, Ordering::SeqCst);
+    assert_eq!(week(&lab, &ana).await["count"], 1);
+
+    // Only the person's own library was asked, and only to describe songs.
+    let verbs: HashSet<String> = lab
+        .nd
+        .calls
+        .lock()
+        .await
+        .iter()
+        .map(|c| c.0.clone())
+        .collect();
+    assert!(
+        verbs
+            .iter()
+            .all(|v| ["ping", "getSong", "getArtist"].contains(&v.as_str())),
+        "{verbs:?}"
+    );
+}
+
+#[tokio::test]
+async fn summaries_need_a_session_a_known_period_and_compress_when_asked() {
+    let lab = Lab::new(None).await;
+    let ana = lab.login("ana").await;
+    assert_eq!(
+        lab.json(Method::GET, "/api/listening/summary", "", None)
+            .await
+            .0,
+        401
+    );
+    assert_eq!(
+        lab.json(
+            Method::GET,
+            "/api/listening/summary?period=quarter",
+            &ana,
+            None
+        )
+        .await
+        .0,
+        422
+    );
+    let plain = lab
+        .call(
+            Method::GET,
+            "/api/listening/summary?period=year",
+            &ana,
+            None,
+            &[],
+        )
+        .await;
+    assert!(plain.1.get(header::CONTENT_ENCODING).is_none());
+    let (status, headers, body) = lab
+        .call(
+            Method::GET,
+            "/api/listening/summary?period=year",
+            &ana,
+            None,
+            &[("accept-encoding", "br, gzip")],
+        )
+        .await;
+    assert_eq!(
+        (
+            status,
+            &headers[header::CONTENT_ENCODING],
+            &headers[header::VARY]
+        ),
+        (
+            200,
+            &"gzip".parse::<HeaderValue>().unwrap(),
+            &"Accept-Encoding".parse::<HeaderValue>().unwrap()
+        )
+    );
+    let mut text = Vec::new();
+    std::io::Read::read_to_end(&mut flate2::read::GzDecoder::new(&body[..]), &mut text).unwrap();
+    assert!(plain.2.len() > 1024 && text == plain.2);
+}
+
+/// Summaries over a large history, run by `tools/lab/listening_bench.py`, which builds the
+/// database, runs 0.X's summary on the same plays and compares the results before any time.
+#[test]
+#[ignore = "run by tools/lab/listening_bench.py"]
+fn summary_at_scale() {
+    let (Ok(db), Ok(out)) = (
+        std::env::var("REQUIEM_LISTEN_BENCH_DB"),
+        std::env::var("REQUIEM_LISTEN_BENCH_OUT"),
+    ) else {
+        return;
+    };
+    let now: i64 = std::env::var("REQUIEM_LISTEN_BENCH_NOW_MS")
+        .unwrap()
+        .parse()
+        .unwrap();
+    let c = Connection::open_with_flags(&db, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+    let hwm = || {
+        std::fs::read_to_string("/proc/self/status")
+            .unwrap()
+            .lines()
+            .find_map(|l| {
+                l.strip_prefix("VmHWM:").map(|v| {
+                    v.trim()
+                        .trim_end_matches(" kB")
+                        .trim()
+                        .parse::<i64>()
+                        .unwrap()
+                })
+            })
+            .unwrap()
+    };
+    let tz = zone("Europe/Madrid");
+    let only = std::env::var("REQUIEM_LISTEN_BENCH_PERIOD").unwrap_or_default();
+    let mut report = serde_json::Map::new();
+    for (name, period) in [
+        ("week", Period::Week),
+        ("month", Period::Month),
+        ("year", Period::Year),
+        ("always", Period::Always),
+    ] {
+        if !only.is_empty() && only != name {
+            continue;
+        }
+        let before = hwm();
+        let bytes = build(&c, 1, period, now, &tz).unwrap();
+        let peak = hwm() - before;
+        let result: Value = serde_json::from_slice(&bytes).unwrap();
+        let mut times: Vec<f64> = (0..7)
+            .map(|_| {
+                let start = std::time::Instant::now();
+                std::hint::black_box(build(&c, 1, period, now, &tz).unwrap());
+                start.elapsed().as_secs_f64() * 1000.0
+            })
+            .collect();
+        times.sort_by(f64::total_cmp);
+        report.insert(
+            name.into(),
+            json!({"median_ms": times[3], "peak_growth_kb": peak,
+            "bytes": bytes.len(), "result": result}),
+        );
+    }
+    std::fs::write(out, serde_json::to_vec(&report).unwrap()).unwrap();
+}
+
+#[test]
+fn seconds_with_every_digit_keep_their_hash() {
+    // Browsers send times with up to 17 digits. A best-effort parse can land one unit away, and
+    // the retry of a play converted from 0.X would then look like different content (409).
+    // Pairs printed by 0.X: Listen.model_validate(json.loads(body)).model_dump_json().
+    for (sent, kept) in [
+        ("13156.904258627797", "13156.904258627797"),
+        ("383.56452436797133", "383.56452436797133"),
+        ("86399.59999999999", "86399.59999999999"),
+        ("213.91346938775512", "213.91346938775513"),
+        ("240.00000000000003", "240.00000000000003"),
+        ("30.300000000000004", "30.300000000000004"),
+        ("1e2", "100.0"),
+        ("123.456789012345678", "123.45678901234568"),
+        ("4.5e1", "45.0"),
+    ] {
+        let body = |seconds: &str| {
+            format!(
+                r#"{{"id":"5f0c3a52-0000-4000-8000-000000000002","track":{{"source":"youtube","source_id":"v","title":"T","artist":"A","album":"","duration":null,"recording_mbid":null,"artist_mbids":[],"isrc":null}},"started_at":1796125800,"listened_seconds":{seconds}}}"#
+            )
+        };
+        let event: Listen = serde_json::from_str(&body(sent)).unwrap();
+        assert_eq!(serde_json::to_string(&event).unwrap(), body(kept), "{sent}");
+    }
 }

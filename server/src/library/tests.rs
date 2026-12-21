@@ -41,17 +41,17 @@ const USERS: [User; 2] = [
 ];
 
 /// Verb, caller and parameters without authentication.
-type Call = (String, String, Vec<(String, String)>);
+pub(crate) type Call = (String, String, Vec<(String, String)>);
 
 #[derive(Default)]
-struct Nd {
+pub(crate) struct Nd {
     music: std::path::PathBuf,
-    songs: Mutex<Vec<Value>>,
+    pub(crate) songs: Mutex<Vec<Value>>,
     starred: Mutex<HashSet<(String, String)>>,
     playlists: Mutex<Vec<Value>>,
-    calls: Mutex<Vec<Call>>,
+    pub(crate) calls: Mutex<Vec<Call>>,
     scans: AtomicU64,
-    down: AtomicBool,
+    pub(crate) down: AtomicBool,
     refuse_scans: AtomicBool,
     gate: Mutex<Option<Arc<Notify>>>,
     entered: Notify,
@@ -308,7 +308,15 @@ async fn handle(
             ok(json!({"artists":{"index":[{"name":"#","artist":artists}]}}))
         }
         "getArtist" => {
-            ok(json!({"artist":{"id":get("id"),"album":[{"id":"al-1","name":"Costa"}]}}))
+            // Artists named `ar-mb-<n>` carry a MusicBrainz id, as tagged libraries do.
+            let id = get("id");
+            let mbid = id
+                .strip_prefix("ar-mb-")
+                .map(|n| format!("6b1f0d5e-0000-4000-8000-{n:0>12}"))
+                .unwrap_or_default();
+            ok(
+                json!({"artist":{"id":id,"musicBrainzId":mbid,"album":[{"id":"al-1","name":"Costa"}]}}),
+            )
         }
         "getPlaylists" => {
             let list: Vec<Value> = nd
@@ -390,13 +398,13 @@ async fn handle(
     }
 }
 
-struct Lab {
-    s: App,
-    nd: Arc<Nd>,
+pub(crate) struct Lab {
+    pub(crate) s: App,
+    pub(crate) nd: Arc<Nd>,
     dir: TempDir,
 }
 impl Lab {
-    async fn new(sources: Option<Value>) -> Self {
+    pub(crate) async fn new(sources: Option<Value>) -> Self {
         let dir = tempdir().unwrap();
         let base = dir.path().canonicalize().unwrap();
         let music = base.join("music");
@@ -472,7 +480,7 @@ impl Lab {
             "_lib":lib,"_path":format!("{artist}/{title}.mp3")}),
         );
     }
-    async fn call(
+    pub(crate) async fn call(
         &self,
         method: Method,
         path: &str,
@@ -499,7 +507,7 @@ impl Lab {
         let bytes = body.collect().await.unwrap().to_bytes();
         (parts.status.as_u16(), parts.headers, bytes)
     }
-    async fn json(
+    pub(crate) async fn json(
         &self,
         method: Method,
         path: &str,
@@ -512,7 +520,7 @@ impl Lab {
             serde_json::from_slice(&bytes).unwrap_or(Value::Null),
         )
     }
-    async fn login(&self, name: &str) -> String {
+    pub(crate) async fn login(&self, name: &str) -> String {
         let req = Request::post("/api/login")
             .header(header::CONTENT_TYPE, "application/json")
             .body(Body::from(
@@ -526,7 +534,7 @@ impl Lab {
                 .unwrap();
         body["sessionId"].as_str().unwrap().to_owned()
     }
-    async fn calls(&self, verb: &str) -> Vec<(String, Vec<(String, String)>)> {
+    pub(crate) async fn calls(&self, verb: &str) -> Vec<(String, Vec<(String, String)>)> {
         self.nd
             .calls
             .lock()

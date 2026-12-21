@@ -308,12 +308,11 @@ async fn summary(
         .map_err(|_| ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, ErrorCode::InvalidCommand))?;
     let now = now_ms();
     let tz = zone(&q.tz);
-    let body = s
+    let bytes = s
         .store
         .facts
         .read(move |c| build(c, p.id, q.period, now, &tz))?
         .await?;
-    let bytes = serde_json::to_vec(&body).unwrap_or_default();
     let gzip = headers
         .get(header::ACCEPT_ENCODING)
         .and_then(|v| v.to_str().ok())
@@ -376,20 +375,81 @@ fn fold(text: &str) -> String {
     text.to_lowercase().replace('ß', "ss")
 }
 
+/// One report, kept once however many rankings and recent plays show it.
+#[derive(Serialize)]
+struct Described {
+    source: String,
+    source_id: String,
+    title: String,
+    artist: String,
+    album: String,
+    duration: Option<f64>,
+    recording_mbid: Option<String>,
+    artist_mbids: Vec<String>,
+    isrc: Option<String>,
+}
+
 struct Row {
     name: String,
     seconds: f64,
     count: i64,
-    track: Value,
+    track: usize,
 }
 
+#[derive(Serialize)]
+struct Ranked<'a> {
+    name: &'a str,
+    seconds: f64,
+    count: i64,
+    track: &'a Described,
+}
+
+#[derive(Serialize)]
+struct Recent<'a> {
+    at: i64,
+    track: &'a Described,
+}
+
+/// A bar of the chart: 0.X wrote the integer 0 for a day without plays.
+#[derive(Serialize)]
+struct Bar {
+    date: String,
+    seconds: Seconds,
+}
+enum Seconds {
+    None,
+    Some(f64),
+}
+impl Serialize for Seconds {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> std::result::Result<S::Ok, S::Error> {
+        match self {
+            Seconds::None => s.serialize_i64(0),
+            Seconds::Some(v) => s.serialize_f64(*v),
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct Summary<'a> {
+    seconds: f64,
+    count: i64,
+    distinct: usize,
+    series: Vec<Bar>,
+    recent: Vec<Recent<'a>>,
+    artists: Vec<Ranked<'a>>,
+    songs: Vec<Ranked<'a>>,
+    albums: Vec<Ranked<'a>>,
+}
+
+/// The summary as JSON. It reads only the period's plays (`listens_account_played`) and holds
+/// each distinct report once, the groups of the rankings and at most 80 recent plays.
 fn build(
     c: &rusqlite::Connection,
     account: i64,
     period: Period,
     now_ms: i64,
     tz: &TimeZone,
-) -> requiem_store::Result<Value> {
+) -> requiem_store::Result<Vec<u8>> {
     let date_of = |seconds: i64| {
         Timestamp::from_second(seconds)
             .map(|t| t.to_zoned_datetime(tz.clone()).date())
@@ -397,8 +457,7 @@ fn build(
     };
     let now = now_ms / 1000;
     let today = date_of(now);
-    let days = period.days();
-    let start_day = days.map(|d| {
+    let start_day = period.days().map(|d| {
         today
             .checked_sub(jiff::Span::new().days(d - 1))
             .unwrap_or(today)
@@ -407,89 +466,98 @@ fn build(
         .and_then(|d| d.to_zoned_datetime(tz.clone()).ok())
         .map_or(0, |z| z.timestamp().as_second());
     let mut statement = c.prepare_cached(
-        "SELECT l.played_at_ms, l.listened_ms, r.source, r.source_id, r.title, r.artist_credit, r.album,
-                r.duration_ms, r.recording_mbid, r.artist_mbids, r.isrc
+        "SELECT l.played_at_ms, l.listened_ms, r.id, r.source, r.source_id, r.title, r.artist_credit,
+                r.album, r.duration_ms, r.recording_mbid, r.artist_mbids, r.isrc
          FROM listens l JOIN track_reports r ON r.id = coalesce(l.resolved_report_id, l.report_id)
          WHERE l.account_id = ? AND l.played_at_ms >= ? AND l.played_at_ms <= ?
-         ORDER BY l.id",
+         ORDER BY l.event_id",
     )?;
+    // 0.X read its plays in primary-key order (owner, event id as text). That order settles ties:
+    // which song stands for an artist, which report names a key, the order of equal instants.
+    // A lowercase UUID sorts the same as its 16 bytes, so ordering by `event_id` keeps 0.X's.
     let mut rows = statement.query((account, cutoff * 1000, now * 1000))?;
-    let mut groups: [IndexMap<(String, String), Row>; 3] = Default::default(); // artists, songs, albums
-    let mut best: IndexMap<String, (String, String)> = IndexMap::new();
-    let mut series: std::collections::BTreeMap<Date, Value> = Default::default();
-    let mut recent: Vec<(i64, Value)> = Vec::new();
+    let mut described: Vec<Described> = Vec::new();
+    let mut known: std::collections::HashMap<i64, usize> = Default::default();
+    // Artists, songs and albums, by (artist key, name key) in order of first play.
+    let mut groups: [IndexMap<(String, String), Row>; 3] = Default::default();
+    let mut best: std::collections::HashMap<usize, usize> = Default::default();
+    let mut series: std::collections::BTreeMap<Date, Seconds> = Default::default();
+    let mut recent: Vec<(i64, usize)> = Vec::new();
     let (mut plays, mut total, mut first) = (0i64, 0.0f64, today);
     while let Some(r) = rows.next()? {
         let at = r.get::<_, i64>(0)? / 1000;
         let seconds = r.get::<_, i64>(1)? as f64 / 1000.0;
-        let (title, artist, album): (String, String, String) = (r.get(4)?, r.get(5)?, r.get(6)?);
-        let track = || -> rusqlite::Result<Value> {
-            let mbids: String = r.get(9)?;
-            Ok(json!({
-                "source": r.get::<_, String>(2)?, "source_id": r.get::<_, String>(3)?,
-                "title": title, "artist": artist, "album": album,
-                "duration": r.get::<_, Option<i64>>(7)?.map(|ms| ms as f64 / 1000.0),
-                "recording_mbid": r.get::<_, Option<String>>(8)?,
-                "artist_mbids": serde_json::from_str::<Value>(&mbids).unwrap_or_else(|_| json!([])),
-                "isrc": r.get::<_, Option<String>>(10)?,
-            }))
+        let report: i64 = r.get(2)?;
+        let track = match known.get(&report) {
+            Some(&i) => i,
+            None => {
+                let mbids: String = r.get(10)?;
+                described.push(Described {
+                    source: r.get(3)?,
+                    source_id: r.get(4)?,
+                    title: r.get(5)?,
+                    artist: r.get(6)?,
+                    album: r.get(7)?,
+                    duration: r.get::<_, Option<i64>>(8)?.map(|ms| ms as f64 / 1000.0),
+                    recording_mbid: r.get(9)?,
+                    artist_mbids: serde_json::from_str(&mbids).unwrap_or_default(),
+                    isrc: r.get(11)?,
+                });
+                known.insert(report, described.len() - 1);
+                described.len() - 1
+            }
         };
-        let performer = primary(&artist).to_owned();
-        let artist_key = fold(&performer);
-        let song_key = (artist_key.clone(), fold(&title));
+        let t = &described[track];
+        let performer = primary(&t.artist);
+        let artist_key = fold(performer);
         plays += 1;
         total += seconds;
         let date = date_of(at);
         first = first.min(date);
-        let bar = series.entry(period.bucket(date)).or_insert(json!(0));
-        *bar = json!(bar.as_f64().unwrap_or(0.0) + seconds);
-        let mut keys = vec![
-            (1, song_key.clone(), title.clone()),
-            (0, (artist_key.clone(), String::new()), performer.clone()),
-        ];
-        if !album.is_empty() && album != DEFAULT_ALBUM {
-            keys.push((2, (artist_key.clone(), fold(&album)), album.clone()));
+        match series.entry(period.bucket(date)).or_insert(Seconds::None) {
+            bar @ Seconds::None => *bar = Seconds::Some(seconds),
+            Seconds::Some(sum) => *sum += seconds,
         }
-        for (kind, key, name) in keys {
-            if !groups[kind].contains_key(&key) {
-                let first_track = track()?;
-                groups[kind].insert(
-                    key.clone(),
-                    Row {
-                        name,
-                        seconds: 0.0,
-                        count: 0,
-                        track: first_track,
-                    },
-                );
-            }
-            let row = &mut groups[kind][&key];
+        let mut keys = vec![
+            (1, fold(&t.title), &t.title[..]),
+            (0, String::new(), performer),
+        ];
+        if !t.album.is_empty() && t.album != DEFAULT_ALBUM {
+            keys.push((2, fold(&t.album), &t.album[..]));
+        }
+        let mut index = [0usize; 3];
+        for (kind, name_key, name) in keys {
+            let entry = groups[kind].entry((artist_key.clone(), name_key));
+            index[kind] = entry.index();
+            let row = entry.or_insert_with(|| Row {
+                name: name.to_owned(),
+                seconds: 0.0,
+                count: 0,
+                track,
+            });
             row.seconds += seconds;
             row.count += 1;
         }
-        let count = groups[1][&song_key].count;
-        match best.get(&artist_key) {
-            Some(current) if groups[1][current].count >= count => {}
+        let [artist, song, _] = index;
+        let count = groups[1][song].count;
+        match best.get(&artist) {
+            Some(&current) if groups[1][current].count >= count => {}
             _ => {
-                best.insert(artist_key.clone(), song_key.clone());
+                best.insert(artist, song);
             }
         }
-        recent.push((at, track()?));
+        recent.push((at, track));
         if recent.len() >= 2 * RECENT {
             recent.sort_by_key(|(at, _)| -at);
             recent.truncate(RECENT);
         }
     }
-    for (artist, song) in &best {
-        let track = groups[1][song].track.clone();
-        if let Some(row) = groups[0].get_mut(&(artist.clone(), String::new())) {
-            row.track = track;
-        }
+    for (artist, song) in best {
+        groups[0][artist].track = groups[1][song].track;
     }
-    let start = start_day.unwrap_or(first);
-    let mut day = start;
+    let mut day = start_day.unwrap_or(first);
     while day <= today {
-        series.entry(period.bucket(day)).or_insert(json!(0));
+        series.entry(period.bucket(day)).or_insert(Seconds::None);
         match day.tomorrow() {
             Ok(next) => day = next,
             Err(_) => break,
@@ -497,23 +565,50 @@ fn build(
     }
     recent.sort_by_key(|(at, _)| -at);
     recent.truncate(RECENT);
-    let ranked = |rows: &IndexMap<(String, String), Row>| -> Vec<Value> {
-        let mut list: Vec<&Row> = rows.values().collect();
-        list.sort_by(|a, b| {
-            b.seconds
-                .total_cmp(&a.seconds)
-                .then_with(|| fold(&a.name).cmp(&fold(&b.name)))
-        });
-        list.iter()
-            .map(|r| json!({"name": r.name, "seconds": r.seconds, "count": r.count, "track": r.track}))
-            .collect()
+    let summary = Summary {
+        seconds: total,
+        count: plays,
+        distinct: groups[0].len(),
+        series: series
+            .into_iter()
+            .map(|(d, seconds)| Bar {
+                date: d.to_string(),
+                seconds,
+            })
+            .collect(),
+        recent: recent
+            .iter()
+            .map(|&(at, t)| Recent {
+                at,
+                track: &described[t],
+            })
+            .collect(),
+        artists: ranked(&groups[0], &described),
+        songs: ranked(&groups[1], &described),
+        albums: ranked(&groups[2], &described),
     };
-    Ok(json!({
-        "seconds": total, "count": plays, "distinct": groups[0].len(),
-        "series": series.iter().map(|(d, s)| json!({"date": d.to_string(), "seconds": s})).collect::<Vec<_>>(),
-        "recent": recent.into_iter().map(|(at, track)| json!({"at": at, "track": track})).collect::<Vec<_>>(),
-        "artists": ranked(&groups[0]), "songs": ranked(&groups[1]), "albums": ranked(&groups[2]),
-    }))
+    Ok(serde_json::to_vec(&summary).unwrap_or_default())
+}
+
+/// A ranking by listened time, then name as 0.X compared it; the sort is stable.
+fn ranked<'a>(
+    rows: &'a IndexMap<(String, String), Row>,
+    described: &'a [Described],
+) -> Vec<Ranked<'a>> {
+    let mut list: Vec<(&Row, String)> = rows.values().map(|r| (r, fold(&r.name))).collect();
+    list.sort_by(|(a, a_key), (b, b_key)| {
+        b.seconds
+            .total_cmp(&a.seconds)
+            .then_with(|| a_key.cmp(b_key))
+    });
+    list.into_iter()
+        .map(|(r, _)| Ranked {
+            name: &r.name,
+            seconds: r.seconds,
+            count: r.count,
+            track: &described[r.track],
+        })
+        .collect()
 }
 
 #[cfg(test)]
