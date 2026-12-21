@@ -216,10 +216,10 @@ async fn maintenance_preserves_facts_and_rolls_over_per_account() -> Result<()> 
             INSERT INTO track_reports(id,digest,source,source_id,title,artist_credit,album)
             VALUES(2,randomblob(16),'youtube','video','Song','Artist',''),(3,randomblob(16),'youtube','video','Old','Artist','');
             UPDATE listens SET resolved_report_id=2 WHERE id=1;
-            INSERT INTO recent_playlists VALUES (2,'local','other','other',0);
+            INSERT INTO recent_playlists VALUES (2,'local','other','other',0,NULL);
             WITH RECURSIVE seq(x) AS (VALUES(1) UNION ALL SELECT x+1 FROM seq WHERE x<35)
             INSERT INTO recommendations(account_id,created_at_ms,value) SELECT 1,x,'{}' FROM seq;
-            INSERT INTO recent_playlists SELECT 1,'local',id,'list',id FROM recommendations;
+            INSERT INTO recent_playlists SELECT 1,'local',id,'list',id,NULL FROM recommendations;
         ")?;
         assert_eq!(count(c,"select count(*) from recent_playlists")?,21);
         assert_eq!(count(c,"select count(*) from recommendations")?,30);

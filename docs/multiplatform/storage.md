@@ -139,11 +139,14 @@ below.
 - **`playlists`** have a public 16-byte id, a revision and the owner account.
 - **`playlist_entries`** keep `position` (the order), `entry_id`, the shared track and the
   track as this account reported it (`report_id`). The same track repeated has two entries. A write carries the revision it read: stale answers 409, as in 0.X.
-- **`playlist_covers`**: an image of at most 2 MiB, owner-checked on read.
+- **`playlist_covers`**: an image of at most 2 MiB, owner-checked on read. Deleting a mixed
+  playlist, or a Navidrome playlist through the library, deletes its cover.
 
 ### Preferences
 
-- **`recent_playlists`**: at most 20 per account.
+- **`recent_playlists`**: at most 20 per account. Each keeps the name and cover id it had when
+  it was played (`cover_art`, migration 5). Reading a recent mixed or generated playlist takes
+  its current name and artwork, and one deleted since is not offered.
 - **`track_preferences`**: tracks outside Navidrome, at most 5,000 per account. Each row keeps
   the shared track and the account's own report (`report_id`): the shared `tracks` row holds
   what the first reporter sent, so showing it to others would let one account rename another's

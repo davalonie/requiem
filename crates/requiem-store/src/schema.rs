@@ -55,6 +55,11 @@ pub const REQUIEM: Schema = Schema {
             name: "listen_resolution",
             sql: include_str!("../migrations/requiem/0004_listen_resolution.sql"),
         },
+        Step {
+            version: 5,
+            name: "recent_cover",
+            sql: include_str!("../migrations/requiem/0005_recent_cover.sql"),
+        },
     ],
 };
 
