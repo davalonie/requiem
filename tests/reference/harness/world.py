@@ -32,6 +32,16 @@ ACCOUNTS = [
 ]
 
 
+# The administrator a managed installation creates for scans and account management (MUSIC_NAVIDROME_ADMIN).
+TECHNICAL = User("u-requiem-admin", "requiem-admin", "requiem-admin-reference-pass", admin=True, libraries=[])
+
+
+def add_technical_admin(navidrome: FakeNavidrome, keys_dir: Path) -> None:
+    """For scenarios that need it: the installer's password file and the matching Navidrome user."""
+    (keys_dir / "navidrome-admin.password").write_text(TECHNICAL.password + "\n")
+    navidrome.users[TECHNICAL.name] = TECHNICAL
+
+
 def navidrome() -> FakeNavidrome:
     users = {name: User(ident, name, PASSWORDS[name], admin=(role == "admin"), libraries=[lib])
              for name, ident, role, _state, lib in ACCOUNTS}

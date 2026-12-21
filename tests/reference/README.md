@@ -85,12 +85,16 @@ left from the Compose UI are no longer called.
 
 ## Coverage so far
 
-Against Rust (#78): every scenario passes with its declared differences. Sessions compare in
-full, including the final state of accounts, sessions, OIDC links and preferences. Preferences
-and the Navidrome steps of playlists compare step by step; recent playlists and mixed playlists
-wait for #79, listening for #80, audio for #83 and jobs for #85.
+Against Rust (#78): every scenario passes with its declared differences. Sessions and the
+library scenario compare in full, including the final state of accounts, sessions, OIDC links
+and preferences. Preferences and the Navidrome steps of playlists compare step by step; recent
+playlists and mixed playlists wait for #79, listening for #80, audio for #83 and jobs for #85.
 
-Six scenarios cover sessions and sign-in, listening history, audio ranges, mixed and
-Navidrome playlists, preferences, and recovery of interrupted downloads. Search, imports,
-OIDC flows, administration, covers and the home lists still need scenarios. Each owning
-issue adds its own before porting the route.
+Seven scenarios cover sessions and sign-in, listening history, audio ranges, mixed and
+Navidrome playlists, preferences, recovery of interrupted downloads, and the library proxy
+with covers, the performer index, the source catalogue and the scan. A scenario may declare
+the source catalogue (`sources`), `youtube_capabilities` and `technical_admin` (the installer's
+Navidrome administrator). Saving a source and removing a track touch real files and are
+covered by the server's library tests and the Navidrome lab. Search, imports, OIDC flows,
+administration and the home lists still need scenarios. Each owning issue adds its own
+before porting the route.

@@ -37,7 +37,7 @@ from urllib.parse import parse_qsl, urlencode
 import httpx
 
 from . import guard, state, world
-from .capture import KEPT_HEADERS, _body, _expand, _lookup
+from .capture import KEPT_HEADERS, _body, _expand, _lookup, settings
 from .fake_navidrome import HOST
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -217,6 +217,7 @@ def run(scenario_path: Path, binary: Path | None = None) -> dict:
     navidrome = _Navidrome(fake)
     threading.Thread(target=navidrome.serve_forever, daemon=True).start()
     server = Server(binary, temp_root, f"http://127.0.0.1:{navidrome.server_port}/")
+    server.env.update(settings(scenario, temp_root))
     try:
         server.start()  # Creates and migrates the databases.
         server.stop()

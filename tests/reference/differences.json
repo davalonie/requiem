@@ -70,6 +70,44 @@
    "scenario": "sessions",
    "where": "steps.logout-*.headers.set-cookie",
    "reason": "Both expire the cookie at once with Max-Age=0, which takes precedence over Expires (RFC 6265 5.3). 1.0 sends an empty value and no Expires instead of FastAPI's literal empty-quotes value and a date."
+  },
+  {
+   "id": "library-verb-allowlist",
+   "issue": "#78",
+   "scenario": "library",
+   "where": [
+    "steps.admin-verb.status",
+    "steps.admin-verb.body.json.*",
+    "steps.admin-verb.effects.navidrome"
+   ],
+   "reason": "0.X forwarded any Subsonic verb with the person's credential. 1.0 forwards only the verbs the clients use and read-only browsing verbs; administration, scanning, sharing, podcasts, radio and jukebox answer 400 without calling Navidrome (docs/multiplatform/server.md)."
+  },
+  {
+   "id": "external-navidrome-scans-as-the-person",
+   "issue": "#78",
+   "scenario": "library",
+   "where": [
+    "steps.rescan*.effects.navidrome*",
+    "steps.rescan-bruno.status",
+    "steps.rescan-bruno.body.json.*"
+   ],
+   "reason": "The library scenario runs against an external Navidrome in harness/rust.py (see external-navidrome-grants-no-admin). There no technical administrator exists, so the scan is asked with the person's own credential and only a Navidrome administrator may scan. On a managed installation 1.0 scans as the technical administrator like 0.X; the server's library tests cover it."
+  },
+  {
+   "id": "generic-error-detail",
+   "issue": "#75",
+   "scenario": "library",
+   "where": [
+    "steps.anonymous.body.json.detail",
+    "steps.cover-unknown-playlist-art.body.json.detail"
+   ],
+   "reason": "FastAPI's default texts (\"not authenticated\", \"Not Found\") are not sent. Clients show their own message per status (frontend/src/lib/api.js) and covers are loaded as images."
+  },
+  {
+   "id": "scan-refusal-text",
+   "issue": "#78",
+   "reason": "0.X appended Navidrome's own error message to \"Navidrome rechazó el escaneo\". 1.0 answers the fixed sentence and never forwards upstream text. The captures do not meet it: in 0.X the technical administrator always may scan.",
+   "covered_by": "server/src/library/tests.rs (rescan)"
   }
  ]
 }

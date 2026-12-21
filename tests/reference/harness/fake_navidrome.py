@@ -81,6 +81,7 @@ class FakeNavidrome:
     starred: set[tuple[str, str]] = field(default_factory=set)
     calls: list[dict] = field(default_factory=list)
     available: bool = True
+    scans: int = 0
     _next_playlist: int = 1
 
     # ── Content ────────────────────────────────────────────────────────────
@@ -97,7 +98,11 @@ class FakeNavidrome:
         if not self.available:
             raise httpx.ConnectError("reference Navidrome is down", request=request)
         path = request.url.path
-        query = dict(parse_qsl(request.url.query.decode(), keep_blank_values=True))
+        pairs = parse_qsl(request.url.query.decode(), keep_blank_values=True)
+        if request.headers.get("content-type", "").startswith("application/x-www-form-urlencoded"):
+            # Navidrome reads Subsonic parameters from a form body too; 0.X sends playlist calls that way.
+            pairs += parse_qsl(request.content.decode(), keep_blank_values=True)
+        query = dict(pairs)
         user = None
         if path.startswith("/rest/"):
             user = self._subsonic_user(query)
@@ -170,7 +175,64 @@ class FakeNavidrome:
         songs = [s for s in self.songs.values() if s.artist_id == query.get("id") and s.library in user.libraries]
         if not songs:
             return self._error(70, "Artist not found")
-        return self._ok(artist={"id": songs[0].artist_id, "name": songs[0].artist, "albumCount": 1})
+        return self._ok(artist={"id": songs[0].artist_id, "name": songs[0].artist, "albumCount": 1,
+                                "album": list({a["id"]: a for a in map(self._album, songs)}.values())})
+
+    @staticmethod
+    def _album(song: Song) -> dict:
+        # Navidrome names a cover after when it last changed: "al-<id>_<hex>" (see main.py in 0.X).
+        return {"id": f"al-{song.library}-{song.album}", "name": song.album, "artist": song.artist,
+                "coverArt": f"al-{song.library}{song.album}_5f3a"}
+
+    def _v_getMusicFolders(self, user, query, request):
+        return self._ok(musicFolders={"musicFolder": [{"id": lib, "name": f"Library {lib}"} for lib in user.libraries]})
+
+    def _v_getAlbumList2(self, user, query, request):
+        albums = {}
+        for song in self.songs.values():
+            if song.library in user.libraries:
+                albums.setdefault(f"al-{song.library}-{song.album}", self._album(song))
+        return self._ok(albumList2={"album": sorted(albums.values(), key=lambda a: a["id"])})
+
+    def _v_getArtists(self, user, query, request):
+        index: dict[str, dict] = {}
+        for song in self.songs.values():
+            if song.library in user.libraries:
+                index.setdefault(song.artist[0].upper(), {})[song.artist_id] = {
+                    "id": song.artist_id, "name": song.artist, "albumCount": 1}
+        return self._ok(artists={"index": [{"name": k, "artist": list(v.values())} for k, v in sorted(index.items())]})
+
+    def _v_search3(self, user, query, request):
+        words = query.get("query", "").strip().casefold()
+        songs = [s for s in self.songs.values() if s.library in user.libraries and words in s.title.casefold()]
+        artists = list({s.artist_id: {"id": s.artist_id, "name": s.artist} for s in songs}.values())
+
+        def page(items, kind):
+            offset, count = int(query.get(f"{kind}Offset", 0)), int(query.get(f"{kind}Count", 20))
+            return items[offset:offset + count]
+        return self._ok(searchResult3={"song": [s.payload() for s in page(songs, "song")],
+                                       "artist": page(artists, "artist"), "album": []})
+
+    def _v_getCoverArt(self, user, query, request):
+        ident = query.get("id", "")
+        validators = {"ETag": f'"etag-{ident}"', "Last-Modified": "Tue, 01 Dec 2026 12:00:00 GMT"}
+        if request.headers.get("if-none-match") == validators["ETag"]:
+            return httpx.Response(304, headers=validators)
+        image = b"\xff\xd8\xff" + hashlib.sha256(ident.encode()).digest()
+        return httpx.Response(200, content=image, headers={**validators, "Content-Type": "image/jpeg"})
+
+    def _scan_status(self, scanning: bool, scans: int) -> dict:
+        return {"scanning": scanning, "count": len(self.songs), "lastScan": f"2026-12-01T12:00:{scans:02d}Z"}
+
+    def _v_startScan(self, user, query, request):
+        if not user.admin:
+            return self._error(50, "not authorized")
+        # Like Navidrome: the answer is the status as the scan starts, with the previous lastScan.
+        self.scans += 1
+        return self._ok(scanStatus=self._scan_status(True, self.scans - 1))
+
+    def _v_getScanStatus(self, user, query, request):
+        return self._ok(scanStatus=self._scan_status(False, self.scans))
 
     def _v_stream(self, user, query, request):
         song = self._visible(user, query.get("id", ""))
@@ -212,6 +274,8 @@ class FakeNavidrome:
 
     def _v_createPlaylist(self, user, query, request):
         pairs = parse_qsl(request.url.query.decode())
+        if request.headers.get("content-type", "").startswith("application/x-www-form-urlencoded"):
+            pairs += parse_qsl(request.content.decode())
         songs = [v for k, v in pairs if k == "songId" and self._visible(user, v)]
         ident = f"pl-{self._next_playlist}"
         self._next_playlist += 1

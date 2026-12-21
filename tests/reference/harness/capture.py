@@ -118,6 +118,18 @@ def _expand(value, variables):
     return value
 
 
+def settings(scenario: dict, temp_root: Path) -> dict[str, str]:
+    """Administrator settings a scenario needs: the source catalogue and YouTube capabilities."""
+    env = {}
+    if "sources" in scenario:
+        file = temp_root / "sources.json"
+        file.write_text(json.dumps(scenario["sources"]))
+        env["MUSIC_SOURCES_FILE"] = str(file)
+    if "youtube_capabilities" in scenario:
+        env["MUSIC_YOUTUBE_CAPABILITIES"] = scenario["youtube_capabilities"]
+    return env
+
+
 def run(scenario_path: Path) -> dict:
     scenario = json.loads(scenario_path.read_text())
     temp_root = Path(tempfile.mkdtemp(prefix=guard.TEMP_PREFIX))
@@ -138,6 +150,7 @@ def _run(scenario: dict, temp_root: Path) -> dict:
         "NAVIDROME_URL": f"http://{HOST}", "MUSIC_PUBLIC_ORIGIN": "http://testserver",
         "MUSIC_CACHE_DIR": str(temp_root / "cache"), "REQUIEM_LOW_DIR": str(temp_root / "low"),
     })
+    os.environ.update(settings(scenario, temp_root))
     guard.require_reference_environment(ROOT, temp_root)
 
     clock = Clock(world.EPOCH)
@@ -153,6 +166,8 @@ def _run(scenario: dict, temp_root: Path) -> dict:
     sys.path.insert(0, str(MIDDLEWARE))
     os.chdir(MIDDLEWARE)  # The SPA is mounted from frontend/dist, relative to the server.
     world.seed_data_dir(data_dir, keys_dir, ids)
+    if scenario.get("technical_admin"):
+        world.add_technical_admin(navidrome, keys_dir)
 
     import main
     from fastapi.testclient import TestClient
