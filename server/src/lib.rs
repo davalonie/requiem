@@ -2,6 +2,7 @@
 mod access;
 pub use access::AccessConfig;
 mod catalog;
+mod helper;
 mod library;
 mod listening;
 mod playlists;

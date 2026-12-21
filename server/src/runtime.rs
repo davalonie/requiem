@@ -25,6 +25,7 @@ pub struct Config {
     pub access: crate::AccessConfig,
     pub storage: requiem_store::Config,
     pub sources: crate::SourcesConfig,
+    pub(crate) helper: crate::helper::Config,
 }
 
 impl Default for Config {
@@ -38,6 +39,7 @@ impl Default for Config {
             access: crate::AccessConfig::default(),
             storage: requiem_store::Config::default(),
             sources: crate::SourcesConfig::default(),
+            helper: crate::helper::Config::default(),
         }
     }
 }
@@ -76,6 +78,7 @@ impl Config {
         number("REQUIEM_CACHE_BYTES", &mut cfg.storage.cache_bytes)?;
         cfg.access = crate::AccessConfig::from_env()?;
         cfg.sources = crate::SourcesConfig::from_env()?;
+        cfg.helper = crate::helper::Config::from_env()?;
         Ok(cfg)
     }
 }
@@ -90,6 +93,7 @@ pub struct Server {
     pub(crate) access: crate::access::Access,
     pub(crate) library: crate::library::Library,
     pub(crate) playlists: crate::playlists::Playlists,
+    pub(crate) helper: Arc<crate::helper::Helper>,
     stop: CancellationToken,
     #[cfg(unix)]
     _lock: std::fs::File,
@@ -130,6 +134,10 @@ impl Server {
             Ok(Arc::new(Self {
                 library: crate::library::Library::new(&config),
                 playlists: crate::playlists::Playlists::new(),
+                helper: crate::helper::Helper::new(
+                    config.helper.placed(&config.data),
+                    Arc::new(crate::helper::RealClock),
+                ),
                 access,
                 config,
                 store,
@@ -225,6 +233,9 @@ impl Server {
     async fn housekeeping(self: Arc<Self>) {
         let mut interval = time::interval(Duration::from_secs(3600));
         interval.set_missed_tick_behavior(time::MissedTickBehavior::Skip);
+        // The Python helper: stopped when idle, kept up when persistent (#81).
+        let mut helper = time::interval(Duration::from_secs(1));
+        helper.set_missed_tick_behavior(time::MissedTickBehavior::Skip);
         loop {
             tokio::select! {
                 biased;
@@ -234,8 +245,13 @@ impl Server {
                         eprintln!("database maintenance failed, will retry next hour");
                     }
                 }
+                _=helper.tick()=>{
+                    self.helper.check_idle().await;
+                    self.helper.keep_running().await;
+                }
             }
         }
+        self.helper.stop().await;
     }
 }
 

@@ -202,6 +202,69 @@ configured Navidrome and source.
 - Declared difference: covers are encoded by the image crate, not PIL, so their bytes and ids
   differ for the same picture.
 
+## Python helper (#81)
+
+`server/helper/requiem_helper.py` is the only Python left: yt-dlp, and later ytmusicapi. The
+server (`server/src/helper`) starts it, queues work for it, cancels it and stops it.
+
+- **Protocol 1.** JSON lines on stdin and stdout.
+  - The helper greets with its protocol.
+  - Each operation has an id, and can answer progress, a result or a typed error
+    (`invalid`, `unavailable`, `transient`, `failed`, `cancelled`).
+  - The server can cancel one operation or shut the helper down.
+  - The helper keeps the protocol on descriptors its children do not inherit. A child left
+    behind, such as ffmpeg, would otherwise keep the pipe open, and a crash would go unseen.
+    The tests found this.
+- **Accounts.** The helper never receives an account or a session. The server checks
+  permissions first. Each account has at most 2 operations running, so one person's import
+  does not hold back another's playback.
+- **Queue.** At most 3 operations run, and at most 64 wait (beyond that: busy, retryable).
+  Playback goes first, then prefetching, then imports. A deadline answers `timedOut` and
+  cancels the operation in the helper; so does a caller that goes away.
+- **Modes**, `REQUIEM_HELPER_MODE`:
+  - `ondemand`: the helper stops when nothing runs.
+  - `idle`, the default: it stops 60 s after the last operation ended
+    (`REQUIEM_HELPER_IDLE_SECONDS`). A running download is never stopped by the timer.
+  - `persistent`: it is started at once and after a crash.
+- **One instance.** Concurrent first requests share one start. A request that arrives while
+  the helper stops waits, then starts a new one.
+- **Failures.**
+  - When the helper dies, every pending operation fails as `crashed` (retryable).
+  - Its process group is killed, children included, and its temporary folder (`TMPDIR`,
+    under the data directory) is removed.
+  - Three crashes in a minute pause new starts for 30 s.
+- **Stream locations** stay in Rust. They are kept until 10 minutes before the provider's
+  expiry, and at most 6 hours. Concurrent requests for one video share one resolution.
+  They are served after the helper has stopped.
+- **Configuration.** `REQUIEM_HELPER_PYTHON`, `REQUIEM_HELPER_SCRIPT`,
+  `REQUIEM_HELPER_WORKERS`, and 0.X's `YTDLP_COOKIES_FILE`. The cookie file is copied into
+  the instance's folder, because yt-dlp rewrites it.
+- **Covered by** `helper::tests`, which runs the real script with test operations
+  (`fake_ops.py`):
+  - a fake clock for the idle time;
+  - a slow download;
+  - a crash with a child process and a temporary file;
+  - repeated crashes;
+  - a request during a stop;
+  - priorities and two accounts;
+  - deadlines and dropped callers;
+  - shared and kept stream locations.
+- **Measured** on 21-12-2026 with yt-dlp 2026.10.26 and Python 3.12
+  (`helper::tests::measure`, with a video that played in the provider study):
+
+  | Measure | Value |
+  | --- | --- |
+  | Cold start, until the helper greets | 255–655 ms (two runs) |
+  | Peak memory of the helper | 40 MB idle, 62 MB after one resolution |
+  | First resolution | 1.6 s |
+  | Resolution from the kept location | 24 µs |
+  | Stop | 249 ms |
+  | Python processes and temporary folders left | none |
+- **Not yet.**
+  - Search, artists and albums are #82; streaming is #83; downloads and imports are #85.
+    Each adds its operations to the helper.
+  - The image (#91) must ship the script with yt-dlp and ytmusicapi.
+
 ## Resource ownership
 
 On Unix the server locks its data directory for its lifetime. Both files pass the read-only
