@@ -29,7 +29,7 @@ pub(crate) fn token<'a>(headers: &'a HeaderMap, origin: Option<&str>) -> Result<
 
 pub(crate) fn check_web(headers: &HeaderMap, origin: Option<&str>) -> Result<(), ApiError> {
     let get = |key: &str| headers.get(key).and_then(|v| v.to_str().ok());
-    let forbidden = ApiError(StatusCode::FORBIDDEN, ErrorCode::WrongSession);
+    let forbidden = ApiError::new(StatusCode::FORBIDDEN, ErrorCode::WrongSession);
     if get("x-music-client") != Some("web") {
         return Err(forbidden);
     }
@@ -47,6 +47,7 @@ pub(crate) fn check_web(headers: &HeaderMap, origin: Option<&str>) -> Result<(),
     Ok(())
 }
 
+#[derive(Clone)]
 pub(crate) struct Principal {
     pub key: [u8; 32],
     pub id: i64,
@@ -77,18 +78,31 @@ impl Principal {
 }
 
 pub(crate) async fn current(server: &Server, headers: &HeaderMap) -> Result<Principal, ApiError> {
+    Ok(resolve(server, headers).await?.0)
+}
+
+/// The live account and the Subsonic grant of this session, for calls made on the person's behalf.
+pub(crate) async fn grant(
+    server: &Server,
+    headers: &HeaderMap,
+) -> Result<(Principal, crate::access::Credential), ApiError> {
+    let (p, sealed) = resolve(server, headers).await?;
+    Ok((p, crate::access::Credential::open(server, &sealed)?))
+}
+
+async fn resolve(server: &Server, headers: &HeaderMap) -> Result<(Principal, Vec<u8>), ApiError> {
     use rusqlite::OptionalExtension;
     let key: [u8; 32] =
         Sha256::digest(token(headers, server.config.public_origin.as_deref())?.as_bytes()).into();
     let managed = server.access.managed;
-    let (p, expires) = server
+    let (p, expires, sealed) = server
         .store
         .facts
         .read(move |c| {
             let user = c
                 .query_row(
-                    "SELECT a.id,a.navidrome_user_id,a.username,a.role='admin',s.expires_at_ms
-                     FROM accounts a JOIN sessions s ON s.account_id=a.id
+                    "SELECT a.id,a.navidrome_user_id,a.username,a.role='admin',s.expires_at_ms,
+                     s.credential FROM accounts a JOIN sessions s ON s.account_id=a.id
                      WHERE s.id=? AND s.expires_at_ms>? AND a.state='active'
                      AND (?=0 OR EXISTS(SELECT 1 FROM account_libraries p
                          WHERE p.account_id=a.id AND p.access='owner'))",
@@ -102,7 +116,7 @@ pub(crate) async fn current(server: &Server, headers: &HeaderMap) -> Result<Prin
                             name: r.get(2)?,
                             admin: managed && r.get(3)?,
                         };
-                        Ok((principal, r.get::<_, i64>(4)?))
+                        Ok((principal, r.get::<_, i64>(4)?, r.get::<_, Vec<u8>>(5)?))
                     },
                 )
                 .optional()?;
@@ -114,7 +128,10 @@ pub(crate) async fn current(server: &Server, headers: &HeaderMap) -> Result<Prin
         .get("x-music-owner")
         .is_some_and(|v| v.as_bytes() != p.uid.as_bytes())
     {
-        return Err(ApiError(StatusCode::CONFLICT, ErrorCode::AccountChanged));
+        return Err(ApiError::new(
+            StatusCode::CONFLICT,
+            ErrorCode::AccountChanged,
+        ));
     }
     let now = now_ms();
     if expires <= now + crate::access::TTL - 86_400_000 {
@@ -132,7 +149,7 @@ pub(crate) async fn current(server: &Server, headers: &HeaderMap) -> Result<Prin
             return Err(ApiError::expired());
         }
     }
-    Ok(p)
+    Ok((p, sealed))
 }
 
 pub async fn stats(
@@ -151,7 +168,7 @@ pub async fn stats(
         stats::sample(&path)
     })
     .await
-    .map_err(|_| ApiError(StatusCode::INTERNAL_SERVER_ERROR, ErrorCode::StorageFailed))?;
+    .map_err(|_| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, ErrorCode::StorageFailed))?;
     if !server.store.facts.read(move |c| p.valid(c, false))?.await? {
         return Err(ApiError::expired());
     }

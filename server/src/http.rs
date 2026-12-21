@@ -3,16 +3,22 @@
 use requiem_providers::{HttpRequest, HttpResponse, TransportError};
 use reqwest::{Client, Url, redirect::Policy};
 use std::{sync::Arc, time::Duration};
-use tokio::sync::Semaphore;
+use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use tokio_util::sync::CancellationToken;
 
 const MAX_METADATA: usize = 2 * 1024 * 1024;
+/// How long a library call may wait for one of the eight connections. A page of covers queues
+/// here instead of failing; the request's own deadline still bounds the wait.
+const LIBRARY_WAIT: Duration = Duration::from_secs(10);
 
 #[derive(Clone)]
 pub struct Clients {
     library: Client,
     origin: Url,
     public: Client,
+    /// Audio of administrator-authorised sources (#78): their own pool, no redirects.
+    sources: Client,
+    source_slots: Arc<Semaphore>,
     library_slots: Arc<Semaphore>,
     public_slots: Arc<Semaphore>,
     stop: CancellationToken,
@@ -54,6 +60,16 @@ impl Clients {
             library: pool(false)?,
             origin,
             public: pool(true)?,
+            sources: Client::builder()
+                .no_proxy()
+                .redirect(Policy::none())
+                .pool_idle_timeout(Duration::from_secs(30))
+                .pool_max_idle_per_host(1)
+                .connect_timeout(Duration::from_secs(5))
+                .read_timeout(Duration::from_secs(15))
+                .build()
+                .map_err(|_| std::io::Error::other("HTTP client unavailable"))?,
+            source_slots: Arc::new(Semaphore::new(2)),
             library_slots: Arc::new(Semaphore::new(8)),
             public_slots: Arc::new(Semaphore::new(4)),
             stop,
@@ -73,12 +89,74 @@ impl Clients {
         {
             return Err(TransportError::Unreachable);
         }
-        let _slot = self
-            .library_slots
-            .clone()
-            .try_acquire_owned()
-            .map_err(unreachable)?;
+        let _slot = self.library_slot().await?;
         self.execute(self.library.get(url), timeout).await
+    }
+
+    async fn library_slot(&self) -> Result<OwnedSemaphorePermit, TransportError> {
+        tokio::select! {
+            biased;
+            ()=self.stop.cancelled()=>Err(TransportError::Cancelled),
+            slot=tokio::time::timeout(LIBRARY_WAIT, self.library_slots.clone().acquire_owned())=>
+                slot.map_err(|_|TransportError::TimedOut)?.map_err(unreachable),
+        }
+    }
+
+    fn library_url(&self, path: &str) -> Url {
+        let mut url = self.origin.clone();
+        let base = url.path().trim_end_matches('/').to_owned();
+        url.set_path(&format!("{base}/{path}"));
+        url
+    }
+
+    /// A Subsonic GET whose body the caller reads, for the library proxy (#78). The connection slot
+    /// travels with the response, so a streamed cover keeps it until its last byte.
+    pub(crate) async fn library_open(
+        &self,
+        verb: &str,
+        query: &[(String, String)],
+        headers: reqwest::header::HeaderMap,
+    ) -> Result<(reqwest::Response, OwnedSemaphorePermit), TransportError> {
+        let mut url = self.library_url(&format!("rest/{verb}"));
+        url.query_pairs_mut().extend_pairs(query);
+        let slot = self.library_slot().await?;
+        let send = self.library.get(url).headers(headers).send();
+        let response = tokio::select! {
+            biased;
+            ()=self.stop.cancelled()=>return Err(TransportError::Cancelled),
+            r=send=>r.map_err(|e| if e.is_timeout() {TransportError::TimedOut} else {TransportError::Unreachable})?,
+        };
+        // 304 Not Modified answers a cover revalidation; only a real redirect is refused.
+        if response.status().is_redirection()
+            && response.status() != reqwest::StatusCode::NOT_MODIFIED
+        {
+            return Err(TransportError::Unreachable);
+        }
+        Ok((response, slot))
+    }
+
+    /// An authorised source's audio. The catalogue checked the URL; the caller bounds the body.
+    pub(crate) async fn source_get(&self, url: Url) -> Result<reqwest::Response, TransportError> {
+        let _slot = self
+            .source_slots
+            .clone()
+            .acquire_owned()
+            .await
+            .map_err(unreachable)?;
+        let response = tokio::select! {
+            biased;
+            ()=self.stop.cancelled()=>return Err(TransportError::Cancelled),
+            r=self.sources.get(url).send()=>r.map_err(|_| TransportError::Unreachable)?,
+        };
+        if response.status().is_redirection() {
+            return Err(TransportError::Unreachable);
+        }
+        Ok(response)
+    }
+
+    /// Cancelled with the server: a streamed body stops at shutdown.
+    pub(crate) fn stopping(&self) -> CancellationToken {
+        self.stop.clone()
     }
 
     pub async fn catalogue_get(
@@ -117,10 +195,8 @@ impl Clients {
         headers: reqwest::header::HeaderMap,
         body: Option<Vec<u8>>,
     ) -> Result<HttpResponse, TransportError> {
-        let mut url = self.origin.clone();
-        let base = url.path().trim_end_matches('/');
-        url.set_path(&format!("{base}/{path}"));
-        let _slot = self.library_slots.try_acquire().map_err(unreachable)?;
+        let url = self.library_url(path);
+        let _slot = self.library_slot().await?;
         let mut call = self.library.request(method, url).headers(headers);
         if let Some(body) = body {
             call = call.body(body);

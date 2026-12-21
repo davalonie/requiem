@@ -24,6 +24,7 @@ pub struct Config {
     pub navidrome_url: String,
     pub access: crate::AccessConfig,
     pub storage: requiem_store::Config,
+    pub sources: crate::SourcesConfig,
 }
 
 impl Default for Config {
@@ -36,6 +37,7 @@ impl Default for Config {
             navidrome_url: "http://navidrome:4533/".into(),
             access: crate::AccessConfig::default(),
             storage: requiem_store::Config::default(),
+            sources: crate::SourcesConfig::default(),
         }
     }
 }
@@ -73,6 +75,7 @@ impl Config {
         number("REQUIEM_SQLITE_HEAP_BYTES", &mut cfg.storage.heap_bytes)?;
         number("REQUIEM_CACHE_BYTES", &mut cfg.storage.cache_bytes)?;
         cfg.access = crate::AccessConfig::from_env()?;
+        cfg.sources = crate::SourcesConfig::from_env()?;
         Ok(cfg)
     }
 }
@@ -85,6 +88,7 @@ pub struct Server {
     pub(crate) blocking: Arc<Semaphore>,
     pub clients: Clients,
     pub(crate) access: crate::access::Access,
+    pub(crate) library: crate::library::Library,
     stop: CancellationToken,
     #[cfg(unix)]
     _lock: std::fs::File,
@@ -115,7 +119,15 @@ impl Server {
             let store =
                 Store::open(&config.data, config.storage.clone()).map_err(io::Error::other)?;
             let access = crate::access::Access::open(&config)?;
+            if access.managed {
+                // A save stopped between storing and linking leaves an unlinked copy (#18).
+                let removed = crate::library::sweep_store(&config.music)?;
+                if removed > 0 {
+                    eprintln!("removed {removed} unlinked copies from the song store");
+                }
+            }
             Ok(Arc::new(Self {
+                library: crate::library::Library::new(&config),
                 access,
                 config,
                 store,
@@ -153,11 +165,13 @@ impl Server {
         let limits = RequestBodyLimitLayer::new(1024 * 1024);
         let routes = Router::new()
             .merge(crate::access::routes())
+            .merge(crate::library::routes())
             .route("/api/stats", get(session::stats))
             .with_state(self.clone())
             .merge(crate::public_routes())
             .fallback_service(ServeDir::new(&self.config.web));
         routes
+            .layer(middleware::map_response(crate::access::redact_rejection))
             .layer(limits)
             .layer(middleware::from_fn_with_state(
                 self.stop.clone(),
@@ -217,16 +231,36 @@ impl Server {
     }
 }
 
+/// How long a request may take before its answer starts. Most answer at once; a few wait for
+/// Navidrome to scan or for ffmpeg, and bound that waiting themselves.
+fn budget(req: &Request) -> Duration {
+    let path = req.uri().path();
+    let method = req.method();
+    if method == axum::http::Method::POST
+        && path.starts_with("/api/sources/")
+        && path.ends_with("/save")
+    {
+        Duration::from_secs(300)
+    } else if method == axum::http::Method::DELETE && path.starts_with("/api/track/") {
+        Duration::from_secs(90)
+    } else if method == axum::http::Method::POST && path == "/api/rescan" {
+        Duration::from_secs(30)
+    } else {
+        Duration::from_secs(15)
+    }
+}
+
 async fn request_lifetime(
     State(stop): State<CancellationToken>,
     req: Request,
     next: Next,
 ) -> Response {
+    let limit = budget(&req);
     tokio::select! {
         biased;
         ()=stop.cancelled()=>ApiError::busy().into_response(),
-        result=time::timeout(Duration::from_secs(15),next.run(req))=>result.unwrap_or_else(|_|{
-            ApiError(StatusCode::GATEWAY_TIMEOUT,ErrorCode::NetworkUnavailable).into_response()
+        result=time::timeout(limit,next.run(req))=>result.unwrap_or_else(|_|{
+            ApiError::new(StatusCode::GATEWAY_TIMEOUT,ErrorCode::NetworkUnavailable).into_response()
         })
     }
 }

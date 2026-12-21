@@ -1,6 +1,6 @@
 //! Authentication and provisioning. All mutable state belongs to this server.
-mod admin;
-mod navidrome;
+pub(crate) mod admin;
+pub(crate) mod navidrome;
 mod oidc;
 #[cfg(test)]
 mod tests;
@@ -35,22 +35,22 @@ use tokio::sync::{Mutex, RwLock};
 type Result<T> = std::result::Result<T, ApiError>;
 type App = Arc<Server>;
 fn forbidden() -> ApiError {
-    ApiError(StatusCode::FORBIDDEN, ErrorCode::WrongSession)
+    ApiError::new(StatusCode::FORBIDDEN, ErrorCode::WrongSession)
 }
 fn invalid() -> ApiError {
-    ApiError(StatusCode::UNPROCESSABLE_ENTITY, ErrorCode::InvalidCommand)
+    ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, ErrorCode::InvalidCommand)
 }
 fn conflict() -> ApiError {
-    ApiError(StatusCode::CONFLICT, ErrorCode::AccountChanged)
+    ApiError::new(StatusCode::CONFLICT, ErrorCode::AccountChanged)
 }
 fn missing() -> ApiError {
-    ApiError(StatusCode::NOT_FOUND, ErrorCode::UnknownEntry)
+    ApiError::new(StatusCode::NOT_FOUND, ErrorCode::UnknownEntry)
 }
 fn limited() -> ApiError {
-    ApiError(StatusCode::TOO_MANY_REQUESTS, ErrorCode::InvalidCommand)
+    ApiError::new(StatusCode::TOO_MANY_REQUESTS, ErrorCode::InvalidCommand)
 }
 fn upstream() -> ApiError {
-    ApiError(StatusCode::BAD_GATEWAY, ErrorCode::NetworkUnavailable)
+    ApiError::new(StatusCode::BAD_GATEWAY, ErrorCode::NetworkUnavailable)
 }
 fn random() -> Result<String> {
     let mut buf = [0; 32];
@@ -229,18 +229,17 @@ pub(crate) fn routes() -> Router<App> {
         .merge(admin::routes())
         .merge(oidc::routes())
         .layer(axum::extract::DefaultBodyLimit::max(16 * 1024))
-        .layer(axum::middleware::map_response(redact_rejection))
 }
 
-// Axum's extractor errors may quote a submitted value. Keep only the status.
-async fn redact_rejection(response: Response) -> Response {
+/// Axum's extractor errors may quote a submitted value. Keep only the status.
+pub(crate) async fn redact_rejection(response: Response) -> Response {
     if response.status().is_client_error()
         && response
             .headers()
             .get(header::CONTENT_TYPE)
             .is_some_and(|v| v.as_bytes().starts_with(b"text/plain"))
     {
-        return ApiError(response.status(), ErrorCode::InvalidCommand).into_response();
+        return ApiError::new(response.status(), ErrorCode::InvalidCommand).into_response();
     }
     response
 }
@@ -263,9 +262,10 @@ impl Login {
     }
 }
 
-#[derive(Serialize, Deserialize)]
-struct Credential {
-    username: String,
+/// A Subsonic grant: the legacy salted digest, never the password.
+#[derive(Clone, Serialize, Deserialize)]
+pub(crate) struct Credential {
+    pub(crate) username: String,
     salt: String,
     token: String,
 }
@@ -287,7 +287,24 @@ impl Credential {
         let bytes = serde_json::to_vec(self).map_err(|_| invalid())?;
         Ok(s.access.cipher.encrypt(&bytes).into_bytes())
     }
-    fn open(s: &Server, bytes: &[u8]) -> Result<Self> {
+    /// Subsonic authentication parameters. Requiem's own values always replace a client's.
+    pub(crate) fn params(&self) -> [(&'static str, &str); 6] {
+        [
+            ("u", self.username.as_str()),
+            ("t", self.token.as_str()),
+            ("s", self.salt.as_str()),
+            ("v", "1.16.1"),
+            ("c", "requiem"),
+            ("f", "json"),
+        ]
+    }
+    pub(crate) fn from_password(username: &str, password: &str) -> Result<Self> {
+        Self::derive(&Login {
+            username: username.to_owned(),
+            password: password.to_owned(),
+        })
+    }
+    pub(crate) fn open(s: &Server, bytes: &[u8]) -> Result<Self> {
         let value = std::str::from_utf8(bytes).map_err(|_| forbidden())?;
         let json = s.access.cipher.decrypt(value).map_err(|_| forbidden())?;
         serde_json::from_slice(&json).map_err(|_| forbidden())

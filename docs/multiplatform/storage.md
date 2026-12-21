@@ -133,14 +133,17 @@ below.
 ### Playlists (#79)
 
 - **`playlists`** have a public 16-byte id, a revision and the owner account.
-- **`playlist_entries`** keep `position` (the order) and `entry_id`. The same track repeated has
-  two entries. A write carries the revision it read: stale answers 409, as in 0.X.
+- **`playlist_entries`** keep `position` (the order), `entry_id`, the shared track and the
+  track as this account reported it (`report_id`). The same track repeated has two entries. A write carries the revision it read: stale answers 409, as in 0.X.
 - **`playlist_covers`**: an image of at most 2 MiB, owner-checked on read.
 
 ### Preferences
 
 - **`recent_playlists`**: at most 20 per account.
-- **`track_preferences`**: tracks outside Navidrome, at most 5,000 per account. Navidrome
+- **`track_preferences`**: tracks outside Navidrome, at most 5,000 per account. Each row keeps
+  the shared track and the account's own report (`report_id`): the shared `tracks` row holds
+  what the first reporter sent, so showing it to others would let one account rename another's
+  favourites. Migration 0003 gave existing rows a report copied from their track. Navidrome
   favourites and ratings stay in Navidrome.
 - **`account_settings`**: one JSON value per key, e.g. home settings or the import client id.
 

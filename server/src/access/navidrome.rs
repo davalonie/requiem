@@ -33,12 +33,12 @@ pub(super) fn check_id(uid: &str) -> Result<()> {
     Ok(())
 }
 
-pub(super) enum Auth<'a> {
+pub(crate) enum Auth<'a> {
     None,
     Bearer(&'a str),
     Proxy(&'a str),
 }
-pub(super) async fn call<T: DeserializeOwned>(
+pub(crate) async fn call<T: DeserializeOwned>(
     s: &Server,
     method: Method,
     path: &str,

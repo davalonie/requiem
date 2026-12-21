@@ -162,7 +162,28 @@ async fn create(
     let actor = admin(&s, &headers).await?;
     Ok(Json(provision(&s, &login, Some(actor)).await?))
 }
-async fn technical(s: &Server) -> Result<String> {
+/// The technical administrator's Subsonic grant. Only Navidrome administrators may scan, and
+/// people on a managed installation are ordinary users. The caller has checked the person first.
+pub(crate) async fn technical_grant(s: &Server) -> Result<Credential> {
+    if !s.access.managed {
+        return Err(forbidden());
+    }
+    let cfg = &s.config.access;
+    let path = cfg
+        .keys_dir
+        .as_ref()
+        .ok_or_else(forbidden)?
+        .join("navidrome-admin.password");
+    let password = tokio::fs::read_to_string(path)
+        .await
+        .map_err(|_| ApiError::busy())?;
+    if password.trim().is_empty() {
+        return Err(ApiError::busy());
+    }
+    Credential::from_password(&cfg.technical_admin, password.trim())
+}
+
+pub(crate) async fn technical(s: &Server) -> Result<String> {
     if !s.access.managed {
         return Err(forbidden());
     }

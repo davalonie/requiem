@@ -1,6 +1,9 @@
 //! Rust server foundation (#75). Account issuance and playback are separate integrations.
 mod access;
 pub use access::AccessConfig;
+mod catalog;
+mod library;
+pub use library::SourcesConfig;
 pub mod http;
 mod runtime;
 mod session;
@@ -101,10 +104,17 @@ async fn security_headers(request: Request, next: Next) -> Response {
         .entry(header::REFERRER_POLICY)
         .or_insert(HeaderValue::from_static("no-referrer"));
     if api {
-        headers.insert(
-            header::CACHE_CONTROL,
-            HeaderValue::from_static("private, no-store"),
-        );
+        // Only a library cover chooses its own caching (#78); everything else under /api is private.
+        if response
+            .extensions()
+            .get::<library::KeepCacheControl>()
+            .is_none()
+        {
+            response.headers_mut().insert(
+                header::CACHE_CONTROL,
+                HeaderValue::from_static("private, no-store"),
+            );
+        }
     } else if asset || html {
         headers.insert(
             header::CACHE_CONTROL,
@@ -114,14 +124,30 @@ async fn security_headers(request: Request, next: Next) -> Response {
     response
 }
 
+/// An error answer: the contract code and, for the routes whose clients show it, the 0.X `detail`
+/// text. Details are fixed strings, never a submitted value or an upstream body.
 #[derive(Debug)]
-struct ApiError(StatusCode, ErrorCode);
+struct ApiError(
+    StatusCode,
+    ErrorCode,
+    Option<std::borrow::Cow<'static, str>>,
+);
 impl ApiError {
+    fn new(status: StatusCode, code: ErrorCode) -> Self {
+        Self(status, code, None)
+    }
+    fn detail(mut self, text: impl Into<std::borrow::Cow<'static, str>>) -> Self {
+        self.2 = Some(text.into());
+        self
+    }
+    fn status(&self) -> StatusCode {
+        self.0
+    }
     fn expired() -> Self {
-        Self(StatusCode::UNAUTHORIZED, ErrorCode::SessionExpired)
+        Self::new(StatusCode::UNAUTHORIZED, ErrorCode::SessionExpired)
     }
     fn busy() -> Self {
-        Self(StatusCode::SERVICE_UNAVAILABLE, ErrorCode::StorageFailed)
+        Self::new(StatusCode::SERVICE_UNAVAILABLE, ErrorCode::StorageFailed)
     }
 }
 impl From<StoreError> for ApiError {
@@ -129,7 +155,7 @@ impl From<StoreError> for ApiError {
         if err.is_busy() {
             Self::busy()
         } else {
-            Self(StatusCode::INTERNAL_SERVER_ERROR, ErrorCode::StorageFailed)
+            Self::new(StatusCode::INTERNAL_SERVER_ERROR, ErrorCode::StorageFailed)
         }
     }
 }
@@ -140,7 +166,11 @@ impl IntoResponse for ApiError {
             self.0,
             StatusCode::SERVICE_UNAVAILABLE | StatusCode::GATEWAY_TIMEOUT
         );
-        let mut response = (self.0, Json(error)).into_response();
+        let mut body = serde_json::to_value(error).unwrap_or_default();
+        if let (Some(text), Some(map)) = (self.2, body.as_object_mut()) {
+            map.insert("detail".into(), text.into_owned().into());
+        }
+        let mut response = (self.0, Json(body)).into_response();
         if self.0 == StatusCode::SERVICE_UNAVAILABLE {
             response
                 .headers_mut()

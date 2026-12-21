@@ -24,6 +24,10 @@ that require other API routes still need those routes to be ported.
 | MUSIC_DIR | /music | Private library folders and disk usage sample |
 | MUSIC_PUBLIC_ORIGIN | HTTP origin of Host | Set the actual public origin behind a TLS proxy |
 | NAVIDROME_URL | http://navidrome:4533/ | Library client origin |
+| MUSIC_SOURCES_FILE | unset | JSON catalogue of sources the administrator authorised |
+| MUSIC_YOUTUBE_CAPABILITIES | unset | Comma list of `stream`, `offline`, `cache`, `persist` for YouTube |
+| MUSIC_ALLOW_HTTP_SOURCES | false | `true` lets authorised sources use plain HTTP |
+| MUSIC_FREE_SPACE_RESERVE_BYTES | 1073741824 | Free space a save must leave on the music filesystem |
 | REQUIEM_STORE_QUEUE | 256 | Admission slots per queue per file |
 | REQUIEM_STORE_READERS | 4 | Read connections per file |
 | REQUIEM_SQLITE_CACHE_KIB | 8192 | SQLite page cache per connection |
@@ -43,12 +47,56 @@ that require other API routes still need those routes to be ported.
   `cgroup` adds v2 memory in bytes (`current`, `limit`, `anon`, `file`, `kernel` and
   `working_set`, calculated as current minus inactive file pages). An unavailable group,
   unknown counter or unlimited maximum is null. A failed disk lookup returns zeros.
-- API responses are private and non-cacheable. HTML, scripts, stylesheets and WASM require
-  revalidation. Request bodies have a 1 MiB default limit. A handler has 15 seconds to provide
-  response headers. Future media and import routes need their own limits.
-- Stats errors use the shared `ContractError` JSON (`code` and `retryable`).
+- API responses are private and non-cacheable, except library covers (see below). HTML,
+  scripts, stylesheets and WASM require revalidation. Request bodies have a 1 MiB default
+  limit, 64 KiB on library routes. A handler has 15 seconds to provide response headers;
+  `POST /api/rescan` has 30, `DELETE /api/track/{id}` 90 and `POST /api/sources/{id}/save` 300.
+- Errors use the shared `ContractError` JSON (`code` and `retryable`). Where 0.X clients show
+  the server's reason (scan failure, removal refused, preference limit), a `detail` text is
+  added with the 0.X wording.
   Saturation yields HTTP 503 with `Retry-After: 1`. No request URL, cookie, credential,
   SQLite message or upstream error body is included in these errors or access logs.
+
+## Library (#78)
+
+These routes need a valid session and act with that session's own Navidrome credential. No
+route forwards a credential sent by the client.
+
+- `GET|POST /api/library/{verb}` forwards one Subsonic call. Only the verbs the clients use and
+  read-only browsing verbs pass. Administration, scanning, sharing, podcasts, radio, jukebox,
+  `stream` and `download` answer 400. This is a declared difference: 0.X forwarded any verb.
+  Parameters keep their order and repetitions. `u`, `t`, `s`, `p`, `v`, `c`, `f` and session
+  parameters sent by the client are dropped and the session's credential is added.
+  Answers are at most 8 MiB and are streamed. The session is checked again before answering:
+  a session revoked mid-call gets 401, not the library's answer.
+- Covers (`getCoverArt`) keep the library's `ETag` and `Last-Modified` and answer 304 to a
+  revalidation. A versioned id (`al-…_hex`) is cached privately for a year, any other for a
+  week. `requiem-art-<hex>` serves a playlist cover stored by Requiem to whoever can see the
+  playlist. Deleting the playlist deletes its cover.
+- `requiemArtists` and `requiemArtist` list each performer of a collaboration on their own page.
+  The index is built once per account, kept 60 s for at most four accounts and never above
+  10,000 songs.
+- `getAlbumList2` with `X-Requiem-Albums: 1` names the album of singles (`defaultAlbum`).
+- Requests to one playlist from one account are serialised, so two edits cannot interleave.
+- `GET|PUT /api/track-preferences`: favourites and ratings of tracks outside Navidrome. Each
+  preference keeps the track as that account reported it, so two accounts naming the same
+  video differently each see their own title. Navidrome tracks answer 400: their favourites and
+  ratings stay in Navidrome.
+- `GET /api/sources` lists the authorised catalogue, reloaded when the file changes; malformed
+  entries are skipped instead of failing the list (declared difference). Capabilities answer
+  per source. `POST /api/sources/{id}/save` needs `persist`, downloads at most 64 MiB of audio,
+  converts it with `ffmpeg` into a tagged MP3 and stores one copy under `.store`. Every library
+  saving the same source gets a hard link to that copy, so it is downloaded once.
+- `POST /api/rescan` asks Navidrome for a scan as the technical administrator and answers
+  `done` or `requested`.
+- `DELETE /api/track/{id}` removes a song from the caller's own library only, then scans that
+  folder until Navidrome stops listing it. A song another library also has answers 423 and is
+  kept, as in 0.X.
+
+Saving and removal need a managed installation where the account owns its library;
+otherwise they answer 403. The proxy, preferences and rescan also work with an external
+Navidrome, where a scan needs the person to be a Navidrome administrator. Unfinished copies and copies no library links any more are swept
+from `.store` at startup.
 
 ## Resource ownership
 
@@ -62,7 +110,9 @@ library call. Catalogue requests are restricted to the provider's HTTPS host and
 public headers defined in #86. Automatic redirects and system proxies are disabled. The
 metadata transport uses 8 library and 4 catalogue slots, a 3 s connection deadline, a 15 s
 overall ceiling, a 2 MiB response limit and at most two idle connections per host for 30 s.
-It does not fetch artwork or stream music. Provider selection and mandatory catalogue quotas
+A library call waits up to 10 s for a free slot instead of failing, so a grid of covers
+queues. Library answers forwarded to clients use the 8 MiB limit above. Authorised sources
+have a third client with two slots, no proxy and no redirects; it never streams music. Provider selection and mandatory catalogue quotas
 still belong to the broker. The service does not initiate a network refresh on startup.
 
 SIGTERM and Ctrl-C stop admission, cancel HTTP work and allow five seconds to drain HTTP
