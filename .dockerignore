@@ -3,6 +3,12 @@
 *
 !middleware/
 !frontend/
+# Requiem Core is built into the web as WebAssembly (#68): the workspace and its members.
+!Cargo.toml
+!Cargo.lock
+!rust-toolchain.toml
+!crates/
+!server/
 
 **/__pycache__
 **/*.pyc
@@ -11,6 +17,8 @@
 **/.ruff_cache
 **/node_modules
 frontend/dist
+frontend/src/lib/playback/pkg
+**/target
 middleware/.venv
 middleware/venv
 middleware/data

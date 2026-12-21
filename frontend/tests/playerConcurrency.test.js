@@ -4,6 +4,10 @@ import {get} from 'svelte/store';
 import {setSession} from '../src/lib/api.js';
 import * as player from '../src/lib/stores/playerStore.js';
 import {seekKeydown} from '../src/lib/seekKeys.js';
+import {readFileSync} from 'node:fs';
+import {loadCore} from '../src/lib/playback/core.js';
+
+player._setCoreForTest(await loadCore(readFileSync(new URL('../src/lib/playback/pkg/requiem_wasm_bg.wasm',import.meta.url))));
 
 const values=new Map();
 globalThis.localStorage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k),key:i=>[...values.keys()][i],get length(){return values.size;}};
@@ -18,16 +22,20 @@ class Audio extends EventTarget {
 const song=id=>({id,title:id,artist:'Fixture',duration:200});
 function setup() {
   globalThis.fetch=async()=>({ok:true,text:async()=>JSON.stringify({'subsonic-response':{status:'ok'}})});
-  values.clear();setSession({userId:'alice'});
+  setSession({userId:'alice'});player.closePlayer();values.clear();
   player.queue.set([]);player.currentIndex.set(-1);player.shuffleOn.set(false);player.repeatMode.set('off');
   const audio=new Audio();player.initAudio(audio);return audio;
 }
-test('reordering across the playing entry preserves audio, metadata and active index',()=>{
+test('reordering upcoming songs keeps the playing one, its audio and its place; played songs stay put',()=>{
  const audio=setup();player.playQueue(['a','b','c','d'].map(song),1);
+ player.reorderQueue(3,2);
+ assert.equal(get(player.currentTrack).id,'b');assert.equal(audio.src,'/api/stream/b');assert.equal(get(player.currentIndex),1);
+ const order=()=>get(player.nativeQueueOrder).order.map(i=>get(player.queue)[i].id);
+ assert.deepEqual(order(),['a','b','d','c']);
+ // Core moves only what is still to play (#63): dragging a song already heard changes nothing.
  player.reorderQueue(0,4);
- assert.equal(get(player.currentTrack).id,'b');assert.equal(audio.src,'/api/stream/b');assert.equal(get(player.currentIndex),0);
- player.reorderQueue(0,4);
- assert.equal(get(player.currentTrack).id,'b');assert.equal(get(player.currentIndex),3);
+ assert.deepEqual(order(),['a','b','d','c']);assert.equal(get(player.currentTrack).id,'b');
+ player.reorderQueue(2,4);assert.deepEqual(order(),['a','b','c','d']);
 });
 test('shuffle queue deletion/addition/reorder never produces stale indices or skips the added entry',()=>{
  setup();player.playQueue(['a','b','c','d'].map(song));player.toggleShuffle();
@@ -143,7 +151,7 @@ test('shuffle repeat prepares the same wraparound song that next will play',asyn
  globalThis.fetch=async(path)=>{if(path.endsWith('/prepare'))calls.push(path);return {ok:true,text:async()=>JSON.stringify({state:'ready'})};};
  const external=id=>({...song(id),_previewUrl:`/api/preview/${id}`});
  player.playQueue([external('abcdefghijk'),external('second_song')]);player.toggleShuffle();player.next();
- player.repeatMode.set('all');audio.dispatchEvent(new Event('playing'));await new Promise(resolve=>setImmediate(resolve));
+ player.toggleRepeat();player.toggleRepeat();assert.equal(get(player.repeatMode),'all');audio.dispatchEvent(new Event('playing'));await new Promise(resolve=>setImmediate(resolve));
  assert.equal(calls.at(-1),'/api/preview/abcdefghijk/prepare');
  player.next();assert.equal(get(player.currentTrack).id,'abcdefghijk');player.closePlayer();
 });

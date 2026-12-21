@@ -12,7 +12,7 @@
   import NowPlayingMark from './NowPlayingMark.svelte';
 
   $: current = $queue[$currentIndex] ?? null;
-  $: order = mobile && $shuffleOn && $nativeQueueOrder.order?.length === $queue.length
+  $: order = $shuffleOn && $nativeQueueOrder.order?.length === $queue.length
     ? $nativeQueueOrder.order : $queue.map((_, index) => index);
   $: upcoming = order.slice(order.indexOf($currentIndex) + 1);
 
@@ -215,7 +215,7 @@
               <img on:load={e=>e.currentTarget.style.opacity=1} on:error={e=>{if(mobile)e.currentTarget.style.opacity=0;}} src={trackArtUrl(track, 64)} alt="" class="w-10 h-10 rounded-md object-cover shrink-0 bg-requiem-bg pointer-events-none">
               <div class="flex-1 min-w-0" class:pointer-events-none={!mobile}>
                 <button class="block text-left text-sm font-medium truncate w-full rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-white" aria-label={$t('queue.play',{title:track.title ?? $t('track.fileName')})} on:click|stopPropagation={() => jumpTo(qIdx)}>{track.title ?? '—'}</button>
-                <p class="text-xs text-requiem-muted truncate">{#if mobile && $nativeQueueOrder.handPicked?.includes(qIdx)}{$t('queue.mineShort')}{/if}{#if track._auto || $nativeQueueOrder.automatic?.includes(track.id)}<i aria-hidden="true" class="ph ph-infinity text-requiem-accent"></i> {$t('queue.similarShort')}{/if}{track.artist ?? '—'}</p>
+                <p class="text-xs text-requiem-muted truncate">{#if $nativeQueueOrder.handPicked?.includes(qIdx)}{$t('queue.mineShort')}{/if}{#if track._auto || $nativeQueueOrder.automatic?.includes(track.id)}<i aria-hidden="true" class="ph ph-infinity text-requiem-accent"></i> {$t('queue.similarShort')}{/if}{track.artist ?? '—'}</p>
               </div>
               <button
                 aria-label={$t('queue.remove',{title:track.title})}

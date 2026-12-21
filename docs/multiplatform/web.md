@@ -1,27 +1,102 @@
 # Browser plan
 
-[Plan index](README.md) · [#68](https://github.com/davalonie/requiem/issues/68) · Lead: davalonie
+[Plan index](README.md) · [#68](https://github.com/davalonie/requiem/issues/68) · Svelte [#65](https://github.com/davalonie/requiem/issues/65) · Lead: davalonie
 
-Use the Svelte interface with `crates/requiem-wasm/` and wasm-bindgen. JavaScript controls
-HTMLAudioElement, Media Session, request credentials and browser storage. The browser
-build must work without the Tauri runtime.
+The browser plays through Requiem Core compiled to WebAssembly. Core decides the queue, its
+order and every change of song, with the same rules as the native tests. JavaScript keeps the
+HTMLAudioElement, Media Session, requests and browser storage. The Android build keeps its
+native player and does not bundle the module.
 
-## Transition
+## Pieces
 
-1. Capture current behavior in `frontend/src/lib/stores/playerStore.js`.
-   Check the differences from Android for shuffle and hand-picked tracks.
-2. With [#63](https://github.com/davalonie/requiem/issues/63) and [#65](https://github.com/davalonie/requiem/issues/65), route commands through the [contract](platform-contract.md).
-   Translate audio events and system controls once. Remove duplicate queue decisions after
-   the fixture results agree.
-3. Build the WASM module with the frontend in development, CI and the server image.
-   Test a cold load, a cached page after an upgrade and an unavailable module.
-4. With [#69](https://github.com/davalonie/requiem/issues/69) and [#70](https://github.com/davalonie/requiem/issues/70), scope pending listens and offline inventory by account. Consider
-   IndexedDB for metadata and Cache API for audio. Check that bytes still exist after
-   quota pressure before offering offline playback.
+| File under `frontend/src/lib/` | Role |
+| --- | --- |
+| `playback/core.js` | Loads the module once. A failed load is tried again at the next press. |
+| `playback/host.js` | The session: builds commands, runs Core's actions, answers suggestion requests and keeps the session per account. It chooses no song. |
+| `playback/audioEngine.js` | The player adapter: runs `load`, `preview`, `play`, `pause`, `seek` and `stop` on one audio element. It reports what the element did, naming the load. |
+| `playback/tracks.js` | Queue tracks in the contract's form. Art, likes and the list a track came from stay in the host. |
+| `stores/playerStore.js` | Same exports and stores as before. The Android branches are unchanged; the browser branches call the host. |
 
-## Acceptance
+`continuation.js` and `stepTarget.js` repeated Core's decisions in JavaScript and were removed.
+That was done once the shared examples gave the same results through the browser's module
+(`frontend/tests/coreContracts.test.js`).
 
-Replay the [Core scenarios](core.md) using the same fixture and seed as native tests.
-Check automatic advance, refresh, session expiry and an interrupted connection.
-Report actual storage and background limitations per browser. Keep Web Workers optional
-until measurements justify them.
+## Build
+
+- `frontend/scripts/build-core.sh` builds `requiem-wasm` and runs `wasm-bindgen --target web`
+  into `playback/pkg`, which is not committed.
+  - Vite runs it at every build and dev start, except in `capacitor` mode.
+  - `npm test` runs it first.
+  - It refuses a `wasm-bindgen` that differs from Cargo.lock's. `tools/preparar-entorno.sh`
+    installs the right one.
+- The module gets a hashed name in the build, so a page always loads the module of its own
+  commit. Measured: 632 KB, 169 KB gzip.
+- **CI.** The web checks install the pinned toolchain and that `wasm-bindgen`. A change in
+  `crates/` now also runs the web checks.
+- **Docker.** The image builds the module in a Rust stage, and the web stage takes it with
+  `REQUIEM_CORE_PREBUILT=1`. Not built locally on 21-12-2026: the disk had 2.3 GB free.
+
+## Behaviour
+
+- **The queue survives a reload.** It is kept per account under `music:playback:<account>`,
+  together with the details the interface draws, and comes back paused at the same second.
+  - 0.X's `music:last-track` becomes a one-song paused queue, once.
+  - A damaged saved session starts empty.
+  - Another account on the same browser starts its own session and never sees this one.
+  - Signing out from Settings forgets the queue, as 0.X did.
+  - Without room in the browser the music goes on, with one message.
+- **Media Session controls** name the song they saw (`expectedCurrent`). A press racing the
+  end of a song never advances twice.
+- **Previews** keep 0.X's screen:
+  - ten seconds from the middle of the song;
+  - then paused, with Repeat and Back;
+  - Back returns to the queue paused at the same second.
+  
+  The adapter clips and pauses the preview. Core hears only the start and Back.
+- **A dropped connection** reconnects at the same second, after 1.5 s and 4 s, inside one load.
+  After that the song is reported failed. Core moves to the next song, and the message says so.
+- **Suggestions.** Core asks for them when fewer than two songs remain. The host sends them to
+  `/api/home/continue` in 0.X's shape. Suggestions skipped in a quick run of skips are not
+  offered again.
+
+### Differences from the 0.X web
+
+Android's rules, as decided in #63:
+
+- **Add to queue** goes after the songs picked by hand, not at the end of the list.
+- **Shuffle** keeps the song playing and the hand-picked songs first.
+- **The queue panel** shows the play order with shuffle on, and marks hand-picked songs, as on
+  the phone.
+- **Songs already heard** cannot be dragged.
+- **Suggestions arrive before the queue ends.** 0.X waited for its natural end. Next on the
+  last song waits for them.
+- **An unavailable song** is skipped instead of stopping playback.
+
+## Verified in a real browser
+
+On 21-12-2026 with Playwright 1.65 and its Chromium headless shell 1254, against the Rust
+server (debug build) and the Navidrome 0.64.2 lab, `ana` and `bea`:
+
+- an album plays, and Media Session shows its title;
+- the system's Next moves one song, and two presses in a row move exactly two;
+- Previous in the first three seconds goes to the song before;
+- a song that ends moves to the next one;
+- a reload brings back the queue paused at the same second, and Play resumes there;
+- another account on the same browser sees nothing of `ana`'s queue, which comes back when
+  `ana` signs in again;
+- a module that failed to load shows the message, and the next Play loads it and plays;
+- Next at the start of the album's last song:
+  - with the suggestions already there, it plays the first at once;
+  - with an answer 4 s late (simulated in the page: `/api/home/continue` is not yet in Rust),
+    the song kept playing, and the first suggestion started once when the answer came.
+
+WebKit could not start on this machine: it lacks system libraries. Covers and audio failed
+with 403 until the server accepted the cookie alone for media reads ([accounts](accounts.md)).
+
+## Still open
+
+- `/api/home/*` and `/api/recent-playlists` are not in Rust yet (#88). Until then the web on
+  the Rust server has no suggestions, home lists or setting for similar music.
+- Pending listens and offline inventory by account (#69, #70): IndexedDB for metadata and
+  Cache API for audio, checked after quota pressure.
+- WebKit and Firefox, a background tab on a phone, and real Media Session hardware buttons.

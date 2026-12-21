@@ -12,9 +12,10 @@ setup, external Navidrome, login, renewal and OIDC. The server starts without Py
 If a Svelte build already exists in `frontend/dist`, the server serves its files. Otherwise
 run the frontend build first for browser tests. Use only a trusted build directory without
 symlinks to private files. WASM modules placed under this directory are served as
-`application/wasm`. HTML allows WASM compilation in its Content Security Policy. The web
-adapter and the generated JS bindings are a separate step in #68. Existing Svelte features
-that require other API routes still need those routes to be ported.
+`application/wasm`. HTML allows WASM compilation in its Content Security Policy
+(`'wasm-unsafe-eval'`). The browser's player runs Requiem Core as WebAssembly
+([web plan](web.md)), so 0.X's policy without it cannot serve this web. Existing Svelte
+features that require other API routes still need those routes to be ported.
 
 | Environment variable | Default | Scope |
 | --- | --- | --- |

@@ -14,6 +14,21 @@ jobs:
         with: {python-version: "3.12"}
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with: {node-version: "24"}
+      # The web carries Requiem Core as WebAssembly (#68): the pinned toolchain and Cargo.lock's wasm-bindgen.
+      - name: Install the pinned toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ~/.cargo/bin/wasm-bindgen
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: web-core-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+      - name: wasm-bindgen of Cargo.lock
+        run: |
+          version=$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/[^0-9.]/,""); print; exit}' Cargo.lock)
+          [[ $(wasm-bindgen --version 2>/dev/null) == "wasm-bindgen $version" ]] || cargo install wasm-bindgen-cli --version "$version" --locked
       # Importing the FastAPI app during pytest collection requires frontend/dist at the repository root.
       - name: Web checks
         working-directory: frontend

@@ -6,7 +6,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test --import ./tests/setup.js tests/*.test.js"
+    "test": "node --test --import ./tests/setup.js tests/*.test.js",
+    "pretest": "bash scripts/build-core.sh"
   },
   "devDependencies": {
     "@phosphor-icons/web": "^2.1.1",

@@ -1,19 +1,23 @@
 import { mobile } from '../native.js';
 import {tr} from '../i18n.js';
 import { command, observeNativePlayer, holdPlaying, nativeSteps } from './nativePlayback.js';
-import { webStepIndex } from '../stepTarget.js';
 import { writable, derived, get } from 'svelte/store';
 import { call, streamUrl, coverArtUrl, library as libApi } from '../api.js';
 import { ListenClock } from '../listenClock.js';
 import { retainListen, flushListens } from '../listenDelivery.js';
 import { accountKey, fromQueueTrack, toQueueTrack } from '../homelab.js';
-import { createContinuation, withoutKnown } from '../continuation.js';
 import { createTrackPreparation } from '../trackPreparation.js';
 import { showToast as toast } from './toastStore.js';
 import {connectMediaSession,mediaMetadata} from '../mediaSession.js';
 import {bindVolume} from '../volume.js';
+import { loadCore } from '../playback/core.js';
+import { createPlaybackHost } from '../playback/host.js';
+import { createAudioEngine } from '../playback/audioEngine.js';
 
-const lastTrackKey = () => `music:last-track:${accountKey()}`;
+// The phone plays through its native player (nativePlayback.js). The browser plays through
+// Requiem Core compiled to WebAssembly (#65, #68): Core decides the queue, its order and every
+// change of song; this file shows its state and carries out what it asks with one audio element.
+
 let listen=null;
 
 export const previewState = writable(null);
@@ -22,11 +26,11 @@ export const serverDownloads = writable({});
 export const offlineProblem = writable(null);
 export const listenProblem = writable(null);
 export const sleepTimer = writable({});
+// Play order, hand-picked entries and suggestions of the queue, from the native player or Core.
 export const nativeQueueOrder = writable({});
 export const playbackTiming = writable(null);
 // 'loading' from the press until audio flows, 'error' when the source failed; '' otherwise.
 export const playbackState = writable('');
-let previewSnapshot=null, previewEnd=0, previewTimer=null, sourceCleanup=()=>{}, generation=0;
 let startedAt=0, recentRecorded=false, waitingSince=0;
 function beginTiming(preview){startedAt=performance.now();waitingSince=0;playbackTiming.set({preview,clickToPlayingMs:null,metadataMs:null,waitingCount:0,bufferMs:0,error:false});}
 export const queue = writable([]);
@@ -35,6 +39,7 @@ export const playing = writable(false);
 export const shuffleOn = writable(false);
 export const repeatMode = writable('off'); // 'off' | 'one' | 'all'
 export const playbackProgress = writable({ currentTime: 0, duration: 0 });
+export const continueSimilar = writable(true);
 
 // Derived: current track
 export const currentTrack = derived(
@@ -45,8 +50,6 @@ export const currentTrack = derived(
 let _audio = null;
 let mediaCleanup=()=>{};
 let volumeCleanup=()=>{};
-let _shuffledQueue = [];
-let _shufflePos = -1;
 
 // Scrobbling (Navidrome play counts / recently played / Last.fm forwarding).
 // Same rule as the Android app: once per track, after half its length or four
@@ -59,10 +62,9 @@ function _scrobble(id, submission) {
 }
 
 function _onTrackStarted(track) {
-  if(get(previewState)){listen=null;_scrobbleId=null;return;}
   _scrobbleId = track && !isPreview(track) ? track.id : null;
   _scrobbled = false;
-  listen=track && !get(previewState) ? {clock:new ListenClock(),id:crypto.randomUUID(),owner:accountKey(),started:Math.floor(Date.now()/1000),track:fromQueueTrack(track)} : null;
+  listen=track ? {clock:new ListenClock(),id:crypto.randomUUID(),owner:accountKey(),started:Math.floor(Date.now()/1000),track:fromQueueTrack(track)} : null;
   if (_scrobbleId) _scrobble(_scrobbleId, false);
 }
 
@@ -92,24 +94,135 @@ export function trackArtUrl(track, size) {
 
 // A lost connection is retried from the same position after these delays (per song).
 let RECOVERY_DELAYS=[1500,4000];
-const recovery={attempts:0,timer:0,at:0};
-function resetRecovery(){clearTimeout(recovery.timer);recovery.attempts=0;}
 export function _setRecoveryDelaysForTest(delays){RECOVERY_DELAYS=delays;}
 const sourceUrl=track=>isPreview(track)?track._previewUrl:streamUrl(track.id);
+const storage=()=>typeof localStorage==='undefined'?null:localStorage;
+
+// ── Requiem Core ──────────────────────────────────────────────────────────
+
+let Session=null, coreLoading=null, host=null, engine=null, previewNote='', entryNow=null, stashed=null;
+const dismissed=[];
+
+/** Starts loading the module; a failed load is tried again at the next press. */
+function loadSession(){
+  coreLoading ??= loadCore().then(S=>{Session=S;return S;}).catch(()=>{coreLoading=null;toast(tr('player.coreFailed'),'error');return null;});
+  return coreLoading;
+}
+export function _setCoreForTest(S){Session=S;coreLoading=Promise.resolve(S);}
+
+/** The session of the account signed in now; another account starts its own. */
+function session(){
+  const owner=accountKey();
+  if(!Session||!_audio||!owner)return null;
+  if(host?.account===owner)return host;
+  host?.close();
+  let warned=false;
+  host=createPlaybackHost({Session,account:owner,engine,storage:storage(),suggest,decorate,onChange:publish,onLoad,onSkips,
+    // Without room in the browser the music goes on; only the next visit starts without this queue.
+    onStorageError:()=>{if(!warned){warned=true;toast(tr('player.queueStorage'),'error');}},
+    capabilities:{mediaControls:typeof navigator!=='undefined'&&!!navigator.mediaSession}});
+  host.account=owner;
+  migrateLastTrack(host,owner);
+  publish(host.view());
+  return host;
+}
+
+/** Runs `fn` with the session now, or once Core has loaded (the first press after opening the page). */
+function withSession(fn){
+  const now=session();
+  if(now)return fn(now);
+  return loadSession().then(()=>{const later=session();return later?fn(later):undefined;});
+}
+
+const decorate=(track,entry)=>entry.origin==='suggestion'&&!track._from?{...track,_from:tr('player.similar')}:track;
+
+function publish(view){
+  queue.set(view.queue);
+  currentIndex.set(view.currentIndex);
+  nativeQueueOrder.set({order:view.order,handPicked:view.handPicked,automatic:view.automatic});
+  shuffleOn.set(view.shuffle);
+  repeatMode.set(view.repeat);
+  continueSimilar.set(view.continuation);
+  previewState.set(view.preview?{track:view.preview.track,status:view.preview.status,note:previewNote||tr('player.previewNote')}:null);
+  if(!view.preview)playbackState.set(view.failed?'error':view.loading?'loading':'');
+  if(_audio&&!_audio.src&&view.durationMs)playbackProgress.set({currentTime:view.positionMs/1000,duration:view.durationMs/1000});
+  prepareNext(view);
+}
+
+function onLoad(track,action){
+  beginTiming(false); recentRecorded=false;
+  // Back from a preview to the same song: its listen goes on counting, as in 0.X.
+  const back=stashed?.entry===action.entryId?stashed:null;
+  stashed=null; entryNow=action.entryId;
+  if(back){listen=back.listen;_scrobbleId=back.scrobbleId;_scrobbled=back.scrobbled;return;}
+  _onTrackStarted(action.play?track:null);
+  if(!action.play)listen=null;
+}
+
+// Rapid skips arrive grouped once they settle: suggestions skipped that way are not offered again.
+function onSkips(entries){
+  for(const e of entries)if(e.origin==='suggestion'){dismissed.push(`${e.track._musicTrack?.source||'navidrome'}:${e.track._musicTrack?.source_id||e.track.id}`);if(dismissed.length>200)dismissed.shift();}
+}
+
+// «Continuar con música similar»: Core asks; the server chooses; Core decides whether to append.
+async function suggest(request,known){
+  const seeds=[...request.seeds].reverse();
+  const artists=[...new Set(seeds.map(t=>t.artist).filter(Boolean))].slice(0,3);
+  const video=seeds.find(t=>t.source==='youtube')?.id;
+  const exclude=[...new Set([...known.queued,...known.heard,...dismissed])].slice(-600);
+  const r=await call('/api/home/continue',{method:'POST',body:JSON.stringify({artists,...(video&&seeds[0].source==='youtube'?{videoId:video}:{}),exclude})});
+  if(r?.enabled===false)return [];
+  return (r?.items||[]).map(i=>({...toQueueTrack(i.track,i.cover),_from:tr('player.similar')}));
+}
+
+/** 0.X kept only the last song per account: it becomes a one-song paused queue, once. */
+function migrateLastTrack(h,owner){
+  const key=`music:last-track:${owner}`;
+  try{
+    const saved=storage()?.getItem(key);
+    if(!saved)return;
+    storage().removeItem(key);
+    if(h.view().queue.length)return;
+    const {track,currentTime}=JSON.parse(saved);
+    if(track?.id)h.replace([track],0,{play:false,positionMs:Math.max(0,Math.round((currentTime||0)*1000))});
+  }catch{/* A damaged old entry is simply dropped. */}
+}
 
 export function initAudio(audioEl) {
   if (mobile) return observeNativePlayer({queue, currentIndex, playing, playbackProgress, shuffleOn, repeatMode, continueSimilar, playbackState, previewState, sleepTimer, nativeQueueOrder, songDownloads, serverDownloads, offlineProblem, listenProblem});
   preparation.reset();
-  sourceCleanup(); clearTimeout(previewTimer); previewState.set(null); previewSnapshot=null;
+  engine?.destroy(); host?.close(); host=null;
   _audio = audioEl;
+  engine=createAudioEngine(_audio,{sourceUrl,recoveryDelays:()=>RECOVERY_DELAYS,
+    report:event=>host?.player(event),
+    onLoad:action=>{
+      if(action.loadId&&!action.entryId){ // A preview: the queue's listen waits for Back.
+        if(!stashed&&listen)stashed={entry:entryNow,listen,scrobbleId:_scrobbleId,scrobbled:_scrobbled};
+        beginTiming(true);listen=null;previewNote='';
+      }
+    },
+    onAutoplayBlocked:()=>toast(tr('player.pressPlay')),
+    onReconnecting:()=>{playbackState.set('loading');toast(tr('player.reconnecting'));},
+    onFailed:lost=>{
+      preparation.cancel();
+      playbackTiming.update(t=>t?{...t,error:true}:t);
+      // Core moves on to the next song when there is one; the message says which happened.
+      queueMicrotask(()=>toast(tr(host?.view().failed?(lost?'player.lost':'player.unavailable'):'player.skipped'),'error'));
+    },
+    onPreview:status=>{if(status==='fromStart'){previewNote=tr('player.previewFromStart');host?.setPreviewStatus('loading');}else host?.setPreviewStatus(status);},
+  });
   // The level chosen in the bar applies to every song and preview: they all play through this one element.
-  volumeCleanup(); volumeCleanup=bindVolume(_audio,typeof localStorage==='undefined'?null:localStorage);
+  volumeCleanup(); volumeCleanup=bindVolume(_audio,storage());
 
   // Lock screen, notification and headset buttons. A preview is not announced as the queue.
+  // They name the song they saw, so a press racing the end of a song never advances twice.
   const nav=typeof navigator==='undefined'?null:navigator;
+  const seen=()=>host?.snapshot.current?{expectedCurrent:host.snapshot.current}:{};
   const media=connectMediaSession(nav,typeof MediaMetadata==='undefined'?undefined:MediaMetadata,{
-    play:()=>{if(_audio.paused)togglePlayPause();},pause:()=>{if(!_audio.paused)togglePlayPause();},
-    next:()=>next(),prev:()=>prev(),seekTo:seconds=>{if(_audio.duration)_audio.currentTime=Math.min(Math.max(seconds,0),_audio.duration);},
+    play:()=>{if(_audio.paused)withSession(h=>h.command('play',{},'lockScreen'));},
+    pause:()=>{if(!_audio.paused)withSession(h=>h.command('pause',{},'lockScreen'));},
+    next:()=>withSession(h=>h.command('next',seen(),'mediaButton')),prev:()=>withSession(h=>h.command('previous',seen(),'mediaButton')),
+    seekTo:seconds=>{if(_audio.duration)seekTo(Math.min(Math.max(seconds,0),_audio.duration));},
   });
   mediaCleanup();
   const stopTrack=currentTrack.subscribe(track=>media.update(mediaMetadata(track,trackArtUrl(track,512))));
@@ -124,57 +237,29 @@ export function initAudio(audioEl) {
     if(context && !get(previewState) && !recentRecorded){recentRecorded=true;void call('/api/recent-playlists',{method:'POST',body:JSON.stringify(context)}).catch(()=>{});}
     const now=performance.now();
     playbackTiming.update(t=>t?{...t,clickToPlayingMs:t.clickToPlayingMs??(startedAt?now-startedAt:null),bufferMs:t.bufferMs+(waitingSince?now-waitingSince:0)}:t);
-    startedAt=0;waitingSince=0;playbackState.set('');
-    if(!get(previewState)){prepareNext();prepareContinuation();}
-    if(get(previewState)){previewState.update(p=>({...p,status:'playing'}));clearTimeout(previewTimer);previewTimer=setTimeout(()=>pausePreview(),Math.max(0,previewEnd-_audio.currentTime)*1000);}
+    startedAt=0;waitingSince=0;
+    if(!get(previewState)){playbackState.set('');if(host)prepareNext(host.view());}
   });
   _audio.addEventListener('loadedmetadata',()=>{if(startedAt)playbackTiming.update(t=>t?{...t,metadataMs:performance.now()-startedAt}:t);});
-  _audio.addEventListener('waiting',()=>{playbackState.set('loading');clearTimeout(previewTimer);if(!waitingSince){waitingSince=performance.now();playbackTiming.update(t=>t?{...t,waitingCount:t.waitingCount+1}:t);}});
-  _audio.addEventListener('play', () => { playing.set(true); if(!listen) _onTrackStarted(get(currentTrack)); _maybeScrobble(_audio.currentTime,_audio.duration); });
+  _audio.addEventListener('waiting',()=>{if(!get(previewState))playbackState.set('loading');if(!waitingSince){waitingSince=performance.now();playbackTiming.update(t=>t?{...t,waitingCount:t.waitingCount+1}:t);}});
+  _audio.addEventListener('play', () => { playing.set(true); if(!listen&&!get(previewState)&&get(currentTrack)) _onTrackStarted(get(currentTrack)); _maybeScrobble(_audio.currentTime,_audio.duration); });
   _audio.addEventListener('seeking',()=>_maybeScrobble(_audio.currentTime,_audio.duration));
-  _audio.addEventListener('error',()=>{
-    preparation.cancel();
-    const lost=_audio.error?.code===2; // MEDIA_ERR_NETWORK: the transfer broke, the song itself may be fine.
-    const wanted=!_audio.paused||get(playbackState)==='loading';
-    if(lost&&wanted&&!get(previewState)&&recovery.attempts<RECOVERY_DELAYS.length){
-      // Resume from the same second after a lost connection, a bounded number of times per song.
-      const epoch=generation,at=_audio.currentTime,track=get(currentTrack);
-      recovery.at=at;
-      playbackState.set('loading');
-      if(!recovery.attempts)toast(tr('player.reconnecting'));
-      recovery.timer=setTimeout(()=>{
-        if(epoch!==generation||!track||get(currentTrack)!==track)return;
-        if(at>0)_audio.addEventListener('loadedmetadata',()=>{if(epoch===generation)_audio.currentTime=at;},{once:true});
-        _audio.src=sourceUrl(track);_audio.load();
-        _audio.play().catch(()=>{});
-      },RECOVERY_DELAYS[recovery.attempts++]);
-      return;
-    }
-    playbackTiming.update(t=>t?{...t,error:true}:t);playing.set(false);playbackState.set('error');
-    toast(tr(lost?'player.lost':'player.unavailable'),'error');
-  });
   _audio.addEventListener('pause', () => {
-    clearTimeout(recovery.timer); // Pausing (or unplugging headphones) wins over a pending reconnection.
     preparation.cancel();
     playing.set(false);
-    clearTimeout(previewTimer);
-    if(get(previewState)) previewState.update(p=>({...p,status:'paused'}));
     _maybeScrobble(_audio.currentTime,_audio.duration);
-    saveLastTrack();
   });
-  _audio.addEventListener('ended', onEnded);
+  _audio.addEventListener('ended',()=>playing.set(false));
   _audio.addEventListener('timeupdate', () => {
-    if(recovery.attempts&&_audio.currentTime-recovery.at>30)recovery.attempts=0;
     playbackProgress.set({
       currentTime: _audio.currentTime,
       duration: _audio.duration || 0,
     });
-    if(get(previewState) && _audio.currentTime>=previewEnd) pausePreview();
     _maybeScrobble(_audio.currentTime, _audio.duration || 0);
   });
 
   window.addEventListener('beforeunload', saveLastTrack);
-  restoreLastTrack();
+  void loadSession().then(()=>session());
   void flushListens();
 }
 
@@ -183,89 +268,36 @@ export function initAudio(audioEl) {
 // One song ahead only; the server may buffer audio in memory. It is not a listen.
 const preparation=createTrackPreparation((id,signal)=>call(`/api/preview/${id}/prepare`,{method:'POST',signal}),{ownerNow:accountKey});
 const externalId=track=>track?._previewUrl?.match(/^\/api\/preview\/([\w-]{11})$/)?.[1];
-function prepareNext(){
-  if(!_audio||_audio.paused||get(previewState)){preparation.cancel();return;}
-  preparation.prepare(accountKey(),externalId(upcomingTrack()));
+/** The song Core will play after this one, as it ordered them. */
+function upcoming(view){
+  if(view.repeat==='one'||view.currentIndex<0)return null;
+  const at=view.order.indexOf(view.currentIndex);
+  const next=view.order[at+1]??(view.repeat==='all'?view.order[0]:undefined);
+  return next===undefined?null:view.queue[next];
 }
-function upcomingTrack(){
-  const q=get(queue);
-  if(get(repeatMode)==='one')return null;
-  if(get(shuffleOn)&&_shuffledQueue.length)return q[_shuffledQueue[_shufflePos+1]]||(get(repeatMode)==='all'?q[_shuffledQueue[0]]:null);
-  return q[get(currentIndex)+1]||(get(repeatMode)==='all'?q[0]:null);
-}
-function onEnded(){
-  if(get(previewState)){pausePreview();return;}
-  if (get(repeatMode) === 'one') {
-    _onTrackStarted(get(currentTrack));
-    _audio.currentTime = 0;
-    _audio.play().catch(() => {});
-  } else if (upcomingTrack() || !canContinue()) {
-    next();
-  } else {
-    void continueSimilarly();
-  }
+function prepareNext(view){
+  if(!_audio||_audio.paused||view.preview){preparation.cancel();return;}
+  preparation.prepare(accountKey(),externalId(upcoming(view)));
 }
 
-// «Continuar con musica similar». Only a natural end of the queue asks for it: pause, stop,
-// logout and a lost connection never reach this code. The original playlist is not touched:
-// suggestions are appended to the playback snapshot and flagged `_auto`.
-export const continueSimilar = writable(true);
-const continuation=createContinuation(body=>call('/api/home/continue',{method:'POST',body:JSON.stringify(body)}));
-const heard=[],dismissed=[];
-let continuing=false;
-const trackKey=t=>{const m=fromQueueTrack(t);return `${m.source}:${m.source_id}`;};
-const canContinue=()=>get(continueSimilar)&&get(repeatMode)==='off'&&!get(previewState)&&!!accountKey();
-function continuationRequest(){
-  const q=get(queue),at=get(currentIndex);
-  const artists=[...new Set([q[at],...q.slice(Math.max(0,at-2),at).reverse()].filter(Boolean).map(t=>t.artist).filter(Boolean))].slice(0,3);
-  const videoId=q[at]&&externalId(q[at]);
-  return {artists,...(videoId?{videoId}:{}),exclude:[...new Set([...q.map(trackKey),...heard,...dismissed])].slice(-600)};
+export async function loadPlaybackSettings(){
+  let on=true;
+  try{on=(await call('/api/home/settings')).continue_similar!==false;}catch{return;}
+  continueSimilar.set(on);
+  if(!mobile)void withSession(h=>h.snapshot.continuation.enabled===on||h.command('setContinuation',{enabled:on}));
 }
-function prepareContinuation(){
-  if(!canContinue()||upcomingTrack())return;
-  const mine=generation,owner=accountKey();
-  void continuation.prepare(continuationRequest()).then(items=>{
-    // Resolve the first suggestion's source ahead of time, as for any next song.
-    if(items[0]&&mine===generation&&owner===accountKey()&&!_audio?.paused&&canContinue()&&!upcomingTrack())
-      preparation.prepare(owner,externalId(toQueueTrack(items[0].track,items[0].cover)));
-  });
-}
-async function continueSimilarly(){
-  if(continuing)return; // A second 'ended' for the same song.
-  continuing=true;
-  const mine=generation,owner=accountKey();
-  try{
-    const items=await continuation.take(continuationRequest());
-    // Anything the user did while the answer was on its way wins over the suggestion.
-    if(mine!==generation||owner!==accountKey()||!_audio?.ended)return;
-    if(!canContinue()){if(get(repeatMode)!=='off')onEnded();return;} // Repeat was switched on meanwhile.
-    if(upcomingTrack()){next();return;} // A song was added by hand meanwhile: it goes first.
-    const fresh=withoutKnown(items,[...get(queue).map(trackKey),...dismissed]);
-    if(!fresh.length)return;
-    const start=get(queue).length;
-    queue.update(q=>[...q,...fresh.map(i=>({...toQueueTrack(i.track,i.cover),_auto:true,_from:tr('player.similar')}))]);
-    if(get(shuffleOn))_shuffledQueue.push(...fresh.map((_,n)=>start+n));
-    next();
-  }finally{continuing=false;}
-}
+/** Switching it off takes upcoming suggestions out of the queue; the one sounding now stays. */
 export function setContinueSimilar(on){
   continueSimilar.set(!!on);
-  continuation.invalidate(); preparation.cancel();
-  if(!on){ // Suggestions not yet played leave the queue; the one sounding now is the user's to stop.
-    const at=get(currentIndex),q=get(queue);
-    for(let i=q.length-1;i>at;i--)if(q[i]._auto)removeFromQueue(i);
-  }
-}
-export async function loadPlaybackSettings(){
-  try{continueSimilar.set((await call('/api/home/settings')).continue_similar!==false);}catch{}
-  continuation.invalidate();
+  preparation.cancel();
+  return withSession(h=>h.command('setContinuation',{enabled:!!on}));
 }
 export async function saveContinueSimilar(on){
   if (mobile) return command('similar', {enabled:on});
   const before=get(continueSimilar);
-  setContinueSimilar(on);
+  await setContinueSimilar(on);
   try{await call('/api/home/settings',{method:'PUT',body:JSON.stringify({continue_similar:!!on})});}
-  catch(e){setContinueSimilar(before);throw e;}
+  catch(e){await setContinueSimilar(before);throw e;}
 }
 
 export function prepareTrack(track){
@@ -279,27 +311,11 @@ export function prepareTrack(track){
   preparation.prepare(accountKey(),externalId(track));
 }
 
-function _load(autoplay=true) {
-  preparation.cancel(); resetRecovery();
-  sourceCleanup(); generation++; beginTiming(false); recentRecorded=false;
-  const $queue = get(queue);
-  const $index = get(currentIndex);
-  const track = $queue[$index];
-  if (!track || !_audio) return;
-  heard.push(trackKey(track)); if(heard.length>300)heard.shift();
-  _audio.src = sourceUrl(track);
-  playbackState.set(autoplay?'loading':'');
-  if(autoplay) _audio.play().catch(()=>toast(tr('player.pressPlay')));
-  else _audio.pause();
-  _onTrackStarted(track);
-  saveLastTrack();
-}
-
 export async function beginPlayRequest() {
   return mobile ? (await mobile.command({action:'beginPlay'})).epoch : undefined;
 }
 
-/** The song a swipe that way would play (#16): the native player's own answer on the phone. */
+/** The song a swipe that way would play (#16): the native player's or Core's own order. */
 export function swipeTarget(direction) {
   const list = get(queue);
   if (mobile) {
@@ -307,9 +323,13 @@ export function swipeTarget(direction) {
     const at = direction > 0 ? steps.nextIndex : steps.previousIndex;
     return at >= 0 ? list[at] || null : null;
   }
-  const at = webStepIndex({index: get(currentIndex), length: list.length, shuffled: _shuffledQueue, shufflePos: _shufflePos,
-    shuffle: get(shuffleOn), repeat: get(repeatMode), elapsed: _audio?.currentTime || 0}, direction);
-  return at >= 0 ? list[at] || null : null;
+  const view=host?.view();
+  if(!view||view.currentIndex<0||view.order.length<2)return null;
+  if(direction>0)return upcoming(view);
+  if((_audio?.currentTime||0)>3)return null; // Previous starts the song again.
+  const at=view.order.indexOf(view.currentIndex);
+  const before=view.order[at-1]??(view.repeat==='all'?view.order.at(-1):undefined);
+  return before===undefined?null:view.queue[before]||null;
 }
 
 export function swipeTrack(direction) {
@@ -324,12 +344,11 @@ export function playQueue(tracks, startIndex = 0, epoch = undefined) {
     return;
   }
   if (!tracks.length || !Number.isInteger(startIndex) || startIndex < 0 || startIndex >= tracks.length) return;
-  stopPreview(false);
-  continuation.invalidate();
-  queue.set([...tracks]); // Playback is a snapshot, independent from editor mutations.
-  currentIndex.set(startIndex);
-  if (get(shuffleOn)) _buildShuffleOrder(startIndex, tracks.length);
-  _load();
+  const list=[...tracks]; // Playback is a snapshot, independent from editor mutations.
+  return withSession(h=>{
+    if(h.snapshot.preview)h.command('endPreview');
+    h.replace(list,startIndex);
+  });
 }
 
 // Normal external playback remains a full track; explicit audition is separate.
@@ -344,71 +363,39 @@ export function audition(track, resumeAfter = false) {
     return command('audition', {track, resumeAfter});
   }
   if(!track || !_audio) return;
-  if(get(previewState)?.track?._previewUrl===track._previewUrl && get(previewState)?.track?.id===track.id){
-    if(!_audio.paused || get(previewState)?.status==='loading') {pausePreview();return;}
-  }
+  const shown=get(previewState);
+  // The same candidate again pauses it while it sounds; once paused, it plays again from the middle.
+  if(shown?.track?._previewUrl===track._previewUrl && shown?.track?.id===track.id && (!_audio.paused || shown.status==='loading')){pausePreview();return;}
   preparation.cancel();
-  if(!previewSnapshot) previewSnapshot={time:_audio.currentTime,listen,scrobbleId:_scrobbleId,scrobbled:_scrobbled};
-  sourceCleanup(); clearTimeout(previewTimer); const epoch=++generation;
-  _audio.pause(); listen=null; beginTiming(true);
-  previewState.set({track,status:'loading',note:tr('player.previewNote')});
-  const url=isPreview(track)?track._previewUrl:streamUrl(track.id);
-  const ready=()=>{
-    if(epoch!==generation || !get(previewState))return;
-    const duration=Number.isFinite(_audio.duration)?_audio.duration:track.duration;
-    const middle=duration>10?Math.max(0,duration/2-5):0;
-    previewEnd=Math.min(duration||10,middle+10);
-    try{_audio.currentTime=middle;}catch{previewEnd=10;previewState.update(p=>({...p,note:tr('player.previewFromStart')}));}
-    _audio.play().catch(()=>{if(epoch===generation)previewState.update(p=>p?{...p,status:'paused'}:p);});
-  };
-  _audio.addEventListener('loadedmetadata',ready,{once:true});
-  sourceCleanup=()=>_audio?.removeEventListener('loadedmetadata',ready);
-  _audio.src=url; _audio.load();
+  return withSession(h=>{
+    const ref=h.known(track);
+    engine.sync(); // Back returns to this very second.
+    if(ref)h.command('preview',{track:ref,resumeAfter:false});
+  });
 }
 
 export function pausePreview(){
   if (mobile) return get(playing) && get(previewState) ? command('toggle') : undefined;
   if(!get(previewState))return;
-  if(get(previewState)?.status==='loading'){sourceCleanup();generation++;}
-  clearTimeout(previewTimer); _audio?.pause();
-  previewState.update(p=>p?{...p,status:'paused'}:p);
+  engine?.pausePreview();
 }
 
-export function stopPreview(restore=true){
-  if (mobile) return command('stopAudition', {resume:restore});
-  if(!previewSnapshot)return;
-  sourceCleanup(); sourceCleanup=()=>{}; clearTimeout(previewTimer); const epoch=++generation;
-  _audio?.pause();
-  const saved=previewSnapshot;previewSnapshot=null;previewState.set(null);listen=saved.listen;_scrobbleId=saved.scrobbleId;_scrobbled=saved.scrobbled;
-  if(restore && _audio){
-    const track=get(currentTrack);
-    if(track){
-      const ready=()=>{if(epoch===generation)_audio.currentTime=saved.time;};
-      _audio.addEventListener('loadedmetadata',ready,{once:true});
-      sourceCleanup=()=>_audio?.removeEventListener('loadedmetadata',ready);
-      _audio.src=isPreview(track)?track._previewUrl:streamUrl(track.id);_audio.load();
-    }else{_audio.removeAttribute('src');_audio.load();}
-  }
+/** Back to the queue: it returns paused at the same second (0.X). */
+export function stopPreview(){
+  if (mobile) return command('stopAudition', {resume:true});
+  if(!host?.snapshot.preview)return;
+  host.command('endPreview');
 }
 
 export function playNext(track){
   if (mobile) return command('playNext', {track});
   if(!track)return null;
-  const token=crypto.randomUUID(), entry={...track,_queueEntry:token};
-  const index=Math.max(0,get(currentIndex)+1);
-  queue.update(q=>[...q.slice(0,index),entry,...q.slice(index)]);
-  if(get(currentIndex)<0)currentIndex.set(0);
-  if(get(shuffleOn)){
-    _shuffledQueue=_shuffledQueue.map(i=>i>=index?i+1:i);
-    _shuffledQueue.splice(_shufflePos+1,0,index);
-  }
-  prepareNext();
-  return token;
+  return withSession(h=>{const ref=h.known(track);return ref?h.command('playNext',{tracks:[ref]}).added[0]??null:null;});
 }
 export function undoPlayNext(token){
   if (mobile) return Promise.resolve(token).then(entry => entry?.token && command('undo', {token:entry.token}));
-  const index=get(queue).findIndex(t=>t._queueEntry===token);
-  if(index>=0)removeFromQueue(index);
+  const undo=entry=>entry&&withSession(h=>h.command('undoQueued',{entryId:entry}));
+  return typeof token?.then==='function'?token.then(undo):undo(token);
 }
 
 /** Play from a list header, as in the app: in order, or, with shuffle on, from a random song of the list. */
@@ -421,64 +408,19 @@ export const firstShuffled = (length, random = Math.random) => Math.min(length -
 
 export function next() {
   if (mobile) return command('next');
-  stopPreview();
-  const leaving=get(currentTrack);
-  // Skipping a suggestion early means "not this one": it is not offered again in this session.
-  if(leaving?._auto&&_audio&&!_audio.ended&&_audio.currentTime<30){dismissed.push(trackKey(leaving));if(dismissed.length>200)dismissed.shift();}
-  if (get(shuffleOn) && _shuffledQueue.length) {
-    if (_shufflePos < _shuffledQueue.length - 1) {
-      _shufflePos++;
-      currentIndex.set(_shuffledQueue[_shufflePos]);
-      _load();
-    } else if (get(repeatMode) === 'all') {
-      _buildShuffleOrder(_shuffledQueue[0], get(queue).length);
-      currentIndex.set(_shuffledQueue[0]);
-      _load();
-    }
-  } else {
-    const $index = get(currentIndex);
-    const qLen = get(queue).length;
-    if ($index < qLen - 1) {
-      currentIndex.update(i => i + 1);
-      _load();
-    } else if (get(repeatMode) === 'all') {
-      currentIndex.set(0);
-      _load();
-    }
-  }
+  return withSession(h=>h.command('next'));
 }
 
 // Plays the entry tapped in the queue, by its position: a song that is queued twice plays the one tapped.
-// The queue keeps its order, so Previous then goes back as from any other song (in shuffle order when on).
 export function jumpTo(qIdx) {
   if (mobile) return command('jump', {index:qIdx});
   if (!Number.isInteger(qIdx) || qIdx < 0 || qIdx >= get(queue).length || qIdx === get(currentIndex)) return;
-  stopPreview();
-  currentIndex.set(qIdx);
-  if (get(shuffleOn)) _shufflePos = _shuffledQueue.indexOf(qIdx);
-  _load();
+  return withSession(h=>{const entry=h.entryAt(qIdx);if(entry)h.command('skipTo',{entryId:entry});});
 }
 
 export function prev() {
   if (mobile) return command('previous');
-  stopPreview();
-  if (_audio && _audio.currentTime > 3) {
-    _audio.currentTime = 0;
-    return;
-  }
-  if (get(shuffleOn) && _shuffledQueue.length) {
-    if (_shufflePos > 0) {
-      _shufflePos--;
-      currentIndex.set(_shuffledQueue[_shufflePos]);
-      _load();
-    }
-  } else {
-    const $index = get(currentIndex);
-    if ($index > 0) {
-      currentIndex.update(i => i - 1);
-      _load();
-    }
-  }
+  return withSession(h=>{engine.sync();return h.command('previous');}); // Past 3 s it starts the song again.
 }
 
 export function togglePlayPause() {
@@ -488,15 +430,19 @@ export function togglePlayPause() {
     return command('toggle');
   }
   if (!_audio) return;
-  if(get(previewState)){if(_audio.paused)audition(get(previewState).track);else pausePreview();return;}
-  if(!_audio.src && get(currentTrack)){_load();return;}
-  _audio.paused ? _audio.play().catch(()=>{}) : _audio.pause();
+  const preview=get(previewState);
+  if(preview){if(_audio.paused)return audition(preview.track);pausePreview();return;}
+  return withSession(h=>h.command(_audio.paused||!h.snapshot.playWhenReady?'play':'pause'));
+}
+
+function seekTo(seconds){
+  withSession(h=>h.command('seek',{positionMs:Math.max(0,Math.round(seconds*1000))}));
 }
 
 export function seekFraction(fraction) {
   if (mobile) return command('seek', {fraction});
   if (_audio && _audio.duration) {
-    _audio.currentTime = fraction * _audio.duration;
+    seekTo(fraction * _audio.duration);
     // The new position at once, not at the next timeupdate: a held arrow key adds up its jumps.
     playbackProgress.update(p => ({...p, currentTime: _audio.currentTime, duration: _audio.duration}));
   }
@@ -505,20 +451,14 @@ export function seekFraction(fraction) {
 export function toggleRepeat() {
   if (mobile) return command('repeat');
   const modes = ['off', 'one', 'all'];
-  const cur = get(repeatMode);
-  repeatMode.set(modes[(modes.indexOf(cur) + 1) % modes.length]);
-  prepareNext();
+  const mode=modes[(modes.indexOf(get(repeatMode)) + 1) % modes.length];
+  return withSession(h=>h.command('setRepeat',{mode}));
 }
 
+/** Android's shuffle: the song playing and the hand-picked ones stay first. */
 export function toggleShuffle() {
   if (mobile) return command('shuffle');
-  const on = !get(shuffleOn);
-  shuffleOn.set(on);
-  if (on) {
-    const $q = get(queue);
-    _buildShuffleOrder(get(currentIndex), $q.length);
-  }
-  prepareNext();
+  return withSession(h=>h.command('setShuffle',{mode:h.snapshot.shuffle==='off'?'classic':'off'}));
 }
 
 export function toggleLike() {
@@ -531,16 +471,9 @@ export async function toggleTrackLike(track) {
   const isLiked = !!track.starred;
   try {
     await libApi(isLiked ? 'unstar' : 'star', { id: track.id });
-    queue.update($q => {
-      const updated = [...$q];
-      const index = updated.indexOf(track);
-      if (index === -1) return $q; // The queue may have been replaced while awaiting the API.
-      updated[index] = {
-        ...track,
-        starred: isLiked ? undefined : new Date().toISOString(),
-      };
-      return updated;
-    });
+    // Every entry of that song shows the change, whatever plays now.
+    const {_queueEntry, _auto, ...details} = track;
+    host?.update({...details, starred: isLiked ? undefined : new Date().toISOString()});
   } catch (e) {
     console.error('like toggle failed:', e);
   }
@@ -549,116 +482,57 @@ export async function toggleTrackLike(track) {
 export function addToQueue(track, atEnd = false) {
   if (mobile) return command(atEnd ? 'end' : 'add', {track});
   if (!track) return;
-  const $q = get(queue);
-  if ($q.length === 0 || get(currentIndex) === -1) {
-    playQueue([track], 0);
-    return;
-  }
-  queue.update(q => [...q, track]);
-  if (get(shuffleOn)) _shuffledQueue.push($q.length);
-  prepareNext();
+  if (!get(queue).length || get(currentIndex) === -1) return playQueue([track], 0);
+  return withSession(h=>{const ref=h.known(track);if(ref)h.command(atEnd?'append':'enqueue',{tracks:[ref]});});
 }
 
 export function removeFromQueue(qIdx) {
   if (mobile) return command('remove', {index:qIdx});
-  const $index = get(currentIndex);
-  if (!Number.isInteger(qIdx) || qIdx < 0 || qIdx >= get(queue).length || qIdx === $index) return;
-  queue.update(q => {
-    const updated = [...q];
-    updated.splice(qIdx, 1);
-    return updated;
-  });
-  if (qIdx < $index) currentIndex.update(i => i - 1);
-  _shuffledQueue = _shuffledQueue.filter(i => i !== qIdx).map(i => i > qIdx ? i - 1 : i);
-  _shufflePos = _shuffledQueue.indexOf(get(currentIndex));
-  prepareNext();
+  if (!Number.isInteger(qIdx) || qIdx < 0 || qIdx >= get(queue).length || qIdx === get(currentIndex)) return;
+  return withSession(h=>{const entry=h.entryAt(qIdx);if(entry)h.command('remove',{entryIds:[entry]});});
 }
 
+/** Drop the entry at `fromIdx` before the one at `toIdx` (or last, past the end), in play order. */
 export function reorderQueue(fromIdx, toIdx) {
   if (mobile) return command('move', {index:fromIdx, to:toIdx});
-  const old = get(queue), active = get(currentIndex);
-  if (![fromIdx,toIdx].every(Number.isInteger) || fromIdx < 0 || fromIdx >= old.length || toIdx < 0 || toIdx > old.length) return;
-  const order = old.map((_, i) => i);
-  const [moved] = order.splice(fromIdx, 1);
-  order.splice(fromIdx < toIdx ? toIdx - 1 : toIdx, 0, moved);
-  queue.set(order.map(i => old[i]));
-  currentIndex.set(order.indexOf(active));
-  _shuffledQueue = _shuffledQueue.map(i => order.indexOf(i));
-  prepareNext();
+  const length=get(queue).length;
+  if (![fromIdx,toIdx].every(Number.isInteger) || fromIdx < 0 || fromIdx >= length || toIdx < 0 || toIdx > length || fromIdx===toIdx) return;
+  return withSession(h=>{
+    const {order,current}=h.snapshot, moved=h.entryAt(fromIdx), target=h.entryAt(toIdx);
+    const ahead=order.slice(0,target?order.indexOf(target):order.length).filter(id=>id!==moved);
+    const at=order.indexOf(current);
+    const after=ahead.at(-1);
+    h.command('move',{entryId:moved,after:after&&order.indexOf(after)>at?after:null});
+  });
 }
 
 export function clearUpcoming() {
   if (mobile) return command('clear');
-  queue.update($q => $q.slice(0, get(currentIndex) + 1));
-  _shuffledQueue = _shuffledQueue.filter(i => i < get(queue).length);
-  _shufflePos = _shuffledQueue.indexOf(get(currentIndex));
-  prepareNext();
+  return withSession(h=>{
+    const {order,current}=h.snapshot;
+    const later=order.slice(order.indexOf(current)+1);
+    if(later.length)h.command('remove',{entryIds:later});
+  });
 }
 
+/** Keeps the queue and second of this account for the next visit. */
 export function saveLastTrack() {
   if (mobile) return;
-  if(get(previewState))return;
-  const track = get(currentTrack);
-  if (!track || isPreview(track)) {
-    try { localStorage.removeItem(lastTrackKey()); } catch {}
-    return;
-  }
-  try {
-    localStorage.setItem(
-      lastTrackKey(),
-      JSON.stringify({ track, currentTime: _audio?.currentTime ?? 0 }),
-    );
-  } catch {}
+  engine?.sync();
+  host?.persist();
 }
 
 export function closePlayer() {
   if (mobile) return command('close');
   preparation.reset();
-  stopPreview(false); sourceCleanup(); generation++; clearTimeout(previewTimer);
-  continuation.invalidate(); heard.length=0; dismissed.length=0;
-  if (_audio) {
-    _audio.pause();
-    _audio.removeAttribute('src');
-    _audio.load(); // Release the active HTTP stream, not merely pause decoding.
-  }
-  listen=null;
-  try { localStorage.removeItem(lastTrackKey()); } catch {}
+  try{host?.close({forget:true});}catch{/* Unavailable storage cannot prevent closing the player. */}
+  host=null; listen=null; stashed=null; entryNow=null; dismissed.length=0;
+  engine?.stop();
+  previewState.set(null);
   queue.set([]);
   currentIndex.set(-1);
+  nativeQueueOrder.set({});
+  playing.set(false);
+  playbackState.set('');
   playbackProgress.set({ currentTime: 0, duration: 0 });
-}
-
-function restoreLastTrack() {
-  try {
-    const saved = localStorage.getItem(lastTrackKey());
-    if (!saved) return;
-    const { track, currentTime } = JSON.parse(saved);
-    if (!track?.id) return;
-    queue.set([track]);
-    currentIndex.set(0);
-    if (_audio) {
-      _audio.src = streamUrl(track.id);
-      if (currentTime > 0) {
-        _audio.addEventListener(
-          'loadedmetadata',
-          () => {
-            _audio.currentTime = Math.min(currentTime, (_audio.duration || currentTime) - 1);
-          },
-          { once: true },
-        );
-      }
-    }
-  } catch {
-    localStorage.removeItem(lastTrackKey());
-  }
-}
-
-function _buildShuffleOrder(startIdx, length) {
-  const indices = Array.from({ length }, (_, i) => i).filter(i => i !== startIdx);
-  for (let i = indices.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [indices[i], indices[j]] = [indices[j], indices[i]];
-  }
-  _shuffledQueue = [startIdx, ...indices];
-  _shufflePos = 0;
 }

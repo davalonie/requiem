@@ -1,3 +1,18 @@
+# Stage 0: Requiem Core for the browser (#68), with the toolchain of rust-toolchain.toml and the
+# wasm-bindgen that Cargo.lock pins. The web build below takes the module from here.
+FROM rust:1.100.1-slim-trixie@sha256:bdf548b9314415469f081d13981d641e7720fb716ca288af2006993cdf8fd819 AS core
+WORKDIR /src
+# Compiler jobs: lower it on a small machine (docker build --build-arg CARGO_BUILD_JOBS=2).
+ARG CARGO_BUILD_JOBS=4
+ENV CARGO_BUILD_JOBS=$CARGO_BUILD_JOBS
+COPY rust-toolchain.toml Cargo.toml Cargo.lock ./
+RUN rustup target add wasm32-unknown-unknown \
+    && cargo install wasm-bindgen-cli --locked --version "$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/[^0-9.]/,""); print; exit}' Cargo.lock)"
+COPY crates/ ./crates/
+COPY server/ ./server/
+RUN cargo build -p requiem-wasm --target wasm32-unknown-unknown --release --locked \
+    && wasm-bindgen --target web --out-dir /pkg target/wasm32-unknown-unknown/release/requiem_wasm.wasm
+
 # Stage 1: build frontend (Vite + Svelte + Tailwind)
 FROM node:24-alpine@sha256:a34ab6d7f6f4813f4d0c5469d74685604b962fbdbf5793a7bc7b4998ecb867c8 AS assets
 WORKDIR /assets
@@ -10,7 +25,8 @@ COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --ignore-scripts --no-fund --no-audit
 
 COPY frontend/ ./frontend/
-RUN cd frontend && npm run build
+COPY --from=core /pkg ./frontend/src/lib/playback/pkg
+RUN cd frontend && REQUIEM_CORE_PREBUILT=1 npm run build
 
 # Stage 2: Python runtime
 #

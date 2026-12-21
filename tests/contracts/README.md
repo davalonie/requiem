@@ -63,6 +63,9 @@ final snapshot. A step with `"restart": true` instead round-trips the saved JSON
 
 ## Run in WebAssembly
 
+`npm test` in `frontend` replays every example through the module the browser loads
+(`frontend/tests/coreContracts.test.js`). To replay them with the Node target instead:
+
 Use Node.js and the `wasm-bindgen` CLI matching the version of `wasm-bindgen` in Cargo.lock.
 From the repository root run
 
