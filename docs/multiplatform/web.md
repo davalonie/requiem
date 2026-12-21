@@ -34,7 +34,8 @@ That was done once the shared examples gave the same results through the browser
 - **CI.** The web checks install the pinned toolchain and that `wasm-bindgen`. A change in
   `crates/` now also runs the web checks.
 - **Docker.** The image builds the module in a Rust stage, and the web stage takes it with
-  `REQUIEM_CORE_PREBUILT=1`. Not built locally on 21-12-2026: the disk had 2.3 GB free.
+  `REQUIEM_CORE_PREBUILT=1`. That stage has neither Rust nor bash. Built locally up to the web
+  stage (`--target assets`) on 21-12-2026.
 
 ## Behaviour
 
