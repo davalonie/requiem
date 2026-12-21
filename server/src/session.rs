@@ -10,7 +10,14 @@ use requiem_store::now_ms;
 use sha2::{Digest, Sha256};
 use std::sync::Arc;
 
-pub(crate) fn token<'a>(headers: &'a HeaderMap, origin: Option<&str>) -> Result<&'a str, ApiError> {
+/// `media`: an audio or image read the browser makes by itself (`<audio>`, `<img>`), which cannot
+/// carry `X-Music-Client`. As in 0.X, only GET and HEAD of audio and covers are read that way;
+/// every other route, Subsonic's mutations behind GET included, keeps the check.
+fn read_token<'a>(
+    headers: &'a HeaderMap,
+    origin: Option<&str>,
+    media: bool,
+) -> Result<&'a str, ApiError> {
     let get = |key: &str| headers.get(key).and_then(|v| v.to_str().ok());
     if let Some(id) = get("x-session-id").filter(|s| !s.is_empty()) {
         return Ok(id);
@@ -23,7 +30,9 @@ pub(crate) fn token<'a>(headers: &'a HeaderMap, origin: Option<&str>) -> Result<
         .find_map(|s| s.trim().strip_prefix("music_session="))
         .filter(|s| !s.is_empty())
         .ok_or(ApiError::expired())?;
-    check_web(headers, origin)?;
+    if !media {
+        check_web(headers, origin)?;
+    }
     Ok(cookie)
 }
 
@@ -78,7 +87,21 @@ impl Principal {
 }
 
 pub(crate) async fn current(server: &Server, headers: &HeaderMap) -> Result<Principal, ApiError> {
-    Ok(resolve(server, headers).await?.0)
+    Ok(resolve(server, headers, false).await?.0)
+}
+
+/// The account of a media read (GET or HEAD of audio or a cover): see [`read_token`].
+pub(crate) async fn media(server: &Server, headers: &HeaderMap) -> Result<Principal, ApiError> {
+    Ok(resolve(server, headers, true).await?.0)
+}
+
+/// [`grant`] for a media read.
+pub(crate) async fn media_grant(
+    server: &Server,
+    headers: &HeaderMap,
+) -> Result<(Principal, crate::access::Credential), ApiError> {
+    let (p, sealed) = resolve(server, headers, true).await?;
+    Ok((p, crate::access::Credential::open(server, &sealed)?))
 }
 
 /// The live account and the Subsonic grant of this session, for calls made on the person's behalf.
@@ -86,14 +109,20 @@ pub(crate) async fn grant(
     server: &Server,
     headers: &HeaderMap,
 ) -> Result<(Principal, crate::access::Credential), ApiError> {
-    let (p, sealed) = resolve(server, headers).await?;
+    let (p, sealed) = resolve(server, headers, false).await?;
     Ok((p, crate::access::Credential::open(server, &sealed)?))
 }
 
-async fn resolve(server: &Server, headers: &HeaderMap) -> Result<(Principal, Vec<u8>), ApiError> {
+async fn resolve(
+    server: &Server,
+    headers: &HeaderMap,
+    media: bool,
+) -> Result<(Principal, Vec<u8>), ApiError> {
     use rusqlite::OptionalExtension;
-    let key: [u8; 32] =
-        Sha256::digest(token(headers, server.config.public_origin.as_deref())?.as_bytes()).into();
+    let key: [u8; 32] = Sha256::digest(
+        read_token(headers, server.config.public_origin.as_deref(), media)?.as_bytes(),
+    )
+    .into();
     let managed = server.access.managed;
     let (p, expires, sealed) = server
         .store

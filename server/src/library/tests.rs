@@ -20,7 +20,7 @@ use tempfile::{TempDir, tempdir};
 use tokio::sync::{Mutex, Notify};
 use tower::ServiceExt;
 
-const PASSWORD: &str = "fixture-pass";
+pub(crate) const PASSWORD: &str = "fixture-pass";
 
 struct User {
     id: &'static str,

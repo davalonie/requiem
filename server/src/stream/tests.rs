@@ -561,3 +561,51 @@ fn light_of_files() {
         }
     }
 }
+
+/// `<audio>` and `<img>` send the session cookie but cannot add `X-Music-Client` (#68). As in
+/// 0.X, GET of audio and covers is read with the cookie alone; every other route still refuses it.
+#[tokio::test]
+async fn the_browser_reads_audio_and_covers_with_its_cookie_alone() {
+    let lab = Lab::new(None).await;
+    song(&lab, "s-web", 1, vec![7; 4000], "mp3", 1.0).await;
+    let login = Request::post("/api/login")
+        .header(header::CONTENT_TYPE, "application/json")
+        .header("x-music-client", "web")
+        .body(axum::body::Body::from(
+            json!({"username": "ana", "password": crate::library::tests::PASSWORD}).to_string(),
+        ))
+        .unwrap();
+    let answer = lab.s.router().oneshot(login).await.unwrap();
+    assert_eq!(answer.status(), 200);
+    let cookie = answer.headers()[header::SET_COOKIE]
+        .to_str()
+        .unwrap()
+        .split(';')
+        .next()
+        .unwrap()
+        .to_owned();
+    let send = |method: Method, path: &str| {
+        let request = Request::builder()
+            .method(method)
+            .uri(path)
+            .header(header::COOKIE, &cookie)
+            .body(axum::body::Body::empty())
+            .unwrap();
+        let router = lab.s.router();
+        async move { router.oneshot(request).await.unwrap().status().as_u16() }
+    };
+    assert_eq!(send(Method::GET, "/api/stream/s-web").await, 200);
+    assert_eq!(send(Method::HEAD, "/api/stream/s-web").await, 200);
+    assert_ne!(
+        send(Method::GET, "/api/library/getCoverArt?id=al-1_ab12&size=64").await,
+        403
+    );
+    for (method, path) in [
+        (Method::GET, "/api/library/getAlbum?id=al-1"),
+        (Method::GET, "/api/library/star?id=s-web"),
+        (Method::POST, "/api/stream/preparar"),
+        (Method::GET, "/api/me"),
+    ] {
+        assert_eq!(send(method, path).await, 403, "{path}");
+    }
+}

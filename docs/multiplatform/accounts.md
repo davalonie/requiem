@@ -49,6 +49,11 @@ operations retain the local account ID, history and library.
   HTTP tests. Configure `MUSIC_PUBLIC_ORIGIN` for the public origin behind a proxy.
   Requests with an Origin must match it. Do not log request headers, cookies or OIDC
   callback query strings at the proxy.
+- `<audio>` and `<img>` cannot add a header. As in 0.X, `GET` and `HEAD` of
+  `/api/stream/{id}`, `/api/preview/{id}`, `/api/external/{id}` and the library's
+  `getCoverArt` accept the cookie alone. Every other route still needs `X-Music-Client`,
+  including Subsonic's mutations behind `GET`. The browser check of #68 found this gap: the
+  server tests always sent the header (`stream::tests::the_browser_reads_audio_and_covers_with_its_cookie_alone`).
 - `GET /api/me` returns the name, stable ID and live Requiem role. The optional
   `X-Music-Owner` guard rejects stale tabs. `POST /api/logout` ends the caller's session.
   Session lifetime is 30 days, extended in storage at most once a day during use.

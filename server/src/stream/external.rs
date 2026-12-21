@@ -839,7 +839,7 @@ async fn preview(
     Path(video): Path<String>,
     query: std::result::Result<Query<Purpose>, axum::extract::rejection::QueryRejection>,
 ) -> Result<Response> {
-    let principal = session::current(&s, &headers).await?;
+    let principal = session::media(&s, &headers).await?;
     let capability = purpose(query)?;
     video_id(&video)?;
     s.library.catalogue.allowed("youtube", &video, capability)?;
@@ -1002,7 +1002,7 @@ async fn external(
     Path(source): Path<String>,
     query: std::result::Result<Query<Purpose>, axum::extract::rejection::QueryRejection>,
 ) -> Result<Response> {
-    let principal = session::current(&s, &headers).await?;
+    let principal = session::media(&s, &headers).await?;
     let capability = purpose(query)?;
     let url = s.library.catalogue.audio_url(&source, capability)?;
     let record = s

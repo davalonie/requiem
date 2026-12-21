@@ -559,7 +559,7 @@ async fn library_stream(
     headers: HeaderMap,
     Path(track_id): Path<String>,
 ) -> Result<Response> {
-    let (principal, grant) = session::grant(&s, &headers).await?;
+    let (principal, grant) = session::media_grant(&s, &headers).await?;
     let requested = single_range(&headers)?;
     let whole = pacing::wants_whole_file(&headers);
     let asked = if whole {

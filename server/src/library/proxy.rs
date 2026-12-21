@@ -112,7 +112,12 @@ pub(super) async fn proxy(
     if !custom && !ALLOWED.contains(&verb) {
         return Err(bad_request("library verb not available"));
     }
-    let (p, grant) = session::grant(&s, &headers).await?;
+    // A cover is an `<img>` read; everything else here keeps the web check (#68).
+    let (p, grant) = if matches!(subpath.as_str(), "getCoverArt" | "getCoverArt.view") {
+        session::media_grant(&s, &headers).await?
+    } else {
+        session::grant(&s, &headers).await?
+    };
     let pairs: Vec<(String, String)> =
         serde_urlencoded::from_str(raw.as_deref().unwrap_or("")).map_err(|_| invalid())?;
     let param = |key: &str| {
