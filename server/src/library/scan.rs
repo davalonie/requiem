@@ -23,12 +23,10 @@ async fn scan_call(
     verb: &str,
     pairs: &[(&str, &str)],
 ) -> Result<Value> {
-    match subsonic(s, who, verb, pairs).await {
-        Ok(body) => Ok(body["scanStatus"].clone()),
-        Err(e) if e.status() == StatusCode::BAD_GATEWAY => {
-            Err(upstream("No se pudo conectar con Navidrome."))
-        }
-        Err(_) => Err(upstream("Navidrome rechazó el escaneo.")),
+    match subsonic_answer(s, who, verb, pairs).await {
+        Ok(Ok(body)) => Ok(body["scanStatus"].clone()),
+        Ok(Err(_)) => Err(upstream("Navidrome rechazó el escaneo.")),
+        Err(_) => Err(upstream("No se pudo conectar con Navidrome.")),
     }
 }
 

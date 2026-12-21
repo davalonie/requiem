@@ -52,6 +52,7 @@ struct Nd {
     calls: Mutex<Vec<Call>>,
     scans: AtomicU64,
     down: AtomicBool,
+    refuse_scans: AtomicBool,
     gate: Mutex<Option<Arc<Notify>>>,
     entered: Notify,
 }
@@ -374,6 +375,7 @@ async fn handle(
                 .collect();
             ok(json!({"starred2":{"song":list}}))
         }
+        "startScan" if technical && nd.refuse_scans.load(Ordering::SeqCst) => failed(0),
         "startScan" if technical => {
             // Like Navidrome, the answer is the status when the scan starts, with the previous lastScan.
             let before = format!("scan-{}", nd.scans.load(Ordering::SeqCst));
@@ -1126,6 +1128,22 @@ async fn rescan_reports_done_and_failures_with_their_reason() {
         (200, json!({"status":"done"}))
     );
     assert_eq!(lab.calls("startScan").await[0].0, "technical");
+    // A refusal is told apart from an unreachable Navidrome, whatever code Navidrome answers.
+    let password = lab.dir.path().join("keys/navidrome-admin.password");
+    fs::write(&password, "changed-elsewhere").unwrap();
+    let (status, v) = lab.json(Method::POST, "/api/rescan", &ana, None).await;
+    assert_eq!(
+        (status, v["detail"].as_str()),
+        (502, Some("Navidrome rechazó el escaneo."))
+    );
+    fs::write(&password, "fixture-admin").unwrap();
+    lab.nd.refuse_scans.store(true, Ordering::SeqCst);
+    let (status, v) = lab.json(Method::POST, "/api/rescan", &ana, None).await;
+    assert_eq!(
+        (status, v["detail"].as_str()),
+        (502, Some("Navidrome rechazó el escaneo."))
+    );
+    lab.nd.refuse_scans.store(false, Ordering::SeqCst);
     lab.nd.down.store(true, Ordering::SeqCst);
     let (status, v) = lab.json(Method::POST, "/api/rescan", &ana, None).await;
     assert_eq!(

@@ -142,6 +142,24 @@ pub(crate) async fn subsonic(
     verb: &str,
     pairs: &[(&str, &str)],
 ) -> Result<Value> {
+    subsonic_answer(s, grant, verb, pairs)
+        .await?
+        .map_err(|code| match code {
+            Some(70) => not_found("not found"),
+            Some(40 | 41 | 44) => ApiError::expired(),
+            Some(50) => forbidden("not permitted by the library"),
+            _ => upstream("music service unavailable"),
+        })
+}
+
+/// A Subsonic answer, or the failure code Navidrome answered with. `Err` only when no valid answer
+/// arrived, so callers can tell a refusal from an unreachable service.
+pub(crate) async fn subsonic_answer(
+    s: &Server,
+    grant: &Credential,
+    verb: &str,
+    pairs: &[(&str, &str)],
+) -> Result<std::result::Result<Value, Option<i64>>> {
     let mut form: Vec<(&str, &str)> = grant.params().to_vec();
     form.extend_from_slice(pairs);
     let body = serde_urlencoded::to_string(&form).map_err(|_| invalid())?;
@@ -167,13 +185,8 @@ pub(crate) async fn subsonic(
         serde_json::from_slice(&r.body).map_err(|_| upstream("music service unavailable"))?;
     let response = body["subsonic-response"].take();
     match response["status"].as_str() {
-        Some("ok") => Ok(response),
-        Some("failed") => Err(match response["error"]["code"].as_i64() {
-            Some(70) => not_found("not found"),
-            Some(40 | 41 | 44) => ApiError::expired(),
-            Some(50) => forbidden("not permitted by the library"),
-            _ => upstream("music service unavailable"),
-        }),
+        Some("ok") => Ok(Ok(response)),
+        Some("failed") => Ok(Err(response["error"]["code"].as_i64())),
         _ => Err(upstream("music service unavailable")),
     }
 }
