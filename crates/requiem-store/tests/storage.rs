@@ -1,0 +1,357 @@
+use requiem_store::{
+    Config, Result, Store, StoreError, migrate, recover_interrupted_jobs,
+    schema::{CACHE, REQUIEM, Schema, Step},
+};
+use rusqlite::Connection;
+use std::{fs, sync::mpsc, time::Duration};
+use tempfile::tempdir;
+
+fn count(c: &Connection, sql: &str) -> Result<i64> {
+    Ok(c.query_row(sql, [], |r| r.get(0))?)
+}
+fn config() -> Config {
+    Config {
+        readers: 2,
+        busy_timeout: Duration::from_millis(50),
+        ..Config::default()
+    }
+}
+
+const FIXTURE:&str="
+INSERT INTO accounts VALUES (1,'a','Alice','user','active',0,0),(2,'b','Bob','user','active',0,0);
+INSERT INTO tracks(id,source,source_id,title,artist_credit,first_seen_at_ms) VALUES(1,'youtube','video','Song','Artist',0);
+INSERT INTO track_reports(id,digest,source,source_id,title,artist_credit,album) VALUES(1,zeroblob(16),'youtube','video','Song','Artist','Album');
+INSERT INTO listens VALUES(1,1,zeroblob(16),1,1,10,20,5,zeroblob(16)),(2,2,zeroblob(16),1,1,15,30,7,zeroblob(16));
+INSERT INTO jobs(id,public_id,account_id,kind,state,created_at_ms,updated_at_ms) VALUES(1,zeroblob(16),1,'playlist_import','running',1,1);
+INSERT INTO imports(job_id,source_kind,source_ref,source_name) VALUES(1,'file','csv','sample');
+INSERT INTO import_positions(job_id,position,report_id,state,updated_at_ms) VALUES(1,1,1,'review',0),(1,2,1,'review',0);";
+
+#[tokio::test]
+async fn fresh_then_reopen_is_idempotent_and_limits_apply() -> Result<()> {
+    let dir = tempdir()?;
+    for _ in 0..2 {
+        let s = Store::open(dir.path(), config())?;
+        for (db, version) in [(&s.facts, REQUIEM.latest()), (&s.cache, CACHE.latest())] {
+            db.read(move |c| {
+                assert_eq!(
+                    count(c, "select count(*) from schema_migrations")?,
+                    version as i64
+                );
+                assert_eq!(count(c, "pragma query_only")?, 1);
+                assert_eq!(count(c, "pragma foreign_keys")?, 1);
+                assert_eq!(count(c, "pragma busy_timeout")?, 50);
+                assert_eq!(count(c, "pragma cache_size")?, -8192);
+                assert_eq!(count(c, "pragma hard_heap_limit")?, 96 << 20);
+                assert_eq!(
+                    count(
+                        c,
+                        "select count(*) from pragma_journal_mode where journal_mode='wal'"
+                    )?,
+                    1
+                );
+                assert!(c.execute("delete from schema_migrations", []).is_err());
+                Ok(())
+            })?
+            .await?;
+        }
+        assert_eq!(s.cache.read(|c| count(c, "pragma auto_vacuum"))?.await?, 2);
+    }
+    Ok(())
+}
+
+#[test]
+fn rejects_both_foreign_and_future_without_migrating_companion() -> Result<()> {
+    let dir = tempdir()?;
+    let cache = dir.path().join(CACHE.name);
+    fs::write(&cache, b"foreign file")?;
+    assert!(matches!(
+        Store::open(dir.path(), config()),
+        Err(StoreError::ForeignFile { .. })
+    ));
+    assert_eq!(fs::read(&cache)?, b"foreign file");
+    fs::remove_file(&cache)?;
+    let c = Connection::open(&cache)?;
+    c.execute_batch("CREATE TABLE unrelated(a INTEGER)")?;
+    assert!(matches!(
+        Store::open(dir.path(), config()),
+        Err(StoreError::ForeignFile { .. })
+    ));
+    c.pragma_update(None, "application_id", CACHE.application_id)?;
+    c.pragma_update(None, "user_version", 999)?;
+    drop(c);
+    let bytes = fs::read(&cache)?;
+    assert!(matches!(
+        Store::open(dir.path(), config()),
+        Err(StoreError::FutureVersion { .. })
+    ));
+    assert_eq!(bytes, fs::read(&cache)?);
+    assert!(!dir.path().join(REQUIEM.name).exists());
+    Ok(())
+}
+
+#[test]
+fn tampered_migration_and_failed_step_are_rejected() -> Result<()> {
+    let d = tempdir()?;
+    let f = d.path().join(REQUIEM.name);
+    let mut conn = Connection::open(&f)?;
+    let invalid = Schema {
+        steps: &[Step {
+            version: 1,
+            name: "invalid",
+            sql: "CREATE TABLE parent(id INTEGER PRIMARY KEY); CREATE TABLE child(id INTEGER REFERENCES parent(id) DEFERRABLE INITIALLY DEFERRED); INSERT INTO child VALUES(1);",
+        }],
+        ..REQUIEM
+    };
+    assert!(matches!(
+        migrate::migrate(&mut conn, &invalid, &f),
+        Err(StoreError::ForeignKeys { .. })
+    ));
+    assert_eq!(count(&conn, "select count(*) from sqlite_schema")?, 0);
+    migrate::migrate(&mut conn, &REQUIEM, &f)?;
+    conn.execute(
+        "UPDATE schema_migrations SET sha256=zeroblob(32) WHERE version=1",
+        [],
+    )?;
+    drop(conn);
+    assert!(matches!(
+        Store::open(d.path(), config()),
+        Err(StoreError::ChecksumMismatch { version: 1, .. })
+    ));
+    Ok(())
+}
+
+#[tokio::test]
+async fn account_isolation_progress_cascades_and_recovery() -> Result<()> {
+    let dir = tempdir()?;
+    let s = Store::open(dir.path(), config())?;
+    s.facts.write(|c|{
+        c.execute_batch(FIXTURE)?;
+        assert_eq!(count(c,"select count(*) from listens where event_id=zeroblob(16)")?,2);
+        assert!(c.execute("UPDATE listens SET account_id=1 WHERE id=2",[]).is_err());
+        assert_eq!(count(c,"select count from import_progress where state='review'")?,2);
+        c.execute("update import_positions set state='matched' where position=1",[])?;
+        c.execute("delete from import_positions where position=2",[])?;
+        assert_eq!(count(c,"select count from import_progress where state='review'")?,0);
+        assert_eq!(count(c,"select count from import_progress where state='matched'")?,1);
+        c.execute("insert into jobs(public_id,account_id,kind,state,created_at_ms,updated_at_ms) values(randomblob(16),2,'download','queued',1,1)",[])?;
+        assert_eq!(recover_interrupted_jobs(c,200)?,1);
+        assert_eq!(recover_interrupted_jobs(c,300)?,0);
+        assert_eq!(count(c,"select count(*) from jobs where state='queued'")?,1);
+        c.execute("delete from accounts where id=1",[])?;
+        assert_eq!(count(c,"select count(*) from import_progress")?,0);
+        assert_eq!(count(c,"select account_id from listens")?,2);
+        assert_eq!(migrate::activation_blockers(c)?,(0,0));
+        c.execute("insert into migration_issues(source_file,source_table,owner_form,row,reason) values('old','listens','unresolved','{}','owner')",[])?;
+        assert_eq!(migrate::activation_blockers(c)?,(1,0));
+        Ok(())
+    })?.await
+}
+
+#[tokio::test]
+async fn writer_backpressure_lock_panic_and_failed_write() -> Result<()> {
+    let dir = tempdir()?;
+    let s = Store::open(
+        dir.path(),
+        Config {
+            queue_capacity: 1,
+            ..config()
+        },
+    )?;
+    let (release, gate) = mpsc::channel();
+    let (entered, started) = tokio::sync::oneshot::channel();
+    let first = s.facts.write(move |c| -> Result<()> {
+        c.execute_batch(FIXTURE)?;
+        entered.send(()).unwrap();
+        gate.recv_timeout(Duration::from_secs(5)).unwrap();
+        panic!("simulated write failure");
+    })?;
+    started.await.unwrap();
+    let second = s
+        .facts
+        .write(|c| count(c, "SELECT count(*) FROM accounts"))?;
+    assert!(matches!(s.facts.write(|_| Ok(())), Err(StoreError::Busy)));
+    assert_eq!(
+        s.facts
+            .read(|c| count(c, "SELECT count(*) FROM accounts"))?
+            .await?,
+        0
+    );
+    release.send(()).unwrap();
+    assert!(matches!(first.await, Err(StoreError::Panicked)));
+    assert_eq!(second.await?, 0);
+    let error = s
+        .facts
+        .write(|c| {
+            c.execute_batch(FIXTURE)?;
+            Err::<(), _>(StoreError::Closed)
+        })?
+        .await;
+    assert!(error.is_err());
+    let other = Connection::open(dir.path().join(REQUIEM.name))?;
+    other.execute_batch("BEGIN IMMEDIATE")?;
+    assert!(s.facts.write(|_| Ok(()))?.await.unwrap_err().is_busy());
+    other.execute_batch("ROLLBACK")?;
+    s.facts.write(|c| Ok(c.execute_batch(FIXTURE)?))?.await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn maintenance_preserves_facts_and_rolls_over_per_account() -> Result<()> {
+    let d = tempdir()?;
+    let s = Store::open(d.path(), config())?;
+    s.facts.write(|c|{
+        c.execute_batch(FIXTURE)?;
+        c.execute_batch("
+            INSERT INTO sessions VALUES(zeroblob(32),1,X'FF',1,0,1);
+            INSERT INTO migration_issues(source_file,source_table,owner_form,row,reason,resolved_at_ms)
+            VALUES('old','a','unresolved','{}','owner',1),('old','a','unresolved','{}','owner',NULL);
+            UPDATE jobs SET finished_at_ms=1,state='done';
+            INSERT INTO downloads(account_id,job_id,video_id,track_id) VALUES(1,1,'a',1);
+            INSERT INTO recordings VALUES(1,NULL,'A',0),(2,NULL,'B',0);
+            INSERT INTO recording_isrcs VALUES('ESA012600001',1,'tag'),('ESA012600001',1,'import');
+            UPDATE tracks SET recording_id=1;
+            INSERT INTO tracks(source,source_id,title,artist_credit,first_seen_at_ms) VALUES('youtube','orphan','title','artist',1);
+            INSERT INTO artists(name) VALUES('orphan');
+            INSERT INTO recent_playlists VALUES (2,'local','other','other',0);
+            WITH RECURSIVE seq(x) AS (VALUES(1) UNION ALL SELECT x+1 FROM seq WHERE x<35)
+            INSERT INTO recommendations(account_id,created_at_ms,value) SELECT 1,x,'{}' FROM seq;
+            INSERT INTO recent_playlists SELECT 1,'local',id,'list',id FROM recommendations;
+        ")?;
+        assert_eq!(count(c,"select count(*) from recent_playlists")?,21);
+        assert_eq!(count(c,"select count(*) from recommendations")?,30);
+        Ok(())
+    })?.await?;
+    for _ in 0..2 {
+        s.maintain(1_800_000_000_000).await?;
+    }
+    s.facts
+        .read(|c| {
+            for table in ["jobs", "imports", "artists", "sessions"] {
+                assert_eq!(count(c, &format!("select count(*) from {table}"))?, 0);
+            }
+            for table in ["tracks", "recordings", "track_reports", "migration_issues"] {
+                assert_eq!(count(c, &format!("select count(*) from {table}"))?, 1);
+            }
+            assert_eq!(count(c, "select count(*) from recording_isrcs")?, 2);
+            assert_eq!(
+                count(c, "select count(*) from downloads where job_id is null")?,
+                1
+            );
+            assert_eq!(count(c, "select count(*) from listens")?, 2);
+            Ok(())
+        })?
+        .await
+}
+
+#[tokio::test]
+async fn cache_removes_expired_then_lru_and_returns_pages() -> Result<()> {
+    let dir = tempdir()?;
+    let budget = 220_000;
+    let s = Store::open(
+        dir.path(),
+        Config {
+            cache_bytes: budget,
+            ..config()
+        },
+    )?;
+    s.cache.write(|c|{
+        c.execute_batch("
+            INSERT INTO provider_answers VALUES('expired','p','cap',X'00',1,1,3,9999,1),
+            ('negative','p','cap',NULL,1,2,9999,9999,0),
+            ('stale','p','cap',X'00',1,2,9999,9999,1);
+            WITH RECURSIVE seq(x) AS (VALUES(1) UNION ALL SELECT x+1 FROM seq WHERE x<8)
+            INSERT INTO provider_answers SELECT x,'p','cap',zeroblob(48000),1,500,500,x,48000 FROM seq;
+        ")?;
+        Ok(())
+    })?.await?;
+    s.maintain(100).await?;
+    s.cache
+        .read(|c| {
+            assert_eq!(
+                count(
+                    c,
+                    "SELECT count(*) FROM provider_answers WHERE key IN ('1','expired','negative')"
+                )?,
+                0
+            );
+            assert_eq!(
+                count(
+                    c,
+                    "SELECT count(*) FROM provider_answers WHERE key IN ('8','stale')"
+                )?,
+                2
+            );
+            assert_eq!(count(c, "pragma freelist_count")?, 0);
+            Ok(())
+        })?
+        .await?;
+    drop(s);
+    assert!(fs::metadata(dir.path().join(CACHE.name))?.len() <= budget);
+    Ok(())
+}
+
+#[tokio::test]
+async fn supersession_and_expired_calendar_maintain_references() -> Result<()> {
+    let dir = tempdir()?;
+    let s = Store::open(dir.path(), config())?;
+    s.facts.write(|c|{
+        c.execute_batch(FIXTURE)?;
+        for id in (1..=8).rev() {
+            c.execute("INSERT INTO matches(id,account_id,origin_kind,origin_id,track_id,state,method,confidence,
+                provenance,decided_at_ms,superseded_by) VALUES (?1,1,'file','original',1,'verified','user',1,'manual',?1,?2)",
+                rusqlite::params![id,(id<8).then_some(id+1)])?;
+        }
+        c.execute_batch("INSERT INTO libraries VALUES (1,1,'lib',1);
+            INSERT INTO library_tracks VALUES(1,1,1,5);")?;
+        Ok(())
+    })?.await?;
+    s.cache.write(|c|{
+        c.execute_batch("INSERT INTO releases VALUES(1,NULL,'old','ep','2020','confirmed',1,1,1),
+            (2,NULL,'newer','ep','2026','confirmed',1,1,1);
+            INSERT INTO release_artists VALUES(1,printf('%036d',1),0,'main');
+            INSERT INTO release_sources(provider,external_id,release_id,title,first_seen_at_ms,last_seen_at_ms)
+            VALUES('musicBrainz','one',1,'old',1,1);")?;
+        Ok(())
+    })?.await?;
+    s.maintain(1_800_000_000_000).await?;
+    s.facts
+        .read(|c| {
+            assert_eq!(count(c, "select count(*) from matches")?, 6);
+            assert_eq!(count(c, "select min(id) from matches")?, 3);
+            assert_eq!(count(c, "select count(*) from library_tracks")?, 0);
+            Ok(())
+        })?
+        .await?;
+    s.cache
+        .read(|c| {
+            assert_eq!(count(c, "select id from releases")?, 2);
+            assert_eq!(count(c, "select count(*) from release_sources")?, 0);
+            assert_eq!(count(c, "select count(*) from release_artists")?, 0);
+            Ok(())
+        })?
+        .await
+}
+
+#[tokio::test]
+async fn preferences_cannot_silently_displace_an_older_favorite() -> Result<()> {
+    let dir = tempdir()?;
+    let s = Store::open(dir.path(), config())?;
+    s.facts
+        .write(|c| {
+            c.execute_batch(FIXTURE)?;
+            c.execute_batch(
+                "WITH RECURSIVE seq(x) AS (VALUES(2) UNION ALL SELECT x+1 FROM seq WHERE x<5001)
+            INSERT INTO tracks(id,source,source_id,title,artist_credit,first_seen_at_ms)
+            SELECT x,'youtube',x,'track','artist',1 FROM seq;
+            INSERT INTO track_preferences SELECT 1,id,1,0,1 FROM tracks WHERE id<=5000;",
+            )?;
+            assert!(
+                c.execute("INSERT INTO track_preferences VALUES(1,5001,1,0,1)", [])
+                    .is_err()
+            );
+            assert_eq!(count(c, "select count(*) from track_preferences")?, 5000);
+            c.execute("INSERT INTO track_preferences VALUES(2,5001,1,0,1)", [])?;
+            Ok(())
+        })?
+        .await
+}

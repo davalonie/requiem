@@ -1,0 +1,77 @@
+//! The two database files and their migrations. The SQL lives in `migrations/`, so the lab
+//! measurements (`tools/lab/storage_bench.py`) load exactly what the server applies.
+
+/// One migration step. Its SHA-256 is recorded when applied and checked on every start.
+#[derive(Debug, Clone, Copy)]
+pub struct Step {
+    pub version: u32,
+    pub name: &'static str,
+    pub sql: &'static str,
+}
+
+/// A kind of database file.
+#[derive(Debug, Clone, Copy)]
+pub struct Schema {
+    /// Human name in errors and logs.
+    pub name: &'static str,
+    /// `PRAGMA application_id`: tells a Requiem file of this kind from any other SQLite file.
+    pub application_id: i32,
+    /// Freed pages are returned to the file system by maintenance (`auto_vacuum = INCREMENTAL`), so
+    /// a size budget is a real file size. Set before the first table exists.
+    pub incremental_vacuum: bool,
+    pub steps: &'static [Step],
+}
+
+impl Schema {
+    /// The version this binary brings the file to.
+    pub fn latest(&self) -> u32 {
+        self.steps.last().map_or(0, |s| s.version)
+    }
+}
+
+/// `requiem.db`: the facts of an installation. Backed up.
+pub const REQUIEM: Schema = Schema {
+    name: "requiem.db",
+    application_id: 0x5251_4442, // "RQDB"
+    incremental_vacuum: false,
+    steps: &[
+        Step {
+            version: 1,
+            name: "initial",
+            sql: include_str!("../migrations/requiem/0001_initial.sql"),
+        },
+        Step {
+            version: 2,
+            name: "retention",
+            sql: include_str!("../migrations/requiem/0002_retention.sql"),
+        },
+    ],
+};
+
+/// `cache.db`: public provider data, shared by every account. Never backed up; deleting it only
+/// costs requests.
+pub const CACHE: Schema = Schema {
+    name: "cache.db",
+    application_id: 0x5251_4348, // "RQCH"
+    incremental_vacuum: true,
+    steps: &[Step {
+        version: 1,
+        name: "initial",
+        sql: include_str!("../migrations/cache/0001_initial.sql"),
+    }],
+};
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn steps_are_numbered_from_one_without_gaps() {
+        for schema in [REQUIEM, CACHE] {
+            for (i, step) in schema.steps.iter().enumerate() {
+                assert_eq!(step.version as usize, i + 1, "{}", schema.name);
+            }
+        }
+        assert_ne!(REQUIEM.application_id, CACHE.application_id);
+    }
+}

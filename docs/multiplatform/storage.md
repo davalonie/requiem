@@ -229,7 +229,18 @@ below.
 
 ## Limits and maintenance
 
-Disk and memory bounds are set separately, and every value is configurable.
+The server sets disk and SQLite memory budgets independently through `requiem_store::Config`.
+The two databases each have a bounded write queue and a separate read queue of the same
+capacity. Each reader has its own connection. Dropping a pending read can skip work that
+has not begun. Accepted writes drain on shutdown even after a client disconnects. Transactions
+roll back on errors and panics. SQLite's heap limit is process-wide and can only be lowered
+during a process lifetime. The broker and import limits below are separate integration targets.
+
+Maintenance runs hourly. The disk target applies to live pages of the main cache file, including
+indexes. Expired answers go first, then least recently used answers. If catalogue rows alone
+exceed the budget, evict the oldest releases, artist links and refresh schedules in that order.
+Incremental vacuum returns free pages. The schema, temporary WAL and space between passes
+can exceed the target. Weekly collection preserves tracks referenced by facts or library rows.
 
 | Bound | Default |
 | --- | --- |
@@ -251,7 +262,7 @@ Disk and memory bounds are set separately, and every value is configurable.
 | `matches` | decisions | kept until the account forgets them. Superseded rows beyond the last 5 per origin are removed |
 | `jobs`, `imports` and their positions, candidates and decisions | jobs | finished jobs removed after 90 days. `downloads` stays |
 | `recommendations` | discovery | last 30 per account |
-| `recent_playlists`, `track_preferences` | use | 20 and 5,000 per account, refused beyond |
+| `recent_playlists`, `track_preferences` | use | recents evict the oldest beyond 20 per account. A new track preference beyond 5,000 is refused. Existing preferences can be updated |
 | `migration_issues` | a conversion | until resolved; resolved rows removed after 90 days |
 | `provider_answers` | provider requests | past `stale_until_ms` removed daily, then the least recently used until under 256 MB |
 | `releases` and their sources | the calendar | not seen in any source for 1 year, and older than 2 years, removed |
@@ -271,28 +282,28 @@ median of 7 runs.
 
 | Query | Result | 0.X | 1.0 |
 | --- | --- | ---: | ---: |
-| Last 50 listens by play time | 50 ids | 1,657 ms | 0.12 ms |
-| Plays by artist, last 30 days | 302 artists | 1,371 ms | 7.9 ms |
-| Profile from the last 5,000 listens | 475 artists | 1,588 ms | 14 ms |
-| Playlist tracks not heard this month | 6,573 tracks | 1,538 ms | 33 ms |
+| Last 50 listens by play time | 50 ids | 1,896 ms | 0.17 ms |
+| Plays by artist, last 30 days | 302 artists | 1,481 ms | 5.6 ms |
+| Profile from the last 5,000 listens | 475 artists | 1,793 ms | 17.5 ms |
+| Playlist tracks not heard this month | 6,573 tracks | 1,961 ms | 28.2 ms |
 | Last 50 downloads | 50 ids | 0.45 ms | 0.12 ms |
-| Active jobs of an account | 143 | 188 ms | 0.04 ms |
-| First 50 positions waiting for review, 400-position import | 50 rows | 2.9 ms | 0.07 ms |
-| Progress of that import | 4 states | 1.6 ms | 0.005 ms |
-| Duplicate check of one event | true | 0.009 ms | 0.014 ms |
-| Save one review decision in that import | | 3.3 ms, 207 KB serialized | 0.024 ms, two rows |
-| Insert one listen, own transaction | | 0.038 ms | 0.080 ms |
+| Active jobs of an account | 143 | 197 ms | 0.04 ms |
+| First 50 positions waiting for review, 400-position import | 50 rows | 2.35 ms | 0.07 ms |
+| Progress of that import | 4 states | 1.70 ms | 0.005 ms |
+| Duplicate check of one event | true | 0.009 ms | 0.016 ms |
+| Save one review decision in that import | | 4.33 ms, 207 KB serialized | 0.025 ms, two rows |
+| Insert one listen, own transaction | | 0.038 ms | 0.104 ms |
 
 | Size | 0.X | 1.0 |
 | --- | ---: | ---: |
-| Whole file | 92.7 MB | 25.0 MB |
-| Listens | 51.1 MB | 13.3 MB with its three indexes, plus 1.1 MB of reports shared with imports |
-| Imports | 31.6 MB of JSON | 5.0 MB of positions, candidates and decisions |
+| Whole file | 92.7 MB | 29.4 MB |
 
+
+- **Size.** Migration 2 adds indexes for reverse references during maintenance. In this sample they raised total size from 25.0 to 29.4 MB.
 - **Order of listens.** 0.X orders "recent" by the time the server received a listen, because
   its play time lives only inside the JSON. Ordering by play time costs it a full decode. 1.0
   stores both dates.
-- **Writing.** Inserting a listen costs twice as much, because three indexes and the evidence
+- **Writing.** Inserting a listen costs more, because the indexes and the evidence
   link are kept. At a few hundred listens per account a day, that is a few milliseconds.
 
 ## Migration from 0.X (rules for #90)

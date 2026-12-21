@@ -6,6 +6,7 @@ members = [
     "crates/requiem-contract",
     "crates/requiem-core",
     "crates/requiem-providers",
+    "crates/requiem-store",
     "crates/requiem-wasm",
     "server",
 ]

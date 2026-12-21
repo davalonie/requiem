@@ -1,0 +1,36 @@
+//! SQLite storage of Requiem 1.0 (#76). Design: `docs/multiplatform/storage.md`.
+//!
+//! - [`schema`]: the two files, `requiem.db` and `cache.db`, and their versioned migrations.
+//! - [`migrate`]: the read-only check before any write, and the migration runner.
+//! - [`Store`]: one writer behind a bounded queue and a fixed pool of read-only readers. Nothing here
+//!   grows without bound: a full queue answers [`StoreError::Busy`] at once.
+//! - [`maintenance`]: the policy of every table that grows by itself.
+//!
+//! The conversion of 0.X data is not here: it is #90.
+
+mod error;
+pub mod maintenance;
+pub mod migrate;
+pub mod schema;
+mod store;
+
+pub use error::{Result, StoreError};
+pub use store::{Config, Database, Pending, Store};
+
+/// Milliseconds since the Unix epoch: every `*_at_ms` column.
+pub fn now_ms() -> i64 {
+    let elapsed = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default();
+    i64::try_from(elapsed.as_millis()).unwrap_or(i64::MAX)
+}
+
+/// Jobs left `running` by a stopped server become errors, as 0.X does on start. Queued jobs stay
+/// queued and resume. Returns how many were interrupted.
+pub fn recover_interrupted_jobs(conn: &rusqlite::Connection, now_ms: i64) -> Result<usize> {
+    Ok(conn.execute(
+        "UPDATE jobs SET state = 'error', error = 'interrupted by restart', finished_at_ms = ?1, \
+         updated_at_ms = ?1, revision = revision + 1 WHERE state = 'running'",
+        [now_ms],
+    )?)
+}
