@@ -181,8 +181,9 @@ def build_new(path, data):
         for p in playlists:
             pid = c.execute("INSERT INTO playlists(public_id, account_id, name, revision, updated_at_ms) VALUES (?,?,?,1,0) RETURNING id",
                             (uuid.UUID(p["id"]).bytes, OWNERS[p["owner"]], "list")).fetchone()[0]
-            c.executemany("INSERT INTO playlist_entries VALUES (?,?,?,?)",
-                          [(pid, i, uuid.UUID(it["id"]).bytes, track_ids[it["track"]["source_id"]]) for i, it in enumerate(p["items"])])
+            c.executemany("INSERT INTO playlist_entries VALUES (?,?,?,?,?)",
+                          [(pid, i, uuid.UUID(it["id"]).bytes, track_ids[it["track"]["source_id"]],
+                            report_ids[it["track"]["source_id"]]) for i, it in enumerate(p["items"])])
         state = {"done": "done", "error": "error", "running": "running", "pending": "queued"}
         for d in downloads:
             done = (d["created"] + 60) * 1000 if d["state"] == "done" else None

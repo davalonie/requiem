@@ -343,15 +343,59 @@ async fn preferences_cannot_silently_displace_an_older_favorite() -> Result<()> 
                 "WITH RECURSIVE seq(x) AS (VALUES(2) UNION ALL SELECT x+1 FROM seq WHERE x<5001)
             INSERT INTO tracks(id,source,source_id,title,artist_credit,first_seen_at_ms)
             SELECT x,'youtube',x,'track','artist',1 FROM seq;
-            INSERT INTO track_preferences SELECT 1,id,1,0,1 FROM tracks WHERE id<=5000;",
+            INSERT INTO track_preferences SELECT 1,id,1,1,0,1 FROM tracks WHERE id<=5000;",
             )?;
             assert!(
-                c.execute("INSERT INTO track_preferences VALUES(1,5001,1,0,1)", [])
+                c.execute("INSERT INTO track_preferences VALUES(1,5001,1,1,0,1)", [])
                     .is_err()
             );
             assert_eq!(count(c, "select count(*) from track_preferences")?, 5000);
-            c.execute("INSERT INTO track_preferences VALUES(2,5001,1,0,1)", [])?;
+            c.execute("INSERT INTO track_preferences VALUES(2,5001,1,1,0,1)", [])?;
             Ok(())
         })?
         .await
+}
+
+#[test]
+fn personal_rows_written_before_reports_keep_their_track() -> Result<()> {
+    let d = tempdir()?;
+    let f = d.path().join(REQUIEM.name);
+    let mut conn = Connection::open(&f)?;
+    conn.pragma_update(None, "foreign_keys", true)?;
+    let v2 = Schema {
+        steps: &REQUIEM.steps[..2],
+        ..REQUIEM
+    };
+    migrate::migrate(&mut conn, &v2, &f)?;
+    conn.execute_batch(
+        "INSERT INTO accounts VALUES (1,'a','Alice','user','active',0,0);
+        INSERT INTO tracks(id,source,source_id,title,artist_credit,album,duration_ms,first_seen_at_ms)
+            VALUES(7,'youtube','video','Song','Artist','Album',180000,0),(8,'youtube','other','Other','B','',NULL,0);
+        INSERT INTO track_preferences VALUES(1,7,1,4,5);
+        INSERT INTO playlists VALUES(1,zeroblob(16),1,'list',1,0);
+        INSERT INTO playlist_entries VALUES(1,0,zeroblob(16),7),(1,1,randomblob(16),8),(1,2,randomblob(16),7);",
+    )?;
+    migrate::migrate(&mut conn, &REQUIEM, &f)?;
+    assert_eq!(count(&conn, "select count(*) from track_reports")?, 2);
+    assert_eq!(
+        count(
+            &conn,
+            "select count(*) from playlist_entries e join track_reports r on r.id=e.report_id
+             join tracks t on t.id=e.track_id where r.source_id=t.source_id and r.title=t.title"
+        )?,
+        3
+    );
+    assert_eq!(
+        count(
+            &conn,
+            "select rating from track_preferences p join track_reports r on r.id=p.report_id
+             where r.duration_ms=180000 and r.album='Album'"
+        )?,
+        4
+    );
+    assert!(
+        conn.execute("INSERT INTO track_preferences VALUES(1,8,99,1,0,1)", [])
+            .is_err()
+    );
+    Ok(())
 }

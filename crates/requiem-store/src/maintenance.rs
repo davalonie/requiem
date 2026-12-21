@@ -52,7 +52,9 @@ fn prune_facts(c: &Connection, now: i64) -> Result<()> {
             "DELETE FROM track_reports
             WHERE NOT EXISTS (SELECT 1 FROM listens WHERE report_id=track_reports.id)
             AND NOT EXISTS (SELECT 1 FROM import_positions WHERE report_id=track_reports.id)
-            AND NOT EXISTS (SELECT 1 FROM inbox_items WHERE report_id=track_reports.id)",
+            AND NOT EXISTS (SELECT 1 FROM inbox_items WHERE report_id=track_reports.id)
+            AND NOT EXISTS (SELECT 1 FROM track_preferences WHERE report_id=track_reports.id)
+            AND NOT EXISTS (SELECT 1 FROM playlist_entries WHERE report_id=track_reports.id)",
             [],
         )?;
         n += c.execute(
