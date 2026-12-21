@@ -14,6 +14,7 @@ path = "src/main.rs"
 [dependencies]
 requiem-contract.workspace = true
 requiem-store = { path = "../crates/requiem-store" }
+requiem-engine = { path = "../crates/requiem-engine" }
 requiem-providers = { path = "../crates/requiem-providers" }
 sha2 = "0.11.3"
 base64 = "0.22"
