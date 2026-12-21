@@ -8,7 +8,7 @@ build must work without the Tauri runtime.
 
 ## Transition
 
-1. Capture current behavior in `middleware/frontend/src/lib/stores/playerStore.js`.
+1. Capture current behavior in `frontend/src/lib/stores/playerStore.js`.
    Check the differences from Android for shuffle and hand-picked tracks.
 2. With [#63](https://github.com/davalonie/requiem/issues/63) and [#65](https://github.com/davalonie/requiem/issues/65), route commands through the [contract](platform-contract.md).
    Translate audio events and system controls once. Remove duplicate queue decisions after

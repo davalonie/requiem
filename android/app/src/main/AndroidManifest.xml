@@ -20,7 +20,7 @@
         android:localeConfig="@xml/locales_config"
         android:theme="@style/Theme.Requiem">
 
-        <!-- The whole interface is the bundled web app (middleware/frontend) inside Capacitor; the
+        <!-- The whole interface is the bundled web app (frontend/) inside Capacitor; the
              Kotlin core does playback, downloads, cache, session and Android Auto. -->
         <activity android:name=".web.LaunchActivity" android:exported="true"
             android:theme="@style/Theme.Requiem">

@@ -4,7 +4,7 @@ plugins {
     id 'com.google.dagger.hilt.android'
 }
 
-// Requiem for Android: the web interface (middleware/frontend, built in `capacitor` mode) bundled in a
+// Requiem for Android: the web interface (frontend/, built in `capacitor` mode) bundled in a
 // Capacitor WebView, on top of a Kotlin core (src/main/java) that does playback (Media3), downloads,
 // cache, session and Android Auto.
 
@@ -125,7 +125,7 @@ dependencies {
 // The phone always starts from the bundled web, including after a cold offline launch. Gradle builds it
 // with npm unless -PmusicPrebuiltWeb points to a folder that already holds it in `public/` (the sandboxed
 // tools/android/build_android.py builds it outside the sandbox and passes it in).
-def web = rootProject.file('../middleware/frontend')
+def web = rootProject.file('../frontend')
 def packaged = layout.buildDirectory.dir('web-assets')
 def prebuilt = providers.gradleProperty('musicPrebuiltWeb')
 def bundleWeb = prebuilt.isPresent()

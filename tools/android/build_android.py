@@ -1,6 +1,6 @@
 """Compila la app Android en Linux con Bubblewrap y el wrapper de Gradle del proyecto.
 
-La web empaquetada (middleware/frontend en modo capacitor) se compila antes, fuera del aislamiento,
+La web empaquetada (frontend/ en modo capacitor) se compila antes, fuera del aislamiento,
 con el Node del sistema; Gradle la recibe ya hecha con -PmusicPrebuiltWeb."""
 import os
 from pathlib import Path
@@ -36,9 +36,9 @@ def main():
             ".gradle", ".kotlin", "build", "local.properties", "keystore.properties",
             "*.jks", "*.keystore", "*.password", "*.apk"))
         (work / "home").mkdir()
-        frontend = ROOT / "middleware/frontend"
+        frontend = ROOT / "frontend"
         if not (frontend / "node_modules").is_dir():
-            sys.exit("Instala antes las dependencias de la web: npm ci en middleware/frontend.")
+            sys.exit("Instala antes las dependencias de la web: npm ci en frontend/.")
         subprocess.run(["npm", "run", "build", "--", "--mode", "capacitor", "--outDir",
                         str(work / "web/public"), "--emptyOutDir"], cwd=frontend, check=True,
                        env={**os.environ, "VITE_APP_NAME": "Requiem"})

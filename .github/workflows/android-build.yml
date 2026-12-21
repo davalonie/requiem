@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v5
         with: {node-version: "24"}
       - name: Install bundled web dependencies
-        working-directory: middleware/frontend
+        working-directory: frontend
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Build debug and run tests without publishing or release secrets
         working-directory: android

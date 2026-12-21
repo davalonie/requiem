@@ -137,7 +137,7 @@ revision "$sdk/emulator" "$emulator_version"
 
 [[ -x "$venv/bin/python" ]] || "$python" -m venv "$venv"
 "$venv/bin/python" -m pip install -r "$root/middleware/requirements-dev.txt" playwright==1.65.0
-(cd "$root/middleware/frontend" && npm ci --no-fund --no-audit && npm run build)
+(cd "$root/frontend" && npm ci --no-fund --no-audit && npm run build)
 "$venv/bin/python" -m playwright install chromium --only-shell
 "$venv/bin/python" -m playwright install webkit
 (cd "$root/tools/lab" && "$venv/bin/python" -c 'import lab, canciones_datos, nueva_importacion; lab.fixtures(); canciones_datos.make(scan=False); nueva_importacion.make()')

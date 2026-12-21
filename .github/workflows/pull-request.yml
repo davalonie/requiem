@@ -30,8 +30,8 @@ jobs:
             fi
           }
           {
-            select_check backend middleware tests/reference .github/workflows/middleware-ci.yml
-            select_check android android middleware/frontend .github/workflows/android-build.yml
+            select_check backend middleware frontend tests/reference .github/workflows/middleware-ci.yml
+            select_check android android frontend .github/workflows/android-build.yml
             select_check ios ios .github/workflows/ios-ci.yml
           } >> "$GITHUB_OUTPUT"
 

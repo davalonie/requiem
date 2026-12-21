@@ -14,9 +14,9 @@ jobs:
         with: {python-version: "3.12"}
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with: {node-version: "24"}
-      # Importing the FastAPI app during pytest collection requires frontend/dist.
+      # Importing the FastAPI app during pytest collection requires frontend/dist at the repository root.
       - name: Web checks
-        working-directory: middleware/frontend
+        working-directory: frontend
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           npm test

@@ -1,0 +1,19 @@
+# The image is built from the repository root: docker build -f middleware/Dockerfile .
+# Only the server and the web enter the build context (classic builder and BuildKit alike).
+*
+!middleware/
+!frontend/
+
+**/__pycache__
+**/*.pyc
+**/*.pyo
+**/.pytest_cache
+**/.ruff_cache
+**/node_modules
+frontend/dist
+middleware/.venv
+middleware/venv
+middleware/data
+middleware/static
+middleware/secrets
+middleware/.env

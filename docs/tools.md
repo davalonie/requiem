@@ -86,7 +86,7 @@ Build the image from a clean checkout of the commit you deploy:
 ```sh
 REVISION=$(git rev-parse HEAD)
 docker build --build-arg REQUIEM_COMMIT=$REVISION --build-arg REQUIEM_VERSION=0.9.0 \
-  -t requiem:local-${REVISION:0:12} middleware
+  -f middleware/Dockerfile -t requiem:local-${REVISION:0:12} .
 python tools/release/smoke.py requiem:local-${REVISION:0:12}
 ```
 

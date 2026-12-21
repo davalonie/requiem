@@ -7,7 +7,8 @@ services:
   music:
     image: ${MUSIC_IMAGE:-requiem:local}
     build:
-      context: ./middleware
+      context: .
+      dockerfile: middleware/Dockerfile
       args:
         REQUIEM_COMMIT: ${REQUIEM_COMMIT:-}
         MUSIC_APP_NAME: ${MUSIC_APP_NAME:-Requiem}

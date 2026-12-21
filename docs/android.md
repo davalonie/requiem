@@ -2,13 +2,13 @@
 
 ## How it is built
 
-The app is the same Svelte interface as the web (`middleware/frontend`), built in `capacitor` mode and bundled
+The app is the same Svelte interface as the web (`frontend/`), built in `capacitor` mode and bundled
 into the APK, inside a [Capacitor](https://capacitorjs.com/) WebView. Under it, a Kotlin core does what a web page
 cannot do well:
 
 | Part | Where | What it does |
 | --- | --- | --- |
-| Interface | `middleware/frontend/src` (shared with the web; phone-only bits behind `mobile` / `.capacitor`) | Every screen, including sign-in |
+| Interface | `frontend/src` (shared with the web; phone-only bits behind `mobile` / `.capacitor`) | Every screen, including sign-in |
 | Bridge | `android/app/src/main/java/com/requiem/app/web/` | The activities (`LaunchActivity`, `LoginActivity`, `LibraryActivity`) and the Capacitor plugins the page calls (`Requiem`, `RequiemLogin`, `RequiemImport`) |
 | Playback | `…/playback/` | Media3 player and `MediaLibraryService`: queue, shuffle, notification and lock-screen controls, data saving, listens |
 | Offline | `…/offline/` | Song cache, Wi-Fi prefill, downloads (Media3 `DownloadService`) |
@@ -62,7 +62,7 @@ On a machine with little memory (7 GiB), add:
 ```
 
 To run Gradle directly (Android Studio, CI): `cd android && ./gradlew :app:assembleDebug`. Gradle then builds the web
-itself with `npm run build -- --mode capacitor` (run `npm ci` in `middleware/frontend` first). With
+itself with `npm run build -- --mode capacitor` (run `npm ci` in `frontend/` first). With
 `-PmusicPrebuiltWeb=<dir>` it takes an already built web from `<dir>/public` instead.
 
 | Gradle property | Default | Meaning |

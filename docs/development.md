@@ -5,7 +5,7 @@
 | Path | Contents |
 | --- | --- |
 | `middleware/` | The server (FastAPI, Python 3.12): `main.py`, `routes/`, `services/`, `homelab/` (integrations), `tests/`, and the `Dockerfile` of the image |
-| `middleware/frontend/` | The Svelte web app, also bundled into the Android app (`--mode capacitor`) |
+| `frontend/` | The Svelte web app, also bundled into the Android app (`--mode capacitor`) |
 | `android/` | The Android app: Capacitor bridge and Kotlin core (one Gradle project, module `app`) |
 | `tools/` | Development, lab, build and release tools ([tools.md](tools.md)) |
 | `config/` | Example of administrator-authorized sources |
@@ -52,7 +52,7 @@ Activate the venv in each terminal and run from the root of the clone:
 ```sh
 . .venv/bin/activate
 (cd middleware && ruff check . && pytest -q tests)
-(cd middleware/frontend && npm test && npm run build)
+(cd frontend && npm test && npm run build)
 python3 tools/android/build_android.py :app:testDebugUnitTest :app:assembleDebug
 ```
 
@@ -84,7 +84,7 @@ All changes to `main` go through a pull request. Checks run on the pull request 
 | --- | --- | --- |
 | [Pull request validation](../.github/workflows/pull-request.yml) | Every pull request | Selects the checks below by path and reports their combined result as the required `validate` check |
 | [Backend and web validation](../.github/workflows/middleware-ci.yml) | Pull requests that touch `middleware/` | Ruff, pytest, web tests and build |
-| [Android validation](../.github/workflows/android-build.yml) | Pull requests that touch `android/` or `middleware/frontend/` | Debug APK, JVM tests and the instrumentation APK, without signing secrets |
+| [Android validation](../.github/workflows/android-build.yml) | Pull requests that touch `android/` or `frontend/` | Debug APK, JVM tests and the instrumentation APK, without signing secrets |
 | [iOS validation](../.github/workflows/ios-ci.yml) | Pull requests that touch `ios/` | Checks the package manifest and Swift syntax on Linux |
 | [Build iOS for simulator](../.github/workflows/ios-build.yml) | Manual | Builds the Swift package with Xcode on macOS without signing |
 | [Validate Docker image](../.github/workflows/docker-publish.yml) | Manual | Builds the image without pushing |

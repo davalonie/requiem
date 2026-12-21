@@ -1,6 +1,7 @@
 import asyncio
 import re
 from contextlib import asynccontextmanager, suppress
+from pathlib import Path
 
 import httpx
 from fastapi import FastAPI
@@ -177,7 +178,7 @@ def health() -> dict[str, str]:
 
 
 # The API contract this server speaks and the oldest app contract it still serves. The app and the server are
-# updated separately: the app compares these with its own (frontend/src/lib/apiVersion.js) and tells the person
+# updated separately: the app compares these with its own (frontend/src/lib/apiVersion.js at the repository root) and tells the person
 # whether the app or the server needs updating. Raise API_VERSION when a response changes shape, and
 # MIN_CLIENT_API when an older app can no longer work with this server.
 API_VERSION = 1
@@ -190,5 +191,9 @@ def api_version() -> dict[str, int]:
     return {"api": API_VERSION, "min_client_api": MIN_CLIENT_API}
 
 
-# Static SPA last so /api/* and /health win the route table.
-app.mount("/", StaticFiles(directory="frontend/dist", html=True), name="static")
+# Static SPA last so /api/* and /health win the route table. The image copies the build next to the server
+# (/app/frontend/dist); a checkout keeps the web in the repository's frontend/ folder.
+_HERE = Path(__file__).resolve().parent
+_WEB = next((p for p in (_HERE / "frontend" / "dist", _HERE.parent / "frontend" / "dist") if p.is_dir()),
+            _HERE / "frontend" / "dist")
+app.mount("/", StaticFiles(directory=_WEB, html=True), name="static")

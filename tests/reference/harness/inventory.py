@@ -20,7 +20,7 @@ HERE = Path(__file__).resolve().parent.parent
 ROOT = HERE.parents[1]
 MIDDLEWARE = ROOT / "middleware"
 CLIENTS = {
-    "web": (MIDDLEWARE / "frontend" / "src", (".js", ".svelte", ".ts")),
+    "web": (ROOT / "frontend" / "src", (".js", ".svelte", ".ts")),
     "android": (ROOT / "android" / "app" / "src" / "main", (".kt", ".java")),
     "ios": (ROOT / "ios" / "Sources", (".swift",)),
 }

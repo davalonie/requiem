@@ -168,7 +168,7 @@ def server():
            "MUSIC_CACHE_DIR": str(APP_DATA / "cache"), "MUSIC_COOKIE_SECURE": "false",
            "MUSIC_PUBLIC_ORIGIN": f"http://127.0.0.1:{APP_PORT}"}
     python = sys.executable
-    os.chdir(ROOT / "middleware")  # main.py sirve frontend/dist relativo a su carpeta
+    os.chdir(ROOT / "middleware")  # main.py sirve la web de ../frontend/dist
     os.execve(python, [python, "-m", "uvicorn", "server_app:app", "--host", "127.0.0.1", "--port", str(APP_PORT), "--no-access-log", "--app-dir", str(SCRIPTS)],
               env)
 

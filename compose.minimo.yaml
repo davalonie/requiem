@@ -18,7 +18,7 @@ services:
       - requiem
 
   middleware:
-    build: ./middleware
+    build: {context: ., dockerfile: middleware/Dockerfile}
     image: requiem:local
     container_name: requiem-middleware
     restart: unless-stopped

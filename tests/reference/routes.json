@@ -22,7 +22,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/api.js"
+     "frontend/src/lib/api.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt",
@@ -42,7 +42,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/api.js"
+     "frontend/src/lib/api.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt",
@@ -61,8 +61,8 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/App.svelte",
-     "middleware/frontend/src/lib/api.js"
+     "frontend/src/App.svelte",
+     "frontend/src/lib/api.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt"
@@ -80,7 +80,7 @@
    "note": "Two concurrent first-admin requests must still yield one administrator.",
    "consumers": {
     "web": [
-     "middleware/frontend/src/auth/Login.svelte"
+     "frontend/src/auth/Login.svelte"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/security/PasswordLogin.kt"
@@ -98,7 +98,7 @@
    "note": "Two concurrent first-admin requests must still yield one administrator.",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/api.js"
+     "frontend/src/lib/api.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt"
@@ -116,7 +116,7 @@
    "note": "Same account actions; provisioning no longer creates Aurral users.",
    "consumers": {
     "web": [
-     "middleware/frontend/src/components/AccountsPanel.svelte"
+     "frontend/src/components/AccountsPanel.svelte"
     ]
    }
   },
@@ -131,7 +131,7 @@
    "note": "Same account actions; provisioning no longer creates Aurral users.",
    "consumers": {
     "web": [
-     "middleware/frontend/src/components/AccountsPanel.svelte"
+     "frontend/src/components/AccountsPanel.svelte"
     ]
    }
   },
@@ -146,7 +146,7 @@
    "note": "Same account actions; provisioning no longer creates Aurral users.",
    "consumers": {
     "web": [
-     "middleware/frontend/src/components/AccountsPanel.svelte"
+     "frontend/src/components/AccountsPanel.svelte"
     ]
    }
   },
@@ -161,7 +161,7 @@
    "note": "Same account actions; provisioning no longer creates Aurral users.",
    "consumers": {
     "web": [
-     "middleware/frontend/src/components/AccountsPanel.svelte"
+     "frontend/src/components/AccountsPanel.svelte"
     ]
    }
   },
@@ -176,7 +176,7 @@
    "note": "Same account actions; provisioning no longer creates Aurral users.",
    "consumers": {
     "web": [
-     "middleware/frontend/src/components/AccountsPanel.svelte"
+     "frontend/src/components/AccountsPanel.svelte"
     ]
    }
   },
@@ -191,7 +191,7 @@
    "note": "Issuer+subject links and one-use tickets.",
    "consumers": {
     "web": [
-     "middleware/frontend/src/auth/Login.svelte"
+     "frontend/src/auth/Login.svelte"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/security/BrowserLogin.kt"
@@ -209,7 +209,7 @@
    "note": "Issuer+subject links and one-use tickets.",
    "consumers": {
     "web": [
-     "middleware/frontend/src/auth/Login.svelte"
+     "frontend/src/auth/Login.svelte"
     ]
    }
   },
@@ -269,7 +269,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/homelab.js"
+     "frontend/src/lib/homelab.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -287,7 +287,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/homelab.js"
+     "frontend/src/lib/homelab.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -305,7 +305,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/homelab.js"
+     "frontend/src/lib/homelab.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -323,7 +323,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/homelab.js"
+     "frontend/src/lib/homelab.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -341,7 +341,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/homelab.js"
+     "frontend/src/lib/homelab.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -359,7 +359,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/homelab.js"
+     "frontend/src/lib/homelab.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -377,7 +377,7 @@
    "note": "Aurral is removed in 1.0.",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/homelab.js"
+     "frontend/src/lib/homelab.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -395,7 +395,7 @@
    "note": "Aurral is removed in 1.0.",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/homelab.js"
+     "frontend/src/lib/homelab.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -413,7 +413,7 @@
    "note": "Aurral is removed in 1.0.",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/homelab.js"
+     "frontend/src/lib/homelab.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -431,7 +431,7 @@
    "note": "Aurral flows and profile; replaced by the Rust engine (#87, #88).",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/homelab.js"
+     "frontend/src/lib/homelab.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -449,7 +449,7 @@
    "note": "Aurral flows and profile; replaced by the Rust engine (#87, #88).",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/homelab.js"
+     "frontend/src/lib/homelab.js"
     ]
    }
   },
@@ -464,7 +464,7 @@
    "note": "Aurral flows and profile; replaced by the Rust engine (#87, #88).",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/homelab.js"
+     "frontend/src/lib/homelab.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -482,7 +482,7 @@
    "note": "Aurral flows and profile; replaced by the Rust engine (#87, #88).",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/homelab.js"
+     "frontend/src/lib/homelab.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -500,7 +500,7 @@
    "note": "Aurral flows and profile; replaced by the Rust engine (#87, #88).",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/homelab.js"
+     "frontend/src/lib/homelab.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -518,7 +518,7 @@
    "note": "Aurral flows and profile; replaced by the Rust engine (#87, #88).",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/homelab.js"
+     "frontend/src/lib/homelab.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -536,7 +536,7 @@
    "note": "Aurral flows and profile; replaced by the Rust engine (#87, #88).",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/homelab.js"
+     "frontend/src/lib/homelab.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -554,7 +554,7 @@
    "note": "Aurral flows and profile; replaced by the Rust engine (#87, #88).",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/homelab.js"
+     "frontend/src/lib/homelab.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -572,7 +572,7 @@
    "note": "Catalogue of authorised public tracks (sources.json).",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/homelab.js"
+     "frontend/src/lib/homelab.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -590,7 +590,7 @@
    "note": "Generated lists come from the Rust engine (#87); saved lists stay independent.",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/homelab.js"
+     "frontend/src/lib/homelab.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -608,7 +608,7 @@
    "note": "Generated lists come from the Rust engine (#87); saved lists stay independent.",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/homelab.js"
+     "frontend/src/lib/homelab.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -626,7 +626,7 @@
    "note": "Generated lists come from the Rust engine (#87); saved lists stay independent.",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/homelab.js"
+     "frontend/src/lib/homelab.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -644,7 +644,7 @@
    "note": "Generated lists come from the Rust engine (#87); saved lists stay independent.",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/homelab.js"
+     "frontend/src/lib/homelab.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -662,7 +662,7 @@
    "note": "Generated lists come from the Rust engine (#87); saved lists stay independent.",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/homelab.js"
+     "frontend/src/lib/homelab.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -680,7 +680,7 @@
    "note": "Generated lists come from the Rust engine (#87); saved lists stay independent.",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/homelab.js"
+     "frontend/src/lib/homelab.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -698,7 +698,7 @@
    "note": "Generated lists come from the Rust engine (#87); saved lists stay independent.",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/stores/playerStore.js"
+     "frontend/src/lib/stores/playerStore.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -716,7 +716,7 @@
    "note": "Generated lists come from the Rust engine (#87); saved lists stay independent.",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/stores/playerStore.js"
+     "frontend/src/lib/stores/playerStore.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -734,7 +734,7 @@
    "note": "Continuation is requested by the Core from the first song, in versioned batches (#61).",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/stores/playerStore.js"
+     "frontend/src/lib/stores/playerStore.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -752,7 +752,7 @@
    "note": "Calendar without Deezer.",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/releases.js"
+     "frontend/src/lib/releases.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -770,7 +770,7 @@
    "note": "Calendar without Deezer.",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/releases.js"
+     "frontend/src/lib/releases.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/RequiemApplication.kt",
@@ -790,7 +790,7 @@
    "note": "Calendar without Deezer.",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/releases.js"
+     "frontend/src/lib/releases.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -808,7 +808,7 @@
    "note": "One play per event id and account.",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/listenDelivery.js"
+     "frontend/src/lib/listenDelivery.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -826,7 +826,7 @@
    "note": "One play per event id and account.",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/listening.js"
+     "frontend/src/lib/listening.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -844,7 +844,7 @@
    "note": "Per-source capabilities and saving.",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/homelab.js"
+     "frontend/src/lib/homelab.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -862,7 +862,7 @@
    "note": "Per-source capabilities and saving.",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/homelab.js"
+     "frontend/src/lib/homelab.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -880,7 +880,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/api.js"
+     "frontend/src/lib/api.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt"
@@ -898,7 +898,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/api.js"
+     "frontend/src/lib/api.js"
     ]
    }
   },
@@ -913,7 +913,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/api.js"
+     "frontend/src/lib/api.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt"
@@ -931,7 +931,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/api.js"
+     "frontend/src/lib/api.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt"
@@ -949,7 +949,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/api.js"
+     "frontend/src/lib/api.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt"
@@ -967,7 +967,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/api.js"
+     "frontend/src/lib/api.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt"
@@ -985,7 +985,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/api.js"
+     "frontend/src/lib/api.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt"
@@ -1003,7 +1003,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/api.js"
+     "frontend/src/lib/api.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt"
@@ -1021,7 +1021,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/api.js"
+     "frontend/src/lib/api.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt"
@@ -1039,7 +1039,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/api.js"
+     "frontend/src/lib/api.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt"
@@ -1057,7 +1057,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/api.js"
+     "frontend/src/lib/api.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt"
@@ -1075,7 +1075,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/api.js"
+     "frontend/src/lib/api.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt"
@@ -1093,7 +1093,7 @@
    "note": "Subsonic proxy with a verb allowlist; see library_verbs.",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/api.js"
+     "frontend/src/lib/api.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/RequiemApplication.kt",
@@ -1114,8 +1114,8 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/homelab.js",
-     "middleware/frontend/src/lib/stores/playerStore.js"
+     "frontend/src/lib/homelab.js",
+     "frontend/src/lib/stores/playerStore.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -1133,8 +1133,8 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/homelab.js",
-     "middleware/frontend/src/lib/stores/playerStore.js"
+     "frontend/src/lib/homelab.js",
+     "frontend/src/lib/stores/playerStore.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -1152,9 +1152,9 @@
    "note": "Favourites and ratings of external tracks; signals for #87.",
    "consumers": {
     "web": [
-     "middleware/frontend/src/components/ExternalFavorites.svelte",
-     "middleware/frontend/src/lib/lists.js",
-     "middleware/frontend/src/lib/trackActions.js"
+     "frontend/src/components/ExternalFavorites.svelte",
+     "frontend/src/lib/lists.js",
+     "frontend/src/lib/trackActions.js"
     ]
    }
   },
@@ -1169,9 +1169,9 @@
    "note": "Favourites and ratings of external tracks; signals for #87.",
    "consumers": {
     "web": [
-     "middleware/frontend/src/components/ExternalFavorites.svelte",
-     "middleware/frontend/src/lib/lists.js",
-     "middleware/frontend/src/lib/trackActions.js"
+     "frontend/src/components/ExternalFavorites.svelte",
+     "frontend/src/lib/lists.js",
+     "frontend/src/lib/trackActions.js"
     ]
    }
   },
@@ -1186,7 +1186,7 @@
    "note": "Ranges, variants and revocation checks.",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/api.js"
+     "frontend/src/lib/api.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/data/repository/LibraryRepository.kt",
@@ -1220,8 +1220,8 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/api.js",
-     "middleware/frontend/src/lib/homelab.js"
+     "frontend/src/lib/api.js",
+     "frontend/src/lib/homelab.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/data/repository/LibraryRepository.kt"
@@ -1239,7 +1239,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/stores/playerStore.js"
+     "frontend/src/lib/stores/playerStore.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -1257,7 +1257,7 @@
    "note": "Shared-song protection stays while #44 is open.",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/api.js"
+     "frontend/src/lib/api.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt"
@@ -1275,7 +1275,7 @@
    "note": "Authorised HTTP sources and their cache (#84).",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/homelab.js"
+     "frontend/src/lib/homelab.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/data/repository/LibraryRepository.kt"
@@ -1293,7 +1293,7 @@
    "note": "Separate host and cgroup metrics; drop process details of FastAPI.",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/api.js"
+     "frontend/src/lib/api.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt"
@@ -1311,8 +1311,8 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/components/ImportReview.svelte",
-     "middleware/frontend/src/lib/api.js"
+     "frontend/src/components/ImportReview.svelte",
+     "frontend/src/lib/api.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt",
@@ -1331,7 +1331,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/components/ImportReview.svelte"
+     "frontend/src/components/ImportReview.svelte"
     ]
    }
   },
@@ -1346,7 +1346,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/components/ImportReview.svelte"
+     "frontend/src/components/ImportReview.svelte"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -1364,8 +1364,8 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/components/ImportReview.svelte",
-     "middleware/frontend/src/lib/api.js"
+     "frontend/src/components/ImportReview.svelte",
+     "frontend/src/lib/api.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt",
@@ -1384,8 +1384,8 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/components/ImportReview.svelte",
-     "middleware/frontend/src/lib/api.js"
+     "frontend/src/components/ImportReview.svelte",
+     "frontend/src/lib/api.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt",
@@ -1404,7 +1404,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/components/ImportReview.svelte"
+     "frontend/src/components/ImportReview.svelte"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -1422,7 +1422,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/components/ImportReview.svelte"
+     "frontend/src/components/ImportReview.svelte"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -1440,7 +1440,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/components/ImportReview.svelte"
+     "frontend/src/components/ImportReview.svelte"
     ]
    }
   },
@@ -1455,7 +1455,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/importBatch.js"
+     "frontend/src/lib/importBatch.js"
     ]
    }
   },
@@ -1470,7 +1470,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/importBatch.js"
+     "frontend/src/lib/importBatch.js"
     ]
    }
   },
@@ -1485,7 +1485,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/importBatch.js"
+     "frontend/src/lib/importBatch.js"
     ]
    }
   },
@@ -1500,7 +1500,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/importBatch.js"
+     "frontend/src/lib/importBatch.js"
     ]
    }
   },
@@ -1515,7 +1515,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/importBatch.js"
+     "frontend/src/lib/importBatch.js"
     ]
    }
   },
@@ -1530,7 +1530,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/importBatch.js"
+     "frontend/src/lib/importBatch.js"
     ]
    }
   },
@@ -1545,7 +1545,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/importBatch.js"
+     "frontend/src/lib/importBatch.js"
     ]
    }
   },
@@ -1560,7 +1560,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/importBatch.js"
+     "frontend/src/lib/importBatch.js"
     ]
    }
   },
@@ -1575,7 +1575,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/importBatch.js"
+     "frontend/src/lib/importBatch.js"
     ]
    }
   },
@@ -1590,7 +1590,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/importBatch.js"
+     "frontend/src/lib/importBatch.js"
     ]
    }
   },
@@ -1605,7 +1605,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/importBatch.js"
+     "frontend/src/lib/importBatch.js"
     ]
    }
   },
@@ -1620,7 +1620,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/manualInbox.js"
+     "frontend/src/lib/manualInbox.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -1638,7 +1638,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/manualInbox.js"
+     "frontend/src/lib/manualInbox.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -1656,7 +1656,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/manualInbox.js"
+     "frontend/src/lib/manualInbox.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -1674,7 +1674,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/manualInbox.js"
+     "frontend/src/lib/manualInbox.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -1692,7 +1692,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/playlistEdits.js"
+     "frontend/src/lib/playlistEdits.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt"
@@ -1710,7 +1710,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/views/Playlists.svelte"
+     "frontend/src/views/Playlists.svelte"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -1728,7 +1728,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/saveSong.js"
+     "frontend/src/lib/saveSong.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt"
@@ -1746,7 +1746,7 @@
    "note": "",
    "consumers": {
     "web": [
-     "middleware/frontend/src/lib/saveSong.js"
+     "frontend/src/lib/saveSong.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt"

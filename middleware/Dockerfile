@@ -41,12 +41,12 @@ RUN groupadd -g 1000 app \
 
 WORKDIR /app
 
-COPY requirements.lock .
+COPY middleware/requirements.lock .
 RUN pip install --no-cache-dir --upgrade pip==26.3 \
     && pip install --no-cache-dir -r requirements.lock \
     && python -m pip uninstall --yes pip
 
-COPY . .
+COPY middleware/ .
 COPY --from=assets /assets/frontend/dist/ ./frontend/dist/
 
 # Prepare dedicated paths at build time. Runtime never changes host ownership.
