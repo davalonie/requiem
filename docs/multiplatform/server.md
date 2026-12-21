@@ -127,6 +127,24 @@ configured Navidrome and source.
   - A credit counts for its first performer.
   - The album of singles is not ranked.
   - Answers above 1 KiB are compressed with gzip when the client accepts it.
+- Plays are read in 0.X's order, by event id, which settles ties the same way: the song that
+  stands for an artist and the report that names a ranked song or album.
+- Request bodies are parsed with exact floats (`float_roundtrip`). Without it, 6 % of random
+  17-digit times parsed one unit away, and the hash of a resent play would no longer match.
+- Measured with `tools/lab/listening_bench.py`. The run used 100,000 synthetic plays, 90,000
+  of them for the measured account, spread over three years, with the same plays in both
+  layouts. Both sides returned the same results for every period before anything was timed.
+  Each period ran in a fresh process, Europe/Madrid, as the median of 7 runs:
+
+  | Period | Answer | 0.X | 1.0 | Peak memory growth 0.X / 1.0 |
+  |---|---|---|---|---|
+  | week | 165 KB | 151 ms | 2.3 ms | 3.7 / 4.8 MB |
+  | month | 618 KB | 170 ms | 10.8 ms | 5.5 / 6.3 MB |
+  | year | 3.2 MB | 498 ms | 133 ms | 17.0 / 14.4 MB |
+  | always | 3.9 MB | 1,165 ms | 416 ms | 20.3 / 16.6 MB |
+
+  1.0's growth includes the serialised answer and 0.X's does not. Each distinct report is held
+  once, whatever the number of rankings and recent plays that show it.
 - Declared differences:
   - Plays are kept to the millisecond.
   - The artist identities and the discovery quarantine that 0.X fed for Aurral are not written.

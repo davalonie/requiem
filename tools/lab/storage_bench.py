@@ -176,7 +176,7 @@ def build_new(path, data):
         c.executemany("INSERT INTO listens(account_id, event_id, track_id, report_id, played_at_ms, received_at_ms, listened_ms, "
                       "content_hash) VALUES (?,?,?,?,?,?,?,?)",
                       [(OWNERS[e["owner"]], uuid.UUID(e["id"]).bytes, track_ids[e["track"]["source_id"]], report_ids[e["track"]["source_id"]],
-                        e["started_at"] * 1000, e["received"] * 1000, int(e["listened_seconds"] * 1000),
+                        e["started_at"] * 1000, e["received"] * 1000, round(e["listened_seconds"] * 1000),
                         digest(listen_payload(e))) for e in events])
         for p in playlists:
             pid = c.execute("INSERT INTO playlists(public_id, account_id, name, revision, updated_at_ms) VALUES (?,?,?,1,0) RETURNING id",
@@ -347,7 +347,7 @@ def run(listens):
             new.execute("INSERT INTO listens(account_id, event_id, track_id, report_id, played_at_ms, received_at_ms, listened_ms, "
                         "content_hash) SELECT 1, ?, t.id, r.id, ?, ?, ?, ? FROM tracks t JOIN track_reports r ON r.digest = ? "
                         "WHERE t.source = ? AND t.source_id = ?",
-                        (uuid.uuid4().bytes, e["started_at"] * 1000, e["received"] * 1000, int(e["listened_seconds"] * 1000),
+                        (uuid.uuid4().bytes, e["started_at"] * 1000, e["received"] * 1000, round(e["listened_seconds"] * 1000),
                          digest(listen_payload(e)), digest(e["track"]), e["track"]["source"], e["track"]["source_id"]))
 
     def insert_old(e):
