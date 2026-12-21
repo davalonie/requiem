@@ -569,3 +569,100 @@ async fn measure_search() {
     );
     helper.stop().await;
 }
+
+/// #83 on the real provider: batches of 1, 3, 5 and 10 locations, the first at playback
+/// priority and the rest behind it, with the helper already started. Each batch uses videos no
+/// earlier batch resolved. `REQUIEM_HELPER_LAB_VIDEOS` holds at least 19 ids, comma-separated.
+/// Prints when the first location and the whole batch were ready. Reads YouTube.
+#[tokio::test]
+#[ignore = "network and the backend's Python"]
+async fn measure_batches() {
+    use super::streams::Streams;
+    let videos: Vec<String> = std::env::var("REQUIEM_HELPER_LAB_VIDEOS")
+        .unwrap()
+        .split(',')
+        .map(str::to_owned)
+        .collect();
+    assert!(videos.len() >= 19);
+    let temp = tempfile::tempdir().unwrap();
+    let mut cfg = config(Mode::Idle, temp.path());
+    cfg.env.retain(|(k, _)| k != "REQUIEM_HELPER_FAKE_RESOLVE");
+    let workers = std::env::var("REQUIEM_HELPER_LAB_WORKERS")
+        .ok()
+        .and_then(|w| w.parse().ok())
+        .unwrap_or(3);
+    cfg.workers = workers;
+    cfg.per_account = 16;
+    let helper = Helper::new(cfg, FakeClock::new());
+    let warm = std::time::Instant::now();
+    helper
+        .call(1, Priority::Playback, "version", json!({}), LONG, None)
+        .await
+        .unwrap();
+    let start_ms = warm.elapsed().as_millis();
+    let mut rows = Vec::new();
+    let mut next = 0;
+    for size in [1usize, 3, 5, 10] {
+        let batch = &videos[next..next + size];
+        next += size;
+        let streams = Arc::new(Streams::new(64));
+        let started = std::time::Instant::now();
+        let calls = batch.iter().enumerate().map(|(i, video)| {
+            let (helper, streams, video) = (helper.clone(), streams.clone(), video.clone());
+            let priority = if i == 0 {
+                Priority::Playback
+            } else {
+                Priority::Prefetch
+            };
+            tokio::spawn(async move {
+                let ok = streams.resolve(&helper, 1, priority, &video).await.is_ok();
+                (i, ok, started.elapsed().as_millis())
+            })
+        });
+        let done: Vec<(usize, bool, u128)> = futures_util::future::join_all(calls)
+            .await
+            .into_iter()
+            .map(Result::unwrap)
+            .collect();
+        let first = done.iter().find(|d| d.0 == 0).unwrap().2;
+        let all = done.iter().map(|d| d.2).max().unwrap();
+        let ok = done.iter().filter(|d| d.1).count();
+        rows.push(json!({"size": size, "firstMs": first, "allMs": all, "ok": ok}));
+    }
+    let peak = helper
+        .call(1, Priority::Playback, "peak", json!({}), LONG, None)
+        .await
+        .unwrap();
+    println!(
+        "{}",
+        json!({"workers": workers, "startMs": start_ms, "batches": rows, "peakKb": peak["kb"]})
+    );
+    helper.stop().await;
+}
+
+#[tokio::test]
+async fn a_lasting_refusal_is_not_asked_again_in_a_loop() {
+    let temp = tempfile::tempdir().unwrap();
+    let helper = Helper::new(config(Mode::Idle, temp.path()), FakeClock::new());
+    let streams = Streams::new(8);
+    for _ in 0..5 {
+        let refused = streams
+            .resolve(&helper, 1, Priority::Playback, "gonegonegon")
+            .await
+            .unwrap_err();
+        assert!(matches!(
+            refused,
+            Failure::Remote {
+                retryable: false,
+                ..
+            }
+        ));
+    }
+    // The helper was asked once; the other four answers came from the refusal kept in Rust.
+    let first = streams
+        .resolve(&helper, 1, Priority::Playback, "aaaaaaaaaaa")
+        .await
+        .unwrap();
+    assert!(first.url.ends_with("&n=2"), "{}", first.url);
+    helper.stop().await;
+}

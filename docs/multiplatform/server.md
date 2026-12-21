@@ -466,6 +466,31 @@ Other crates:
   - a dropped range asked again;
   - preparing the next song;
   - authorised sources, kept and not kept.
+- **Locations in batches.** Measured on 21-12-2026 with yt-dlp 2026.10.26
+  (`helper::tests::measure_batches`).
+  - Setup: the helper already started; batches of 1, 3, 5 and 10 real videos; the first at
+    playback priority and the rest behind it; each batch with videos no earlier batch resolved.
+  - Two sets of videos, each with one and with three extractors. Times are until the whole batch
+    was resolved, in ms:
+
+  | Batch | One extractor (0.X) | Three extractors |
+  | --- | --- | --- |
+  | 1 | 1313 / 2946 | 1433 / 1397 |
+  | 3 | 2819 / 2692 | 1555 / 1340 |
+  | 5 | 5897 / 4787 | 2586 / 2116 |
+  | 10 | 9152 / 9988 | 3632 / 5185 |
+
+  - **The first location** was ready in 0.86–1.4 s whatever the batch, in all but two runs
+    (2.2 s and 2.9 s). Priority keeps the song someone chose ahead of the ones being prepared.
+  - **0.X resolved one song at a time.** It kept one extractor behind a lock. The helper keeps
+    one per worker (three), because yt-dlp is not safe across threads. A batch of three then
+    takes about as long as one song.
+  - **Cost:** the helper's peak memory went from 70–73 MB to 104–110 MB while it runs. It stops
+    when idle.
+  - **Beyond three**, each three more songs add about a second. So preparing a few songs ahead
+    is enough, and the rest can wait for demand. That pacing is the queue's (#63).
+  - **A lasting refusal** (removed, private, blocked here) is kept for 10 minutes. A queue that
+    keeps offering that song gets the same answer, without running yt-dlp again.
 - **Differences from 0.X**, intentional:
   - **Authorised sources.** A source marked `cache` is kept in the account's memory like a
     YouTube song. 0.X kept it on disk under `MUSIC_CACHE_DIR` for a day; that folder is not used

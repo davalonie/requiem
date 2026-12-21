@@ -96,20 +96,21 @@ def version(job, args):
 
 
 class Resolver:
-    """One long-lived extractor (0.X `_StreamResolver`): a fresh one per song repeats the
-    provider's start-up work, about 1.7 s against 0.9 s. Replaced after a failure and after
-    20 minutes so that refreshed cookies are read."""
+    """One long-lived extractor per worker thread (0.X kept one for all, behind a lock): a fresh
+    one per song repeats the provider's start-up work, about 1.7 s against 0.9 s, and one shared
+    extractor resolves one song at a time. YoutubeDL is not safe across threads, so each thread
+    has its own. Replaced after a failure and after 20 minutes so that refreshed cookies are
+    read."""
 
     REUSE_SECONDS = 20 * 60
     OPTS = {"quiet": True, "no_warnings": True, "noconfig": True, "noprogress": True,
             "format": "bestaudio[ext=m4a]/bestaudio", "noplaylist": True, "cachedir": False}
 
     def __init__(self):
-        self.lock = threading.Lock()
-        self.ydl, self.born = None, 0.0
+        self.local = threading.local()
 
     def close(self):
-        ydl, self.ydl = self.ydl, None
+        ydl, self.local.ydl = getattr(self.local, "ydl", None), None
         if ydl is not None:
             try:
                 ydl.close()
@@ -119,23 +120,23 @@ class Resolver:
     def resolve(self, video):
         from yt_dlp import YoutubeDL
 
-        with self.lock:
-            if self.ydl is None or time.monotonic() - self.born > self.REUSE_SECONDS:
-                self.close()
-                opts = dict(self.OPTS)
-                cookies = os.environ.get("REQUIEM_HELPER_COOKIES")
-                if cookies and os.path.isfile(cookies):
-                    # yt-dlp rewrites its cookie file: give it a private copy in TMPDIR.
-                    copy = os.path.join(os.environ.get("TMPDIR", "/tmp"), "cookies.txt")
-                    with open(cookies, "rb") as src, open(copy, "wb") as dst:
-                        dst.write(src.read())
-                    opts["cookiefile"] = copy
-                self.ydl, self.born = YoutubeDL(opts), time.monotonic()
-            try:
-                return self.ydl.extract_info(f"https://www.youtube.com/watch?v={video}", download=False)
-            except BaseException:
-                self.close()  # Never reuse an extractor that just failed.
-                raise
+        local = self.local
+        if getattr(local, "ydl", None) is None or time.monotonic() - local.born > self.REUSE_SECONDS:
+            self.close()
+            opts = dict(self.OPTS)
+            cookies = os.environ.get("REQUIEM_HELPER_COOKIES")
+            if cookies and os.path.isfile(cookies):
+                # yt-dlp rewrites its cookie file: each extractor gets a private copy in TMPDIR.
+                copy = os.path.join(os.environ.get("TMPDIR", "/tmp"), f"cookies-{threading.get_ident()}.txt")
+                with open(cookies, "rb") as src, open(copy, "wb") as dst:
+                    dst.write(src.read())
+                opts["cookiefile"] = copy
+            local.ydl, local.born = YoutubeDL(opts), time.monotonic()
+        try:
+            return local.ydl.extract_info(f"https://www.youtube.com/watch?v={video}", download=False)
+        except BaseException:
+            self.close()  # Never reuse an extractor that just failed.
+            raise
 
 
 _resolver = Resolver()

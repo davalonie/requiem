@@ -66,6 +66,8 @@ def register(op, Job, Failure):
         """Stands in for yt-dlp: a URL that names how many resolutions this helper made."""
         resolved["count"] += 1
         time.sleep(0.05)
+        if args["videoId"].startswith("gone"):
+            raise Failure("unavailable", "video unavailable", False)
         expires = int(time.time()) + 6 * 3600
         # The server's audio tests serve the media themselves (REQUIEM_HELPER_FAKE_MEDIA).
         base = os.environ.get("REQUIEM_HELPER_FAKE_MEDIA", "https://fixture.invalid")

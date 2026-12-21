@@ -16,6 +16,8 @@ const SHORTEST: u64 = 60;
 const LONGEST: u64 = 3 * 3600;
 const UNDATED: Duration = Duration::from_secs(30 * 60);
 const DEADLINE: Duration = Duration::from_secs(30);
+/// How long a lasting refusal is believed before the provider is asked again.
+const DENIED: Duration = Duration::from_secs(10 * 60);
 
 /// How long a location is used: from the expiry the helper read, or the URL's own `expire`.
 fn lifetime(url: &str, expires: Option<u64>) -> Duration {
@@ -49,6 +51,9 @@ pub(crate) struct Resolved {
 pub(crate) struct Streams {
     capacity: usize,
     cache: Mutex<IndexMap<String, (Arc<Resolved>, Instant)>>,
+    /// Videos the provider refused for good (removed, private, blocked here), with when to ask
+    /// again: a queue that keeps offering one does not run yt-dlp in a loop.
+    denied: Mutex<IndexMap<String, (Failure, Instant)>>,
     locks: KeyedLocks<String>,
 }
 
@@ -57,6 +62,7 @@ impl Streams {
         Self {
             capacity,
             cache: Mutex::default(),
+            denied: Mutex::default(),
             locks: KeyedLocks::default(),
         }
     }
@@ -74,6 +80,19 @@ impl Streams {
             }
             Some(_) => {
                 cache.shift_remove(video);
+                None
+            }
+            None => None,
+        }
+    }
+
+    /// The provider's lasting refusal of `video`, while it stands.
+    fn refused(&self, video: &str) -> Option<Failure> {
+        let mut denied = self.denied.lock().unwrap();
+        match denied.get(video) {
+            Some((failure, until)) if Instant::now() < *until => Some(failure.clone()),
+            Some(_) => {
+                denied.shift_remove(video);
                 None
             }
             None => None,
@@ -101,6 +120,9 @@ impl Streams {
         if let Some(found) = self.cached(video) {
             return Ok(found);
         }
+        if let Some(refused) = self.refused(video) {
+            return Err(refused);
+        }
         let answer = helper
             .call(
                 account,
@@ -110,7 +132,22 @@ impl Streams {
                 DEADLINE,
                 None,
             )
-            .await?;
+            .await
+            .inspect_err(|failure| {
+                if matches!(
+                    failure,
+                    Failure::Remote {
+                        retryable: false,
+                        ..
+                    }
+                ) {
+                    let mut denied = self.denied.lock().unwrap();
+                    denied.insert(video.to_owned(), (failure.clone(), Instant::now() + DENIED));
+                    while denied.len() > self.capacity {
+                        denied.shift_remove_index(0);
+                    }
+                }
+            })?;
         let Some(url) = answer["url"].as_str() else {
             return Err(Failure::Remote {
                 kind: "malformed".into(),
