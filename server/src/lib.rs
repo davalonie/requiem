@@ -4,6 +4,7 @@ pub use access::AccessConfig;
 mod catalog;
 mod library;
 mod listening;
+mod playlists;
 pub use library::SourcesConfig;
 pub mod http;
 mod runtime;

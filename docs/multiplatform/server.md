@@ -155,6 +155,53 @@ configured Navidrome and source.
   - the Navidrome lab, which checks the library's description of a song, a resend and the
     isolation of summaries.
 
+## Playlists (#79)
+
+- `/api/mixed-playlists` keeps playlists that mix library songs and outside tracks.
+  - Each playlist belongs to one account. Every write names the revision it read: a stale one
+    answers 409 and changes nothing.
+  - Name, revision and entries change in one transaction. Of two editors saving the same
+    revision, one wins and the other is told to reload.
+  - Entries keep their id, order and repetitions, and the track as this account reported it.
+    Two performers with the same name stay apart.
+  - An account holds at most 200 playlists, and a playlist at most 500 entries.
+  - The list answers summaries: the first four entries name the artwork mosaic.
+  - `export-navidrome` creates a Navidrome copy of the library songs and counts the rest as
+    omitted.
+- `POST /api/playlists/{id}/edit` replaces the songs of one's own Navidrome playlist.
+  - The edit compares the songs the client last saw. A retry of an edit already applied
+    answers as done, and a stale one answers 409.
+  - Removing every song goes by position, because Navidrome reads a missing `songId` as "keep".
+  - The app's `preview|` and `external|` ids are refused (422), as 0.X did. Navidrome would
+    drop them without saying so.
+- `GET /api/playlists/membership` and `PUT /api/playlists/{id}/membership` say and change which
+  of one's own Navidrome playlists hold a song.
+  - The index is refreshed per playlist when Navidrome's `changed` or `songCount` moves.
+  - It is rebuilt after a song is removed, because Navidrome hides the song without moving
+    either value.
+  - At most eight accounts are indexed at a time.
+- `PUT /api/playlist-covers/{kind}/{id}` turns a JPEG, PNG or WebP upload into an upright JPEG
+  of at most 640×640.
+  - Uploads are limited to 8 MiB and 24 megapixels.
+  - This is the one route outside the 1 MiB request limit, and its time budget is 120 s.
+  - A JPEG is decoded at a reduced scale, as PIL's `draft` did for 0.X. A PNG or WebP is
+    decoded in full, one upload at a time.
+  - Measured in the Navidrome lab on a debug build: a 24-megapixel JPEG raised the server's
+    peak memory by 3 MB and took 0.5 s. Decoding it in full had raised it by 73 MB and taken
+    4 s.
+- `/api/recent-playlists` remembers the last playlists played (`local`, `mixed`, `generated`).
+  Android 0.2.0 does not receive generated ones.
+- Edits of one Navidrome playlist run one at a time, whether they come through these routes or
+  through the library proxy. Each one invalidates that playlist in the membership index.
+- Covered by:
+  - the `playlists` and `playlists-native` reference scenarios;
+  - the module's tests: two editors, repeated tracks, same-named performers, a revoked source,
+    covers and limits;
+  - the Navidrome lab. It checks edits with a repeated song, a stale editor, the last song,
+    membership, a private cover and export against Navidrome 0.64.2.
+- Declared difference: covers are encoded by the image crate, not PIL, so their bytes and ids
+  differ for the same picture.
+
 ## Resource ownership
 
 On Unix the server locks its data directory for its lifetime. Both files pass the read-only

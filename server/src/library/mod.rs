@@ -36,7 +36,7 @@ type Result<T> = std::result::Result<T, ApiError>;
 type App = Arc<Server>;
 
 pub(crate) use files::sweep_store;
-pub(crate) use proxy::KeepCacheControl;
+pub(crate) use proxy::{KeepCacheControl, cover_name};
 pub(crate) use sources::Catalogue;
 pub use sources::SourcesConfig;
 

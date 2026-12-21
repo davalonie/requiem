@@ -89,6 +89,7 @@ pub struct Server {
     pub clients: Clients,
     pub(crate) access: crate::access::Access,
     pub(crate) library: crate::library::Library,
+    pub(crate) playlists: crate::playlists::Playlists,
     stop: CancellationToken,
     #[cfg(unix)]
     _lock: std::fs::File,
@@ -128,6 +129,7 @@ impl Server {
             }
             Ok(Arc::new(Self {
                 library: crate::library::Library::new(&config),
+                playlists: crate::playlists::Playlists::new(),
                 access,
                 config,
                 store,
@@ -163,17 +165,22 @@ impl Server {
 
     pub fn router(self: &Arc<Self>) -> Router {
         let limits = RequestBodyLimitLayer::new(1024 * 1024);
-        let routes = Router::new()
+        let limited = Router::new()
             .merge(crate::access::routes())
             .merge(crate::library::routes())
             .merge(crate::listening::routes())
+            .merge(crate::playlists::routes())
             .route("/api/stats", get(session::stats))
             .with_state(self.clone())
             .merge(crate::public_routes())
-            .fallback_service(ServeDir::new(&self.config.web));
+            .fallback_service(ServeDir::new(&self.config.web))
+            .layer(limits);
+        // A cover upload reads its body in pieces up to its own 8 MiB limit (413 with 0.X's text).
+        let routes = crate::playlists::upload_routes()
+            .with_state(self.clone())
+            .merge(limited);
         routes
             .layer(middleware::map_response(crate::access::redact_rejection))
-            .layer(limits)
             .layer(middleware::from_fn_with_state(
                 self.stop.clone(),
                 request_lifetime,
@@ -246,6 +253,9 @@ fn budget(req: &Request) -> Duration {
         Duration::from_secs(90)
     } else if method == axum::http::Method::POST && path == "/api/rescan" {
         Duration::from_secs(30)
+    } else if method == axum::http::Method::PUT && path.starts_with("/api/playlist-covers/") {
+        // Up to 8 MiB from a phone, then one conversion at a time.
+        Duration::from_secs(120)
     } else {
         Duration::from_secs(15)
     }

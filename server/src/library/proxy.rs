@@ -144,6 +144,15 @@ pub(super) async fn proxy(
         Some(lock) => Some(lock.lock().await),
         None => None,
     };
+    // Whatever Navidrome answers, the playlist's songs are read again for the membership index.
+    let _changed = lock
+        .as_ref()
+        .zip(playlist_id.as_deref())
+        .map(|(_, id)| Changed {
+            s: &s,
+            account: p.id,
+            playlist: id.to_owned(),
+        });
     let mut query: Vec<(String, String)> = pairs
         .iter()
         .filter(|(k, _)| !RESERVED.contains(&k.to_ascii_lowercase().as_str()))
@@ -346,6 +355,17 @@ async fn rewrite_answer(
     Ok(Some(serde_json::to_vec(&result).unwrap_or_default().into()))
 }
 
+struct Changed<'a> {
+    s: &'a Server,
+    account: i64,
+    playlist: String,
+}
+impl Drop for Changed<'_> {
+    fn drop(&mut self) {
+        self.s.playlists.changed(self.account, &self.playlist);
+    }
+}
+
 /// `{playlist id: cover id}` for the playlists of `kind` that have a custom cover (#79).
 pub(crate) async fn attach_covers(
     s: &Server,
@@ -426,8 +446,11 @@ async fn playlist_cover(
     } else {
         own_mixed
     };
-    if !visible {
-        return Err(missing());
+    match (visible, kind.as_str()) {
+        (true, _) => {}
+        // As 0.X: a mixed playlist that is not one's own is named; anything else is a bare 404.
+        (false, "mixed") => return Err(not_found("playlist not found")),
+        (false, _) => return Err(missing()),
     }
     still_valid(s, p).await?;
     Ok(([(header::CONTENT_TYPE, "image/jpeg")], image).into_response())

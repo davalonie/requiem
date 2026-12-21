@@ -459,6 +459,8 @@ pub(super) async fn delete_track(
         },
     )
     .await;
+    // Navidrome hides the song from playlists without changing their stamps (#79).
+    s.playlists.forget(p.id);
     Ok(Json(json!({ "ok": true })))
 }
 
