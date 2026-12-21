@@ -236,6 +236,23 @@ def lab(app: httpx.Client, report: Report, music: Path, hits: dict) -> None:
     subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=teal:s=600x600",
                     "-frames:v", "1", str(music / uid / "Faro Sur" / "cover.jpg")], check=True)
     call("POST", "/api/rescan", ana)
+    # Playlists: each person's stay private, and a foreign song id cannot be smuggled into one's own.
+    mine = sub(ana, "createPlaylist", name="Mía", songId=[ana_songs["Compartida"]["id"], own])["playlist"]["id"]
+    seen = [p["name"] for p in sub(bruno, "getPlaylists").get("playlists", {}).get("playlist", [])]
+    check("bruno does not list ana's playlist", "Mía" not in seen, seen)
+    check("bruno cannot open ana's playlist", sub(bruno, "getPlaylist", id=mine).get("status") == "failed")
+    renamed = sub(bruno, "updatePlaylist", playlistId=mine, name="Tomada")
+    deleted = sub(bruno, "deletePlaylist", id=mine)
+    still = sub(ana, "getPlaylist", id=mine).get("playlist", {})
+    check("bruno cannot rename or delete ana's playlist", still.get("name") == "Mía"
+          and len(still.get("entry", [])) == 2, {"update": renamed.get("status"), "delete": deleted.get("status"),
+                                                  "ana_sees": still.get("name")})
+    smuggled = sub(bruno, "createPlaylist", name="Intento", songId=[own])["playlist"]["id"]
+    entries = sub(bruno, "getPlaylist", id=smuggled).get("playlist", {}).get("entry", [])
+    report.measures["navidrome_foreign_song_in_own_playlist"] = [e.get("title") for e in entries]
+    check("a foreign song id never shows in bruno's own playlist", all(e.get("id") != own for e in entries),
+          [e.get("title") for e in entries])
+
     albums = sub(ana, "getAlbumList2", type="newest", size=10)["albumList2"]["album"]
     cover = albums[0]["coverArt"]
     first_cover = call("GET", "/api/library/getCoverArt", ana, params={"id": cover, "size": 300})
