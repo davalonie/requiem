@@ -18,6 +18,58 @@
    "issue": "#76",
    "reason": "1.0 redesigns tables, keys and ownership columns (#76). Captures compare the logical state built by harness/state.py, so storage layout never reaches the comparison; the 1.0 adapter must produce the same collections. Known 0.X quirks to drop: downloads.username holds 'nd:' + Navidrome id; preferences, recents and track favourites share music_preferences keyed by string prefixes.",
    "covered_by": "harness/state.py: captures compare the logical state, never tables"
+  },
+  {
+   "id": "login-navidrome-calls",
+   "issue": "#77",
+   "scenario": "*",
+   "where": "steps.login-*.effects.navidrome*",
+   "reason": "0.X pinged with the typed password, then asked the native API and getUser for the role. 1.0 signs in with the native API first, reads the role and libraries from /api/user/{id} and then pings with the derived Subsonic token: getUser is no longer called and a wrong password never reaches the Subsonic endpoint."
+  },
+  {
+   "id": "error-code-and-retryable",
+   "issue": "#75",
+   "scenario": "*",
+   "where": [
+    "steps.*.body.json.code",
+    "steps.*.body.json.retryable"
+   ],
+   "reason": "1.0 errors carry the shared ContractError fields code and retryable. Where 0.X clients show the reason, detail keeps the 0.X text, so 0.X clients read the same message."
+  },
+  {
+   "id": "preference-track-full-shape",
+   "issue": "#78",
+   "scenario": "*",
+   "where": [
+    "steps.ana-preferences.body.json.items[[]*].track.artist_mbids",
+    "steps.ana-preferences.body.json.items[[]*].track.isrc",
+    "steps.ana-preferences.body.json.items[[]*].track.recording_mbid",
+    "final_state.preferences[[]*].value.track.artist_mbids",
+    "final_state.preferences[[]*].value.track.isrc",
+    "final_state.preferences[[]*].value.track.recording_mbid"
+   ],
+   "reason": "0.X returned a stored preference exactly as written. Every 0.X write went through the Track model, so real data already has artist_mbids, isrc and recording_mbid; only the fixture's hand-written favourite lacks them. 1.0 always answers the validated Track shape from the account's own report."
+  },
+  {
+   "id": "session-error-detail",
+   "issue": "#77",
+   "scenario": "sessions",
+   "where": "steps.*.body.json.detail",
+   "reason": "Session and sign-in errors answer the ContractError code without the 0.X detail text. The web (frontend/src/lib/api.js) and Android map these statuses to their own translated messages and never read this detail; docs/multiplatform/accounts.md."
+  },
+  {
+   "id": "external-navidrome-grants-no-admin",
+   "issue": "#77",
+   "scenario": "sessions",
+   "where": "steps.me-ana-app.body.json.admin",
+   "reason": "The 0.X world shares one library between several people, which a managed 1.0 installation refuses, so harness/rust.py runs it against an external Navidrome. There Requiem grants no administrative power from an upstream role (docs/multiplatform/accounts.md). Managed administrators are covered by the server's access tests."
+  },
+  {
+   "id": "logout-cookie-empty-value",
+   "issue": "#77",
+   "scenario": "sessions",
+   "where": "steps.logout-*.headers.set-cookie",
+   "reason": "Both expire the cookie at once with Max-Age=0, which takes precedence over Expires (RFC 6265 5.3). 1.0 sends an empty value and no Expires instead of FastAPI's literal empty-quotes value and a date."
   }
  ]
 }

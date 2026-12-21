@@ -11,7 +11,7 @@ compared against it for the whole migration, and every deliberate change is reco
 | `captures/0.x/*.json` | What 0.X answered: status, contract headers, body, calls to Navidrome and providers, and logical state changes. |
 | `normalization.json` | The only fields allowed to differ between two backends (random session ids, created ids). |
 | `differences.json` | Deliberate 0.X → 1.0 differences, each with its issue. |
-| `harness/` | Fake Navidrome, fictitious world, capture, comparator, guard and inventory. |
+| `harness/` | Fake Navidrome, fictitious world, capture, comparator, guard, inventory and the Rust replay (`rust.py`). |
 
 ## The fictitious installation
 
@@ -44,6 +44,30 @@ From this folder, with the repository's Python 3.12 environment:
 ../../.venv/bin/python -m harness.inventory [--check]
 ```
 
+### Replaying against the Rust server
+
+`harness/rust.py` runs the same scenarios against the built `requiem-server`, a loopback child
+process with a temporary data folder, behind the same fake Navidrome served over loopback HTTP:
+
+```sh
+cargo build --locked -p requiem-server
+REQUIEM_SERVER_BINARY=../../target/debug/requiem-server ../../.venv/bin/python -m pytest -q test_rust_differential.py
+../../.venv/bin/python -m harness.rust scenarios/preferences.json /tmp/out.json --binary ../../target/debug/requiem-server
+```
+
+- **World.** Until the 0.X converter (#90) exists, `rust.seed` writes the 1.0 rows of the
+  fictitious installation after a first start has created the schema. The 0.X world shares one
+  library between several people, which a managed 1.0 installation refuses (#77), so the run
+  uses an external Navidrome.
+- **Time.** The server reads the real clock, so a `tick` step moves every stored `*_at_ms`
+  instant back by the same amount.
+- **Pending.** A step on a route the server does not serve yet is not sent. The capture
+  records it as `pending` with its owning issue, and the comparator lists it without failing.
+  The final state is compared only when no step is pending, and without the collections
+  `state.PENDING_V1` still assigns to a later issue. Adding a route to `rust.PORTED` turns its
+  steps into real comparisons.
+- **State.** `state.logical_v1` reads the same logical collections from the 1.0 schema.
+
 `ROUTES.md` counts a route as used by Android when the path appears in the Kotlin sources. Most
 are paths the Capacitor `request` bridge forwards for Svelte. Ten of the 27 Retrofit methods
 left from the Compose UI are no longer called.
@@ -60,6 +84,11 @@ left from the Compose UI are no longer called.
   can change (#76) without hiding a wrong owner or a duplicated play.
 
 ## Coverage so far
+
+Against Rust (#78): every scenario passes with its declared differences. Sessions compare in
+full, including the final state of accounts, sessions, OIDC links and preferences. Preferences
+and the Navidrome steps of playlists compare step by step; recent playlists and mixed playlists
+wait for #79, listening for #80, audio for #83 and jobs for #85.
 
 Six scenarios cover sessions and sign-in, listening history, audio ranges, mixed and
 Navidrome playlists, preferences, and recovery of interrupted downloads. Search, imports,

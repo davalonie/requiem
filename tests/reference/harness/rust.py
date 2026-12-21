@@ -1,0 +1,299 @@
+"""Replay a reference scenario against the Rust server and write a capture comparable to 0.X (#78, #92).
+
+    python -m harness.rust scenarios/preferences.json /tmp/out.json [--binary PATH]
+
+The server is the release candidate itself: the ``requiem-server`` binary as a loopback child
+process, with a temporary data folder and the same fake Navidrome as the 0.X captures, served
+over loopback HTTP. Nothing reaches a real installation (``guard.check_http_target``).
+
+The world is the 1.0 equivalent of ``world.py``: until the 0.X converter (#90) exists, the
+harness writes the 1.0 rows directly, after a first start has created the schema. It runs with
+an external Navidrome (no managed marker), because the 0.X world shares one library between
+several people, which a managed 1.0 installation refuses by design (#77).
+
+Steps on routes the server does not serve yet are not sent: the capture records them as
+``pending`` with their owning issue, and the comparator reports them without failing. Their
+effects are absent, so the final state is only compared once a scenario has no pending step.
+"""
+from __future__ import annotations
+
+import hashlib
+import http.server
+import json
+import os
+import re
+import shutil
+import signal
+import socket
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+from urllib.parse import parse_qsl, urlencode
+
+import httpx
+
+from . import guard, state, world
+from .capture import KEPT_HEADERS, _body, _expand, _lookup
+from .fake_navidrome import HOST
+
+ROOT = Path(__file__).resolve().parents[3]
+ROUTES = json.loads((Path(__file__).resolve().parents[1] / "routes.json").read_text())["operations"]
+
+# Routes the Rust server serves, by owning issue. A scenario step on any other route is pending.
+PORTED = {
+    "GET /health", "GET /api/version", "GET /api/stats",
+    "POST /api/login", "GET /api/me", "POST /api/logout",
+    "GET /api/library/{subpath:path}", "GET /api/track-preferences", "PUT /api/track-preferences",
+    "GET /api/sources", "GET /api/sources/{source}/{source_id}/capabilities", "POST /api/sources/{source_id}/save",
+    "POST /api/rescan", "DELETE /api/track/{track_id}",
+}
+
+
+def route_of(method: str, path: str) -> dict | None:
+    """The inventory entry a request falls under, matching FastAPI's path templates."""
+    bare = path.split("?", 1)[0]
+    for op in ROUTES:
+        if op["method"] != method:
+            continue
+        pattern = re.sub(r"\{[^}:]+:path\}", ".+", op["path"])
+        pattern = re.sub(r"\{[^}]+\}", "[^/]+", pattern)
+        if re.fullmatch(pattern, bare):
+            return op
+    return None
+
+
+# ── Fake Navidrome over loopback ─────────────────────────────────────────────────────────────────
+
+
+class _Navidrome(http.server.ThreadingHTTPServer):
+    daemon_threads = True
+
+    def __init__(self, fake):
+        self.fake, self.lock = fake, threading.Lock()
+        super().__init__(("127.0.0.1", 0), _Handler)
+
+
+class _Handler(http.server.BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *args):
+        pass
+
+    def _serve(self):
+        length = int(self.headers.get("content-length") or 0)
+        body = self.rfile.read(length) if length else b""
+        path, _, query = self.path.partition("?")
+        pairs = parse_qsl(query, keep_blank_values=True)
+        # The fake reads Subsonic parameters from the query; Requiem 1.0 sends them as a POST form.
+        if path.startswith("/rest/") and self.headers.get("content-type", "").startswith("application/x-www-form"):
+            pairs += parse_qsl(body.decode(), keep_blank_values=True)
+            body = b""
+        url = f"http://{HOST}{path}" + (f"?{urlencode(pairs)}" if pairs else "")
+        headers = {k: v for k, v in self.headers.items() if k.lower() not in {"host", "content-length"}}
+        request = httpx.Request("GET" if path.startswith("/rest/") else self.command, url, headers=headers,
+                                content=body)
+        try:
+            with self.server.lock:
+                response = self.server.fake(request)
+                data = response.read()
+        except httpx.ConnectError:
+            self.close_connection = True  # Navidrome down: the connection drops without an answer.
+            return
+        self.send_response(response.status_code)
+        for name, value in response.headers.items():
+            if name.lower() not in {"content-length", "transfer-encoding", "connection"}:
+                self.send_header(name, value)
+        self.send_header("content-length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    do_GET = do_POST = do_PUT = do_DELETE = _serve
+
+
+# ── The 1.0 world ────────────────────────────────────────────────────────────────────────────────
+
+
+def seed(data_dir: Path) -> None:
+    """The rows of ``world.py`` that ported routes read, in the 1.0 schema."""
+    ms = world.EPOCH * 1000
+    with sqlite3.connect(data_dir / "requiem.db") as c:
+        c.execute("PRAGMA foreign_keys=ON")
+        for n, (username, ident, role, account_state, library) in enumerate(world.ACCOUNTS, start=1):
+            c.execute("INSERT INTO accounts VALUES(?,?,?,?,?,?,?)",
+                      (n, ident, username, role, account_state, ms - 90 * world.DAY * 1000, ms))
+            c.execute("INSERT OR IGNORE INTO libraries VALUES(?,?,?,0)", (library, library, f"Library {library}"))
+            c.execute("INSERT INTO account_libraries VALUES(?,?,'read')", (n, library))
+        # ana's favourite external track, kept as she reported it.
+        c.execute("INSERT INTO tracks(id,source,source_id,title,artist_credit,album,duration_ms,first_seen_at_ms) "
+                  "VALUES(1,'youtube','yt-ref-0001','Remoto','Ola Lenta','',210000,?)", (ms - 3 * world.DAY * 1000,))
+        digest = hashlib.sha256(b"reference:yt-ref-0001").digest()[:16]
+        c.execute("INSERT INTO track_reports(id,digest,source,source_id,title,artist_credit,album,duration_ms) "
+                  "VALUES(1,?,'youtube','yt-ref-0001','Remoto','Ola Lenta','',210000)", (digest,))
+        c.execute("INSERT INTO track_preferences VALUES(1,1,1,1,4,?)", (ms - 3 * world.DAY * 1000,))
+        # carla's OIDC link, with her Subsonic credential sealed by the server's own key.
+        from cryptography.fernet import Fernet
+        salt = hashlib.sha256(b"reference:carla").hexdigest()[:12]
+        credential = {"username": "carla", "salt": salt,
+                      "token": hashlib.md5((world.PASSWORDS["carla"] + salt).encode()).hexdigest()}
+        sealed = Fernet((data_dir / "credential.key").read_text().strip()).encrypt(json.dumps(credential).encode())
+        c.execute("INSERT INTO oidc_links VALUES('https://id.reference.invalid/application/o/requiem/','sub-carla',"
+                  "3,?,1)", (sealed,))
+
+
+def travel(data_dir: Path, seconds: int) -> None:
+    """Let time pass: the 1.0 server reads the real clock, so every stored instant moves back instead.
+    Deadlines and dates are all ``*_at_ms`` columns (docs/multiplatform/storage.md)."""
+    for name in ("requiem.db", "cache.db"):
+        with sqlite3.connect(data_dir / name, timeout=10) as c:
+            tables = [r[0] for r in c.execute("SELECT name FROM sqlite_schema WHERE type='table' "
+                                              "AND name NOT LIKE 'sqlite_%'")]
+            for table in tables:
+                for column in [r[1] for r in c.execute(f'PRAGMA table_info("{table}")') if r[1].endswith("_at_ms")]:
+                    c.execute(f'UPDATE "{table}" SET "{column}"="{column}"-? WHERE "{column}" IS NOT NULL',
+                              (seconds * 1000,))
+
+
+# ── The server ───────────────────────────────────────────────────────────────────────────────────
+
+
+def _free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+class Server:
+    def __init__(self, binary: Path, temp_root: Path, navidrome_url: str):
+        self.binary, self.port = binary, _free_port()
+        self.base = f"http://127.0.0.1:{self.port}"
+        self.data = temp_root / "data"
+        web, music = temp_root / "web", temp_root / "music"
+        for folder in (self.data, web, music):
+            folder.mkdir(exist_ok=True)
+        guard.check_http_target(self.base, True, self.data, temp_root)
+        self.env = {"PATH": os.environ.get("PATH", ""), "REQUIEM_LISTEN": f"127.0.0.1:{self.port}",
+                    "REQUIEM_DATA_DIR": str(self.data), "REQUIEM_WEB_DIR": str(web), "MUSIC_DIR": str(music),
+                    "NAVIDROME_URL": navidrome_url, "MUSIC_PUBLIC_ORIGIN": "http://testserver"}
+        self.process: subprocess.Popen | None = None
+
+    def start(self) -> None:
+        self.process = subprocess.Popen([str(self.binary)], env=self.env, stdout=subprocess.DEVNULL,
+                                        stderr=subprocess.PIPE)
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:
+            if self.process.poll() is not None:
+                raise RuntimeError(f"requiem-server exited: {self.process.stderr.read().decode()[-2000:]}")
+            try:
+                if httpx.get(f"{self.base}/health", timeout=1).status_code == 200:
+                    return
+            except httpx.TransportError:
+                time.sleep(0.05)
+        raise RuntimeError("requiem-server did not answer /health")
+
+    def stop(self) -> None:
+        if self.process and self.process.poll() is None:
+            self.process.send_signal(signal.SIGTERM)
+            try:
+                self.process.wait(10)
+            except subprocess.TimeoutExpired:
+                self.process.kill()
+                self.process.wait()
+
+
+def build() -> Path:
+    subprocess.run(["cargo", "build", "--locked", "-q", "-p", "requiem-server"], cwd=ROOT, check=True)
+    return ROOT / "target" / "debug" / "requiem-server"
+
+
+def run(scenario_path: Path, binary: Path | None = None) -> dict:
+    scenario = json.loads(scenario_path.read_text())
+    binary = binary or build()
+    temp_root = Path(tempfile.mkdtemp(prefix=guard.TEMP_PREFIX))
+    fake = world.navidrome()
+    navidrome = _Navidrome(fake)
+    threading.Thread(target=navidrome.serve_forever, daemon=True).start()
+    server = Server(binary, temp_root, f"http://127.0.0.1:{navidrome.server_port}/")
+    try:
+        server.start()  # Creates and migrates the databases.
+        server.stop()
+        seed(server.data)
+        server.start()
+        return _replay(scenario, server, fake)
+    finally:
+        server.stop()
+        navidrome.shutdown()
+        navidrome.server_close()
+        shutil.rmtree(temp_root, ignore_errors=True)
+
+
+def _replay(scenario: dict, server: Server, fake) -> dict:
+    variables: dict[str, str] = {}
+    steps = []
+    previous = state.logical_v1(server.data, fake)
+    calls_seen = 0
+    with httpx.Client(base_url=server.base, headers={"host": "testserver"}, timeout=60) as client:
+        for step in scenario["steps"]:
+            if "tick" in step:
+                travel(server.data, step["tick"])
+                steps.append({"id": step["id"], "tick": step["tick"]})
+                continue
+            if "navidrome" in step:
+                fake.available = step["navidrome"] == "up"
+                steps.append({"id": step["id"], "navidrome": step["navidrome"]})
+                continue
+            op = route_of(step["method"], step["path"])
+            route = f"{op['method']} {op['path']}" if op else None
+            if route not in PORTED:
+                steps.append({"id": step["id"], "pending": op["issue"] if op else "unknown route"})
+                continue
+            headers = dict(_expand(step.get("headers", {}), variables))
+            session = variables.get(step["as"]) if step.get("as") else None
+            if step.get("client") == "web":
+                headers.setdefault("x-music-client", "web")
+                if session:
+                    headers["cookie"] = f"music_session={session}"
+            elif session:
+                headers["x-session-id"] = session
+            client.cookies.clear()
+            response = client.request(step["method"], _expand(step["path"], variables), headers=headers,
+                                      json=_expand(step["json"], variables) if "json" in step else None)
+            record = {
+                "id": step["id"],
+                "request": {"method": step["method"], "path": step["path"], "client": step.get("client", "app"),
+                            "as": step.get("as")},
+                "status": response.status_code,
+                "headers": {k: response.headers.get(k) for k in KEPT_HEADERS if k in response.headers},
+                "body": _body(response),
+            }
+            for name, source in step.get("save", {}).items():
+                if source == "cookie":
+                    variables[name] = response.cookies.get("music_session")
+                else:
+                    variables[name] = _lookup(record["body"]["json"], source)
+            current = state.logical_v1(server.data, fake)
+            record["effects"] = {"navidrome": fake.calls[calls_seen:], "external": []}
+            record["state_changes"] = state.diff(previous, current)
+            calls_seen, previous = len(fake.calls), current
+            steps.append(record)
+    for name in state.PENDING_V1:
+        previous.pop(name, None)
+    return {"format": 1, "scenario": scenario["name"], "backend": "rust-1.0", "epoch": world.EPOCH,
+            "seed": world.SEED, "steps": steps, "final_state": previous, "final_state_pending": state.PENDING_V1}
+
+
+def main(argv: list[str]) -> int:
+    binary = Path(argv[argv.index("--binary") + 1]) if "--binary" in argv else None
+    paths = [a for i, a in enumerate(argv) if a != "--binary" and (i == 0 or argv[i - 1] != "--binary")]
+    capture = run(Path(paths[0]).resolve(), binary)
+    out = Path(paths[1]).resolve()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(capture, indent=1, sort_keys=True, ensure_ascii=False) + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

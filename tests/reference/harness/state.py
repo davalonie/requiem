@@ -54,6 +54,40 @@ def logical(data_dir: Path, navidrome) -> dict:
     }
 
 
+# Collections the 1.0 world does not hold yet, by the issue that ports them. They stay empty in
+# logical_v1 and the comparator reports them instead of comparing.
+PENDING_V1 = {"downloads": "#85", "listens": "#80", "mixed_playlists": "#79"}
+
+
+def logical_v1(data_dir: Path, navidrome) -> dict:
+    """The same view read from a 1.0 data folder (#76, #78). Collections whose routes are not ported
+    yet stay empty: the comparator only checks the final state once no step is pending."""
+    facts = data_dir / "requiem.db"
+    sessions: dict[str, int] = {}
+    for r in _rows(facts, "SELECT a.navidrome_user_id AS uid FROM sessions s JOIN accounts a ON a.id=s.account_id"):
+        sessions[r["uid"]] = sessions.get(r["uid"], 0) + 1
+    preferences = []
+    for r in _rows(facts, "SELECT a.navidrome_user_id AS owner, p.favorite, p.rating, r.* FROM track_preferences p "
+                          "JOIN accounts a ON a.id=p.account_id JOIN track_reports r ON r.id=p.report_id"):
+        track = {"source": r["source"], "source_id": r["source_id"], "title": r["title"], "artist": r["artist_credit"],
+                 "album": r["album"], "duration": None if r["duration_ms"] is None else r["duration_ms"] / 1000,
+                 "isrc": r["isrc"], "recording_mbid": r["recording_mbid"], "artist_mbids": json.loads(r["artist_mbids"])}
+        preferences.append({"owner": r["owner"], "key": f"track:{r['source']}:{r['source_id']}",
+                            "value": {"track": track, "favorite": bool(r["favorite"]), "rating": r["rating"]}})
+    return {
+        "accounts": [dict(r) for r in _rows(facts, "SELECT username, navidrome_user_id AS user_id, role, state "
+                                                   "FROM accounts")],
+        "sessions": [{"user_id": k, "count": v} for k, v in sorted(sessions.items())],
+        "oidc_links": [dict(r) for r in _rows(facts, "SELECT o.issuer, o.subject, a.navidrome_user_id AS user_id "
+                                                     "FROM oidc_links o JOIN accounts a ON a.id=o.account_id")],
+        "downloads": [],
+        "preferences": preferences,
+        "listens": [],
+        "mixed_playlists": [],
+        "navidrome": navidrome.state(),
+    }
+
+
 def _key(item) -> str:
     return json.dumps(item, sort_keys=True, ensure_ascii=False)
 

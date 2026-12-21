@@ -50,8 +50,24 @@ def _replace(node, mapping: dict[str, str]):
     return node
 
 
+def _cookie(header: str) -> str:
+    """RFC 6265: attribute names and the SameSite value ignore case and attribute order means nothing."""
+    pair, *attributes = [part.strip() for part in header.split(";")]
+    canonical = []
+    for attribute in attributes:
+        name, eq, value = attribute.partition("=")
+        name = name.strip().lower()
+        canonical.append(f"{name}={value.lower() if name == 'samesite' else value}" if eq else name)
+    return "; ".join([pair, *sorted(canonical)])
+
+
 def normalize(capture: dict, rules: dict) -> dict:
     """Return a copy with declared volatile values replaced consistently everywhere they appear."""
+    capture = json.loads(json.dumps(capture))
+    for step in capture["steps"]:
+        headers = step.get("headers") or {}
+        if "set-cookie" in headers:
+            headers["set-cookie"] = _cookie(headers["set-cookie"])
     mapping: dict[str, str] = {}
     patterns = rules["volatile_values"]
     for step in capture["steps"]:
@@ -75,6 +91,7 @@ def normalize(capture: dict, rules: dict) -> dict:
             step["body"] = {"validation_error": True}
     result["final_state"] = state.canonical(result.get("final_state") or {})
     result.pop("backend", None)
+    result.pop("final_state_pending", None)
     return result
 
 
@@ -93,6 +110,11 @@ def _differences(a, b, where=""):
         yield where, a, b
 
 
+def _patterns(where: str | list[str]) -> list[str]:
+    """fnmatch patterns; write a literal list index as ``[[]0]`` or any index as ``[[]*]``."""
+    return [where] if isinstance(where, str) else where
+
+
 def compare(reference: dict, candidate: dict, accepted: list[dict] | None = None, rules: dict | None = None) -> dict:
     if rules is None or accepted is None:
         loaded_rules, loaded_accepted = load_rules()
@@ -103,19 +125,27 @@ def compare(reference: dict, candidate: dict, accepted: list[dict] | None = None
     failures, allowed = [], []
     steps_a = {s["id"]: s for s in a["steps"]}
     steps_b = {s["id"]: s for s in b["steps"]}
+    # A step the candidate has not sent yet, because its route is owned by a later issue (harness/rust.py).
+    pending = [{"step": sid, "issue": steps_b[sid]["pending"]} for sid in steps_b if "pending" in steps_b[sid]]
+    skipped = {p["step"] for p in pending}
     pairs = [(f"steps.{sid}", steps_a.get(sid, "<missing>"), steps_b.get(sid, "<missing>"))
-             for sid in list(steps_a) + [s for s in steps_b if s not in steps_a]]
-    pairs.append(("final_state", a.get("final_state"), b.get("final_state")))
+             for sid in list(steps_a) + [s for s in steps_b if s not in steps_a] if sid not in skipped]
+    if not pending:
+        # Pending steps leave their effects out, so the final state is compared once none is left.
+        uncovered = candidate.get("final_state_pending") or {}
+        pending += [{"state": name, "issue": issue} for name, issue in sorted(uncovered.items())]
+        reference_state = {k: v for k, v in (a.get("final_state") or {}).items() if k not in uncovered}
+        pairs.append(("final_state", reference_state, b.get("final_state")))
     for prefix, x, y in pairs:
         for where, left, right in _differences(x, y, prefix):
             match = next((d for d in accepted if d.get("where") and fnmatch.fnmatchcase(scenario, d["scenario"])
-                          and fnmatch.fnmatchcase(where, d["where"])), None)
+                          and any(fnmatch.fnmatchcase(where, w) for w in _patterns(d["where"]))), None)
             entry = {"where": where, "reference": left, "candidate": right}
             if match:
                 allowed.append({**entry, "accepted": match["id"]})
             else:
                 failures.append(entry)
-    return {"scenario": scenario, "failures": failures, "accepted": allowed}
+    return {"scenario": scenario, "failures": failures, "accepted": allowed, "pending": pending}
 
 
 def main(argv: list[str]) -> int:

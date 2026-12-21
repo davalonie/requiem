@@ -28,6 +28,15 @@ jobs:
       # Core, contract examples (tests/contracts) and the server's differential checks against tests/reference.
       - name: Tests
         run: cargo test --workspace --locked
+      # #78, #92: the built server replays every frozen 0.X scenario; differences must be declared.
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with: {python-version: "3.12"}
+      - name: Differential replay against 0.X captures
+        run: |
+          cargo build --locked -p requiem-server
+          pip install -c middleware/requirements.lock httpx cryptography pytest==9.2.0
+          cd tests/reference
+          REQUIEM_SERVER_BINARY="$GITHUB_WORKSPACE/target/debug/requiem-server" pytest -q -p no:cacheprovider test_rust_differential.py
       # #60: the browser build compiles alone and pulls in neither the server nor its runtime.
       - name: WASM build stays independent of the server
         run: |

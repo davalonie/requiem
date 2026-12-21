@@ -149,7 +149,7 @@ class FakeNavidrome:
         user = next((u for u in self.users.values() if u.id == ident), None)
         if user is None or request.headers.get("x-nd-authorization") != f"Bearer native-{ident}":
             return httpx.Response(401)
-        return httpx.Response(200, json={"id": user.id, "userName": user.name, "libraries": [
+        return httpx.Response(200, json={"id": user.id, "userName": user.name, "isAdmin": user.admin, "libraries": [
             {"id": lib, "name": f"Library {lib}", "path": self.libraries[lib]} for lib in user.libraries]})
 
     # ── Subsonic verbs ─────────────────────────────────────────────────────

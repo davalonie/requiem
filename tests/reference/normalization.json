@@ -2,7 +2,7 @@
  "about": "Fields whose value may differ between two backends replaying the same scenario (#74). Anything not declared here must match exactly. Values are replaced by numbered placeholders consistently across the whole capture, so the same session or playlist id must still be used everywhere it appears.",
  "volatile_values": [
   {"path": "body.json.sessionId", "kind": "session", "why": "random bearer issued at sign-in"},
-  {"path": "headers.set-cookie", "kind": "session", "capture": "music_session=([^;]+)", "why": "random web session"},
+  {"path": "headers.set-cookie", "kind": "session", "capture": "music_session=([^;\"]+)", "why": "random web session; an emptied cookie keeps its value visible"},
   {"path": "body.json.id", "kind": "id", "why": "server-assigned identifiers of created resources (mixed playlists)"}
  ],
  "ignored_headers": ["server-timing", "x-requiem-ritmo"],
