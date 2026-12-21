@@ -169,7 +169,10 @@ class FakeNavidrome:
 
     def _v_getSong(self, user, query, request):
         song = self._visible(user, query.get("id", ""))
-        return self._ok(song=song.payload()) if song else self._error(70, "Song not found")
+        if song is None:
+            return self._error(70, "Song not found")
+        starred = {"starred": "2026-12-01T12:00:00Z"} if (user.id, song.id) in self.starred else {}
+        return self._ok(song={**song.payload(), **starred})
 
     def _v_getArtist(self, user, query, request):
         songs = [s for s in self.songs.values() if s.artist_id == query.get("id") and s.library in user.libraries]
@@ -272,15 +275,39 @@ class FakeNavidrome:
         entries = [self.songs[s].payload() for s in p.songs if self._visible(user, s)]
         return self._ok(playlist={**self._playlist_summary(p), "entry": entries})
 
-    def _v_createPlaylist(self, user, query, request):
+    @staticmethod
+    def _pairs(request):
         pairs = parse_qsl(request.url.query.decode())
         if request.headers.get("content-type", "").startswith("application/x-www-form-urlencoded"):
             pairs += parse_qsl(request.content.decode())
+        return pairs
+
+    def _v_createPlaylist(self, user, query, request):
+        pairs = self._pairs(request)
         songs = [v for k, v in pairs if k == "songId" and self._visible(user, v)]
+        if query.get("playlistId"):
+            # Like Navidrome: with a playlist id, its owner replaces the songs.
+            p = self.playlists.get(query["playlistId"])
+            if not p or p.owner != user.id:
+                return self._error(50, "not authorized")
+            p.songs = songs
+            return self._ok(playlist={**self._playlist_summary(p), "entry": []})
         ident = f"pl-{self._next_playlist}"
         self._next_playlist += 1
         self.playlists[ident] = Playlist(ident, user.id, query.get("name", ""), songs)
         return self._ok(playlist={**self._playlist_summary(self.playlists[ident]), "entry": []})
+
+    def _v_updatePlaylist(self, user, query, request):
+        p = self.playlists.get(query.get("playlistId", ""))
+        if not p or p.owner != user.id:
+            return self._error(50, "not authorized")
+        pairs = self._pairs(request)
+        if "name" in query:
+            p.name = query["name"]
+        removed = {int(v) for k, v in pairs if k == "songIndexToRemove" and v.isdigit()}
+        p.songs = [s for i, s in enumerate(p.songs) if i not in removed]
+        p.songs += [v for k, v in pairs if k == "songIdToAdd" and self._visible(user, v)]
+        return self._ok()
 
     def _v_deletePlaylist(self, user, query, request):
         p = self.playlists.get(query.get("id", ""))

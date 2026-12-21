@@ -62,7 +62,7 @@ REQUIEM_SERVER_BINARY=../../target/debug/requiem-server ../../.venv/bin/python -
   fictitious installation after a first start has created the schema. The 0.X world shares one
   library between several people, which a managed 1.0 installation refuses (#77), so the run
   uses an external Navidrome.
-- **Time.** `libfaketime` (`apt install faketime`, or `REQUIEM_FAKETIME_LIB`) starts the
+- **Time.** `libfaketime` (`apt install faketime`, or `REQUIEM_FAKETIME_LIB`) stops the
   server's wall clock at the reference epoch, as 0.X's frozen clock, and a `tick` step moves it
   forward. The binary itself has no test clock.
 - **Pending.** A step on a route the server does not serve yet is not sent. The capture
@@ -89,14 +89,14 @@ left from the Compose UI are no longer called.
 
 ## Coverage so far
 
-Against Rust (#80): every scenario passes with its declared differences. Sessions, the library
-and both listening scenarios compare in full, including the final state of accounts, sessions,
-OIDC links, preferences and listens. Preferences and the Navidrome steps of playlists compare
-step by step. Recent playlists and mixed playlists wait for #79, audio for #83 and jobs for #85.
+Against Rust (#79): every scenario passes with its declared differences. All but audio (#83)
+and jobs (#85) compare in full, including the final state of accounts, sessions, OIDC links,
+preferences, recent playlists, listens and mixed playlists.
 
-Eight scenarios cover sessions and sign-in, listening history and its time zones, audio ranges, mixed and
+Nine scenarios cover sessions and sign-in, listening history and its time zones, audio ranges,
+Navidrome playlist edits, membership, covers, recent playlists and export, mixed and
 Navidrome playlists, preferences, recovery of interrupted downloads, and the library proxy
-with covers, the performer index, the source catalogue and the scan. A scenario may declare
+with covers, the performer index, the source catalogue and the scan. A step may send a non-JSON body (an image) as `body_b64`. A scenario may declare
 the source catalogue (`sources`), `youtube_capabilities` and `technical_admin` (the installer's
 Navidrome administrator). Saving a source and removing a track touch real files and are
 covered by the server's library tests and the Navidrome lab. Search, imports, OIDC flows,

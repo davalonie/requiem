@@ -3,7 +3,8 @@
  "volatile_values": [
   {"path": "body.json.sessionId", "kind": "session", "why": "random bearer issued at sign-in"},
   {"path": "headers.set-cookie", "kind": "session", "capture": "music_session=([^;\"]+)", "why": "random web session; an emptied cookie keeps its value visible"},
-  {"path": "body.json.id", "kind": "id", "why": "server-assigned identifiers of created resources (mixed playlists)"}
+  {"path": "body.json.id", "kind": "id", "why": "server-assigned identifiers of created resources (mixed playlists)"},
+  {"path": "body.json.coverArt", "kind": "cover", "why": "a custom cover id is the hash of the encoded JPEG, and two encoders (PIL, image) write different bytes for the same picture"}
  ],
  "ignored_headers": ["server-timing", "x-requiem-ritmo"],
  "framework_validation_body_is_free": true

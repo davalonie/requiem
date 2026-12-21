@@ -1,0 +1,503 @@
+{
+ "name": "playlists-native",
+ "description": "Edits of one's own Navidrome playlist with a repeated song, a lost answer and a stale second editor; membership with favourites; custom covers for Navidrome and mixed playlists and who may read them; recent playlists; export of a mixed playlist; Navidrome down (#79).",
+ "routes": [
+  "POST /api/playlists/{playlist_id}/edit",
+  "GET /api/playlists/membership",
+  "PUT /api/playlists/{playlist_id}/membership",
+  "PUT /api/playlist-covers/{kind}/{playlist_id}",
+  "POST /api/recent-playlists",
+  "GET /api/recent-playlists",
+  "POST /api/mixed-playlists/{key}/export-navidrome",
+  "GET /api/mixed-playlists",
+  "POST /api/mixed-playlists",
+  "GET /api/library/{subpath:path}"
+ ],
+ "steps": [
+  {
+   "id": "login-ana",
+   "method": "POST",
+   "path": "/api/login",
+   "json": {
+    "username": "ana",
+    "password": "ana-reference-pass"
+   },
+   "save": {
+    "ana": "$.sessionId"
+   }
+  },
+  {
+   "id": "login-bruno",
+   "method": "POST",
+   "path": "/api/login",
+   "json": {
+    "username": "bruno",
+    "password": "bruno-reference-pass"
+   },
+   "save": {
+    "bruno": "$.sessionId"
+   }
+  },
+  {
+   "id": "native-create-ana",
+   "as": "ana",
+   "method": "GET",
+   "path": "/api/library/createPlaylist?name=Propia&songId=s-a1&songId=s-a2",
+   "save": {
+    "pl": "$.subsonic-response.playlist.id"
+   }
+  },
+  {
+   "id": "edit-repeat-a-song",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/playlists/{pl}/edit",
+   "json": {
+    "expected": [
+     "s-a1",
+     "s-a2"
+    ],
+    "songs": [
+     "s-a2",
+     "s-a1",
+     "s-a2"
+    ]
+   }
+  },
+  {
+   "id": "edit-retry-after-lost-answer",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/playlists/{pl}/edit",
+   "json": {
+    "expected": [
+     "s-a1",
+     "s-a2"
+    ],
+    "songs": [
+     "s-a2",
+     "s-a1",
+     "s-a2"
+    ]
+   }
+  },
+  {
+   "id": "edit-second-editor-stale",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/playlists/{pl}/edit",
+   "json": {
+    "expected": [
+     "s-a1",
+     "s-a2"
+    ],
+    "songs": [
+     "s-a1"
+    ]
+   }
+  },
+  {
+   "id": "edit-preview-song-refused",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/playlists/{pl}/edit",
+   "json": {
+    "expected": [
+     "s-a2",
+     "s-a1",
+     "s-a2"
+    ],
+    "songs": [
+     "preview|yt-ref-0001"
+    ]
+   }
+  },
+  {
+   "id": "edit-by-bruno",
+   "as": "bruno",
+   "method": "POST",
+   "path": "/api/playlists/{pl}/edit",
+   "json": {
+    "expected": [],
+    "songs": [
+     "s-b1"
+    ]
+   }
+  },
+  {
+   "id": "membership-ana",
+   "as": "ana",
+   "method": "GET",
+   "path": "/api/playlists/membership?song=s-a2"
+  },
+  {
+   "id": "star-s-a2",
+   "as": "ana",
+   "method": "GET",
+   "path": "/api/library/star?id=s-a2"
+  },
+  {
+   "id": "membership-summary",
+   "as": "ana",
+   "method": "GET",
+   "path": "/api/playlists/membership?song=s-a2&summary=true"
+  },
+  {
+   "id": "membership-remove",
+   "as": "ana",
+   "method": "PUT",
+   "path": "/api/playlists/{pl}/membership",
+   "json": {
+    "song": "s-a2",
+    "included": false
+   }
+  },
+  {
+   "id": "membership-after-remove",
+   "as": "ana",
+   "method": "GET",
+   "path": "/api/playlists/membership?song=s-a2"
+  },
+  {
+   "id": "membership-add",
+   "as": "ana",
+   "method": "PUT",
+   "path": "/api/playlists/{pl}/membership",
+   "json": {
+    "song": "s-a3",
+    "included": true
+   }
+  },
+  {
+   "id": "membership-add-again",
+   "as": "ana",
+   "method": "PUT",
+   "path": "/api/playlists/{pl}/membership",
+   "json": {
+    "song": "s-a3",
+    "included": true
+   }
+  },
+  {
+   "id": "membership-after-add",
+   "as": "ana",
+   "method": "GET",
+   "path": "/api/playlists/membership?song=s-a3"
+  },
+  {
+   "id": "membership-by-bruno",
+   "as": "bruno",
+   "method": "GET",
+   "path": "/api/playlists/membership?song=s-a3"
+  },
+  {
+   "id": "membership-foreign-playlist",
+   "as": "bruno",
+   "method": "PUT",
+   "path": "/api/playlists/{pl}/membership",
+   "json": {
+    "song": "s-b1",
+    "included": true
+   }
+  },
+  {
+   "id": "membership-empty-song",
+   "as": "ana",
+   "method": "GET",
+   "path": "/api/playlists/membership?song="
+  },
+  {
+   "id": "edit-remove-all",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/playlists/{pl}/edit",
+   "json": {
+    "expected": [
+     "s-a1",
+     "s-a3"
+    ],
+    "songs": []
+   }
+  },
+  {
+   "id": "membership-after-empty",
+   "as": "ana",
+   "method": "GET",
+   "path": "/api/playlists/membership?song=s-a1"
+  },
+  {
+   "id": "cover-local",
+   "as": "ana",
+   "method": "PUT",
+   "path": "/api/playlist-covers/local/{pl}",
+   "headers": {
+    "content-type": "application/octet-stream"
+   },
+   "body_b64": "iVBORw0KGgoAAAANSUhEUgAAAyAAAAGQCAIAAADZR5NjAAAWHElEQVR42u3WQW2FQABAQSSgpQmnCiFBSE8ku1aQUBOYoSKq4XN9k4yIWb6WmbLHnDFXzB3zxKwxW8wRM2IWwRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswRIswfo8WN8zZY85Y66YO+aJWWO2mCNmxAiWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAmWYAnWi2D9zJQ95oy5Yu6YJ2aN2WKOmBEjWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWIIlWC+C9TtT9pgz5oq5Y56YNWaLOWJGjGAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmAJlmC9CNbfTNljzpgr5o55YtaYLeaIGTGCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViCJViC9bF/4PK0A/XR2rcAAAAASUVORK5CYII=",
+   "save": {
+    "cover": "$.coverArt"
+   }
+  },
+  {
+   "id": "cover-not-an-image",
+   "as": "ana",
+   "method": "PUT",
+   "path": "/api/playlist-covers/local/{pl}",
+   "headers": {
+    "content-type": "application/octet-stream"
+   },
+   "body_b64": "bm90IGFuIGltYWdlIGF0IGFsbA=="
+  },
+  {
+   "id": "cover-gif-refused",
+   "as": "ana",
+   "method": "PUT",
+   "path": "/api/playlist-covers/local/{pl}",
+   "headers": {
+    "content-type": "application/octet-stream"
+   },
+   "body_b64": "R0lGODlhAQABAAAAADs="
+  },
+  {
+   "id": "cover-unknown-kind",
+   "as": "ana",
+   "method": "PUT",
+   "path": "/api/playlist-covers/other/{pl}",
+   "headers": {
+    "content-type": "application/octet-stream"
+   },
+   "body_b64": "iVBORw0KGgoAAAANSUhEUgAAAHgAAABaCAIAAAD8YgW4AAAAs0lEQVR42u3QQQkAQAgAMHtZ54L4tfXFUHCwBIsXdUoPCdGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLXpTdNYpPUS0aNGiRYsWLVq0aNGi10Z/fXyx+YRtUXoAAAAASUVORK5CYII="
+  },
+  {
+   "id": "cover-foreign-mixed",
+   "as": "bruno",
+   "method": "PUT",
+   "path": "/api/playlist-covers/mixed/6b1f0d5e-0000-4000-8000-00000000a001",
+   "headers": {
+    "content-type": "application/octet-stream"
+   },
+   "body_b64": "iVBORw0KGgoAAAANSUhEUgAAAHgAAABaCAIAAAD8YgW4AAAAs0lEQVR42u3QQQkAQAgAMHtZ54L4tfXFUHCwBIsXdUoPCdGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLXpTdNYpPUS0aNGiRYsWLVq0aNGi10Z/fXyx+YRtUXoAAAAASUVORK5CYII="
+  },
+  {
+   "id": "cover-foreign-local",
+   "as": "bruno",
+   "method": "PUT",
+   "path": "/api/playlist-covers/local/{pl}",
+   "headers": {
+    "content-type": "application/octet-stream"
+   },
+   "body_b64": "iVBORw0KGgoAAAANSUhEUgAAAHgAAABaCAIAAAD8YgW4AAAAs0lEQVR42u3QQQkAQAgAMHtZ54L4tfXFUHCwBIsXdUoPCdGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLXpTdNYpPUS0aNGiRYsWLVq0aNGi10Z/fXyx+YRtUXoAAAAASUVORK5CYII="
+  },
+  {
+   "id": "cover-mixed",
+   "as": "ana",
+   "method": "PUT",
+   "path": "/api/playlist-covers/mixed/6b1f0d5e-0000-4000-8000-00000000a001",
+   "headers": {
+    "content-type": "application/octet-stream"
+   },
+   "body_b64": "iVBORw0KGgoAAAANSUhEUgAAAHgAAABaCAIAAAD8YgW4AAAAs0lEQVR42u3QQQkAQAgAMHtZ54L4tfXFUHCwBIsXdUoPCdGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLVq0aNGiRYsWLXpTdNYpPUS0aNGiRYsWLVq0aNGi10Z/fXyx+YRtUXoAAAAASUVORK5CYII=",
+   "save": {
+    "mixcover": "$.coverArt"
+   }
+  },
+  {
+   "id": "mixed-list-with-cover",
+   "as": "ana",
+   "method": "GET",
+   "path": "/api/mixed-playlists"
+  },
+  {
+   "id": "cover-read",
+   "as": "ana",
+   "method": "GET",
+   "path": "/api/library/getCoverArt?id={cover}"
+  },
+  {
+   "id": "cover-read-by-bruno",
+   "as": "bruno",
+   "method": "GET",
+   "path": "/api/library/getCoverArt?id={mixcover}"
+  },
+  {
+   "id": "native-list-with-cover",
+   "as": "ana",
+   "method": "GET",
+   "path": "/api/library/getPlaylists"
+  },
+  {
+   "id": "recent-local",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/recent-playlists",
+   "json": {
+    "kind": "local",
+    "id": "{pl}"
+   }
+  },
+  {
+   "id": "a-moment-later",
+   "tick": 60
+  },
+  {
+   "id": "recent-mixed",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/recent-playlists",
+   "json": {
+    "kind": "mixed",
+    "id": "6b1f0d5e-0000-4000-8000-00000000a001"
+   }
+  },
+  {
+   "id": "recent-foreign-local",
+   "as": "bruno",
+   "method": "POST",
+   "path": "/api/recent-playlists",
+   "json": {
+    "kind": "local",
+    "id": "{pl}"
+   }
+  },
+  {
+   "id": "recent-missing-generated",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/recent-playlists",
+   "json": {
+    "kind": "generated",
+    "id": "weekly"
+   }
+  },
+  {
+   "id": "recent-unknown-kind",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/recent-playlists",
+   "json": {
+    "kind": "radio",
+    "id": "x"
+   }
+  },
+  {
+   "id": "recent-list-app",
+   "as": "ana",
+   "method": "GET",
+   "path": "/api/recent-playlists"
+  },
+  {
+   "id": "recent-list-web",
+   "as": "ana",
+   "method": "GET",
+   "path": "/api/recent-playlists",
+   "client": "web"
+  },
+  {
+   "id": "export-mixed",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/mixed-playlists/6b1f0d5e-0000-4000-8000-00000000a001/export-navidrome",
+   "json": {
+    "revision": 3
+   }
+  },
+  {
+   "id": "export-stale",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/mixed-playlists/6b1f0d5e-0000-4000-8000-00000000a001/export-navidrome",
+   "json": {
+    "revision": 2
+   }
+  },
+  {
+   "id": "export-by-bruno",
+   "as": "bruno",
+   "method": "POST",
+   "path": "/api/mixed-playlists/6b1f0d5e-0000-4000-8000-00000000a001/export-navidrome",
+   "json": {
+    "revision": 3
+   }
+  },
+  {
+   "id": "mixed-only-outside-tracks",
+   "as": "bruno",
+   "method": "POST",
+   "path": "/api/mixed-playlists",
+   "json": {
+    "name": "Fuera",
+    "revision": 0,
+    "items": [
+     {
+      "id": "0e5d7c11-0000-4000-8000-0000000000c1",
+      "track": {
+       "source": "youtube",
+       "source_id": "yt-ref-0009",
+       "title": "Lejos",
+       "artist": "Ola Lenta",
+       "duration": 180
+      }
+     }
+    ]
+   },
+   "save": {
+    "outside": "$.id"
+   }
+  },
+  {
+   "id": "export-without-library-songs",
+   "as": "bruno",
+   "method": "POST",
+   "path": "/api/mixed-playlists/{outside}/export-navidrome",
+   "json": {
+    "revision": 1
+   }
+  },
+  {
+   "id": "navidrome-down",
+   "navidrome": "down"
+  },
+  {
+   "id": "export-navidrome-down",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/mixed-playlists/6b1f0d5e-0000-4000-8000-00000000a001/export-navidrome",
+   "json": {
+    "revision": 3
+   }
+  },
+  {
+   "id": "membership-navidrome-down",
+   "as": "ana",
+   "method": "GET",
+   "path": "/api/playlists/membership?song=s-a1"
+  },
+  {
+   "id": "navidrome-up",
+   "navidrome": "up"
+  },
+  {
+   "id": "native-delete",
+   "as": "ana",
+   "method": "GET",
+   "path": "/api/library/deletePlaylist?id={pl}"
+  },
+  {
+   "id": "cover-read-after-delete",
+   "as": "ana",
+   "method": "GET",
+   "path": "/api/library/getCoverArt?id={cover}"
+  },
+  {
+   "id": "recent-list-after-delete",
+   "as": "ana",
+   "method": "GET",
+   "path": "/api/recent-playlists"
+  },
+  {
+   "id": "membership-anonymous",
+   "method": "GET",
+   "path": "/api/playlists/membership?song=s-a1"
+  }
+ ]
+}

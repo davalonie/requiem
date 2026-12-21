@@ -57,7 +57,7 @@ def logical(data_dir: Path, navidrome) -> dict:
 
 # Collections the 1.0 world does not hold yet, by the issue that ports them. They stay empty in
 # logical_v1 and the comparator reports them instead of comparing.
-PENDING_V1 = {"downloads": "#85", "mixed_playlists": "#79"}
+PENDING_V1 = {"downloads": "#85"}
 
 
 def logical_v1(data_dir: Path, navidrome) -> dict:
@@ -75,6 +75,20 @@ def logical_v1(data_dir: Path, navidrome) -> dict:
                  "isrc": r["isrc"], "recording_mbid": r["recording_mbid"], "artist_mbids": json.loads(r["artist_mbids"])}
         preferences.append({"owner": r["owner"], "key": f"track:{r['source']}:{r['source_id']}",
                             "value": {"track": track, "favorite": bool(r["favorite"]), "rating": r["rating"]}})
+    # Recent playlists were preferences in 0.X: "recent:<kind>:<id>" with the entry as it was played.
+    for r in _rows(facts, "SELECT a.navidrome_user_id AS owner, r.kind, r.ref, r.name, r.cover_art FROM recent_playlists r "
+                          "JOIN accounts a ON a.id=r.account_id"):
+        preferences.append({"owner": r["owner"], "key": f"recent:{r['kind']}:{r['ref']}",
+                            "value": {"kind": r["kind"], "id": r["ref"], "name": r["name"], "coverArt": r["cover_art"]}})
+    playlists = []
+    for r in _rows(facts, "SELECT p.id AS pk, a.navidrome_user_id AS owner, p.public_id, p.name, p.revision FROM playlists p "
+                          "JOIN accounts a ON a.id=p.account_id"):
+        items = [{"entry": str(uuid.UUID(bytes=e["entry_id"])), "source": e["source"], "source_id": e["source_id"]}
+                 for e in _rows(facts, "SELECT e.entry_id, t.source, t.source_id FROM playlist_entries e "
+                                       f"JOIN track_reports t ON t.id=e.report_id WHERE e.playlist_id={int(r['pk'])} "
+                                       "ORDER BY e.position")]
+        playlists.append({"owner": r["owner"], "id": str(uuid.UUID(bytes=r["public_id"])), "name": r["name"],
+                          "revision": r["revision"], "items": items})
     return {
         "accounts": [dict(r) for r in _rows(facts, "SELECT username, navidrome_user_id AS user_id, role, state "
                                                    "FROM accounts")],
@@ -89,7 +103,7 @@ def logical_v1(data_dir: Path, navidrome) -> dict:
                     for r in _rows(facts, "SELECT a.navidrome_user_id AS owner, l.event_id, l.played_at_ms, l.listened_ms, "
                                           "r.source, r.source_id FROM listens l JOIN accounts a ON a.id=l.account_id "
                                           "JOIN track_reports r ON r.id=l.report_id")],
-        "mixed_playlists": [],
+        "mixed_playlists": playlists,
         "navidrome": navidrome.state(),
     }
 

@@ -38,7 +38,7 @@ from urllib.parse import parse_qsl, urlencode
 import httpx
 
 from . import guard, state, world
-from .capture import KEPT_HEADERS, _body, _expand, _lookup, settings
+from .capture import KEPT_HEADERS, _body, _expand, _lookup, _raw_body, settings
 from .fake_navidrome import HOST
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -52,6 +52,11 @@ PORTED = {
     "GET /api/sources", "GET /api/sources/{source}/{source_id}/capabilities", "POST /api/sources/{source_id}/save",
     "POST /api/rescan", "DELETE /api/track/{track_id}",
     "POST /api/listening/events", "GET /api/listening/summary",
+    "GET /api/mixed-playlists", "POST /api/mixed-playlists", "GET /api/mixed-playlists/{key}",
+    "PUT /api/mixed-playlists/{key}", "DELETE /api/mixed-playlists/{key}",
+    "POST /api/mixed-playlists/{key}/export-navidrome", "POST /api/recent-playlists", "GET /api/recent-playlists",
+    "POST /api/playlists/{playlist_id}/edit", "PUT /api/playlist-covers/{kind}/{playlist_id}",
+    "GET /api/playlists/membership", "PUT /api/playlists/{playlist_id}/membership",
 }
 
 
@@ -147,6 +152,16 @@ def seed(data_dir: Path) -> None:
                       "listened_ms,content_hash) VALUES((SELECT id FROM accounts WHERE navidrome_user_id=?),?,?,?,?,?,?,?)",
                       (owner, uuid.UUID(ident).bytes, track_id, report_id, event["started_at"] * 1000,
                        received * 1000, round(event["listened_seconds"] * 1000), content_hash(event)))
+        # ana's mixed playlist: the same recording at two positions, entry ids from the same sequence as 0.X.
+        playlist = c.execute("INSERT INTO playlists(public_id,account_id,name,revision,updated_at_ms) VALUES(?,"
+                             "(SELECT id FROM accounts WHERE navidrome_user_id='u-ana'),'Mezcla de ana',3,?) RETURNING id",
+                             (uuid.UUID("6b1f0d5e-0000-4000-8000-00000000a001").bytes, ms - 2 * world.DAY * 1000)).fetchone()[0]
+        for position, t in enumerate((world.track("navidrome", "s-a1", "Brisa", "Faro Sur", 200, "Costa"),
+                                      world.track("youtube", "yt-ref-0001", "Remoto", "Ola Lenta", 210),
+                                      world.track("navidrome", "s-a1", "Brisa", "Faro Sur", 200, "Costa"))):
+            track_id, report_id = _report(c, t, ms)
+            c.execute("INSERT INTO playlist_entries VALUES(?,?,?,?,?)",
+                      (playlist, position, ids.uuid4().bytes, track_id, report_id))
         # carla's OIDC link, with her Subsonic credential sealed by the server's own key.
         from cryptography.fernet import Fernet
         salt = hashlib.sha256(b"reference:carla").hexdigest()[:12]
@@ -217,17 +232,19 @@ class Server:
         clock = faketime()
         if clock is None:
             raise RuntimeError("libfaketime is needed (apt install faketime, or set REQUIEM_FAKETIME_LIB)")
-        # The server's wall clock reads the reference epoch plus the scenario's ticks, as 0.X's frozen
-        # clock did; it keeps running between steps. Monotonic time stays real for timers.
-        self.clock_file, self.offset = temp_root / "faketime", world.EPOCH - time.time()
+        # The server's wall clock stands still at the reference epoch plus the scenario's ticks, as 0.X's
+        # frozen clock did. Monotonic time stays real for timers and timeouts.
+        self.clock_file, self.now = temp_root / "faketime", world.EPOCH
         self.advance(0)
         self.env.update({"LD_PRELOAD": str(clock), "FAKETIME_TIMESTAMP_FILE": str(self.clock_file),
                          "FAKETIME_NO_CACHE": "1", "FAKETIME_DONT_FAKE_MONOTONIC": "1", "TZ": "UTC"})
         self.process: subprocess.Popen | None = None
 
     def advance(self, seconds: float) -> None:
-        self.offset += seconds
-        self.clock_file.write_text(f"{self.offset:+.3f}\n")
+        self.now += seconds
+        # An absolute time without "@" is a stopped clock for libfaketime.
+        stamp = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(self.now))
+        self.clock_file.write_text(stamp + "\n")
 
     def start(self) -> None:
         self.process = subprocess.Popen([str(self.binary)], env=self.env, stdout=subprocess.DEVNULL,
@@ -310,7 +327,8 @@ def _replay(scenario: dict, server: Server, fake) -> dict:
                 headers["x-session-id"] = session
             client.cookies.clear()
             response = client.request(step["method"], _expand(step["path"], variables), headers=headers,
-                                      json=_expand(step["json"], variables) if "json" in step else None)
+                                      json=_expand(step["json"], variables) if "json" in step else None,
+                                      content=_raw_body(step))
             record = {
                 "id": step["id"],
                 "request": {"method": step["method"], "path": step["path"], "client": step.get("client", "app"),

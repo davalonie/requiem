@@ -168,7 +168,8 @@ def run(binary: Path) -> Report:
         if not wait(lambda: app.get("/health").status_code == 200, 20):
             raise RuntimeError("requiem-server did not start: " + server.stderr.read1(4000).decode())
         try:
-            lab(app, report, music, hits)
+            lab(app, report, music, hits,
+                lambda: int(Path(f"/proc/{server.pid}/task/{server.pid}/children").read_text().split()[0]))
         except Exception as error:  # A crash is a failed run, reported with what passed before it.
             report.check("the lab ran to the end", False, f"{type(error).__name__}: {error}")
         children = Path(f"/proc/{server.pid}/task/{server.pid}/children").read_text().split()
@@ -190,7 +191,13 @@ def run(binary: Path) -> Report:
     return report
 
 
-def lab(app: httpx.Client, report: Report, music: Path, hits: dict) -> None:
+def peak_kb(pid: int) -> int:
+    """The process's peak resident memory so far (VmHWM, kB)."""
+    line = next(x for x in Path(f"/proc/{pid}/status").read_text().splitlines() if x.startswith("VmHWM:"))
+    return int(line.split()[1])
+
+
+def lab(app: httpx.Client, report: Report, music: Path, hits: dict, server_pid) -> None:
     check = report.check
 
     def call(method, path, session=None, **kwargs):
@@ -255,6 +262,63 @@ def lab(app: httpx.Client, report: Report, music: Path, hits: dict) -> None:
     report.measures["navidrome_foreign_song_in_own_playlist"] = [e.get("title") for e in entries]
     check("a foreign song id never shows in bruno's own playlist", all(e.get("id") != own for e in entries),
           [e.get("title") for e in entries])
+
+    # #79 against the real thing: edits keep repeats and order, membership follows them, the last song
+    # can be removed, covers stay private and a mixed playlist exports its library songs.
+    a, b = ana_songs["Compartida"]["id"], own
+
+    def order():
+        return [e["id"] for e in sub(ana, "getPlaylist", id=mine)["playlist"].get("entry", [])]
+
+    def edit(expected, songs):
+        return call("POST", f"/api/playlists/{mine}/edit", ana, json={"expected": expected, "songs": songs})
+
+    first_edit = edit([a, b], [b, a, b])
+    check("an edit keeps a repeated song and the order", (first_edit.status_code, order()) == (200, [b, a, b]),
+          first_edit.text[:200])
+    check("a stale second editor is told to reload", edit([a, b], [a]).status_code == 409)
+    member = call("GET", "/api/playlists/membership", ana, params={"song": b}).json()
+    check("membership names the playlist holding the song", member == {"favorite": False, "playlists": [mine]}, member)
+    sub(ana, "star", id=a)
+    held = call("GET", "/api/playlists/membership", ana, params={"song": a, "summary": "true"}).json()
+    call("PUT", f"/api/playlists/{mine}/membership", ana, json={"song": b, "included": False})
+    check("membership removal takes every copy of the song", order() == [a], order())
+    after = call("GET", "/api/playlists/membership", ana, params={"song": b}).json()
+    check("membership follows an edit and a favourite", held == {"saved": True} and after["playlists"] == [],
+          {"held": held, "after": after})
+    emptied = edit([a], [])
+    check("the last song can be removed", (emptied.status_code, order()) == (200, []), emptied.text[:200])
+    picture = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-f", "lavfi", "-i", "color=c=orange:s=900x600",
+                              "-frames:v", "1", "-f", "image2pipe", "-vcodec", "mjpeg", "-"],
+                             check=True, capture_output=True).stdout
+    uploaded = call("PUT", f"/api/playlist-covers/local/{mine}", ana, content=picture)
+    token = uploaded.json().get("coverArt", "")
+    listed = {p["id"]: p.get("coverArt") for p in sub(ana, "getPlaylists").get("playlists", {}).get("playlist", [])}
+    image = call("GET", "/api/library/getCoverArt", ana, params={"id": token})
+    check("a custom cover replaces Navidrome's in the playlist list", listed.get(mine) == token, listed)
+    check("the custom cover is served to its owner only",
+          image.status_code == 200 and image.headers.get("content-type") == "image/jpeg"
+          and call("GET", "/api/library/getCoverArt", bruno, params={"id": token}).status_code == 404,
+          image.status_code)
+    # The worst cover accepted: 24 megapixels. Its decoding is the largest allocation of these routes.
+    largest = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=6000x4000",
+                              "-frames:v", "1", "-f", "image2pipe", "-vcodec", "mjpeg", "-q:v", "3", "-"],
+                             check=True, capture_output=True).stdout
+    before, started = peak_kb(server_pid()), time.monotonic()
+    big = call("PUT", f"/api/playlist-covers/local/{mine}", ana, content=largest)
+    report.measures["cover_24mp"] = {"upload_kb": len(largest) // 1024, "seconds": round(time.monotonic() - started, 2),
+                                     "peak_before_kb": before, "peak_after_kb": peak_kb(server_pid())}
+    check("a 24-megapixel cover is accepted", big.status_code == 200, big.text[:200])
+    mix = call("POST", "/api/mixed-playlists", ana, json={"name": "Mezcla", "revision": 0, "items": [
+        {"id": "7a2e1c40-0000-4000-8000-0000000000b1", "track": {"source": "navidrome", "source_id": a,
+                                                                "title": "Compartida", "artist": "Bruma Clara"}},
+        {"id": "7a2e1c40-0000-4000-8000-0000000000b2", "track": {"source": "youtube", "source_id": "lab-video",
+                                                                "title": "Fuera", "artist": "Otro"}}]}).json()
+    exported = call("POST", f"/api/mixed-playlists/{mix['id']}/export-navidrome", ana, json={"revision": 1}).json()
+    copy = sub(ana, "getPlaylist", id=exported.get("playlistId", "")).get("playlist", {})
+    check("a mixed playlist exports its library songs to Navidrome",
+          (exported.get("exported"), exported.get("omitted"), copy.get("name"), [e["id"] for e in copy.get("entry", [])])
+          == (1, 1, "Mezcla (local copy)", [a]), exported)
 
     covered: list[str] = []
     # The scan may still be refreshing the album when it reports done: wait for its cover id.

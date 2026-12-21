@@ -1,0 +1,2782 @@
+{
+ "backend": "fastapi-0.x",
+ "epoch": 1796126400,
+ "final_state": {
+  "accounts": [
+   {
+    "role": "admin",
+    "state": "active",
+    "user_id": "u-ana",
+    "username": "ana"
+   },
+   {
+    "role": "user",
+    "state": "active",
+    "user_id": "u-bruno",
+    "username": "bruno"
+   },
+   {
+    "role": "user",
+    "state": "active",
+    "user_id": "u-carla",
+    "username": "carla"
+   },
+   {
+    "role": "user",
+    "state": "disabled",
+    "user_id": "u-dora",
+    "username": "dora"
+   }
+  ],
+  "downloads": [
+   {
+    "error": "interrupted by restart",
+    "id": "dl-half",
+    "owner": "nd:u-ana",
+    "status": "error",
+    "title": "A medias"
+   },
+   {
+    "error": null,
+    "id": "dl-done",
+    "owner": "nd:u-ana",
+    "status": "done",
+    "title": "Completa"
+   }
+  ],
+  "listens": [
+   {
+    "id": "91fa5a63-a795-4ff5-93e4-bdf220f40b14",
+    "listened_seconds": 200.0,
+    "owner": "u-ana",
+    "started_at": 1796101200,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a1"
+    }
+   },
+   {
+    "id": "b5eec9ae-605e-4a72-8625-f710c08d6d20",
+    "listened_seconds": 245.0,
+    "owner": "u-ana",
+    "started_at": 1795971600,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a2"
+    }
+   },
+   {
+    "id": "b0999c95-e192-4714-b6d3-1dbb70743e22",
+    "listened_seconds": 230.0,
+    "owner": "u-ana",
+    "started_at": 1795842000,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-sh1"
+    }
+   },
+   {
+    "id": "e7b28b48-f0b7-48c4-861d-b24ca7d8fc51",
+    "listened_seconds": 210.0,
+    "owner": "u-ana",
+    "started_at": 1795712400,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-ref-0001"
+    }
+   },
+   {
+    "id": "634bcf0d-3011-439f-aa1f-d6cae0998357",
+    "listened_seconds": 200.0,
+    "owner": "u-ana",
+    "started_at": 1795582800,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a1"
+    }
+   },
+   {
+    "id": "86d8495c-e257-4c42-a6e6-84e645bee538",
+    "listened_seconds": 245.0,
+    "owner": "u-ana",
+    "started_at": 1795453200,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a2"
+    }
+   },
+   {
+    "id": "c5487966-57b0-480d-a796-782bc2869570",
+    "listened_seconds": 230.0,
+    "owner": "u-ana",
+    "started_at": 1795323600,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-sh1"
+    }
+   },
+   {
+    "id": "8ed45fb8-b00c-4f7e-a4b9-56e489c62c68",
+    "listened_seconds": 210.0,
+    "owner": "u-ana",
+    "started_at": 1795194000,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-ref-0001"
+    }
+   },
+   {
+    "id": "2c2ccc42-2136-46de-9593-9efafc08a502",
+    "listened_seconds": 200.0,
+    "owner": "u-ana",
+    "started_at": 1795064400,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a1"
+    }
+   },
+   {
+    "id": "e66eba4d-b378-4527-9f4e-4a1d54343a5c",
+    "listened_seconds": 245.0,
+    "owner": "u-ana",
+    "started_at": 1794934800,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a2"
+    }
+   },
+   {
+    "id": "fa9523f6-0b8e-4a92-aea8-018246e94cae",
+    "listened_seconds": 230.0,
+    "owner": "u-ana",
+    "started_at": 1794805200,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-sh1"
+    }
+   },
+   {
+    "id": "3aaa0c5e-ff41-4f0c-86ed-187e526e54ea",
+    "listened_seconds": 210.0,
+    "owner": "u-ana",
+    "started_at": 1794675600,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-ref-0001"
+    }
+   },
+   {
+    "id": "0b33bdc0-fe05-439b-8d67-1e72b7ea23e3",
+    "listened_seconds": 200.0,
+    "owner": "u-ana",
+    "started_at": 1794546000,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a1"
+    }
+   },
+   {
+    "id": "13167841-6173-4a62-9608-5380d911f295",
+    "listened_seconds": 245.0,
+    "owner": "u-ana",
+    "started_at": 1794416400,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a2"
+    }
+   },
+   {
+    "id": "ae4aa7a3-bd81-4b5d-bdd9-459545affadc",
+    "listened_seconds": 230.0,
+    "owner": "u-ana",
+    "started_at": 1794286800,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-sh1"
+    }
+   },
+   {
+    "id": "e507ac8f-b67e-470c-9a96-ef77abc7ca36",
+    "listened_seconds": 210.0,
+    "owner": "u-ana",
+    "started_at": 1794157200,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-ref-0001"
+    }
+   },
+   {
+    "id": "8f6ac7c3-f457-4322-973d-00e5f2edee64",
+    "listened_seconds": 200.0,
+    "owner": "u-ana",
+    "started_at": 1794027600,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a1"
+    }
+   },
+   {
+    "id": "4709c047-3ba1-4385-be59-144c13af9762",
+    "listened_seconds": 245.0,
+    "owner": "u-ana",
+    "started_at": 1793898000,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a2"
+    }
+   },
+   {
+    "id": "48f495e9-379d-4abf-a9aa-5adf2013d4ae",
+    "listened_seconds": 230.0,
+    "owner": "u-ana",
+    "started_at": 1793768400,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-sh1"
+    }
+   },
+   {
+    "id": "56aa4de9-773e-4747-8af6-b25e47b6283d",
+    "listened_seconds": 210.0,
+    "owner": "u-ana",
+    "started_at": 1793638800,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-ref-0001"
+    }
+   },
+   {
+    "id": "77c7da09-1a9f-4d22-a292-7d7f7dd8ee9d",
+    "listened_seconds": 200.0,
+    "owner": "u-ana",
+    "started_at": 1793509200,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a1"
+    }
+   },
+   {
+    "id": "8b3f7e90-44f3-48be-8838-4e461dd3dfa8",
+    "listened_seconds": 245.0,
+    "owner": "u-ana",
+    "started_at": 1793379600,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a2"
+    }
+   },
+   {
+    "id": "ec6dfd1a-25a7-4ca3-8493-db355998e7c8",
+    "listened_seconds": 230.0,
+    "owner": "u-ana",
+    "started_at": 1793250000,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-sh1"
+    }
+   },
+   {
+    "id": "bb55ac14-5649-472e-808f-e194f17b8eb9",
+    "listened_seconds": 210.0,
+    "owner": "u-ana",
+    "started_at": 1793120400,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-ref-0001"
+    }
+   },
+   {
+    "id": "b7496913-b3d6-4154-9d78-3120d96b1380",
+    "listened_seconds": 200.0,
+    "owner": "u-ana",
+    "started_at": 1792990800,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a1"
+    }
+   },
+   {
+    "id": "bfa2a13e-97b7-46bd-812d-650c7434c692",
+    "listened_seconds": 245.0,
+    "owner": "u-ana",
+    "started_at": 1792861200,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a2"
+    }
+   },
+   {
+    "id": "77c47410-653d-4baf-a612-32f2a90be4c8",
+    "listened_seconds": 230.0,
+    "owner": "u-ana",
+    "started_at": 1792731600,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-sh1"
+    }
+   },
+   {
+    "id": "9e443e2f-e097-4ec2-b7ad-937ea9171eb4",
+    "listened_seconds": 210.0,
+    "owner": "u-ana",
+    "started_at": 1792602000,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-ref-0001"
+    }
+   },
+   {
+    "id": "7493d2a1-0e49-4b01-98bd-95fb6b768c59",
+    "listened_seconds": 200.0,
+    "owner": "u-ana",
+    "started_at": 1792472400,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a1"
+    }
+   },
+   {
+    "id": "b8af8bef-686a-46d9-9f4d-61bc0febf7c3",
+    "listened_seconds": 245.0,
+    "owner": "u-ana",
+    "started_at": 1792342800,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a2"
+    }
+   },
+   {
+    "id": "eb0c5175-8a4c-4525-a6bd-d5afb9221717",
+    "listened_seconds": 230.0,
+    "owner": "u-ana",
+    "started_at": 1792213200,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-sh1"
+    }
+   },
+   {
+    "id": "40f2243b-01fa-40c4-b7bf-790715ef2c18",
+    "listened_seconds": 210.0,
+    "owner": "u-ana",
+    "started_at": 1792083600,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-ref-0001"
+    }
+   },
+   {
+    "id": "cfa43128-9bcc-4bda-902b-a1e1826373f0",
+    "listened_seconds": 200.0,
+    "owner": "u-ana",
+    "started_at": 1791954000,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a1"
+    }
+   },
+   {
+    "id": "ff2f3bc8-d9e4-4f00-a715-be40e60f0818",
+    "listened_seconds": 245.0,
+    "owner": "u-ana",
+    "started_at": 1791824400,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a2"
+    }
+   },
+   {
+    "id": "252eaeb2-85e1-4bf7-b3dd-15640f1ae68f",
+    "listened_seconds": 230.0,
+    "owner": "u-ana",
+    "started_at": 1791694800,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-sh1"
+    }
+   },
+   {
+    "id": "d96366ba-fac9-4a01-9768-8b4f9df372db",
+    "listened_seconds": 210.0,
+    "owner": "u-ana",
+    "started_at": 1791565200,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-ref-0001"
+    }
+   },
+   {
+    "id": "a951982a-e264-4e14-9bde-f8e236b518ce",
+    "listened_seconds": 200.0,
+    "owner": "u-ana",
+    "started_at": 1791435600,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a1"
+    }
+   },
+   {
+    "id": "4517ad4f-ceaa-4896-a5fc-d8a2aac64ffe",
+    "listened_seconds": 245.0,
+    "owner": "u-ana",
+    "started_at": 1791306000,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a2"
+    }
+   },
+   {
+    "id": "1d48a562-7fb2-4e4d-b2f7-58fb37035464",
+    "listened_seconds": 230.0,
+    "owner": "u-ana",
+    "started_at": 1791176400,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-sh1"
+    }
+   },
+   {
+    "id": "0a9cbc50-b01a-4f93-8bb5-45ac34a610a7",
+    "listened_seconds": 210.0,
+    "owner": "u-ana",
+    "started_at": 1791046800,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-ref-0001"
+    }
+   }
+  ],
+  "mixed_playlists": [
+   {
+    "id": "6b1f0d5e-0000-4000-8000-00000000a001",
+    "items": [
+     {
+      "entry": "eca835a7-77f2-4e11-9456-9e9e08af18c7",
+      "source": "navidrome",
+      "source_id": "s-a1"
+     },
+     {
+      "entry": "569784dc-88ee-44d0-9c6f-8782a7db4c50",
+      "source": "youtube",
+      "source_id": "yt-ref-0001"
+     },
+     {
+      "entry": "49c7df7d-163c-4ac3-9b23-f2177b8e3bdb",
+      "source": "navidrome",
+      "source_id": "s-a1"
+     }
+    ],
+    "name": "Mezcla de ana",
+    "owner": "u-ana",
+    "revision": 3
+   },
+   {
+    "id": "4d9feb28-dc67-4bb6-8ce4-2666fd44237c",
+    "items": [
+     {
+      "entry": "0e5d7c11-0000-4000-8000-0000000000c1",
+      "source": "youtube",
+      "source_id": "yt-ref-0009"
+     }
+    ],
+    "name": "Fuera",
+    "owner": "u-bruno",
+    "revision": 1
+   }
+  ],
+  "navidrome": {
+   "playlists": [
+    {
+     "name": "Mezcla de ana (local copy)",
+     "owner": "u-ana",
+     "public": false,
+     "songs": [
+      "s-a1",
+      "s-a1"
+     ]
+    }
+   ],
+   "starred": [
+    {
+     "song": "s-a2",
+     "user": "u-ana"
+    }
+   ]
+  },
+  "oidc_links": [
+   {
+    "issuer": "https://id.reference.invalid/application/o/requiem/",
+    "subject": "sub-carla",
+    "user_id": "u-carla"
+   }
+  ],
+  "preferences": [
+   {
+    "key": "track:youtube:yt-ref-0001",
+    "owner": "u-ana",
+    "value": {
+     "favorite": true,
+     "rating": 4,
+     "track": {
+      "album": "",
+      "artist": "Ola Lenta",
+      "duration": 210,
+      "source": "youtube",
+      "source_id": "yt-ref-0001",
+      "title": "Remoto"
+     }
+    }
+   },
+   {
+    "key": "recent:local:pl-1",
+    "owner": "u-ana",
+    "value": {
+     "coverArt": null,
+     "id": "pl-1",
+     "kind": "local",
+     "name": "Propia"
+    }
+   },
+   {
+    "key": "recent:mixed:6b1f0d5e-0000-4000-8000-00000000a001",
+    "owner": "u-ana",
+    "value": {
+     "coverArt": "requiem-art-0ce571e7f553a33e8f3d8fcc19d234fcbefb28895ce5899c2ce67255ae0e4190",
+     "id": "6b1f0d5e-0000-4000-8000-00000000a001",
+     "kind": "mixed",
+     "name": "Mezcla de ana"
+    }
+   }
+  ],
+  "sessions": [
+   {
+    "count": 1,
+    "user_id": "u-ana"
+   },
+   {
+    "count": 1,
+    "user_id": "u-bruno"
+   }
+  ]
+ },
+ "format": 1,
+ "scenario": "playlists-native",
+ "seed": 59074,
+ "steps": [
+  {
+   "body": {
+    "json": {
+     "sessionId": "i7w2X8ttwjmLwQhGbAAV_-RTEhJ6GicQMTiNoI0elQo",
+     "userId": "u-ana",
+     "username": "ana"
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": [
+     {
+      "params": {},
+      "user": "u-ana",
+      "verb": "ping"
+     },
+     {
+      "params": {},
+      "user": null,
+      "verb": "/auth/login"
+     },
+     {
+      "params": {},
+      "user": null,
+      "verb": "/api/user/u-ana"
+     },
+     {
+      "params": {
+       "username": "ana"
+      },
+      "user": "u-ana",
+      "verb": "getUser"
+     }
+    ]
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "login-ana",
+   "request": {
+    "as": null,
+    "client": "app",
+    "method": "POST",
+    "path": "/api/login"
+   },
+   "state_changes": {
+    "sessions": {
+     "added": [
+      {
+       "count": 1,
+       "user_id": "u-ana"
+      }
+     ],
+     "removed": []
+    }
+   },
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "sessionId": "3XIA4l6igYo8tRm8J8M-HIEV-V-4spOB_1M9zQhWPu8",
+     "userId": "u-bruno",
+     "username": "bruno"
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": [
+     {
+      "params": {},
+      "user": "u-bruno",
+      "verb": "ping"
+     },
+     {
+      "params": {},
+      "user": null,
+      "verb": "/auth/login"
+     },
+     {
+      "params": {},
+      "user": null,
+      "verb": "/api/user/u-bruno"
+     },
+     {
+      "params": {
+       "username": "bruno"
+      },
+      "user": "u-bruno",
+      "verb": "getUser"
+     }
+    ]
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "login-bruno",
+   "request": {
+    "as": null,
+    "client": "app",
+    "method": "POST",
+    "path": "/api/login"
+   },
+   "state_changes": {
+    "sessions": {
+     "added": [
+      {
+       "count": 1,
+       "user_id": "u-bruno"
+      }
+     ],
+     "removed": []
+    }
+   },
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "subsonic-response": {
+      "playlist": {
+       "entry": [],
+       "id": "pl-1",
+       "name": "Propia",
+       "owner": "ana",
+       "public": false,
+       "songCount": 2
+      },
+      "status": "ok",
+      "version": "1.16.1"
+     }
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": [
+     {
+      "params": {
+       "name": "Propia",
+       "songId": "s-a2"
+      },
+      "user": "u-ana",
+      "verb": "createPlaylist"
+     }
+    ]
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "native-create-ana",
+   "request": {
+    "as": "ana",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/library/createPlaylist?name=Propia&songId=s-a1&songId=s-a2"
+   },
+   "state_changes": {
+    "navidrome.playlists": {
+     "added": [
+      {
+       "name": "Propia",
+       "owner": "u-ana",
+       "public": false,
+       "songs": [
+        "s-a1",
+        "s-a2"
+       ]
+      }
+     ],
+     "removed": []
+    }
+   },
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "count": 3
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": [
+     {
+      "params": {
+       "id": "pl-1"
+      },
+      "user": "u-ana",
+      "verb": "getPlaylist"
+     },
+     {
+      "params": {
+       "playlistId": "pl-1",
+       "songId": "s-a2"
+      },
+      "user": "u-ana",
+      "verb": "createPlaylist"
+     }
+    ]
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "edit-repeat-a-song",
+   "request": {
+    "as": "ana",
+    "client": "app",
+    "method": "POST",
+    "path": "/api/playlists/{pl}/edit"
+   },
+   "state_changes": {
+    "navidrome.playlists": {
+     "added": [
+      {
+       "name": "Propia",
+       "owner": "u-ana",
+       "public": false,
+       "songs": [
+        "s-a2",
+        "s-a1",
+        "s-a2"
+       ]
+      }
+     ],
+     "removed": [
+      {
+       "name": "Propia",
+       "owner": "u-ana",
+       "public": false,
+       "songs": [
+        "s-a1",
+        "s-a2"
+       ]
+      }
+     ]
+    }
+   },
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "count": 3
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": [
+     {
+      "params": {
+       "id": "pl-1"
+      },
+      "user": "u-ana",
+      "verb": "getPlaylist"
+     }
+    ]
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "edit-retry-after-lost-answer",
+   "request": {
+    "as": "ana",
+    "client": "app",
+    "method": "POST",
+    "path": "/api/playlists/{pl}/edit"
+   },
+   "state_changes": {},
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "detail": "playlist changed; reload before editing"
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": [
+     {
+      "params": {
+       "id": "pl-1"
+      },
+      "user": "u-ana",
+      "verb": "getPlaylist"
+     }
+    ]
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "edit-second-editor-stale",
+   "request": {
+    "as": "ana",
+    "client": "app",
+    "method": "POST",
+    "path": "/api/playlists/{pl}/edit"
+   },
+   "state_changes": {},
+   "status": 409
+  },
+  {
+   "body": {
+    "json": {
+     "detail": [
+      {
+       "ctx": {
+        "pattern": "^[^|]+$"
+       },
+       "input": "preview|yt-ref-0001",
+       "loc": [
+        "body",
+        "songs",
+        0
+       ],
+       "msg": "String should match pattern '^[^|]+$'",
+       "type": "string_pattern_mismatch"
+      }
+     ]
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "edit-preview-song-refused",
+   "request": {
+    "as": "ana",
+    "client": "app",
+    "method": "POST",
+    "path": "/api/playlists/{pl}/edit"
+   },
+   "state_changes": {},
+   "status": 422
+  },
+  {
+   "body": {
+    "json": {
+     "detail": "playlist not found"
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": [
+     {
+      "params": {
+       "id": "pl-1"
+      },
+      "user": "u-bruno",
+      "verb": "getPlaylist"
+     }
+    ]
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "edit-by-bruno",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "POST",
+    "path": "/api/playlists/{pl}/edit"
+   },
+   "state_changes": {},
+   "status": 404
+  },
+  {
+   "body": {
+    "json": {
+     "favorite": false,
+     "playlists": [
+      "pl-1"
+     ]
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": [
+     {
+      "params": {},
+      "user": "u-ana",
+      "verb": "getPlaylists"
+     },
+     {
+      "params": {
+       "id": "pl-1"
+      },
+      "user": "u-ana",
+      "verb": "getPlaylist"
+     },
+     {
+      "params": {
+       "id": "s-a2"
+      },
+      "user": "u-ana",
+      "verb": "getSong"
+     }
+    ]
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "membership-ana",
+   "request": {
+    "as": "ana",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/playlists/membership?song=s-a2"
+   },
+   "state_changes": {},
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "subsonic-response": {
+      "status": "ok",
+      "version": "1.16.1"
+     }
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": [
+     {
+      "params": {
+       "id": "s-a2"
+      },
+      "user": "u-ana",
+      "verb": "star"
+     }
+    ]
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "star-s-a2",
+   "request": {
+    "as": "ana",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/library/star?id=s-a2"
+   },
+   "state_changes": {
+    "navidrome.starred": {
+     "added": [
+      {
+       "song": "s-a2",
+       "user": "u-ana"
+      }
+     ],
+     "removed": []
+    }
+   },
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "saved": true
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": [
+     {
+      "params": {},
+      "user": "u-ana",
+      "verb": "getPlaylists"
+     },
+     {
+      "params": {
+       "id": "s-a2"
+      },
+      "user": "u-ana",
+      "verb": "getSong"
+     }
+    ]
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "membership-summary",
+   "request": {
+    "as": "ana",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/playlists/membership?song=s-a2&summary=true"
+   },
+   "state_changes": {},
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "ok": true
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": [
+     {
+      "params": {
+       "id": "pl-1"
+      },
+      "user": "u-ana",
+      "verb": "getPlaylist"
+     },
+     {
+      "params": {
+       "playlistId": "pl-1",
+       "songIndexToRemove": "0"
+      },
+      "user": "u-ana",
+      "verb": "updatePlaylist"
+     }
+    ]
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "membership-remove",
+   "request": {
+    "as": "ana",
+    "client": "app",
+    "method": "PUT",
+    "path": "/api/playlists/{pl}/membership"
+   },
+   "state_changes": {
+    "navidrome.playlists": {
+     "added": [
+      {
+       "name": "Propia",
+       "owner": "u-ana",
+       "public": false,
+       "songs": [
+        "s-a1"
+       ]
+      }
+     ],
+     "removed": [
+      {
+       "name": "Propia",
+       "owner": "u-ana",
+       "public": false,
+       "songs": [
+        "s-a2",
+        "s-a1",
+        "s-a2"
+       ]
+      }
+     ]
+    }
+   },
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "favorite": true,
+     "playlists": []
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": [
+     {
+      "params": {},
+      "user": "u-ana",
+      "verb": "getPlaylists"
+     },
+     {
+      "params": {
+       "id": "pl-1"
+      },
+      "user": "u-ana",
+      "verb": "getPlaylist"
+     },
+     {
+      "params": {
+       "id": "s-a2"
+      },
+      "user": "u-ana",
+      "verb": "getSong"
+     }
+    ]
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "membership-after-remove",
+   "request": {
+    "as": "ana",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/playlists/membership?song=s-a2"
+   },
+   "state_changes": {},
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "ok": true
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": [
+     {
+      "params": {
+       "id": "pl-1"
+      },
+      "user": "u-ana",
+      "verb": "getPlaylist"
+     },
+     {
+      "params": {
+       "playlistId": "pl-1",
+       "songIdToAdd": "s-a3"
+      },
+      "user": "u-ana",
+      "verb": "updatePlaylist"
+     }
+    ]
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "membership-add",
+   "request": {
+    "as": "ana",
+    "client": "app",
+    "method": "PUT",
+    "path": "/api/playlists/{pl}/membership"
+   },
+   "state_changes": {
+    "navidrome.playlists": {
+     "added": [
+      {
+       "name": "Propia",
+       "owner": "u-ana",
+       "public": false,
+       "songs": [
+        "s-a1",
+        "s-a3"
+       ]
+      }
+     ],
+     "removed": [
+      {
+       "name": "Propia",
+       "owner": "u-ana",
+       "public": false,
+       "songs": [
+        "s-a1"
+       ]
+      }
+     ]
+    }
+   },
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "ok": true
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": [
+     {
+      "params": {
+       "id": "pl-1"
+      },
+      "user": "u-ana",
+      "verb": "getPlaylist"
+     }
+    ]
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "membership-add-again",
+   "request": {
+    "as": "ana",
+    "client": "app",
+    "method": "PUT",
+    "path": "/api/playlists/{pl}/membership"
+   },
+   "state_changes": {},
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "favorite": false,
+     "playlists": [
+      "pl-1"
+     ]
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": [
+     {
+      "params": {},
+      "user": "u-ana",
+      "verb": "getPlaylists"
+     },
+     {
+      "params": {
+       "id": "pl-1"
+      },
+      "user": "u-ana",
+      "verb": "getPlaylist"
+     },
+     {
+      "params": {
+       "id": "s-a3"
+      },
+      "user": "u-ana",
+      "verb": "getSong"
+     }
+    ]
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "membership-after-add",
+   "request": {
+    "as": "ana",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/playlists/membership?song=s-a3"
+   },
+   "state_changes": {},
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "detail": "playlist service unavailable"
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": [
+     {
+      "params": {},
+      "user": "u-bruno",
+      "verb": "getPlaylists"
+     },
+     {
+      "params": {
+       "id": "s-a3"
+      },
+      "user": "u-bruno",
+      "verb": "getSong"
+     }
+    ]
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "membership-by-bruno",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/playlists/membership?song=s-a3"
+   },
+   "state_changes": {},
+   "status": 502
+  },
+  {
+   "body": {
+    "json": {
+     "detail": "playlist not found"
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": [
+     {
+      "params": {
+       "id": "pl-1"
+      },
+      "user": "u-bruno",
+      "verb": "getPlaylist"
+     }
+    ]
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "membership-foreign-playlist",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "PUT",
+    "path": "/api/playlists/{pl}/membership"
+   },
+   "state_changes": {},
+   "status": 404
+  },
+  {
+   "body": {
+    "json": {
+     "detail": [
+      {
+       "ctx": {
+        "min_length": 1
+       },
+       "input": "",
+       "loc": [
+        "query",
+        "song"
+       ],
+       "msg": "String should have at least 1 character",
+       "type": "string_too_short"
+      }
+     ]
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "membership-empty-song",
+   "request": {
+    "as": "ana",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/playlists/membership?song="
+   },
+   "state_changes": {},
+   "status": 422
+  },
+  {
+   "body": {
+    "json": {
+     "count": 0
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": [
+     {
+      "params": {
+       "id": "pl-1"
+      },
+      "user": "u-ana",
+      "verb": "getPlaylist"
+     },
+     {
+      "params": {
+       "playlistId": "pl-1",
+       "songIndexToRemove": "0"
+      },
+      "user": "u-ana",
+      "verb": "updatePlaylist"
+     }
+    ]
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "edit-remove-all",
+   "request": {
+    "as": "ana",
+    "client": "app",
+    "method": "POST",
+    "path": "/api/playlists/{pl}/edit"
+   },
+   "state_changes": {
+    "navidrome.playlists": {
+     "added": [
+      {
+       "name": "Propia",
+       "owner": "u-ana",
+       "public": false,
+       "songs": []
+      }
+     ],
+     "removed": [
+      {
+       "name": "Propia",
+       "owner": "u-ana",
+       "public": false,
+       "songs": [
+        "s-a1",
+        "s-a3"
+       ]
+      }
+     ]
+    }
+   },
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "favorite": false,
+     "playlists": []
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": [
+     {
+      "params": {},
+      "user": "u-ana",
+      "verb": "getPlaylists"
+     },
+     {
+      "params": {
+       "id": "pl-1"
+      },
+      "user": "u-ana",
+      "verb": "getPlaylist"
+     },
+     {
+      "params": {
+       "id": "s-a1"
+      },
+      "user": "u-ana",
+      "verb": "getSong"
+     }
+    ]
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "membership-after-empty",
+   "request": {
+    "as": "ana",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/playlists/membership?song=s-a1"
+   },
+   "state_changes": {},
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "coverArt": "requiem-art-663e238c18e1c51cd76556c9633a26e470ab25d1fa18bddede6a87cf7ba5c3fa"
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": [
+     {
+      "params": {
+       "id": "pl-1"
+      },
+      "user": "u-ana",
+      "verb": "getPlaylist"
+     },
+     {
+      "params": {
+       "id": "pl-1"
+      },
+      "user": "u-ana",
+      "verb": "getPlaylist"
+     }
+    ]
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "cover-local",
+   "request": {
+    "as": "ana",
+    "client": "app",
+    "method": "PUT",
+    "path": "/api/playlist-covers/local/{pl}"
+   },
+   "state_changes": {},
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "detail": "choose a JPEG, PNG or WebP image"
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": [
+     {
+      "params": {
+       "id": "pl-1"
+      },
+      "user": "u-ana",
+      "verb": "getPlaylist"
+     }
+    ]
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "cover-not-an-image",
+   "request": {
+    "as": "ana",
+    "client": "app",
+    "method": "PUT",
+    "path": "/api/playlist-covers/local/{pl}"
+   },
+   "state_changes": {},
+   "status": 422
+  },
+  {
+   "body": {
+    "json": {
+     "detail": "choose a JPEG, PNG or WebP image"
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": [
+     {
+      "params": {
+       "id": "pl-1"
+      },
+      "user": "u-ana",
+      "verb": "getPlaylist"
+     }
+    ]
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "cover-gif-refused",
+   "request": {
+    "as": "ana",
+    "client": "app",
+    "method": "PUT",
+    "path": "/api/playlist-covers/local/{pl}"
+   },
+   "state_changes": {},
+   "status": 422
+  },
+  {
+   "body": {
+    "json": {
+     "detail": [
+      {
+       "ctx": {
+        "expected": "'local' or 'mixed'"
+       },
+       "input": "other",
+       "loc": [
+        "path",
+        "kind"
+       ],
+       "msg": "Input should be 'local' or 'mixed'",
+       "type": "literal_error"
+      }
+     ]
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "cover-unknown-kind",
+   "request": {
+    "as": "ana",
+    "client": "app",
+    "method": "PUT",
+    "path": "/api/playlist-covers/other/{pl}"
+   },
+   "state_changes": {},
+   "status": 422
+  },
+  {
+   "body": {
+    "json": {
+     "detail": "playlist not found"
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "cover-foreign-mixed",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "PUT",
+    "path": "/api/playlist-covers/mixed/6b1f0d5e-0000-4000-8000-00000000a001"
+   },
+   "state_changes": {},
+   "status": 404
+  },
+  {
+   "body": {
+    "json": {
+     "detail": "playlist not found"
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": [
+     {
+      "params": {
+       "id": "pl-1"
+      },
+      "user": "u-bruno",
+      "verb": "getPlaylist"
+     }
+    ]
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "cover-foreign-local",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "PUT",
+    "path": "/api/playlist-covers/local/{pl}"
+   },
+   "state_changes": {},
+   "status": 404
+  },
+  {
+   "body": {
+    "json": {
+     "coverArt": "requiem-art-0ce571e7f553a33e8f3d8fcc19d234fcbefb28895ce5899c2ce67255ae0e4190"
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "cover-mixed",
+   "request": {
+    "as": "ana",
+    "client": "app",
+    "method": "PUT",
+    "path": "/api/playlist-covers/mixed/6b1f0d5e-0000-4000-8000-00000000a001"
+   },
+   "state_changes": {},
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "playlists": [
+      {
+       "coverArt": "requiem-art-0ce571e7f553a33e8f3d8fcc19d234fcbefb28895ce5899c2ce67255ae0e4190",
+       "covers": [
+        {
+         "cover": null,
+         "source": "navidrome",
+         "source_id": "s-a1"
+        },
+        {
+         "cover": null,
+         "source": "youtube",
+         "source_id": "yt-ref-0001"
+        },
+        {
+         "cover": null,
+         "source": "navidrome",
+         "source_id": "s-a1"
+        }
+       ],
+       "id": "6b1f0d5e-0000-4000-8000-00000000a001",
+       "item_count": 3,
+       "name": "Mezcla de ana",
+       "revision": 3,
+       "updated": 1795953600
+      }
+     ]
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "mixed-list-with-cover",
+   "request": {
+    "as": "ana",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/mixed-playlists"
+   },
+   "state_changes": {},
+   "status": 200
+  },
+  {
+   "body": {
+    "bytes": 4820,
+    "sha256": "2a3485f589b95701f85de14e8770c46087848687d8b7ac88b19a47ae5d7d8dcb"
+   },
+   "effects": {
+    "external": [],
+    "navidrome": [
+     {
+      "params": {
+       "id": "pl-1"
+      },
+      "user": "u-ana",
+      "verb": "getPlaylist"
+     }
+    ]
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "image/jpeg",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "cover-read",
+   "request": {
+    "as": "ana",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/library/getCoverArt?id={cover}"
+   },
+   "state_changes": {},
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "detail": "playlist not found"
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "cover-read-by-bruno",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/library/getCoverArt?id={mixcover}"
+   },
+   "state_changes": {},
+   "status": 404
+  },
+  {
+   "body": {
+    "json": {
+     "subsonic-response": {
+      "playlists": {
+       "playlist": [
+        {
+         "coverArt": "requiem-art-663e238c18e1c51cd76556c9633a26e470ab25d1fa18bddede6a87cf7ba5c3fa",
+         "id": "pl-1",
+         "name": "Propia",
+         "owner": "ana",
+         "public": false,
+         "songCount": 0
+        }
+       ]
+      },
+      "status": "ok",
+      "version": "1.16.1"
+     }
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": [
+     {
+      "params": {},
+      "user": "u-ana",
+      "verb": "getPlaylists"
+     }
+    ]
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "native-list-with-cover",
+   "request": {
+    "as": "ana",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/library/getPlaylists"
+   },
+   "state_changes": {},
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "ok": true
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": [
+     {
+      "params": {
+       "id": "pl-1"
+      },
+      "user": "u-ana",
+      "verb": "getPlaylist"
+     }
+    ]
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "recent-local",
+   "request": {
+    "as": "ana",
+    "client": "app",
+    "method": "POST",
+    "path": "/api/recent-playlists"
+   },
+   "state_changes": {
+    "preferences": {
+     "added": [
+      {
+       "key": "recent:local:pl-1",
+       "owner": "u-ana",
+       "value": {
+        "coverArt": null,
+        "id": "pl-1",
+        "kind": "local",
+        "name": "Propia"
+       }
+      }
+     ],
+     "removed": []
+    }
+   },
+   "status": 200
+  },
+  {
+   "id": "a-moment-later",
+   "tick": 60
+  },
+  {
+   "body": {
+    "json": {
+     "ok": true
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "recent-mixed",
+   "request": {
+    "as": "ana",
+    "client": "app",
+    "method": "POST",
+    "path": "/api/recent-playlists"
+   },
+   "state_changes": {
+    "preferences": {
+     "added": [
+      {
+       "key": "recent:mixed:6b1f0d5e-0000-4000-8000-00000000a001",
+       "owner": "u-ana",
+       "value": {
+        "coverArt": "requiem-art-0ce571e7f553a33e8f3d8fcc19d234fcbefb28895ce5899c2ce67255ae0e4190",
+        "id": "6b1f0d5e-0000-4000-8000-00000000a001",
+        "kind": "mixed",
+        "name": "Mezcla de ana"
+       }
+      }
+     ],
+     "removed": []
+    }
+   },
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "detail": "playlist not found"
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": [
+     {
+      "params": {
+       "id": "pl-1"
+      },
+      "user": "u-bruno",
+      "verb": "getPlaylist"
+     }
+    ]
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "recent-foreign-local",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "POST",
+    "path": "/api/recent-playlists"
+   },
+   "state_changes": {},
+   "status": 404
+  },
+  {
+   "body": {
+    "json": {
+     "detail": "playlist not found"
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "recent-missing-generated",
+   "request": {
+    "as": "ana",
+    "client": "app",
+    "method": "POST",
+    "path": "/api/recent-playlists"
+   },
+   "state_changes": {},
+   "status": 404
+  },
+  {
+   "body": {
+    "json": {
+     "detail": [
+      {
+       "ctx": {
+        "expected": "'local', 'mixed' or 'generated'"
+       },
+       "input": "radio",
+       "loc": [
+        "body",
+        "kind"
+       ],
+       "msg": "Input should be 'local', 'mixed' or 'generated'",
+       "type": "literal_error"
+      }
+     ]
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "recent-unknown-kind",
+   "request": {
+    "as": "ana",
+    "client": "app",
+    "method": "POST",
+    "path": "/api/recent-playlists"
+   },
+   "state_changes": {},
+   "status": 422
+  },
+  {
+   "body": {
+    "json": {
+     "playlists": [
+      {
+       "coverArt": "requiem-art-0ce571e7f553a33e8f3d8fcc19d234fcbefb28895ce5899c2ce67255ae0e4190",
+       "covers": [
+        {
+         "cover": null,
+         "source": "navidrome",
+         "source_id": "s-a1"
+        },
+        {
+         "cover": null,
+         "source": "youtube",
+         "source_id": "yt-ref-0001"
+        }
+       ],
+       "id": "6b1f0d5e-0000-4000-8000-00000000a001",
+       "kind": "mixed",
+       "name": "Mezcla de ana",
+       "played_at": 1796126460.0
+      },
+      {
+       "coverArt": "requiem-art-663e238c18e1c51cd76556c9633a26e470ab25d1fa18bddede6a87cf7ba5c3fa",
+       "id": "pl-1",
+       "kind": "local",
+       "name": "Propia",
+       "played_at": 1796126400.0
+      }
+     ]
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "recent-list-app",
+   "request": {
+    "as": "ana",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/recent-playlists"
+   },
+   "state_changes": {},
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "playlists": [
+      {
+       "coverArt": "requiem-art-0ce571e7f553a33e8f3d8fcc19d234fcbefb28895ce5899c2ce67255ae0e4190",
+       "covers": [
+        {
+         "cover": null,
+         "source": "navidrome",
+         "source_id": "s-a1"
+        },
+        {
+         "cover": null,
+         "source": "youtube",
+         "source_id": "yt-ref-0001"
+        }
+       ],
+       "id": "6b1f0d5e-0000-4000-8000-00000000a001",
+       "kind": "mixed",
+       "name": "Mezcla de ana",
+       "played_at": 1796126460.0
+      },
+      {
+       "coverArt": "requiem-art-663e238c18e1c51cd76556c9633a26e470ab25d1fa18bddede6a87cf7ba5c3fa",
+       "id": "pl-1",
+       "kind": "local",
+       "name": "Propia",
+       "played_at": 1796126400.0
+      }
+     ]
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "recent-list-web",
+   "request": {
+    "as": "ana",
+    "client": "web",
+    "method": "GET",
+    "path": "/api/recent-playlists"
+   },
+   "state_changes": {},
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "exported": 2,
+     "omitted": 1,
+     "playlistId": "pl-2"
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": [
+     {
+      "params": {
+       "name": "Mezcla de ana (local copy)",
+       "songId": "s-a1"
+      },
+      "user": "u-ana",
+      "verb": "createPlaylist"
+     }
+    ]
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "export-mixed",
+   "request": {
+    "as": "ana",
+    "client": "app",
+    "method": "POST",
+    "path": "/api/mixed-playlists/6b1f0d5e-0000-4000-8000-00000000a001/export-navidrome"
+   },
+   "state_changes": {
+    "navidrome.playlists": {
+     "added": [
+      {
+       "name": "Mezcla de ana (local copy)",
+       "owner": "u-ana",
+       "public": false,
+       "songs": [
+        "s-a1",
+        "s-a1"
+       ]
+      }
+     ],
+     "removed": []
+    }
+   },
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "detail": "playlist changed; reload before exporting"
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "export-stale",
+   "request": {
+    "as": "ana",
+    "client": "app",
+    "method": "POST",
+    "path": "/api/mixed-playlists/6b1f0d5e-0000-4000-8000-00000000a001/export-navidrome"
+   },
+   "state_changes": {},
+   "status": 409
+  },
+  {
+   "body": {
+    "json": {
+     "detail": "playlist not found"
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "export-by-bruno",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "POST",
+    "path": "/api/mixed-playlists/6b1f0d5e-0000-4000-8000-00000000a001/export-navidrome"
+   },
+   "state_changes": {},
+   "status": 404
+  },
+  {
+   "body": {
+    "json": {
+     "id": "4d9feb28-dc67-4bb6-8ce4-2666fd44237c",
+     "items": [
+      {
+       "id": "0e5d7c11-0000-4000-8000-0000000000c1",
+       "track": {
+        "album": "",
+        "artist": "Ola Lenta",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-ref-0009",
+        "title": "Lejos"
+       }
+      }
+     ],
+     "name": "Fuera",
+     "revision": 1,
+     "updated": 1796126460
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "mixed-only-outside-tracks",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "POST",
+    "path": "/api/mixed-playlists"
+   },
+   "state_changes": {
+    "mixed_playlists": {
+     "added": [
+      {
+       "id": "4d9feb28-dc67-4bb6-8ce4-2666fd44237c",
+       "items": [
+        {
+         "entry": "0e5d7c11-0000-4000-8000-0000000000c1",
+         "source": "youtube",
+         "source_id": "yt-ref-0009"
+        }
+       ],
+       "name": "Fuera",
+       "owner": "u-bruno",
+       "revision": 1
+      }
+     ],
+     "removed": []
+    }
+   },
+   "status": 201
+  },
+  {
+   "body": {
+    "json": {
+     "detail": "playlist has no local tracks"
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "export-without-library-songs",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "POST",
+    "path": "/api/mixed-playlists/{outside}/export-navidrome"
+   },
+   "state_changes": {},
+   "status": 409
+  },
+  {
+   "id": "navidrome-down",
+   "navidrome": "down"
+  },
+  {
+   "body": {
+    "json": {
+     "detail": "Navidrome export failed"
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "export-navidrome-down",
+   "request": {
+    "as": "ana",
+    "client": "app",
+    "method": "POST",
+    "path": "/api/mixed-playlists/6b1f0d5e-0000-4000-8000-00000000a001/export-navidrome"
+   },
+   "state_changes": {},
+   "status": 502
+  },
+  {
+   "body": {
+    "json": {
+     "detail": "music service unavailable"
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "membership-navidrome-down",
+   "request": {
+    "as": "ana",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/playlists/membership?song=s-a1"
+   },
+   "state_changes": {},
+   "status": 502
+  },
+  {
+   "id": "navidrome-up",
+   "navidrome": "up"
+  },
+  {
+   "body": {
+    "json": {
+     "subsonic-response": {
+      "status": "ok",
+      "version": "1.16.1"
+     }
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": [
+     {
+      "params": {
+       "id": "pl-1"
+      },
+      "user": "u-ana",
+      "verb": "deletePlaylist"
+     }
+    ]
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "native-delete",
+   "request": {
+    "as": "ana",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/library/deletePlaylist?id={pl}"
+   },
+   "state_changes": {
+    "navidrome.playlists": {
+     "added": [],
+     "removed": [
+      {
+       "name": "Propia",
+       "owner": "u-ana",
+       "public": false,
+       "songs": []
+      }
+     ]
+    }
+   },
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "detail": "Not Found"
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "cover-read-after-delete",
+   "request": {
+    "as": "ana",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/library/getCoverArt?id={cover}"
+   },
+   "state_changes": {},
+   "status": 404
+  },
+  {
+   "body": {
+    "json": {
+     "playlists": [
+      {
+       "coverArt": "requiem-art-0ce571e7f553a33e8f3d8fcc19d234fcbefb28895ce5899c2ce67255ae0e4190",
+       "covers": [
+        {
+         "cover": null,
+         "source": "navidrome",
+         "source_id": "s-a1"
+        },
+        {
+         "cover": null,
+         "source": "youtube",
+         "source_id": "yt-ref-0001"
+        }
+       ],
+       "id": "6b1f0d5e-0000-4000-8000-00000000a001",
+       "kind": "mixed",
+       "name": "Mezcla de ana",
+       "played_at": 1796126460.0
+      },
+      {
+       "coverArt": null,
+       "id": "pl-1",
+       "kind": "local",
+       "name": "Propia",
+       "played_at": 1796126400.0
+      }
+     ]
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "recent-list-after-delete",
+   "request": {
+    "as": "ana",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/recent-playlists"
+   },
+   "state_changes": {},
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "detail": "not authenticated"
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "membership-anonymous",
+   "request": {
+    "as": null,
+    "client": "app",
+    "method": "GET",
+    "path": "/api/playlists/membership?song=s-a1"
+   },
+   "state_changes": {},
+   "status": 401
+  }
+ ]
+}

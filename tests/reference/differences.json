@@ -98,8 +98,9 @@
    "issue": "#75",
    "scenario": "*",
    "where": [
-    "steps.anonymous*.body.json.detail",
-    "steps.cover-unknown-playlist-art.body.json.detail"
+    "steps.*anonymous*.body.json.detail",
+    "steps.cover-unknown-playlist-art.body.json.detail",
+    "steps.cover-read-after-delete.body.json.detail"
    ],
    "reason": "FastAPI's default texts (\"not authenticated\", \"Not Found\") are not sent. Clients show their own message per status (frontend/src/lib/api.js) and covers are loaded as images."
   },
@@ -120,6 +121,17 @@
    "issue": "#80",
    "reason": "0.X also stored each Navidrome play's artist identities (artist_identities) and the discovery quarantine that fed Aurral's recommendations. Aurral is retired; 1.0 keeps the library's description of the song (resolved_report_id) and nothing else. The recommendation engine (#81) reads listens directly.",
    "covered_by": "docs/multiplatform/server.md (Listening history)"
+  },
+  {
+   "id": "cover-jpeg-encoder",
+   "issue": "#79",
+   "scenario": "playlists-native",
+   "where": [
+    "steps.cover-read.body.bytes",
+    "steps.cover-read.body.sha256"
+   ],
+   "reason": "A custom cover is re-encoded as a JPEG of at most 640x640 at quality 85, as in 0.X, but by the image crate instead of PIL, so the bytes differ for the same picture. Size, orientation and format are checked in server/src/playlists/tests.rs.",
+   "covered_by": "server/src/playlists/tests.rs"
   }
  ]
 }

@@ -9,6 +9,7 @@ read their configuration when imported.
 """
 from __future__ import annotations
 
+import base64
 import gzip
 import hashlib
 import json
@@ -96,6 +97,11 @@ def _body(response: httpx.Response):
     if not raw:
         return {"empty": True}
     return {"bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
+
+
+def _raw_body(step: dict) -> bytes | None:
+    """A non-JSON request body (an uploaded image), written in the scenario as base64."""
+    return base64.b64decode(step["body_b64"]) if "body_b64" in step else None
 
 
 def _lookup(document, path: str):
@@ -196,7 +202,8 @@ def _run(scenario: dict, temp_root: Path) -> dict:
                 headers["x-session-id"] = session
             client.cookies.clear()
             response = client.request(step["method"], _expand(step["path"], variables), headers=headers,
-                                      json=_expand(step["json"], variables) if "json" in step else None)
+                                      json=_expand(step["json"], variables) if "json" in step else None,
+                                      content=_raw_body(step))
             record = {
                 "id": step["id"],
                 "request": {"method": step["method"], "path": step["path"], "client": step.get("client", "app"),
