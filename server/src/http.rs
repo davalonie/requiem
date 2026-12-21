@@ -26,6 +26,9 @@ pub struct Clients {
     /// holds one of the eight connections covers and lists wait for.
     audio: Client,
     audio_slots: Arc<Semaphore>,
+    /// External audio (#83): provider media servers and authorised sources. Redirects come
+    /// back to the caller, which follows only those it accepts.
+    media: Client,
     library_slots: Arc<Semaphore>,
     public_slots: Arc<Semaphore>,
     stop: CancellationToken,
@@ -87,6 +90,15 @@ impl Clients {
                 .build()
                 .map_err(|_| std::io::Error::other("HTTP client unavailable"))?,
             audio_slots: Arc::new(Semaphore::new(AUDIO_SLOTS)),
+            media: Client::builder()
+                .no_proxy()
+                .redirect(Policy::none())
+                .pool_idle_timeout(Duration::from_secs(30))
+                .pool_max_idle_per_host(4)
+                .connect_timeout(Duration::from_secs(10))
+                .read_timeout(Duration::from_secs(60))
+                .build()
+                .map_err(|_| std::io::Error::other("HTTP client unavailable"))?,
             library_slots: Arc::new(Semaphore::new(8)),
             public_slots: Arc::new(Semaphore::new(4)),
             stop,
@@ -180,6 +192,28 @@ impl Clients {
             return Err(TransportError::Unreachable);
         }
         Ok((response, slot))
+    }
+
+    /// External audio, with only the headers given (never cookies or credentials of Requiem's
+    /// own). A redirect is returned as it is: the caller decides whether to follow it.
+    pub(crate) async fn media_get(
+        &self,
+        url: Url,
+        headers: &[(String, String)],
+        range: Option<&str>,
+    ) -> Result<reqwest::Response, TransportError> {
+        let mut request = self.media.get(url);
+        for (k, v) in headers {
+            request = request.header(k.as_str(), v.as_str());
+        }
+        if let Some(range) = range {
+            request = request.header(reqwest::header::RANGE, range);
+        }
+        tokio::select! {
+            biased;
+            ()=self.stop.cancelled()=>Err(TransportError::Cancelled),
+            r=request.send()=>r.map_err(|e| if e.is_timeout() {TransportError::TimedOut} else {TransportError::Unreachable}),
+        }
     }
 
     /// An authorised source's audio. The catalogue checked the URL; the caller bounds the body.

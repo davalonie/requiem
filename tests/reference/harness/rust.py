@@ -59,7 +59,8 @@ PORTED = {
     "GET /api/playlists/membership", "PUT /api/playlists/{playlist_id}/membership",
     "POST /api/search", "POST /api/search/artists", "GET /api/artist/{channel_id}",
     "GET /api/artist/{channel_id}/songs", "GET /api/album/{browse_id}",
-    "GET /api/stream/{track_id}",
+    "GET /api/stream/{track_id}", "POST /api/stream/preparar",
+    "GET /api/preview/{video_id}", "POST /api/preview/{video_id}/prepare", "GET /api/external/{source_id}",
 }
 
 

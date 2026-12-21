@@ -67,7 +67,11 @@ def register(op, Job, Failure):
         resolved["count"] += 1
         time.sleep(0.05)
         expires = int(time.time()) + 6 * 3600
-        return {"url": f"https://fixture.invalid/{args['videoId']}?expire={expires}&n={resolved['count']}",
+        # The server's audio tests serve the media themselves (REQUIEM_HELPER_FAKE_MEDIA).
+        base = os.environ.get("REQUIEM_HELPER_FAKE_MEDIA", "https://fixture.invalid")
+        if args["videoId"].startswith("evil"):
+            base = "https://media.example.org"
+        return {"url": f"{base}/{args['videoId']}?expire={expires}&n={resolved['count']}",
                 "headers": {"User-Agent": "fixture"}, "expires": expires, "ext": "m4a"}
 
 

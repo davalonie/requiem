@@ -506,6 +506,7 @@ async fn logout(State(s): State<App>, headers: HeaderMap) -> Result<Response> {
         .facts
         .write(move |c| Ok(c.execute("DELETE FROM sessions WHERE id=?", [&user.key[..]])?))?
         .await?;
+    s.audio.forget(user.id);
     let mut response = Json(json!({"ok":true})).into_response();
     response
         .headers_mut()

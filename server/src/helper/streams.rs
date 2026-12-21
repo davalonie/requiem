@@ -8,12 +8,36 @@ use serde_json::json;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-/// A resolved URL is used until this long before the provider's own expiry.
-const MARGIN: Duration = Duration::from_secs(10 * 60);
-/// And never longer than this, nor longer than an hour when the provider gives no expiry.
-const LONGEST: Duration = Duration::from_secs(6 * 3600);
-const UNDATED: Duration = Duration::from_secs(3600);
+/// A resolved URL is used until this long before the provider's own expiry (0.X
+/// `StreamInfoCache`): at least a minute, at most three hours, and half an hour when the provider
+/// states no expiry.
+const MARGIN: u64 = 10 * 60;
+const SHORTEST: u64 = 60;
+const LONGEST: u64 = 3 * 3600;
+const UNDATED: Duration = Duration::from_secs(30 * 60);
 const DEADLINE: Duration = Duration::from_secs(30);
+
+/// How long a location is used: from the expiry the helper read, or the URL's own `expire`.
+fn lifetime(url: &str, expires: Option<u64>) -> Duration {
+    let expires = expires.or_else(|| {
+        reqwest::Url::parse(url)
+            .ok()?
+            .query_pairs()
+            .find(|(k, _)| k == "expire")?
+            .1
+            .parse()
+            .ok()
+    });
+    let Some(expires) = expires else {
+        return UNDATED;
+    };
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs();
+    let left = expires.saturating_sub(now).saturating_sub(MARGIN);
+    Duration::from_secs(left.clamp(SHORTEST, LONGEST))
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Resolved {
@@ -54,6 +78,11 @@ impl Streams {
             }
             None => None,
         }
+    }
+
+    /// Whether a usable location of `video` is kept now.
+    pub(crate) fn cached_now(&self, video: &str) -> bool {
+        self.cached(video).is_some()
     }
 
     /// The location of `video`, from the cache or resolved once by the helper.
@@ -100,18 +129,7 @@ impl Streams {
             headers,
             ext: answer["ext"].as_str().map(str::to_owned),
         });
-        let lifetime = match answer["expires"].as_u64() {
-            Some(expires) => {
-                let now = SystemTime::now()
-                    .duration_since(UNIX_EPOCH)
-                    .unwrap_or_default()
-                    .as_secs();
-                Duration::from_secs(expires.saturating_sub(now))
-                    .saturating_sub(MARGIN)
-                    .min(LONGEST)
-            }
-            None => UNDATED,
-        };
+        let lifetime = lifetime(&resolved.url, answer["expires"].as_u64());
         let mut cache = self.cache.lock().unwrap();
         cache.insert(
             video.to_owned(),
@@ -121,6 +139,22 @@ impl Streams {
             cache.shift_remove_index(0);
         }
         Ok(resolved)
+    }
+
+    /// The provider moved `video` to another of its servers: that location is kept instead.
+    pub(crate) fn replace(&self, video: &str, url: String, headers: Vec<(String, String)>) {
+        let lifetime = lifetime(&url, None);
+        let resolved = Arc::new(Resolved {
+            url,
+            headers,
+            ext: None,
+        });
+        let mut cache = self.cache.lock().unwrap();
+        cache.shift_remove(video);
+        cache.insert(video.to_owned(), (resolved, Instant::now() + lifetime));
+        while cache.len() > self.capacity {
+            cache.shift_remove_index(0);
+        }
     }
 
     /// Forgets a location the provider refused (e.g. 403 on the first byte).

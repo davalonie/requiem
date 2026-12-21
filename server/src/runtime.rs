@@ -28,6 +28,9 @@ pub struct Config {
     pub(crate) helper: crate::helper::Config,
     pub(crate) pacing: crate::stream::pacing::Pacing,
     pub(crate) low: crate::stream::low::LowConfig,
+    /// Tests only: a local media server accepted as the provider's.
+    #[cfg(test)]
+    pub(crate) media_origin: Option<String>,
 }
 
 impl Default for Config {
@@ -44,6 +47,8 @@ impl Default for Config {
             helper: crate::helper::Config::default(),
             pacing: crate::stream::pacing::Pacing::default(),
             low: crate::stream::low::LowConfig::default(),
+            #[cfg(test)]
+            media_origin: None,
         }
     }
 }
@@ -100,6 +105,8 @@ pub struct Server {
     pub(crate) library: crate::library::Library,
     pub(crate) playlists: crate::playlists::Playlists,
     pub(crate) helper: Arc<crate::helper::Helper>,
+    /// Stream locations the helper resolved (#81, #83).
+    pub(crate) streams: crate::helper::streams::Streams,
     pub(crate) searches: crate::search::Searches,
     pub(crate) audio: crate::stream::Audio,
     stop: CancellationToken,
@@ -147,6 +154,7 @@ impl Server {
                     Arc::new(crate::helper::RealClock),
                 ),
                 searches: crate::search::Searches::default(),
+                streams: crate::helper::streams::Streams::new(500),
                 audio: crate::stream::Audio::new(config.low.placed(&config.data)),
                 access,
                 config,

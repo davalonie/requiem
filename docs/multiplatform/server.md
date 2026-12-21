@@ -233,9 +233,10 @@ server (`server/src/helper`) starts it, queues work for it, cancels it and stops
   - Its process group is killed, children included, and its temporary folder (`TMPDIR`,
     under the data directory) is removed.
   - Three crashes in a minute pause new starts for 30 s.
-- **Stream locations** stay in Rust. They are kept until 10 minutes before the provider's
-  expiry, and at most 6 hours. Concurrent requests for one video share one resolution.
-  They are served after the helper has stopped.
+- **Stream locations** stay in Rust, as 0.X kept them: until 10 minutes before the provider's
+  expiry, at least a minute and at most 3 hours, and 30 minutes when no expiry is stated (500
+  at most). Concurrent requests for one video share one resolution. They are served after the
+  helper has stopped.
 - **Configuration.** `REQUIEM_HELPER_PYTHON`, `REQUIEM_HELPER_SCRIPT`,
   `REQUIEM_HELPER_WORKERS`, and 0.X's `YTDLP_COOKIES_FILE`. The cookie file is copied into
   the instance's folder, because yt-dlp rewrites it.
@@ -427,6 +428,48 @@ Other crates:
   over minutes never holds one of the eight that covers and lists wait for.
 - **One log line per response**, without accounts, addresses or media identifiers: range, bytes
   sent, first byte, outcome, variant and rates.
+
+### External songs
+
+`GET /api/preview/{video_id}`, `POST /api/preview/{video_id}/prepare` and
+`GET /api/external/{source_id}` are served by Rust.
+
+- **Locations.** A YouTube song's location comes from the helper (#81) and is kept by Rust.
+  - Concurrent requests for one video share one resolution, across accounts.
+  - The song plays after Python stops. Measured in the tests: with the helper stopped, a kept
+    location played and no helper started.
+  - Only `https` on `*.googlevideo.com`, port 443, without user information, and with only
+    the client's `User-Agent`, `Accept` and `Accept-Language`. Anything else answers 502.
+  - The provider's own redirects between its media servers are followed, at most three, with
+    the same checks, and the new location is kept. A location the provider refuses is
+    forgotten, so the next request resolves it again.
+  - When too many wait to be resolved, the answer is 429, as in 0.X.
+- **Ranges of 2 MiB.** The provider throttles one unranged request to about real time, so
+  audio is always fetched in ranges. Each range must come back exactly as asked.
+- **Memory per account**, as in 0.X: the whole song is fetched once, then every range, seek and
+  replay comes from memory.
+  - 160 MiB in all (`MUSIC_STREAM_BUFFER_MAX_BYTES`, 0 turns it off), 32 MiB a song, six songs
+    a person, twenty minutes unused.
+  - A song someone is listening to is never evicted.
+  - A range that fails (a dropped connection, 5xx, 429) is asked for again from the first
+    missing byte, three times at most. A refused one is not.
+  - Signing out forgets the account's songs.
+- **Preparing the next song** resolves its location and fetches it into memory. Not a listen,
+  nothing on disk. One at a time per person, twelve a minute, sixteen in all; a refusal is
+  `skipped`, never an error.
+- **Revocation** as for library songs (session every half second), without the library check.
+- **Covered by** `stream::external_tests`, with a local media server standing in for the
+  provider's:
+  - a whole song in two ranges, a seek from memory, 416;
+  - playing after Python stopped; signing out;
+  - an origin refused, a redirect, a stale location, a source without ranges;
+  - a dropped range asked again;
+  - preparing the next song;
+  - authorised sources, kept and not kept.
+- **Differences from 0.X**, intentional:
+  - **Authorised sources.** A source marked `cache` is kept in the account's memory like a
+    YouTube song. 0.X kept it on disk under `MUSIC_CACHE_DIR` for a day; that folder is not used
+    by 1.0.
 
 ## Resource ownership
 

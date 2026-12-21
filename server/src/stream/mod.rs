@@ -3,6 +3,7 @@
 //!
 //! The answers, headers and Navidrome calls are compared with 0.X in tests/reference (`stream`).
 
+mod external;
 mod guard;
 pub(crate) mod light;
 pub(crate) mod low;
@@ -52,12 +53,16 @@ pub(crate) fn routes() -> Router<App> {
     Router::new()
         .route("/api/stream/{track_id}", get(library_stream))
         .route("/api/stream/preparar", axum::routing::post(prepare))
+        .merge(external::routes())
 }
 
 /// Audio state shared by every response: rebuilt light headers and data-saving copies.
 pub(crate) struct Audio {
     pub(crate) light: light::LightCache,
     pub(crate) low: Arc<low::LowStore>,
+    /// External songs in each account's memory.
+    pub(crate) buffers: external::Buffers,
+    pub(crate) preparing: external::Preparing,
 }
 
 impl Audio {
@@ -65,7 +70,14 @@ impl Audio {
         Self {
             light: light::LightCache::new(48 * 1024 * 1024),
             low: low::LowStore::new(low),
+            buffers: external::Buffers::from_env(),
+            preparing: external::Preparing::default(),
         }
+    }
+
+    /// Buffered audio does not outlive the session (0.X logout).
+    pub(crate) fn forget(&self, account: i64) {
+        self.buffers.forget(account);
     }
 }
 
@@ -461,6 +473,21 @@ fn relay(
     ))
 }
 
+/// Any answer's body as it arrives, for sources outside the library.
+fn relay_any(response: reqwest::Response) -> BoxedBody {
+    Box::pin(futures_util::stream::unfold(
+        Some(response),
+        |state| async move {
+            let mut response = state?;
+            match response.chunk().await {
+                Ok(Some(bytes)) => Some((Ok(bytes), Some(response))),
+                Ok(None) => None,
+                Err(e) => Some((Err(std::io::Error::other(e)), None)),
+            }
+        },
+    ))
+}
+
 /// The end of the MP4 header from a file's first 64 bytes, or None. Never fails the request,
 /// and reads no more than those bytes even if the library ignores the range.
 async fn header_end_of(s: &Server, grant: &Credential, track: &str) -> Option<u64> {
@@ -782,5 +809,7 @@ async fn prepare(
         .map_err(|_| unverifiable())
 }
 
+#[cfg(test)]
+mod external_tests;
 #[cfg(test)]
 mod tests;
