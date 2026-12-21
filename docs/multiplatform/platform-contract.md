@@ -1,18 +1,20 @@
-# Playback contract proposal
+# Playback contract
 
 [Plan index](README.md) · Contract [#61](https://github.com/davalonie/requiem/issues/61) · Svelte [#65](https://github.com/davalonie/requiem/issues/65)
 
-This is a starting point for the shared fixtures. Agree on the wire format and error cases in
-[#61](https://github.com/davalonie/requiem/issues/61) before implementing the final plugins. Each adapter should support the same example
-without a network connection or a real decoder.
+Version 1 is defined in `crates/requiem-contract` and exercised by the shared examples in
+[`tests/contracts`](../../tests/contracts/README.md). Each adapter replays the same examples
+without a network connection or a real decoder. Field names below are the JSON wire names.
 
 ## Boundaries
 
 | Sender → receiver | Messages | Meaning |
 | --- | --- | --- |
-| Svelte or system controls → session | `play`, `pause`, `stop`, `seek`, `next`, `previous` | User intent, including remote controls |
-| Svelte → session | `replaceQueue`, `playNext`, `append`, `move`, `remove`, `shuffle`, `repeat` | Edit the logical queue through the Core |
-| Core → player adapter | `load`, `preload`, `play`, `pause`, `stop`, `seek`, `setVolume` | Execute an effect supported by the device |
+| Svelte or system controls → session | `play`, `pause`, `stop`, `seek`, `next`, `previous`, `skipTo` | User intent, including remote controls |
+| Svelte → session | `replaceQueue`, `playNext`, `enqueue`, `append`, `move`, `remove`, `setShuffle`, `setRepeat`, `setContinuation` | Edit the logical queue through the Core |
+| Core → player adapter | `load`, `preload`, `cancelPreload`, `play`, `pause`, `stop`, `seek` | Execute an effect supported by the device |
+| Core → session | `requestSuggestions`, `reportSkips` | Ask the server for continuation; send one grouped skip signal |
+| Server → session | suggestion batch | Candidates for the request it echoes |
 | Player → session | `ready`, `playing`, `paused`, `buffering`, `progress`, `ended`, `transitioned`, `interrupted`, `error` | Confirm actual engine activity |
 | Session → UI | `snapshot`, `changed`, `capabilities` | Restore an existing session, report revisions and available features |
 
@@ -26,7 +28,10 @@ without a network connection or a real decoder.
   A snapshot includes queue entries, play order, current entry, position, playback state,
   repeat mode, shuffle, pending manual entries and capabilities.
 - Serialize changes per session. Acknowledge a command separately from the player's
-  confirmation. Reject stale queue edits and request a fresh snapshot after a revision gap.
+  confirmation: `applied`, `alreadySatisfied`, `duplicate` or `rejected` with a code. Queue
+  edits carry `baseRevision`; a stale one is rejected with `staleRevision`. `next` and
+  `previous` may carry `expectedCurrent`: if playback already left that entry, the answer is
+  `alreadySatisfied` and nothing advances twice. Request a fresh snapshot after a revision gap.
   Drop callbacks from obsolete loads. Reconnecting the UI never replaces an active queue.
 - Report unsupported operations, unavailable tracks, expired sessions, interrupted playback
   and storage errors with stable codes. Include the affected entry and whether retry is useful.
@@ -35,14 +40,15 @@ without a network connection or a real decoder.
 ## Example for the test adapter
 
 With entry `a` playing and `b` next, a headset requests one step. The session asks the Core
-for the target, then issues a load. An old callback for `a` arrives while `b` is loading.
+for the target, then issues a load. The engine's old `ended` for `a` arrives after `b` starts.
+Abridged from [`headset-next-late-ended.json`](../../tests/contracts/playback/headset-next-late-ended.json):
 
 ```json
 [
-  {"version":1,"sessionId":"s1","commandId":"c7","type":"next","revision":12},
-  {"sessionId":"s1","commandId":"c7","type":"load","entryId":"b","loadId":"l2","positionMs":0},
-  {"sessionId":"s1","type":"ended","entryId":"a","loadId":"l1"},
-  {"sessionId":"s1","type":"playing","entryId":"b","loadId":"l2"}
+  {"input":"command","envelope":{"version":1,"sessionId":"s1","commandId":"c2","origin":"mediaButton","atMs":6000,"type":"next"}},
+  {"type":"load","entryId":"e2","loadId":"l2","positionMs":0,"play":true},
+  {"input":"player","envelope":{"version":1,"sessionId":"s1","atMs":6000,"type":"ended","loadId":"l1"}},
+  {"actions":[]}
 ]
 ```
 

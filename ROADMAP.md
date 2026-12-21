@@ -5,6 +5,8 @@ The first test is simple. Queue two tracks by hand, enable shuffle, press Next f
 and reopen the player. Every client should play the first hand-picked track exactly once.
 
 This is a plan. The [installation guide](docs/installation.md) covers the released software.
+Since 19-12-2026, [#59](https://github.com/davalonie/requiem/issues/59) also replaces FastAPI with a Rust server; FastAPI 0.X
+stays as the behaviour reference ([architecture](docs/multiplatform/architecture.md)).
 Follow [#59](https://github.com/davalonie/requiem/issues/59) for live progress, assignments and dependencies. There is no scheduled release date.
 
 ## Where to start

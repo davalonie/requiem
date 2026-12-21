@@ -22,7 +22,7 @@ can replay a session without a device. Leave network, databases and engine bindi
   should not change an order that was already saved.
 - Enabling shuffle keeps the current entry and the pending manual run first. “Play next”
   takes priority over that run. Appending to the end is a separate command.
-- Reject stale continuation batches after a queue replacement or account change. Python
+- Reject stale continuation batches after a queue replacement or account change. The server
   selects candidates. The client decides whether to append them.
 - Exclude previews and songs shorter than 30 seconds from listens. Count actual listening
   up to the earlier of half the duration or four minutes. Seeking skips audio and adds no

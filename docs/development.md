@@ -4,10 +4,13 @@
 
 | Path | Contents |
 | --- | --- |
-| `middleware/` | The server (FastAPI, Python 3.12): `main.py`, `routes/`, `services/`, `homelab/` (integrations), `tests/`, and the `Dockerfile` of the image |
+| `middleware/` | The 0.X server (FastAPI, Python 3.12): `main.py`, `routes/`, `services/`, `homelab/` (integrations), `tests/`, and the `Dockerfile` of the image |
+| `server/` | The 1.0 server in Rust (Axum, Tokio), replacing `middleware/` route by route ([#59](https://github.com/davalonie/requiem/issues/59)) |
+| `crates/` | Rust workspace members: the playback contract, Requiem Core and its WASM binding |
 | `frontend/` | The Svelte web app, also bundled into the Android app (`--mode capacitor`) |
 | `android/` | The Android app: Capacitor bridge and Kotlin core (one Gradle project, module `app`) |
 | `tools/` | Development, lab, build and release tools ([tools.md](tools.md)) |
+| `tests/` | `reference/`: frozen 0.X captures and the differential comparator; `contracts/`: shared playback examples |
 | `config/` | Example of administrator-authorized sources |
 | `docs/` | This documentation |
 | `firma-android/` | Your Android signing key (git only tracks its README) |
@@ -15,7 +18,7 @@
 
 ## Prepare a Linux x86-64 workstation
 
-Install Python 3.12 with `venv`, Node 24 with npm, JDK 25, Docker with Compose, Bubblewrap (`bwrap`), FFmpeg, curl
+Install [rustup](https://rustup.rs), Node 24 with npm, JDK 25, Docker with Compose, Bubblewrap (`bwrap`), FFmpeg, curl
 and unzip. Export `JAVA_HOME` pointing to the JDK. For the browser's system packages, Playwright offers
 `python -m playwright install-deps chromium webkit`.
 
@@ -25,7 +28,9 @@ Then run, from the clone:
 tools/preparar-entorno.sh
 ```
 
-It downloads the Android tools into `runtime/`, installs the Python and web dependencies, builds the web and creates
+If `python3.12` is missing (Ubuntu 26.04 no longer ships it), the script installs uv and its own CPython 3.12 in
+`runtime/herramientas/`. rustup installs the compiler pinned in `rust-toolchain.toml`. The script then downloads the
+Android tools into `runtime/`, installs the Python and web dependencies, builds the web and creates
 44 fictitious tracks for the lab. The SDK may ask you to accept its licences. The Gradle distribution is downloaded
 from the URL in `android/gradle/wrapper/gradle-wrapper.properties` and checked against its `distributionSha256Sum`
 before it is placed in the Gradle cache.
@@ -54,6 +59,9 @@ Activate the venv in each terminal and run from the root of the clone:
 (cd middleware && ruff check . && pytest -q tests)
 (cd frontend && npm test && npm run build)
 python3 tools/android/build_android.py :app:testDebugUnitTest :app:assembleDebug
+(cd tests/reference && ruff check . && pytest -q)
+cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace
+cargo build -p requiem-wasm --target wasm32-unknown-unknown --release
 ```
 
 ## The lab
@@ -83,13 +91,14 @@ All changes to `main` go through a pull request. Checks run on the pull request 
 | Workflow | Runs on | What it does |
 | --- | --- | --- |
 | [Pull request validation](../.github/workflows/pull-request.yml) | Every pull request | Selects the checks below by path and reports their combined result as the required `validate` check |
-| [Backend and web validation](../.github/workflows/middleware-ci.yml) | Pull requests that touch `middleware/` | Ruff, pytest, web tests and build |
+| [Backend and web validation](../.github/workflows/middleware-ci.yml) | Pull requests that touch `middleware/`, `frontend/` or `tests/reference/` | Ruff, pytest, web tests and build, reference captures |
+| [Rust validation](../.github/workflows/rust-ci.yml) | Pull requests that touch the Cargo workspace, `crates/`, `server/`, `tests/contracts/` or the 0.X captures | rustfmt, clippy, tests, and a WASM build that must not depend on the server |
 | [Android validation](../.github/workflows/android-build.yml) | Pull requests that touch `android/` or `frontend/` | Debug APK, JVM tests and the instrumentation APK, without signing secrets |
 | [iOS validation](../.github/workflows/ios-ci.yml) | Pull requests that touch `ios/` | Checks the package manifest and Swift syntax on Linux |
 | [Build iOS for simulator](../.github/workflows/ios-build.yml) | Manual | Builds the Swift package with Xcode on macOS without signing |
 | [Validate Docker image](../.github/workflows/docker-publish.yml) | Manual | Builds the image without pushing |
 
-Changes to a validation workflow also trigger its checks. Changes to the pull request workflow run all three
+Changes to a validation workflow also trigger its checks. Changes to the pull request workflow run all four
 checks. For a docs-only pull request, `validate` passes once path selection succeeds. You can also run each
 component workflow manually for diagnostics. The iOS syntax check does not type-check Apple APIs.
 To compile for the simulator, select **Actions → Build iOS for simulator → Run workflow**.

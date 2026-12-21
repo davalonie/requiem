@@ -2,8 +2,13 @@
 
 [Plan index](README.md) · [#59](https://github.com/davalonie/requiem/issues/59) · Tauri foundation [#64](https://github.com/davalonie/requiem/issues/64)
 
-Keep FastAPI as the public server and Svelte as the interface. Use Tauri 2 for the three
-native clients. Compile the same Rust decision logic natively and to WebAssembly.
+A Rust server (Axum, Tokio, Tower) replaces FastAPI as the public server. It runs in one
+Requiem container with the Svelte build, SQLite and a Python helper started on demand for
+yt-dlp and, while needed, ytmusicapi. Navidrome stays an independent, permanent library;
+Authentik is optional. FastAPI 0.X remains a behaviour reference in the lab
+(`tests/reference`), not a destination, and no bridge between both backends is published.
+Use Tauri 2 for the three native clients. Compile the same Rust decision logic natively
+and to WebAssembly.
 Each device owns its playback session. Synchronizing listening history does not transfer
 a live queue between devices.
 
@@ -20,7 +25,9 @@ flowchart TD
     D <--> N
     JS <--> W["Requiem Core · WASM"]
     JS <--> H["HTMLAudioElement + Media Session"]
-    API <--> S["Python server"]
+    API <--> S["Rust server · Axum + SQLite"]
+    S <--> ND["Navidrome"]
+    S -.->|on demand| PY["Python helper · yt-dlp, ytmusicapi"]
     A & I & D & H <-->|Audio| S
 ```
 
@@ -33,7 +40,8 @@ unreachable server does not prevent opening the local library.
 
 | Layer | Owns | Example |
 | --- | --- | --- |
-| Python server | Access, library, recommendations, stream variants and durable account history | Return related tracks for the end of a queue |
+| Rust server | Access, library, audio streaming, providers, jobs, recommendations by explicit rules and durable account history | Return related tracks for the end of a queue |
+| Python helper | Extraction with yt-dlp and catalogue search with ytmusicapi, only when a job needs it | Download one requested track |
 | Svelte | Navigation, presentation and user intent | Display the play order and request a move |
 | Rust Core | Queue rules, progression, eligibility, history decisions and versioned logical state | Discard a suggestion returned for a previous queue |
 | Platform session | Lifetime, serial delivery of input, reconciliation with the player and storage | Handle a headset command with the UI closed |
