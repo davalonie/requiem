@@ -11,7 +11,7 @@ and [development](../development.md). For assignments, milestones and live statu
 | What rules should be identical on every client? | [Rust Core](core.md) |
 | What do UI, service and player exchange? | [Platform contract](platform-contract.md) |
 | Which external services may the server ask, and what may it send? | [Providers](providers.md) |
-| How are accounts, listens, playlists and caches stored, and how does 0.X migrate? | [Storage (proposal)](storage.md) |
+| How are accounts, listens, playlists and caches stored, and how does 0.X migrate? | [Storage](storage.md) |
 | How can a platform start before the Core exists? | [Desktop](desktop.md) · [iOS](ios.md) · [Android](android.md) · [Browser](web.md) |
 | Which outputs need testing or signing? | [Build and release](build-and-release.md) |
 | How do we keep current installations working? | [Migration](migration.md) |

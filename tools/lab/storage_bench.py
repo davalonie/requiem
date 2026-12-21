@@ -1,10 +1,18 @@
-"""Storage measurements for the 1.0 schema proposal (#76): 0.X layout against the proposed one.
+"""Storage measurements for #76: the 0.X layout against the 1.0 schema, with the same data.
 
-Builds both layouts in a temporary folder with the same synthetic data (fixed seed). The new one is the proposal of
-docs/multiplatform/storage.md: integer keys, client UUIDs as 16-byte BLOBs, the indexes listed there: 100,000 listens for two
-accounts (90 % / 10 %), 8,000 tracks by 1,500 artists, 5,000 jobs, 200 playlists with 30,000 entries. Then times the
-queries the application makes, the way each layout must make them (0.X decodes JSON in the application), and prints
-EXPLAIN QUERY PLAN and file sizes.
+- 0.X: the real DDL of play_events, playlists, downloads and playlist_imports (revision 5912539).
+- 1.0: crates/requiem-store/migrations/requiem/*.sql, loaded as they are, so the measured schema is the
+  implemented one.
+
+Synthetic data with a fixed seed, built once and written into both layouts:
+- 100,000 listens for two accounts (90 % / 10 %), 8,000 tracks by 1,500 artists;
+- 200 playlists with their entries;
+- 5,000 jobs: 4,000 downloads and 1,000 playlist imports. An import has 1 to 400 positions; 15 % of
+  them wait for review with three candidates. The 0.X payload has the fields of `ImportJob` and
+  `new_item`.
+
+Every query is run on both layouts and **the results must be equal** before anything is timed. The
+times are the median of 7 runs, done the way each layout must do it: 0.X decodes JSON in Python.
 
     .venv/bin/python tools/lab/storage_bench.py [--listens 100000] [--json out.json]
 """
@@ -22,151 +30,181 @@ import uuid
 from collections import Counter
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[2]
+MIGRATIONS = ROOT / "crates/requiem-store/migrations/requiem"
 DAY_MS = 86_400_000
 NOW_MS = 1_797_000_000_000
+OWNERS = {"u-ana": 1, "u-bruno": 2}
+
+OLD_SCHEMA = """
+PRAGMA journal_mode=WAL;
+CREATE TABLE play_events ( owner TEXT NOT NULL, id TEXT NOT NULL, payload TEXT NOT NULL, created INTEGER NOT NULL, canonical TEXT, PRIMARY KEY(owner, id) );
+CREATE TABLE playlists ( id TEXT PRIMARY KEY, owner TEXT NOT NULL, name TEXT NOT NULL, revision INTEGER NOT NULL, items TEXT NOT NULL, updated INTEGER NOT NULL );
+CREATE INDEX playlists_owner ON playlists(owner);
+CREATE TABLE downloads (id TEXT PRIMARY KEY, video_id TEXT NOT NULL, artist TEXT NOT NULL, title TEXT NOT NULL, album TEXT, source TEXT, status TEXT NOT NULL DEFAULT 'pending', error TEXT, file_path TEXT, file_size_bytes INTEGER, started_at INTEGER NOT NULL, completed_at INTEGER, username TEXT);
+CREATE TABLE playlist_imports (id TEXT PRIMARY KEY, owner TEXT NOT NULL, payload TEXT NOT NULL, updated_at REAL NOT NULL);
+"""
+
+
+def uid(rnd):
+    return str(uuid.UUID(int=rnd.getrandbits(128), version=4))
 
 
 def synthetic(listens, seed=59076):
     rnd = random.Random(seed)
-    artists = [(f"artist-{i}", str(uuid.UUID(int=rnd.getrandbits(128), version=4))) for i in range(1500)]
+    artists = [(f"Artist {i}", uid(rnd)) for i in range(1500)]
     tracks = []
     for i in range(8000):
         name, mbid = artists[min(int(rnd.paretovariate(1.2)) - 1, 1499) if rnd.random() < 0.7 else rnd.randrange(1500)]
         tracks.append({"source": "navidrome" if rnd.random() < 0.8 else "youtube", "source_id": f"t{i:05d}x{rnd.getrandbits(32):08x}",
-                       "title": f"Song {i} {'ñ' * (i % 3)}", "artist": name, "album": f"Album {i // 12}",
-                       "duration": float(rnd.randint(120, 420)), "recording_mbid": str(uuid.UUID(int=rnd.getrandbits(128), version=4)) if rnd.random() < 0.4 else None,
-                       "artist_mbids": [mbid] if rnd.random() < 0.6 else [], "isrc": f"ES{rnd.choice('ABCDEF')}{rnd.randint(10, 99)}{rnd.randint(2000000, 2699999)}" if rnd.random() < 0.3 else None})
+                       "title": f"Song {i}", "artist": name, "album": f"Album {i // 12}",
+                       "duration": float(rnd.randint(120, 420)),
+                       "recording_mbid": uid(rnd) if rnd.random() < 0.4 else None,
+                       "artist_mbids": [mbid] if rnd.random() < 0.6 else [],
+                       "isrc": f"ES{rnd.choice('ABCDEF')}{rnd.randint(10, 99)}{rnd.randint(2000000, 2699999)}" if rnd.random() < 0.3 else None})
     events = []
     for n in range(listens):
-        owner = "u-ana" if n % 10 else "u-bruno"
         track = tracks[min(int(rnd.paretovariate(1.05)) - 1, 7999) if rnd.random() < 0.6 else rnd.randrange(8000)]
-        started = NOW_MS - rnd.randrange(3 * 365 * DAY_MS)
-        events.append({"owner": owner, "id": str(uuid.UUID(int=rnd.getrandbits(128), version=4)), "track": track,
-                       "started_at": started // 1000, "listened_seconds": track["duration"] * rnd.uniform(0.5, 1)})
-    jobs = [{"owner": "u-ana" if j % 4 else "u-bruno", "id": str(uuid.UUID(int=rnd.getrandbits(128), version=4)),
-             "kind": rnd.choice(["download", "playlist_import", "import_batch"]),
-             "state": rnd.choices(["done", "error", "running", "queued"], [90, 7, 2, 1])[0],
-             "updated": NOW_MS - rnd.randrange(365 * DAY_MS), "track": rnd.choice(tracks)} for j in range(5000)]
+        started = (NOW_MS - rnd.randrange(3 * 365 * DAY_MS)) // 1000
+        listened = round(track["duration"] * rnd.uniform(0.5, 1), 1)
+        events.append({"owner": "u-ana" if n % 10 else "u-bruno", "id": uid(rnd), "track": track, "started_at": started,
+                       "listened_seconds": listened, "received": started + int(listened) + rnd.randint(0, 3600)})
     playlists = []
     for p in range(200):
         size = min(500, int(rnd.expovariate(1 / 150)) + 1)
-        playlists.append({"owner": "u-ana" if p % 5 else "u-bruno", "id": str(uuid.UUID(int=rnd.getrandbits(128), version=4)),
-                          "items": [{"id": str(uuid.UUID(int=rnd.getrandbits(128), version=4)), "track": rnd.choice(tracks)} for _ in range(size)]})
-    return tracks, events, jobs, playlists
+        playlists.append({"owner": "u-ana" if p % 5 else "u-bruno", "id": uid(rnd),
+                          "items": [{"id": uid(rnd), "track": rnd.choice(tracks)} for _ in range(size)]})
+    downloads, imports = [], []
+    for j in range(5000):
+        owner = "u-ana" if j % 4 else "u-bruno"
+        created = (NOW_MS - rnd.randrange(365 * DAY_MS)) // 1000
+        if j % 5:
+            downloads.append({"owner": owner, "id": uid(rnd), "track": rnd.choice(tracks), "created": created,
+                              "state": rnd.choices(["done", "error", "running", "pending"], [90, 7, 2, 1])[0],
+                              "size": rnd.randint(2_000_000, 12_000_000)})
+            continue
+        positions = []
+        for _ in range(min(400, int(rnd.expovariate(1 / 60)) + 1)):
+            review = rnd.random() < 0.15
+            positions.append({"track": rnd.choice(tracks), "review": review,
+                              "state": "review" if review else rnd.choices(["ready", "skipped", "download_failed"], [85, 10, 5])[0],
+                              "candidates": [rnd.choice(tracks) for _ in range(3)] if review else []})
+        imports.append({"owner": owner, "id": uid(rnd), "created": created, "positions": positions,
+                        "state": rnd.choices(["done", "running", "error"], [90, 6, 4])[0]})
+    return tracks, events, playlists, downloads, imports
 
 
-def old_layout(path, tracks, events, jobs, playlists):
+def listen_payload(e):
+    t = e["track"]
+    return json.dumps({"id": e["id"], "track": {k: t[k] for k in ("source", "source_id", "title", "artist", "album", "duration",
+                                                                 "recording_mbid", "artist_mbids", "isrc")},
+                       "started_at": e["started_at"], "listened_seconds": e["listened_seconds"]})
+
+
+def old_import_payload(imp):
+    """The fields of ImportJob and new_item (routes/import_playlist.py)."""
+    def track(t):
+        return {k: t[k] for k in ("source", "source_id", "title", "artist", "album", "duration", "isrc")}
+    items = [{"track": track(p["track"]), "state": p["state"],
+              "candidates": [{"track": track(c), "score": 80, "title_match": True, "artist_match": True,
+                              "duration_delta": 2.0, "reasons": ["title", "artist"]} for c in p["candidates"]],
+              "selected": None, "song_id": None if p["review"] else f"nd{i}", "outcome": None,
+              "timings": {"search_ms": 812, "download_ms": 4130}, "reason": "ambiguous" if p["review"] else None,
+              "choice_revision": 0, "review_order": i} for i, p in enumerate(imp["positions"])]
+    return json.dumps({"import_id": imp["id"], "name": "Imported list", "total": len(items), "username": "nd:" + imp["owner"],
+                       "status": imp["state"], "current": len(items), "downloaded": 0, "existing": 0, "failed": 0,
+                       "playlist_id": None, "error": None, "failures": [], "items": items, "revision": 1, "timings": {},
+                       "playlist_base": [], "create_intent": False, "review_only": False, "cancelled": False,
+                       "phase": "playlist", "durable": True, "source_url": ""})
+
+
+def build_old(path, data):
+    tracks, events, playlists, downloads, imports = data
     c = sqlite3.connect(path)
-    c.executescript("""
-        PRAGMA journal_mode=WAL;
-        CREATE TABLE play_events (owner TEXT NOT NULL, id TEXT NOT NULL, payload TEXT NOT NULL, created INTEGER NOT NULL,
-            canonical TEXT, PRIMARY KEY(owner, id));
-        CREATE TABLE playlists (id TEXT PRIMARY KEY, owner TEXT NOT NULL, name TEXT NOT NULL, revision INTEGER NOT NULL,
-            items TEXT NOT NULL, updated INTEGER NOT NULL);
-        CREATE INDEX playlists_owner ON playlists(owner);
-        CREATE TABLE downloads (id TEXT PRIMARY KEY, video_id TEXT NOT NULL, artist TEXT NOT NULL, title TEXT NOT NULL,
-            album TEXT, source TEXT, status TEXT NOT NULL DEFAULT 'pending', error TEXT, file_path TEXT,
-            file_size_bytes INTEGER, started_at INTEGER NOT NULL, completed_at INTEGER, username TEXT);
-    """)
+    c.executescript(OLD_SCHEMA)
     with c:
         c.executemany("INSERT INTO play_events VALUES (?,?,?,?,NULL)",
-                      [(e["owner"], e["id"], json.dumps({k: e[k] for k in ("id", "track", "started_at", "listened_seconds")}),
-                        e["started_at"]) for e in events])
+                      [(e["owner"], e["id"], listen_payload(e), e["received"]) for e in events])
         c.executemany("INSERT INTO playlists VALUES (?,?,?,1,?,0)",
                       [(p["id"], p["owner"], "list", json.dumps(p["items"])) for p in playlists])
-        c.executemany("INSERT INTO downloads VALUES (?,?,?,?,NULL,'youtube',?,NULL,NULL,NULL,?,NULL,?)",
-                      [(j["id"], j["track"]["source_id"], j["track"]["artist"], j["track"]["title"], j["state"],
-                        j["updated"] // 1000, "nd:" + j["owner"]) for j in jobs])
+        c.executemany("INSERT INTO downloads VALUES (?,?,?,?,?,'youtube',?,NULL,NULL,?,?,?,?)",
+                      [(d["id"], d["track"]["source_id"], d["track"]["artist"], d["track"]["title"], d["track"]["album"],
+                        d["state"], d["size"], d["created"], d["created"] + 60 if d["state"] == "done" else None,
+                        "nd:" + d["owner"]) for d in downloads])
+        c.executemany("INSERT INTO playlist_imports VALUES (?,?,?,?)",
+                      [(i["id"], "nd:" + i["owner"], old_import_payload(i), i["created"]) for i in imports])
     return c
 
 
-NEW_SCHEMA = """
-PRAGMA journal_mode=WAL;
-PRAGMA foreign_keys=ON;
-CREATE TABLE accounts (id INTEGER PRIMARY KEY, navidrome_user_id TEXT NOT NULL UNIQUE) STRICT;
-CREATE TABLE artists (id INTEGER PRIMARY KEY, name TEXT NOT NULL, mbid TEXT UNIQUE) STRICT;
-CREATE TABLE recordings (id INTEGER PRIMARY KEY, mbid TEXT UNIQUE) STRICT;
-CREATE TABLE recording_isrcs (recording_id INTEGER NOT NULL REFERENCES recordings(id) ON DELETE CASCADE,
-    isrc TEXT NOT NULL, PRIMARY KEY (isrc, recording_id)) STRICT, WITHOUT ROWID;
-CREATE TABLE tracks (id INTEGER PRIMARY KEY, source TEXT NOT NULL, source_id TEXT NOT NULL, title TEXT NOT NULL,
-    artist_credit TEXT NOT NULL, album TEXT NOT NULL, duration_ms INTEGER, recording_id INTEGER REFERENCES recordings(id),
-    UNIQUE (source, source_id)) STRICT;
-CREATE TABLE track_artists (track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE,
-    position INTEGER NOT NULL, artist_id INTEGER NOT NULL REFERENCES artists(id),
-    PRIMARY KEY (track_id, position)) STRICT, WITHOUT ROWID;
-CREATE INDEX track_artists_artist ON track_artists(artist_id);
-CREATE TABLE listens (id INTEGER PRIMARY KEY, account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
-    event_id BLOB NOT NULL, track_id INTEGER NOT NULL REFERENCES tracks(id), started_at_ms INTEGER NOT NULL,
-    listened_ms INTEGER NOT NULL, content_hash BLOB NOT NULL, UNIQUE (account_id, event_id)) STRICT;
-CREATE INDEX listens_account_started ON listens(account_id, started_at_ms);
-CREATE INDEX listens_account_track ON listens(account_id, track_id, started_at_ms);
-CREATE TABLE playlists (id INTEGER PRIMARY KEY, public_id BLOB NOT NULL UNIQUE,
-    account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, name TEXT NOT NULL,
-    revision INTEGER NOT NULL, updated_at_ms INTEGER NOT NULL) STRICT;
-CREATE INDEX playlists_account ON playlists(account_id);
-CREATE TABLE playlist_entries (playlist_id INTEGER NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
-    position INTEGER NOT NULL, entry_id BLOB NOT NULL, track_id INTEGER NOT NULL REFERENCES tracks(id),
-    PRIMARY KEY (playlist_id, position), UNIQUE (playlist_id, entry_id)) STRICT, WITHOUT ROWID;
-CREATE INDEX playlist_entries_track ON playlist_entries(track_id);
-CREATE TABLE jobs (id BLOB PRIMARY KEY, account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
-    kind TEXT NOT NULL, state TEXT NOT NULL, created_at_ms INTEGER NOT NULL, updated_at_ms INTEGER NOT NULL,
-    payload TEXT NOT NULL) STRICT, WITHOUT ROWID;
-CREATE INDEX jobs_account_kind_updated ON jobs(account_id, kind, updated_at_ms);
-CREATE INDEX jobs_active ON jobs(state, updated_at_ms) WHERE state IN ('queued', 'running');
-CREATE TABLE downloads (job_id BLOB PRIMARY KEY REFERENCES jobs(id) ON DELETE CASCADE, account_id INTEGER NOT NULL,
-    video_id TEXT NOT NULL, track_id INTEGER REFERENCES tracks(id), file_size_bytes INTEGER,
-    completed_at_ms INTEGER) STRICT, WITHOUT ROWID;
-CREATE INDEX downloads_video ON downloads(video_id);
-CREATE INDEX downloads_account_completed ON downloads(account_id, completed_at_ms);
-"""
+def digest(*parts):
+    return hashlib.sha256(json.dumps(parts, ensure_ascii=False, separators=(",", ":")).encode()).digest()[:16]
 
 
-def uid(text):
-    """A client UUID as the 16 bytes 1.0 stores."""
-    return uuid.UUID(text).bytes
-
-
-def content_hash(event):
-    canonical = json.dumps({k: event[k] for k in ("id", "track", "started_at", "listened_seconds")}, sort_keys=True,
-                           separators=(",", ":"), ensure_ascii=False)
-    return hashlib.sha256(canonical.encode()).digest()[:16]
-
-
-def new_layout(path, tracks, events, jobs, playlists):
+def build_new(path, data):
+    tracks, events, playlists, downloads, imports = data
     c = sqlite3.connect(path)
-    c.executescript(NEW_SCHEMA)
+    c.execute("PRAGMA journal_mode=WAL")
+    c.execute("PRAGMA foreign_keys=ON")
+    for script in sorted(MIGRATIONS.glob("*.sql")):
+        c.executescript(script.read_text())
     with c:
-        c.executemany("INSERT INTO accounts(navidrome_user_id) VALUES (?)", [("u-ana",), ("u-bruno",)])
-        account = {"u-ana": 1, "u-bruno": 2}
-        artist_ids, track_ids = {}, {}
+        for owner, account in OWNERS.items():
+            c.execute("INSERT INTO accounts VALUES (?,?,?,'user','active',0,0)", (account, owner, owner))
+        artist_ids, track_ids, report_ids = {}, {}, {}
         for t in tracks:
+            mbid = (t["artist_mbids"] or [None])[0]
             if t["artist"] not in artist_ids:
-                cur = c.execute("INSERT INTO artists(name, mbid) VALUES (?, ?) ON CONFLICT(mbid) DO UPDATE SET name=name RETURNING id",
-                                (t["artist"], (t["artist_mbids"] or [None])[0]))
-                artist_ids[t["artist"]] = cur.fetchone()[0]
+                artist_ids[t["artist"]] = c.execute(
+                    "INSERT INTO artists(name, mbid) VALUES (?, ?) ON CONFLICT(mbid) DO UPDATE SET name = name RETURNING id",
+                    (t["artist"], mbid)).fetchone()[0]
             recording = None
             if t["recording_mbid"]:
                 recording = c.execute("INSERT INTO recordings(mbid) VALUES (?) RETURNING id", (t["recording_mbid"],)).fetchone()[0]
                 if t["isrc"]:
-                    c.execute("INSERT OR IGNORE INTO recording_isrcs VALUES (?, ?)", (recording, t["isrc"]))
-            track_ids[t["source_id"]] = c.execute(
-                "INSERT INTO tracks(source, source_id, title, artist_credit, album, duration_ms, recording_id) "
-                "VALUES (?,?,?,?,?,?,?) RETURNING id",
-                (t["source"], t["source_id"], t["title"], t["artist"], t["album"], int(t["duration"] * 1000), recording)).fetchone()[0]
-            c.execute("INSERT INTO track_artists VALUES (?, 0, ?)", (track_ids[t["source_id"]], artist_ids[t["artist"]]))
-        c.executemany("INSERT INTO listens(account_id, event_id, track_id, started_at_ms, listened_ms, content_hash) VALUES (?,?,?,?,?,?)",
-                      [(account[e["owner"]], uid(e["id"]), track_ids[e["track"]["source_id"]], e["started_at"] * 1000,
-                        int(e["listened_seconds"] * 1000), content_hash(e)) for e in events])
+                    c.execute("INSERT OR IGNORE INTO recording_isrcs VALUES (?, ?, 'tag')", (t["isrc"], recording))
+            tid = c.execute("INSERT INTO tracks(source, source_id, title, artist_credit, album, duration_ms, isrc, recording_id, "
+                            "recording_link, first_seen_at_ms) VALUES (?,?,?,?,?,?,?,?,?,0) RETURNING id",
+                            (t["source"], t["source_id"], t["title"], t["artist"], t["album"], int(t["duration"] * 1000), t["isrc"],
+                             recording, "reported" if recording else "none")).fetchone()[0]
+            track_ids[t["source_id"]] = tid
+            c.execute("INSERT INTO track_artists VALUES (?, ?, 0, 'main')", (tid, artist_ids[t["artist"]]))
+            report_ids[t["source_id"]] = c.execute(
+                "INSERT INTO track_reports(digest, source, source_id, title, artist_credit, album, duration_ms, isrc, recording_mbid, "
+                "artist_mbids) VALUES (?,?,?,?,?,?,?,?,?,?) RETURNING id",
+                (digest(t), t["source"], t["source_id"], t["title"], t["artist"], t["album"], int(t["duration"] * 1000), t["isrc"],
+                 t["recording_mbid"], json.dumps(t["artist_mbids"]))).fetchone()[0]
+        c.executemany("INSERT INTO listens(account_id, event_id, track_id, report_id, played_at_ms, received_at_ms, listened_ms, "
+                      "content_hash) VALUES (?,?,?,?,?,?,?,?)",
+                      [(OWNERS[e["owner"]], uuid.UUID(e["id"]).bytes, track_ids[e["track"]["source_id"]], report_ids[e["track"]["source_id"]],
+                        e["started_at"] * 1000, e["received"] * 1000, int(e["listened_seconds"] * 1000),
+                        digest(listen_payload(e))) for e in events])
         for p in playlists:
             pid = c.execute("INSERT INTO playlists(public_id, account_id, name, revision, updated_at_ms) VALUES (?,?,?,1,0) RETURNING id",
-                            (uid(p["id"]), account[p["owner"]], "list")).fetchone()[0]
+                            (uuid.UUID(p["id"]).bytes, OWNERS[p["owner"]], "list")).fetchone()[0]
             c.executemany("INSERT INTO playlist_entries VALUES (?,?,?,?)",
-                          [(pid, i, uid(item["id"]), track_ids[item["track"]["source_id"]]) for i, item in enumerate(p["items"])])
-        c.executemany("INSERT INTO jobs VALUES (?,?,?,?,?,?,?)",
-                      [(uid(j["id"]), account[j["owner"]], j["kind"], j["state"], j["updated"], j["updated"], "{}") for j in jobs])
-        c.executemany("INSERT INTO downloads VALUES (?,?,?,?,NULL,?)",
-                      [(uid(j["id"]), account[j["owner"]], j["track"]["source_id"], track_ids[j["track"]["source_id"]],
-                        j["updated"] if j["state"] == "done" else None) for j in jobs if j["kind"] == "download"])
+                          [(pid, i, uuid.UUID(it["id"]).bytes, track_ids[it["track"]["source_id"]]) for i, it in enumerate(p["items"])])
+        state = {"done": "done", "error": "error", "running": "running", "pending": "queued"}
+        for d in downloads:
+            done = (d["created"] + 60) * 1000 if d["state"] == "done" else None
+            jid = c.execute("INSERT INTO jobs(public_id, account_id, kind, state, created_at_ms, updated_at_ms, finished_at_ms) "
+                            "VALUES (?,?,'download',?,?,?,?) RETURNING id",
+                            (uuid.UUID(d["id"]).bytes, OWNERS[d["owner"]], state[d["state"]], d["created"] * 1000, d["created"] * 1000,
+                             done)).fetchone()[0]
+            c.execute("INSERT INTO downloads(account_id, job_id, video_id, track_id, file_size_bytes, completed_at_ms) VALUES (?,?,?,?,?,?)",
+                      (OWNERS[d["owner"]], jid, d["track"]["source_id"], track_ids[d["track"]["source_id"]], d["size"], done))
+        for imp in imports:
+            jid = c.execute("INSERT INTO jobs(public_id, account_id, kind, state, created_at_ms, updated_at_ms, revision) "
+                            "VALUES (?,?,'playlist_import',?,?,?,1) RETURNING id",
+                            (uuid.UUID(imp["id"]).bytes, OWNERS[imp["owner"]], imp["state"], imp["created"] * 1000,
+                             imp["created"] * 1000)).fetchone()[0]
+            c.execute("INSERT INTO imports VALUES (?, NULL, 'file', 'list.csv', 'Imported list', NULL, NULL, NULL)", (jid,))
+            for i, p in enumerate(imp["positions"]):
+                c.execute("INSERT INTO import_positions(job_id, position, report_id, state, track_id, updated_at_ms) VALUES (?,?,?,?,?,0)",
+                          (jid, i, report_ids[p["track"]["source_id"]], p["state"],
+                           None if p["review"] else track_ids[p["track"]["source_id"]]))
+                c.executemany("INSERT INTO import_candidates VALUES (?,?,?,?,80,?)",
+                              [(jid, i, r, track_ids[cand["source_id"]], '{"title":true,"artist":true,"durationDelta":2.0}')
+                               for r, cand in enumerate(p["candidates"])])
     c.execute("ANALYZE")
     return c
 
@@ -175,144 +213,178 @@ def timed(fn, repeat=7):
     samples = []
     for _ in range(repeat):
         started = time.perf_counter()
-        result = fn()
+        fn()
         samples.append((time.perf_counter() - started) * 1000)
-    return round(statistics.median(samples), 2), result
+    return round(statistics.median(samples), 3)
 
 
 def plan(c, sql, args=()):
     return [row[3] for row in c.execute("EXPLAIN QUERY PLAN " + sql, args)]
 
 
+def queries(old, new, data):
+    """name → (0.X way, 1.0 way). Both must return the same value."""
+    tracks, events, playlists, downloads, imports = data
+    month_s = NOW_MS // 1000 - 30 * 86400
+    big = max((i for i in imports if i["owner"] == "u-ana"), key=lambda i: len(i["positions"]))
+    big_job = new.execute("SELECT id FROM jobs WHERE public_id = ?", (uuid.UUID(big["id"]).bytes,)).fetchone()[0]
+
+    def old_listens():
+        return [json.loads(p) for (p,) in old.execute("SELECT payload FROM play_events WHERE owner='u-ana'")]
+
+    def old_recent50():
+        rows = sorted(old_listens(), key=lambda e: (e["started_at"], e["id"]), reverse=True)
+        return [e["id"] for e in rows[:50]]
+
+    def old_by_artist(limit=None, since=None):
+        rows = old_listens()
+        if limit is not None:
+            rows = sorted(rows, key=lambda e: (e["started_at"], e["id"]), reverse=True)[:limit]
+        return dict(Counter(e["track"]["artist"] for e in rows if since is None or e["started_at"] >= since))
+
+    def old_not_heard():
+        heard = {e["track"]["source_id"] for e in old_listens() if e["started_at"] >= month_s}
+        return sorted({it["track"]["source_id"] for (items,) in old.execute("SELECT items FROM playlists WHERE owner='u-ana'")
+                       for it in json.loads(items)} - heard)
+
+    def old_active():
+        running = old.execute("SELECT count(*) FROM downloads WHERE username='nd:u-ana' AND status IN ('pending','running')").fetchone()[0]
+        return running + sum(json.loads(p)["status"] == "running"
+                             for (p,) in old.execute("SELECT payload FROM playlist_imports WHERE owner='nd:u-ana'"))
+
+    def old_import():
+        return json.loads(old.execute("SELECT payload FROM playlist_imports WHERE id=?", (big["id"],)).fetchone()[0])
+
+    some = events[1]
+    return big, big_job, {
+        "recent50": (old_recent50, lambda: [str(uuid.UUID(bytes=b)) for (b,) in new.execute(
+            "SELECT event_id FROM listens WHERE account_id=1 ORDER BY played_at_ms DESC, event_id DESC LIMIT 50")]),
+        "monthByArtist": (lambda: old_by_artist(since=month_s), lambda: dict(new.execute(
+            "SELECT a.name, count(*) FROM listens l JOIN track_artists ta ON ta.track_id = l.track_id AND ta.position = 0 "
+            "JOIN artists a ON a.id = ta.artist_id WHERE l.account_id = 1 AND l.played_at_ms >= ? GROUP BY a.id",
+            (month_s * 1000,)).fetchall())),
+        "profile5000": (lambda: old_by_artist(limit=5000), lambda: dict(new.execute(
+            "SELECT a.name, count(*) FROM (SELECT track_id FROM listens WHERE account_id = 1 "
+            "ORDER BY played_at_ms DESC, event_id DESC LIMIT 5000) r JOIN track_artists ta ON ta.track_id = r.track_id "
+            "AND ta.position = 0 JOIN artists a ON a.id = ta.artist_id GROUP BY a.id").fetchall())),
+        "playlistTracksNotHeardThisMonth": (old_not_heard, lambda: [r[0] for r in new.execute(
+            "SELECT DISTINCT t.source_id FROM playlist_entries e JOIN playlists p ON p.id = e.playlist_id "
+            "JOIN tracks t ON t.id = e.track_id WHERE p.account_id = 1 AND NOT EXISTS (SELECT 1 FROM listens l "
+            "WHERE l.account_id = 1 AND l.track_id = e.track_id AND l.played_at_ms >= ?) ORDER BY t.source_id",
+            (month_s * 1000,))]),
+        "downloads50": (
+            lambda: [r[0] for r in old.execute(
+                "SELECT id FROM downloads WHERE username='nd:u-ana' ORDER BY started_at DESC, id DESC LIMIT 50")],
+            lambda: [str(uuid.UUID(bytes=r[0])) for r in new.execute(
+                "SELECT public_id FROM jobs WHERE account_id=1 AND kind='download' ORDER BY created_at_ms DESC, public_id DESC LIMIT 50")]),
+        "activeJobs": (old_active, lambda: new.execute(
+            "SELECT count(*) FROM jobs WHERE state IN ('queued','running','paused','review') AND account_id=1").fetchone()[0]),
+        "reviewPage50": (
+            lambda: [(i, it["track"]["title"], len(it["candidates"])) for i, it in enumerate(old_import()["items"])
+                     if it["state"] == "review"][:50],
+            lambda: [tuple(r) for r in new.execute(
+                "SELECT p.position, r.title, (SELECT count(*) FROM import_candidates c WHERE c.job_id = p.job_id "
+                "AND c.position = p.position) FROM import_positions p JOIN track_reports r ON r.id = p.report_id "
+                "WHERE p.job_id = ? AND p.state = 'review' ORDER BY p.position LIMIT 50", (big_job,))]),
+        "importProgress": (lambda: dict(Counter(it["state"] for it in old_import()["items"])), lambda: dict(new.execute(
+            "SELECT state, count FROM import_progress WHERE job_id = ? AND count > 0", (big_job,)).fetchall())),
+        "duplicateCheck": (
+            lambda: old.execute("SELECT payload FROM play_events WHERE owner=? AND id=?",
+                                (some["owner"], some["id"])).fetchone()[0] == listen_payload(some),
+            lambda: new.execute("SELECT content_hash FROM listens WHERE account_id=? AND event_id=?",
+                                (OWNERS[some["owner"]], uuid.UUID(some["id"]).bytes)).fetchone()[0] == digest(listen_payload(some))),
+    }
+
+
 def run(listens):
-    tracks, events, jobs, playlists = synthetic(listens)
+    data = synthetic(listens)
+    events = data[1]
     folder = Path(tempfile.mkdtemp(prefix="requiem-storage-"))
     started = time.perf_counter()
-    old = old_layout(folder / "old.db", tracks, events, jobs, playlists)
+    old = build_old(folder / "old.db", data)
     old_build = (time.perf_counter() - started) * 1000
     started = time.perf_counter()
-    new = new_layout(folder / "new.db", tracks, events, jobs, playlists)
+    new = build_new(folder / "new.db", data)
     new_build = (time.perf_counter() - started) * 1000
-    for c in (old, new):
-        c.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-    month = NOW_MS - 30 * DAY_MS
-    results = {}
+    big, big_job, q = queries(old, new, data)
 
-    def old_recent():
-        rows = old.execute("SELECT payload FROM play_events WHERE owner=? ORDER BY created DESC LIMIT 50", ("u-ana",)).fetchall()
-        return [json.loads(r[0])["track"]["title"] for r in rows]
+    results, mismatches = {}, []
+    for name, (a, b) in q.items():
+        ra, rb = a(), b()
+        if ra != rb:
+            mismatches.append(name)
+            continue
+        results[name] = {"equalResults": True, "size": len(ra) if hasattr(ra, "__len__") else ra,
+                         "oldMs": timed(a), "newMs": timed(b)}
+    if mismatches:
+        raise SystemExit(f"results differ, nothing timed for: {mismatches}")
 
-    def new_recent():
-        return [r[0] for r in new.execute(
-            "SELECT t.title FROM listens l JOIN tracks t ON t.id = l.track_id WHERE l.account_id = 1 "
-            "ORDER BY l.started_at_ms DESC LIMIT 50")]
+    # One review decision: 0.X serializes the whole import again; 1.0 writes one decision and one position.
+    review_pos = next(i for i, p in enumerate(big["positions"]) if p["review"])
+    written = {}
 
-    def old_month_by_artist():
-        counts = Counter()
-        for (payload,) in old.execute("SELECT coalesce(canonical,payload) FROM play_events WHERE owner=? AND created>=?",
-                                      ("u-ana", month // 1000)):
-            counts[json.loads(payload)["track"]["artist"]] += 1
-        return counts.most_common(10)
-
-    def new_month_by_artist():
-        return new.execute(
-            "SELECT a.name, count(*) n FROM listens l JOIN track_artists ta ON ta.track_id = l.track_id AND ta.position = 0 "
-            "JOIN artists a ON a.id = ta.artist_id WHERE l.account_id = 1 AND l.started_at_ms >= ? "
-            "GROUP BY a.id ORDER BY n DESC LIMIT 10", (month,)).fetchall()
-
-    def old_profile():
-        counts = Counter()
-        for (payload,) in old.execute("SELECT coalesce(canonical,payload) FROM play_events WHERE owner=? ORDER BY created DESC LIMIT 5000", ("u-ana",)):
-            counts[json.loads(payload)["track"]["artist"]] += 1
-        return counts.most_common(20)
-
-    def new_profile():
-        return new.execute(
-            "SELECT ta.artist_id, count(*) n FROM (SELECT track_id FROM listens WHERE account_id = 1 "
-            "ORDER BY started_at_ms DESC LIMIT 5000) r JOIN track_artists ta ON ta.track_id = r.track_id AND ta.position = 0 "
-            "GROUP BY ta.artist_id ORDER BY n DESC LIMIT 20").fetchall()
-
-    def old_suggestions():
-        # 0.X must decode every list to pick a few tracks not heard this month.
-        heard = {json.loads(p)["track"]["source_id"] for (p,) in old.execute(
-            "SELECT payload FROM play_events WHERE owner=? AND created>=?", ("u-ana", month // 1000))}
-        picked = []
-        for (items,) in old.execute("SELECT items FROM playlists WHERE owner=?", ("u-ana",)):
-            for item in json.loads(items):
-                if item["track"]["source_id"] not in heard:
-                    picked.append(item["track"]["source_id"])
-        return picked[:10]
-
-    def new_suggestions():
-        return new.execute(
-            "SELECT DISTINCT e.track_id FROM playlist_entries e JOIN playlists p ON p.id = e.playlist_id "
-            "WHERE p.account_id = 1 AND NOT EXISTS (SELECT 1 FROM listens l WHERE l.account_id = 1 "
-            "AND l.track_id = e.track_id AND l.started_at_ms >= ?) LIMIT 10", (month,)).fetchall()
-
-    def old_jobs():
-        return old.execute("SELECT id FROM downloads WHERE username=? ORDER BY started_at DESC LIMIT 50", ("nd:u-ana",)).fetchall()
-
-    def new_jobs():
-        return new.execute("SELECT id FROM jobs WHERE account_id=1 AND kind='download' ORDER BY updated_at_ms DESC LIMIT 50").fetchall()
-
-    def old_duplicate():
-        return old.execute("SELECT payload FROM play_events WHERE owner=? AND id=?", ("u-ana", events[1]["id"])).fetchone()
-
-    def new_duplicate():
-        return new.execute("SELECT content_hash FROM listens WHERE account_id=1 AND event_id=?", (uid(events[1]["id"]),)).fetchone()
-
-    def old_any():
-        return old.execute("SELECT 1 FROM play_events WHERE owner=? LIMIT 1", ("u-bruno",)).fetchone()
-
-    def new_any():
-        return new.execute("SELECT 1 FROM listens WHERE account_id=2 LIMIT 1").fetchone()
-
-    for name, a, b in [("recent50", old_recent, new_recent), ("monthByArtist", old_month_by_artist, new_month_by_artist),
-                       ("profile5000", old_profile, new_profile), ("suggestionsFromPlaylists", old_suggestions, new_suggestions),
-                       ("downloads50", old_jobs, new_jobs), ("duplicateCheck", old_duplicate, new_duplicate),
-                       ("hasAnyListen", old_any, new_any)]:
-        results[name] = {"oldMs": timed(a)[0], "newMs": timed(b)[0]}
-
-    def insert_new(i):
-        e = {**events[i], "id": str(uuid.uuid4())}
-        with new:
-            new.execute("INSERT INTO listens(account_id, event_id, track_id, started_at_ms, listened_ms, content_hash) "
-                        "VALUES (1, ?, (SELECT id FROM tracks WHERE source=? AND source_id=?), ?, ?, ?)",
-                        (uid(e["id"]), e["track"]["source"], e["track"]["source_id"], e["started_at"] * 1000,
-                         int(e["listened_seconds"] * 1000), content_hash(e)))
-
-    def insert_old(i):
-        e = {**events[i], "id": str(uuid.uuid4())}
+    def old_decide():
+        payload = json.loads(old.execute("SELECT payload FROM playlist_imports WHERE id=?", (big["id"],)).fetchone()[0])
+        payload["items"][review_pos]["choice_revision"] += 1
+        text = json.dumps(payload)
+        written["old"] = len(text.encode())
         with old:
-            old.execute("INSERT INTO play_events VALUES (?,?,?,?,NULL)",
-                        ("u-ana", e["id"], json.dumps({k: e[k] for k in ("id", "track", "started_at", "listened_seconds")}), e["started_at"]))
+            old.execute("UPDATE playlist_imports SET payload=?, updated_at=? WHERE id=?", (text, time.time(), big["id"]))
 
-    for name, fn in (("insertOld", insert_old), ("insertNew", insert_new)):
+    def new_decide():
+        with new:
+            new.execute("INSERT INTO import_decisions(job_id, position, decision, candidate_rank, decided_by, decided_at_ms) "
+                        "VALUES (?, ?, 'accept', 0, 'user', 0)", (big_job, review_pos))
+            new.execute("UPDATE import_positions SET revision = revision + 1, updated_at_ms = 0 WHERE job_id=? AND position=?",
+                        (big_job, review_pos))
+
+    results["saveOneDecision"] = {"positions": len(big["positions"]), "oldMs": timed(old_decide), "newMs": timed(new_decide),
+                                  "oldBytesSerialized": written["old"]}
+
+    def insert_new(e):
+        with new:
+            new.execute("INSERT INTO listens(account_id, event_id, track_id, report_id, played_at_ms, received_at_ms, listened_ms, "
+                        "content_hash) SELECT 1, ?, t.id, r.id, ?, ?, ?, ? FROM tracks t JOIN track_reports r ON r.digest = ? "
+                        "WHERE t.source = ? AND t.source_id = ?",
+                        (uuid.uuid4().bytes, e["started_at"] * 1000, e["received"] * 1000, int(e["listened_seconds"] * 1000),
+                         digest(listen_payload(e)), digest(e["track"]), e["track"]["source"], e["track"]["source_id"]))
+
+    def insert_old(e):
+        with old:
+            old.execute("INSERT INTO play_events VALUES (?,?,?,?,NULL)", ("u-ana", str(uuid.uuid4()), listen_payload(e), e["received"]))
+
+    for name, fn in (("insertListenOld", insert_old), ("insertListenNew", insert_new)):
         started = time.perf_counter()
-        for i in range(500):
-            fn(i)
+        for e in events[:500]:
+            fn(e)
         results[name] = {"msPerListen": round((time.perf_counter() - started) * 1000 / 500, 3)}
+    inserted = new.execute("SELECT count(*) FROM listens").fetchone()[0]
+    if inserted != len(events) + 500:
+        raise SystemExit(f"1.0 inserted {inserted - len(events)} of 500 listens")
 
     for c in (old, new):
         c.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-    sizes = {"oldBytes": os.path.getsize(folder / "old.db"), "newBytes": os.path.getsize(folder / "new.db")}
-    by_object = {}
-    try:
-        by_object = dict(new.execute("SELECT name, sum(pgsize) FROM dbstat GROUP BY name ORDER BY 2 DESC LIMIT 12").fetchall())
-    except sqlite3.OperationalError:
-        pass
+
+    def objects(c):
+        try:
+            return dict(c.execute("SELECT name, sum(pgsize) FROM dbstat GROUP BY name ORDER BY 2 DESC").fetchall())
+        except sqlite3.OperationalError:
+            return {}
+
     plans = {
-        "recent50": plan(new, "SELECT t.title FROM listens l JOIN tracks t ON t.id = l.track_id WHERE l.account_id = 1 ORDER BY l.started_at_ms DESC LIMIT 50"),
-        "monthByArtist": plan(new, "SELECT ta.artist_id, count(*) FROM listens l JOIN track_artists ta ON ta.track_id = l.track_id AND ta.position = 0 WHERE l.account_id = 1 AND l.started_at_ms >= ? GROUP BY ta.artist_id", (month,)),
-        "duplicateCheck": plan(new, "SELECT content_hash FROM listens WHERE account_id=1 AND event_id=?", (b"x",)),
-        "suggestionsFromPlaylists": plan(new, "SELECT DISTINCT e.track_id FROM playlist_entries e JOIN playlists p ON p.id = e.playlist_id WHERE p.account_id = 1 AND NOT EXISTS (SELECT 1 FROM listens l WHERE l.account_id = 1 AND l.track_id = e.track_id AND l.started_at_ms >= ?) LIMIT 10", (month,)),
-        "downloads50": plan(new, "SELECT id FROM jobs WHERE account_id=1 AND kind='download' ORDER BY updated_at_ms DESC LIMIT 50"),
-        "oldRecent50": plan(old, "SELECT payload FROM play_events WHERE owner=? ORDER BY created DESC LIMIT 50", ("u-ana",)),
-        "oldDownloads50": plan(old, "SELECT id FROM downloads WHERE username=? ORDER BY started_at DESC LIMIT 50", ("nd:u-ana",)),
+        "recent50": plan(new, "SELECT event_id FROM listens WHERE account_id=1 ORDER BY played_at_ms DESC, event_id DESC LIMIT 50"),
+        "monthByArtist": plan(new, "SELECT ta.artist_id, count(*) FROM listens l JOIN track_artists ta ON ta.track_id = l.track_id "
+                                   "AND ta.position = 0 WHERE l.account_id = 1 AND l.played_at_ms >= ? GROUP BY ta.artist_id", (0,)),
+        "downloads50": plan(new, "SELECT public_id FROM jobs WHERE account_id=1 AND kind='download' ORDER BY created_at_ms DESC LIMIT 50"),
+        "reviewPage50": plan(new, "SELECT position FROM import_positions WHERE job_id=? AND state='review' ORDER BY position LIMIT 50",
+                             (big_job,)),
+        "activeJobs": plan(new, "SELECT count(*) FROM jobs WHERE state IN ('queued','running','paused','review') AND account_id=1"),
     }
-    return {"listens": listens, "jobs": len(jobs), "playlistEntries": sum(len(p["items"]) for p in playlists),
-            "sqlite": sqlite3.sqlite_version, "buildMs": {"old": round(old_build), "new": round(new_build)},
-            "queries": results, "sizes": sizes, "newObjects": by_object, "plans": plans}
+    return {"sqlite": sqlite3.sqlite_version, "listens": len(events), "downloads": len(data[3]), "imports": len(data[4]),
+            "importPositions": sum(len(i["positions"]) for i in data[4]), "playlistEntries": sum(len(p["items"]) for p in data[2]),
+            "buildMs": {"old": round(old_build), "new": round(new_build)}, "queries": results,
+            "sizes": {"oldBytes": os.path.getsize(folder / "old.db"), "newBytes": os.path.getsize(folder / "new.db")},
+            "oldObjects": objects(old), "newObjects": objects(new), "plans": plans}
 
 
 def main():

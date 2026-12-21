@@ -46,8 +46,9 @@ transport and the study tool a blocking one.
   for identity, details, recordings, covers and photos; 7 days for similar artists; 6 hours for
   radio; 1 day for the calendar. "Nothing found" lasts 1–7 days. Failures and cancellations are
   never cached. The number of entries is bounded. The cache is in memory today. Persisting it,
-  and serving stale answers while a provider is down, is part of the storage proposal
-  ([Storage](storage.md)).
+  and serving stale answers while a provider is down, is in [Storage](storage.md): 256 MB by
+  default, configurable, with stale service up to 90 days depending on the provider and the
+  kind of data.
 - **Switching off.** The installation can turn every outgoing request off, or one provider.
   Each person can turn off theirs, or one provider. Switched off means no request and no cached
   answer.
@@ -269,13 +270,15 @@ alone would miss nearly everything.
   (212416329) lists five singles of other artists called Nach: *Sain et sauf* (French pop,
   ℗ Nåch), *vermont evening*, *overstimulation*, *illusion/delusion* (℗ nach) and *Bruno
   Fernandes - EP* (℗ BDNC). Choosing the profile does not protect against that.
-- A rule catches exactly those five and nothing else in the sample. A recent release counts as
-  *unconfirmed* when all three hold:
-  - only the store knows it;
+- Three signals together catch exactly those five and nothing else in the sample:
+  - only the store knows the release;
   - it is credited to the artist alone;
   - its copyright holder appears in none of the artist's corroborated releases.
 
-  The rule has regression tests. It does not catch *Shukura (feat. Nach)*, credited to SamiiRR
+  A release with all three is *unconfirmed*, and unconfirmed releases are hidden by default
+  (decision of 21-12-2026). The ℗ holder is one confidence signal among several. It never hides
+  a release on its own: a corroborated release with an unknown holder stays confirmed. The rule
+  has regression tests. It does not catch *Shukura (feat. Nach)*, credited to SamiiRR
   and filed under "Africana", which is probably another Nach.
 - Deezer is no better. Its "Nach" with most fans (214,992) is the French singer, with
   *PEAU NEUVE*. The MC has 95,913. **0.X picks the most-followed exact name, so its calendar for
@@ -358,7 +361,7 @@ Broker policy:
 
 The probe `calendar_probe` read the eight seeds through it (48 requests, all 200, p50 517 ms).
 
-Persistence and shared updates belong to the storage proposal ([Storage](storage.md)):
+Persistence and shared updates are in the storage design ([Storage](storage.md)):
 - a daily refresh per artist, not per person;
 - the store profile confirmed against the MBID and stored with its evidence;
 - releases with a status of confirmed, unconfirmed or reissue;
@@ -387,7 +390,7 @@ Decisions of 21-12-2026, after the review of the first results:
 | Radio candidates | LB Radio, medium mode, a complementary source | Coverage holds for 7 of 8 seeds. Affinity does not: clearly foreign artists appear for most Spanish rap seeds, and hard mode empties small artists. The engine of #54 scores each candidate with its own rules (local listening, labs similarity, availability). It caches the chosen batch, because the radio changes on every call. |
 | Recording details | ListenBrainz metadata | 99 % known, with lengths and covers. |
 | Playability | Helper search (YouTube Music), verified | 109 of 150 match. All 109 were available and served their first bytes. Check before queueing: a recording MBID is not something to play, and a metadata match is not a verified play. |
-| Release calendar | **Candidate: iTunes Search API, with MusicBrainz as a complement.** Not adopted yet. | Coverage: 109 of 110 recent releases with a full date, against 84 for Deezer and 10 for MusicBrainz. It keeps original dates, while Deezer re-dated 45 records. Three conditions remain. **(1) Terms:** the project must record its reading of Apple's "promote store content" clause for metadata. **(2) Identity:** the store profile is confirmed against the MBID, and releases from homonyms mixed into the profile stay unconfirmed. **(3) Gaps:** the 200-collection page is marked truncated, and YouTube Music's publish date covers the gap (110 of 110 together). Deezer is not a fallback: its terms forbid the persistent copy a shared calendar needs, and it shows the wrong Nach in 0.X. |
+| Release calendar | **Planned: iTunes Search API as the main provider, once its terms of use are settled. MusicBrainz as the cross-check, YouTube Music as the fallback** (decision of 21-12-2026). Unconfirmed releases hidden by default. | Coverage: 109 of 110 recent releases with a full date, against 84 for Deezer and 10 for MusicBrainz. It keeps original dates, while Deezer re-dated 45 records. Three conditions remain. **(1) Terms:** the project must record its reading of Apple's "promote store content" clause for metadata. **(2) Identity:** the store profile is confirmed against the MBID, and releases from homonyms mixed into the profile stay unconfirmed. **(3) Gaps:** the 200-collection page is marked truncated, and YouTube Music's publish date covers the gap (110 of 110 together). Deezer is not a fallback: its terms forbid the persistent copy a shared calendar needs, and it shows the wrong Nach in 0.X. |
 | Covers | Cover Art Archive, then the helper's thumbnails | 33 of 40. Slow tail (p95 9.7 s): a short timeout and the cache matter more than retries. Apple artwork is not a cover source until its Promo Content terms are decided (#51). |
 | Artist photos | Wikidata and Commons, with attribution shown | 116 of 162 unique artists, all freely licensed. Wikidata answered 429 to 11 % of requests at a 100 ms gap: raise the gap before #51 relies on it. No photo, no fallback image. |
 | Last.fm | Out | Decision of 21-12-2026. |

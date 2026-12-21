@@ -306,8 +306,9 @@ def reissues(store_releases, mb_releases):
 
 
 def suspects(name, store_releases, corroborated_keys):
-    """Recent store releases only the store knows, credited to the artist alone, from a copyright holder none of
-    the artist's corroborated releases has: the store mixes homonyms into one profile (Nach, 21-12-2026)."""
+    """Recent store releases with three low-confidence signals together: only the store knows them, they are
+    credited to the artist alone, and their copyright holder is in none of the artist's corroborated releases.
+    The store mixes homonyms into one profile (Nach, 21-12-2026). The holder alone never makes a suspect."""
     holders = {r.get("holder") for r in store_releases if release_key(r["title"]) in corroborated_keys} - {None}
     return [{"title": r["title"], "day": r["day"], "holder": r.get("holder"), "genre": r.get("genre")}
             for r in store_releases

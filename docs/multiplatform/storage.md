@@ -1,328 +1,333 @@
-# Storage of 1.0 (proposal under review)
+# Storage of 1.0
 
-[Plan index](README.md) · Schema [#76](https://github.com/davalonie/requiem/issues/76) · Server [#75](https://github.com/davalonie/requiem/issues/75) · Data map [`tests/reference/DATA-MAP.md`](../../tests/reference/DATA-MAP.md)
+[Plan index](README.md) · Schema [#76](https://github.com/davalonie/requiem/issues/76) · Server [#75](https://github.com/davalonie/requiem/issues/75) · Imports [#85](https://github.com/davalonie/requiem/issues/85) · Matching [#93](https://github.com/davalonie/requiem/issues/93) · Conversion [#90](https://github.com/davalonie/requiem/issues/90) · Data map [`tests/reference/DATA-MAP.md`](../../tests/reference/DATA-MAP.md)
 
-**Status: proposal.** Nothing here is implemented. It is presented for review before the schema
-and the migrator are written (#76). The figures come from `tools/lab/storage_bench.py`, which
-builds the 0.X layout and this one with the same synthetic data.
+**Status.** The design was approved in concept on 21-12-2026, with corrections that are included
+below.
+- **The schema** is `crates/requiem-store/migrations/`. This page explains it, and
+  `tools/lab/storage_bench.py` loads the same files.
+- **The conversion of 0.X data** is #90. This page states only the rules it must keep.
 
 ## Principles
 
-1. **One owner key.** Every private row hangs from `accounts.id`. That is a local integer bound
-   to the stable Navidrome user id. 0.X mixes three forms: the bare Navidrome id, `nd:` + id, and
-   the user name. 1.0 reads all three only once, during migration.
-2. **Facts apart from caches.** User data lives in `requiem.db` and is backed up. Everything
-   rebuildable from providers lives in `cache.db`. It can be deleted at any time, is never
-   migrated, and is not backed up.
-3. **Columns for what is queried, JSON only for what is shown whole.** 0.X decodes every listen
-   and every playlist in Python to count artists or pick suggestions. 1.0 queries columns.
-4. **Integers inside, public ids outside.** Rows join on `INTEGER PRIMARY KEY`. UUIDs that
-   clients see (event ids, playlist ids, entry ids) are kept as 16-byte BLOBs with a unique index.
-5. **Explicit bounds.** Every table that grows without user action has a cap or an expiry, written
-   below.
+1. **One owner key.** Every private row hangs from `accounts.id`, a local integer bound to the
+   stable Navidrome user id. 0.X mixes three forms: the bare Navidrome id, `nd:` + id, and the
+   user name.
+2. **Facts apart from caches.**
+   - User data lives in `requiem.db` and is backed up.
+   - Public catalogue data from providers lives in `cache.db`. It is shared by every account,
+     persists across restarts, can be deleted at any time and is never backed up.
+3. **Shared identities, private decisions.** Tracks, recordings, artists, ISRCs and releases are
+   public facts with one row each. Everything that says "for me, this is that" belongs to an
+   account and a library: matches, rejections, preferences, permissions.
+4. **Rows, not documents.**
+   - What changes one piece at a time is a row: a listen, a playlist entry, an import position, a
+     candidate, a decision.
+   - JSON is used only for small evidence that is shown whole.
+   - Nothing rewrites a whole document to change one item.
+5. **Evidence is kept.** A listen and an import position point to the track exactly as the
+   client or the source reported it (`track_reports`), which is never edited.
+6. **Every automatic growth has a policy**, in memory and on disk (see *Limits and maintenance*).
 
 ## Files and connections
 
-| File | Holds | Backup | Lost or corrupt |
-| --- | --- | --- | --- |
-| `requiem.db` | accounts, listens, playlists, preferences, jobs, identities seen in the library | yes, with `credential.key` | restore the backup |
-| `cache.db` | provider answers, store calendars, artist identities resolved externally | no | delete it: it refills |
+| File | Holds | Backup |
+| --- | --- | --- |
+| `requiem.db` | accounts, libraries, shared identities, listens, playlists, preferences, matches, jobs, imports | yes, with `credential.key` |
+| `cache.db` | provider answers, release calendar, store artist links | no: deleting it only costs requests |
 
-- WAL mode, `foreign_keys=ON`, `busy_timeout=5000`, `synchronous=NORMAL`, and `STRICT` tables.
-- **One writer** per file: a single connection behind a queue in the Tokio server. Every write is
-  a short transaction. Several **read-only connections** read in parallel, and
-  `spawn_blocking` keeps reads off the async threads. A busy database answers 503 with
-  `Retry-After` after the timeout. It never hangs a request.
-- Personal derived data (recommendations, generated playlists, per-account calendar) stays in
-  `requiem.db`, because SQLite enforces foreign keys only within one file and those rows must
-  disappear with their account. They are marked *cache* below: they may be dropped and rebuilt.
+- **Pragmas:** WAL, `foreign_keys=ON`, `busy_timeout=5000`, `synchronous=NORMAL`, and `STRICT`
+  tables.
+- **One writer** per file. A single connection takes writes from a bounded queue (256 by
+  default). When the queue is full the request answers 503 with `Retry-After`, and memory does
+  not grow.
+- **Readers.** A fixed pool of read-only connections (4 by default) runs on blocking threads.
+  A busy database answers 503 after the timeout and never hangs a request.
+- **Personal derived data stays in `requiem.db`.** Recommendations, generated playlists and the
+  discovery profile must disappear with their account, and SQLite enforces foreign keys only
+  inside one file. They are marked as rebuildable below.
 
 ## Versions and migrations
 
-- `PRAGMA user_version` holds the schema version. A `schema_migrations` table records version,
-  name, SHA-256 of the SQL and date.
-- At start the server opens each file **read-only first**. A version newer than the binary
-  stops start-up before any write. The same happens with an unknown file or a checksum mismatch.
-  The future-version test of 0.X is kept.
-- Each migration runs in one `BEGIN IMMEDIATE` transaction. `foreign_key_check` must be empty
-  before commit. A migration either completes or leaves the file untouched.
-- An empty installation is created by the same migrations from version 0. Running them twice is
-  a no-op (the idempotence test of #76).
+- **Versions.** `PRAGMA user_version` holds the version. `schema_migrations` records each step
+  with its SHA-256 and date.
+- **Checked before any write.** Each file is opened read-only first. Start-up stops, untouched,
+  on any of these:
+  - a version newer than the binary;
+  - a file that is not Requiem's;
+  - an applied step whose checksum changed.
+- **Each step** runs inside one `BEGIN IMMEDIATE` transaction, with `foreign_key_check` empty
+  before commit.
+- **A new installation** is built by the same steps from version 0. Opening it again changes
+  nothing.
 
 ## `requiem.db`
 
-### Accounts and access (#77)
+### Accounts, access and libraries (#77)
 
-```sql
-accounts (
-  id INTEGER PRIMARY KEY,
-  navidrome_user_id TEXT NOT NULL UNIQUE,     -- stable identity
-  username TEXT NOT NULL COLLATE NOCASE UNIQUE,  -- display and sign-in name; may change
-  role TEXT NOT NULL CHECK (role IN ('admin','user')),
-  state TEXT NOT NULL CHECK (state IN ('active','disabled')),
-  library_id INTEGER,
-  created_at_ms INTEGER NOT NULL)
-sessions (id BLOB PRIMARY KEY, account_id → accounts ON DELETE CASCADE, salt BLOB, token BLOB,
-  credential_version INTEGER, is_admin INTEGER, expires_at_ms INTEGER)   -- index (expires_at_ms)
-oidc_links (issuer, subject, account_id UNIQUE → accounts, credential BLOB, PRIMARY KEY (issuer, subject))
-setup_claim (id INTEGER PRIMARY KEY CHECK (id = 1), username, created_at_ms)
-```
+- **`accounts`.** `navidrome_user_id` is the identity. `username` is refreshed from Navidrome at
+  each sign-in, so a rename keeps the account, its history and its lists.
+- **`sessions`.** Sessions are invalidated by the move to 1.0 (decision of 21-12-2026): the
+  conversion copies none.
+- **`oidc_links`** are kept, with the credential re-encrypted.
+- **`libraries`.** One row per Navidrome library, with `managed` = 0 when the Navidrome
+  installation is external and Requiem does not manage its files.
+- **`account_libraries`** says which account may read or owns which library. Permissions are
+  checked per account and library, never per track.
 
-Login tickets of OIDC live in memory: they last minutes and a restart may cancel them. The
-`aurral` column, `credentials`, `integration_accounts` and `aurral_unlinked` are not carried over
-(#54).
+### Shared music identities
 
-### Music identities
+| Table | One row per | Notes |
+| --- | --- | --- |
+| `artists` | artist, with an MBID when known | |
+| `recordings` | MusicBrainz recording | |
+| `recording_isrcs` | (ISRC, recording, source) | Many to many: one ISRC may name several recordings and the reverse. The source is `musicbrainz`, `tag`, `import` or `store`. |
+| `recording_artists`, `track_artists` | credited artist with position and role (`main`, `featured`) | Many to many: a collaboration is one row per artist, never a copy of the track. |
+| `tracks` | something that can be played: a Navidrome song, a YouTube video, an authorised URL | Shared: two accounts playing one video use one row. `recording_id` with `recording_link` = `reported` or `verified`. |
+| `library_tracks` | (library, Navidrome track) | When it was seen and when it disappeared. |
+| `track_reports` | distinct report of a track by a client or a source | Immutable, deduplicated by digest. The historical evidence of listens, imports and the inbox. |
 
-The library, YouTube and the providers name the same song differently. 1.0 keeps three levels
-and never merges them silently.
+- **No global resolution.** 0.X stored `canonical`, a global "this listen was really that
+  song". 1.0 has no `resolved_track_id`. Whether a YouTube video is the same song as a file in
+  Ana's library is Ana's match for that library.
+- **ISRC.**
+  - A track keeps the ISRC it carried. A valid shape is required
+    (`^[A-Z]{2}[A-Z0-9]{3}[0-9]{7}$`).
+  - Finding a candidate by ISRC, or copying the ISRC from the origin, does not verify it (#93).
+    The match records whether the ISRC was verified, absent or contradicted. Title, artist,
+    duration and version are compared separately.
 
-```sql
-artists (id INTEGER PRIMARY KEY, name TEXT NOT NULL, mbid TEXT UNIQUE)
-recordings (id INTEGER PRIMARY KEY, mbid TEXT UNIQUE)          -- one MusicBrainz recording
-isrcs (isrc TEXT NOT NULL CHECK (isrc GLOB '[A-Z][A-Z][A-Z0-9][A-Z0-9][A-Z0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'),
-       recording_id → recordings, source TEXT NOT NULL,         -- 'musicbrainz' | 'tag' | 'store'
-       PRIMARY KEY (isrc, recording_id)) WITHOUT ROWID
-tracks (id INTEGER PRIMARY KEY,
-        source TEXT NOT NULL CHECK (source IN ('navidrome','youtube','authorized_http')),
-        source_id TEXT NOT NULL, title TEXT NOT NULL, artist_credit TEXT NOT NULL,
-        album TEXT NOT NULL, duration_ms INTEGER, isrc TEXT,       -- as read from the file or source
-        recording_id → recordings, resolved_track_id → tracks,      -- 0.X `canonical`
-        UNIQUE (source, source_id))
-track_artists (track_id → tracks ON DELETE CASCADE, position INTEGER, artist_id → artists,
-               PRIMARY KEY (track_id, position)) WITHOUT ROWID       -- index (artist_id)
-```
+### Personal matches (#85, #93)
 
-- **A track** is something that can be played: a Navidrome song, a YouTube video, an authorised
-  URL. Its `(source, source_id)` is what clients send today.
-- **A recording** is the musical work as MusicBrainz knows it. Several tracks may point to one
-  recording: the library copy, the YouTube video, a remaster.
-- **ISRC** links tracks and recordings, without replacing either.
-  - One ISRC may belong to several MusicBrainz recordings, and one recording may have several
-    ISRCs. That is why the relation is many-to-many, with its source.
-  - A track keeps the ISRC it carried, validated like 0.X (`^[A-Z]{2}[A-Z0-9]{3}[0-9]{7}$`).
-  - Matching order: recording MBID; then an ISRC that maps to exactly one recording; then title,
-    credited artist and duration within 3 s.
-  - An ISRC with several recordings never decides alone.
-- **`resolved_track_id`** replaces the `canonical` JSON of 0.X. A listen played from YouTube
-  and later matched with the library points to both. Statistics count the resolved one, while the
-  original stays as evidence.
-- **Navidrome ids** change when a file moves. A rescan that loses a `source_id` re-matches by the
-  same order. A track nobody references is deleted by the weekly maintenance.
+`matches`: for **one account and one library**, this origin is (or is not) that track.
+
+- **Origins.** `track` (a played track), `spotify` (a Spotify track id), `isrc`, `file`, `url`.
+- **State.**
+  - `verified`: reusable later.
+  - `rejected`: this candidate is not that origin.
+  - A skip is never stored here. It belongs to one import's decisions, so skipping is not a
+    permanent rejection.
+- **Method and confidence.** `user`, `recording_mbid`, `isrc`, `metadata` or `fingerprint`, with
+  a confidence from 0 to 1 and the evidence compared as JSON.
+- **Provenance.** Which import, listen or manual action decided it.
+- **Correction.** A new row supersedes the old one (`superseded_by`). The history stays until
+  the account forgets it.
+- **Forgetting.** Deleting the chain of an origin. The next import asks again.
+- **Revalidation.** A remembered match is revalidated before reuse: source, permissions,
+  availability, duration and version. `revalidated_at_ms` records when.
 
 ### Listening (#80)
 
-```sql
-listens (id INTEGER PRIMARY KEY,
-         account_id → accounts ON DELETE CASCADE,
-         event_id BLOB NOT NULL,              -- the client's UUID, 16 bytes
-         track_id → tracks,
-         started_at_ms INTEGER NOT NULL, listened_ms INTEGER NOT NULL,
-         content_hash BLOB NOT NULL,          -- 16 bytes of SHA-256 of the canonical event
-         UNIQUE (account_id, event_id))
-INDEX listens_account_started (account_id, started_at_ms)
-INDEX listens_account_track   (account_id, track_id, started_at_ms)
-```
-
-- **The same event id in two accounts is two listens.** The unique key starts with the account
-  (the acceptance criterion of #76, and captured from 0.X).
-- **A retried event with the same content counts once.** A different content under the same id
-  answers 409. 0.X compares the stored JSON text, while 1.0 compares a hash of the canonical form.
-  The migration computes that hash from the 0.X payload, so a phone that retries after the update
-  is still recognised.
-- Listens are facts: there is no automatic deletion. Deleting an account deletes its listens.
+`listens`:
+- **Who and what.** `account_id`; `event_id` (the client's UUID, 16 bytes); `track_id` (the
+  shared track); `report_id` (the evidence as reported).
+- **Two dates.** `played_at_ms`, when it started playing, comes from the client.
+  `received_at_ms` is when the server accepted it.
+- **Duplicates.** The same event id in two accounts is two listens: the unique key starts with
+  the account. A retried event with the same content counts once, and different content under
+  the same id answers 409. `content_hash` compares the canonical form, and #90 computes it from
+  the 0.X payload, so a phone retrying after the update is recognised.
+- **Retention.** History is unlimited by default (decision of 21-12-2026). Each person can export
+  it and delete it, in whole or by range. Deleting an account deletes its listens.
 
 ### Playlists (#79)
 
-```sql
-playlists (id INTEGER PRIMARY KEY, public_id BLOB NOT NULL UNIQUE,
-           account_id → accounts ON DELETE CASCADE, name TEXT NOT NULL,
-           revision INTEGER NOT NULL, updated_at_ms INTEGER NOT NULL)   -- index (account_id)
-playlist_entries (playlist_id → playlists ON DELETE CASCADE, position INTEGER NOT NULL,
-                  entry_id BLOB NOT NULL, track_id → tracks,
-                  PRIMARY KEY (playlist_id, position), UNIQUE (playlist_id, entry_id)) WITHOUT ROWID
-INDEX playlist_entries_track (track_id)
-playlist_covers (kind TEXT, playlist_ref TEXT, account_id → accounts ON DELETE CASCADE,
-                 token BLOB UNIQUE, image BLOB, PRIMARY KEY (kind, playlist_ref))
-```
-
-- **Order, revision and duplicates are kept.** Order is `position`. A track repeated in one list
-  has two entries with their own `entry_id`. A write carries the revision it read, and a stale
-  revision answers 409, as in 0.X.
-- A save rewrites the entries of one list in one transaction. That costs at most 500 rows, the
-  0.X limit.
+- **`playlists`** have a public 16-byte id, a revision and the owner account.
+- **`playlist_entries`** keep `position` (the order) and `entry_id`. The same track repeated has
+  two entries. A write carries the revision it read: stale answers 409, as in 0.X.
+- **`playlist_covers`**: an image of at most 2 MiB, owner-checked on read.
 
 ### Preferences
 
-0.X keeps everything in `music_preferences` with key prefixes. 1.0 splits it by kind:
+- **`recent_playlists`**: at most 20 per account.
+- **`track_preferences`**: tracks outside Navidrome, at most 5,000 per account. Navidrome
+  favourites and ratings stay in Navidrome.
+- **`account_settings`**: one JSON value per key, e.g. home settings or the import client id.
 
-```sql
-recent_playlists (account_id → accounts ON DELETE CASCADE, kind TEXT, ref TEXT, name TEXT,
-                  played_at_ms INTEGER, PRIMARY KEY (account_id, kind, ref))   -- cap 20 per account
-track_preferences (account_id → accounts ON DELETE CASCADE, track_id → tracks,
-                   favorite INTEGER, rating INTEGER CHECK (rating BETWEEN 0 AND 5),
-                   updated_at_ms INTEGER, PRIMARY KEY (account_id, track_id))   -- cap 5,000 per account
-account_settings (account_id → accounts ON DELETE CASCADE, key TEXT, value TEXT,
-                  updated_at_ms INTEGER, PRIMARY KEY (account_id, key))         -- home, import client id…
-```
+### Jobs and imports (#85)
 
-Navidrome favourites and ratings stay in Navidrome. `track_preferences` holds only tracks that
-are not Navidrome tracks, as in 0.X.
-
-### Jobs (#85)
-
-```sql
-jobs (id BLOB PRIMARY KEY, account_id → accounts ON DELETE CASCADE,
-      kind TEXT NOT NULL CHECK (kind IN ('download','playlist_import','import_batch','manual_inbox')),
-      state TEXT NOT NULL CHECK (state IN ('queued','running','paused','done','error','cancelled')),
-      created_at_ms INTEGER, updated_at_ms INTEGER, error TEXT,
-      payload TEXT NOT NULL CHECK (json_valid(payload))) WITHOUT ROWID
-INDEX jobs_account_kind_updated (account_id, kind, updated_at_ms)
-INDEX jobs_active (state, updated_at_ms) WHERE state IN ('queued','running','paused')
-downloads (job_id → jobs ON DELETE SET NULL, account_id → accounts ON DELETE CASCADE,
-           video_id TEXT NOT NULL, track_id → tracks, file_size_bytes INTEGER,
-           completed_at_ms INTEGER, PRIMARY KEY (account_id, video_id))
-INDEX downloads_account_completed (account_id, completed_at_ms)
-manual_inbox (id BLOB PRIMARY KEY, account_id → accounts ON DELETE CASCADE,
-              origin_job_id BLOB, origin_index INTEGER, revision INTEGER, payload TEXT,
-              updated_at_ms INTEGER, UNIQUE (account_id, origin_job_id, origin_index))
-publication_intents (library TEXT, source TEXT, path TEXT, PRIMARY KEY (library, source, path))
-```
-
-- **On start**, jobs left `running` become `error: interrupted by restart`, as captured from
+- **`jobs`.** The header of every job: kind, state, dates, error and revision. Listing, counting
+  active jobs and finding unfinished ones at start never read a payload.
+- **`imports`.** The header of an import: source kind and reference, batch and target playlist.
+  `origin_complete` is NULL when the source cannot tell whether it gave every item, and
+  `origin_total` is what it declared.
+- **`import_positions`.** One row per position of the source, in order. Repeats keep their own
+  position, even when they share a file.
+  - Each row carries the reported item (`report_id`), the origin's stable item id and the
+    state.
+  - States: `pending`, `no_match`, `review`, `matched`, `skipped`, `downloading`,
+    `download_failed`, `indexing`, `ready`.
+  - Each row also has the chosen track, the match used and its own revision.
+- **`import_candidates`.** The ranked candidates of a position, with score and evidence.
+- **`import_decisions`.** Each choice as a row: accept, reject, skip, download or undo, with who
+  decided (`user`, `rule`, `remembered`). Choices are stored even when nothing can run them
+  yet (#49).
+- **`import_progress`.** The count per state, kept by triggers in the same transaction. Progress
+  is read without touching the positions, and the detail is paged.
+- **`downloads`.** What entered a library, kept beyond the job, so the same video is not
+  downloaded twice.
+- **`inbox_items`** and **`publication_intents`.** The manual inbox, and the journal of the
+  shared song store (#18).
+- **At start**, jobs left `running` become `error: interrupted by restart`, as captured from
   0.X. Queued jobs resume.
-- **The import payload stays JSON** (decisions, recovery point), because it is read and written
-  whole.
-- **`downloads` is the lasting record of what entered the library**, kept beyond the job, so the
-  same video is not downloaded twice.
 
-### Personal derived data (cache inside `requiem.db`)
+### Personal derived data
 
-| Table | Key | Bound | Replaces |
-| --- | --- | --- | --- |
-| `recommendations` | (account, id) | last 30 per account | `recommendations` |
-| `generated_playlists` | (account, key) with state and error | one per key | `generated_playlists` |
-| `discovery_profile` | account, with a fingerprint of the listens it used | one row | `discovery_personal`, `discovery_identity` |
-| `calendar_selection` | account | one row: which shared calendar artists matter to them | `release_calendar`, `release_resolved` |
+| Table | Bound | Rebuilt from |
+| --- | --- | --- |
+| `recommendations` | last 30 per account | listens and providers |
+| `generated_playlists` and `generated_entries` | one per key | listens |
+| `discovery_profiles` | one per account, with the fingerprint of the listens used | listens |
+| `calendar_artists` | the artists an account follows, with a weight | listens |
 
-Each table can be emptied by a maintenance command and is rebuilt on the next request.
+### Housekeeping
 
-## `cache.db`: shared, persistent, rebuildable
+- **`migration_issues`.** Rows that a conversion (#90) could not attach to an account. They are
+  never dropped. The new generation is not activated while any is open. An administrator
+  attaches each row to an account, or explicitly discards it.
+- **`maintenance_runs`.** The last run of each maintenance task and how many rows it removed.
 
-```sql
-provider_cache (key TEXT PRIMARY KEY,            -- capability + query, as the broker builds it
-                provider TEXT, value BLOB,       -- NULL: "nothing found"
-                fetched_at_ms INTEGER, expires_at_ms INTEGER, stale_until_ms INTEGER,
-                bytes INTEGER) STRICT
-INDEX provider_cache_expires (expires_at_ms)
-artist_links (artist_mbid TEXT, provider TEXT, external_id TEXT,
-              verdict TEXT CHECK (verdict IN ('confirmed','single','tied','unconfirmed')),
-              evidence INTEGER, checked_at_ms INTEGER, PRIMARY KEY (artist_mbid, provider))
-calendar_releases (provider TEXT, external_id TEXT, artist_mbid TEXT, title TEXT, kind TEXT,
-                   date TEXT, credit TEXT, copyright_holder TEXT,
-                   status TEXT CHECK (status IN ('confirmed','unconfirmed','reissue')),
-                   first_seen_at_ms INTEGER, last_seen_at_ms INTEGER,
-                   PRIMARY KEY (provider, external_id))
-INDEX calendar_releases_artist_date (artist_mbid, date)
-INDEX calendar_releases_date (date)
-```
+## `cache.db`
 
-- **Shared by every account.** A key holds only public catalogue data (the broker's `Query`),
-  so one answer serves everyone. The calendar refreshes **per artist, once a day**, not per
-  person. Each account then selects the artists it listens to (`calendar_selection`).
-- **Persistent MusicBrainz cache and degraded mode** (decision of 21-12-2026). After
-  `expires_at_ms` an entry is refreshed. If the provider fails or is busy, the stale answer is
-  served until `stale_until_ms` (90 days), marked with its age. Inicio never waits for a
-  provider.
-- **Growth.**
-  - Bounded by total `bytes`: 256 MB by default.
-  - A daily pass deletes expired entries past `stale_until_ms`, then the least recently fetched
-    until under the bound.
-  - "Nothing found" lasts 1–7 days, as in the broker.
-- **Store calendars keep metadata only.** There are no columns for artwork, previews or store
-  links. Their use is a separate authorisation (#51, #89).
-- **Identity of store profiles.**
-  - `artist_links` stores which store profile matches an MBID, with the evidence: titles shared
-    with MusicBrainz and the library.
-  - A `tied` or `unconfirmed` link shows nothing.
-  - The store mixes homonyms into one profile. A release only the store knows, credited to the
-    artist alone, from a copyright holder none of their corroborated releases has, stays
-    `unconfirmed` (measured on 21-12-2026, `providers.md`).
+| Table | What | Key |
+| --- | --- | --- |
+| `provider_answers` | the broker's answers, by capability and query | the broker's `cache_key` |
+| `releases` | one release, whatever the number of artists | `release_group_mbid` when MusicBrainz has it |
+| `release_artists` | credited artists of a release, by MBID, with role | many to many: a collaboration appears once |
+| `release_sources` | what each provider says: title, date, kind, credit, ℗ holder and signals | provider, storefront, external id |
+| `artist_links` | which store profile is an artist, with the evidence | MBID, provider, storefront, profile |
+| `calendar_refresh` | when each artist is refreshed next | MBID |
+
+- **Shared updates.** The calendar is refreshed **per artist, once a day**, not per person. Each
+  account reads the releases of the artists in its `calendar_artists`.
+- **Provider decision of 21-12-2026.** iTunes is the planned main provider, once its terms of use
+  are settled. MusicBrainz is the cross-check, and YouTube Music the fallback.
+- **Status of a release.** It is computed from its signals and can be recomputed at any time:
+  - **Signals:** confirmed by another source; profile linked to the MBID; credit; ℗ holder seen
+    among the artist's corroborated releases; date agreement.
+  - **The ℗ holder** is a confidence signal and never the only reason to hide anything.
+  - **`unconfirmed`** releases are hidden by default (decision of 21-12-2026).
+  - **`reissue`** records keep their original date.
+- **Degraded mode.**
+  - After `expires_at_ms` an entry is refreshed.
+  - If the provider fails or is busy, the old answer is served, marked with its age, until
+    `stale_until_ms`. The window depends on the provider and the kind of data, up to 90 days
+    (table below).
+  - Inicio never waits for a provider.
+- **Metadata only.** No column holds artwork, previews or store links. Their use needs its own
+  authorisation (#51, #89).
+
+| Data | Fresh for | Served stale up to |
+| --- | --- | --- |
+| Artist identity, details and recordings (MusicBrainz) | 30 days | 90 days |
+| Recording details (ListenBrainz) | 30 days | 90 days |
+| Similar artists | 7 days | 30 days |
+| Radio candidates | 6 hours | 1 day |
+| Release calendar | 1 day | 14 days: an old calendar misleads |
+| Covers, photos | 30 days | 90 days |
+| "Nothing found" | 1 to 7 days | not served stale |
+
+## Limits and maintenance
+
+Disk and memory bounds are set separately, and every value is configurable.
+
+| Bound | Default |
+| --- | --- |
+| `cache.db` on disk | 256 MB |
+| SQLite page cache per connection (`cache_size`) | 8 MiB |
+| SQLite heap of the whole process (`hard_heap_limit`) | 96 MiB |
+| Broker answers kept in memory | 2,000 entries and 16 MiB |
+| Writer queue | 256 writes |
+| Read connections | 4 |
+| Jobs running at once | per kind, as #85 measures |
+| Import detail page | 200 positions |
+
+| Table | What grows it | Policy |
+| --- | --- | --- |
+| `sessions` | sign-ins | expired rows removed hourly |
+| `listens`, `track_reports` | listening | unlimited; export and delete on request. Reports no row points to are removed weekly |
+| `tracks`, `artists`, `recordings` | new songs | rows no fact points to are removed weekly |
+| `library_tracks` | scans | rows gone for 30 days are removed |
+| `matches` | decisions | kept until the account forgets them. Superseded rows beyond the last 5 per origin are removed |
+| `jobs`, `imports` and their positions, candidates and decisions | jobs | finished jobs removed after 90 days. `downloads` stays |
+| `recommendations` | discovery | last 30 per account |
+| `recent_playlists`, `track_preferences` | use | 20 and 5,000 per account, refused beyond |
+| `migration_issues` | a conversion | until resolved; resolved rows removed after 90 days |
+| `provider_answers` | provider requests | past `stale_until_ms` removed daily, then the least recently used until under 256 MB |
+| `releases` and their sources | the calendar | not seen in any source for 1 year, and older than 2 years, removed |
 
 ## Measurements
 
-`tools/lab/storage_bench.py` (SQLite 3.55, fixed seed) builds both layouts:
-- 100,000 listens for two accounts (90 % and 10 %);
-- 8,000 tracks by 1,500 artists;
-- 5,000 jobs;
-- 200 playlists with 30,000 entries.
+`tools/lab/storage_bench.py` builds both layouts with the same data and a fixed seed, on
+SQLite 3.55:
+- 100,000 listens for two accounts;
+- 8,000 tracks;
+- 200 playlists with 30,598 entries;
+- 5,000 jobs: 4,000 downloads and 1,000 imports with 60,922 positions in total.
 
-Each query is timed as the application must run it, median of 7. 0.X decodes JSON in Python.
+The 0.X side uses its real DDL and import payload fields; the 1.0 side loads the migration
+files. **Each result is checked equal on both sides before anything is timed.** Times are the
+median of 7 runs.
 
-| Query | 0.X | 1.0 | Plan of 1.0 |
-| --- | ---: | ---: | --- |
-| Last 50 listens | 193 ms | 0.03 ms | `listens_account_started`, no sort |
-| Plays by artist, last 30 days | 220 ms | 6.7 ms | range on `listens_account_started` |
-| Profile from the last 5,000 listens | 317 ms | 15 ms | the same index, then `track_artists` |
-| Suggestions from playlists not heard this month | 264 ms | 0.01 ms | covering `listens_account_track` (44 ms without it) |
-| Last 50 downloads | 0.5 ms (`SCAN downloads`) | 0.02 ms | covering `jobs_account_kind_updated` |
-| Duplicate check of one event | 0.01 ms | 0.01 ms | unique key |
-| Insert one listen, own transaction | 0.040 ms | 0.068 ms | two indexes more to maintain |
+| Query | Result | 0.X | 1.0 |
+| --- | --- | ---: | ---: |
+| Last 50 listens by play time | 50 ids | 1,657 ms | 0.12 ms |
+| Plays by artist, last 30 days | 302 artists | 1,371 ms | 7.9 ms |
+| Profile from the last 5,000 listens | 475 artists | 1,588 ms | 14 ms |
+| Playlist tracks not heard this month | 6,573 tracks | 1,538 ms | 33 ms |
+| Last 50 downloads | 50 ids | 0.45 ms | 0.12 ms |
+| Active jobs of an account | 143 | 188 ms | 0.04 ms |
+| First 50 positions waiting for review, 400-position import | 50 rows | 2.9 ms | 0.07 ms |
+| Progress of that import | 4 states | 1.6 ms | 0.005 ms |
+| Duplicate check of one event | true | 0.009 ms | 0.014 ms |
+| Save one review decision in that import | | 3.3 ms, 207 KB serialized | 0.024 ms, two rows |
+| Insert one listen, own transaction | | 0.038 ms | 0.080 ms |
 
-| Size for the same data | 0.X | 1.0 |
+| Size | 0.X | 1.0 |
 | --- | ---: | ---: |
-| Whole file | 61.1 MB | 16.8 MB |
-| Listens with their three indexes | in `play_events`, as JSON | 12.3 MB |
-| Unique key of listens, event id as 16 bytes / as text | | 2.9 MB / about 5 MB |
+| Whole file | 92.7 MB | 25.0 MB |
+| Listens | 51.1 MB | 13.3 MB with its three indexes, plus 1.1 MB of reports shared with imports |
+| Imports | 31.6 MB of JSON | 5.0 MB of positions, candidates and decisions |
 
-Writing costs more and reading costs much less. At the 0.X listening threshold (half a song,
-at most 4 minutes) an account writes a few hundred listens a day, so 0.03 ms more per listen
-does not matter.
+- **Order of listens.** 0.X orders "recent" by the time the server received a listen, because
+  its play time lives only inside the JSON. Ordering by play time costs it a full decode. 1.0
+  stores both dates.
+- **Writing.** Inserting a listen costs twice as much, because three indexes and the evidence
+  link are kept. At a few hundred listens per account a day, that is a few milliseconds.
 
-## Migration from 0.X
+## Migration from 0.X (rules for #90)
 
-1. **Read only.** Open `requiem.db` (version 1) and `music.db` (version 6) read-only. Any other
-   version stops the migration, and nothing is written.
-2. **Build** the new `requiem.db` in a temporary file in the same folder, in one transaction.
-3. **Accounts.** One per `accounts` row. Every owner form (`u-…`, `nd:u-…`, user name) maps to
-   its `accounts.id`. A row whose owner matches no account is reported and not copied.
+The conversion is its own program (#90), run apart from the normal server. It must keep these
+rules:
+
+1. **Read only, both versions checked.** `requiem.db` version 1 and `music.db` version 6, plus
+   their optional tables. Any other version stops the conversion before it writes anything.
+2. **Accounts.**
+   - Each 0.X account becomes one account.
+   - An installation with an external Navidrome may have no `accounts` row for a user: the
+     Navidrome user list is read to build it.
+3. **Owners.**
+   - Every form (`u-…`, `nd:u-…`, the user name) is resolved against the Navidrome id.
+   - A user name that no longer exists is matched to the account that held it, from the
+     sessions and OIDC links of 0.X.
+   - A row whose owner still cannot be resolved goes to `migration_issues` with the whole row.
+     It is never dropped.
 4. **Listens.**
-   - Each `play_events` row is decoded once.
-   - The track is created or reused by `(source, source_id)`, and `canonical` becomes
-     `resolved_track_id`.
-   - The content hash is computed from the stored payload.
-5. **Playlists.** The `items` JSON becomes entries in the same order, duplicates included, with
-   the same revision and ids.
-6. **Preferences.** `recent:` rows go to `recent_playlists`, `track:` rows to
-   `track_preferences`, and the rest to `account_settings`.
-7. **Jobs.**
-   - `downloads.username` (`nd:` + id) maps to the account. Rows still `pending` or `running`
-     become `error`, as 0.X does on start.
-   - Imports, batches and the inbox keep their payload.
-8. **Access.** `oidc_links` is copied and its credential re-encrypted (#77). Sessions are not
-   copied: everyone signs in again. A review may decide otherwise.
-9. **Not carried over.**
-   - The Aurral tables.
-   - `outbox`.
-   - All caches: `matches`, `recommendations`, `generated_playlists`, `discovery_*`,
-     `release_*` and `artist_identities`. They rebuild.
-10. **Check before switching.**
-    - Count by account and collection.
-    - Compare the logical collections of `tests/reference/harness/state.py`, so the captures
-      of #74 hold.
-    - Run `foreign_key_check`.
-    - Only then rename the file into place. The 0.X files stay untouched beside it, for
-      rollback.
-11. **Idempotent.** A `requiem.db` of version ≥ 1 with a migration record is never migrated
-    again.
+   - Each one keeps its event id.
+   - `played_at` is the 0.X `started_at`; `received_at` is the 0.X `created`.
+   - The reported track becomes a `track_report`.
+   - `canonical` becomes a verified match for that account and its library, with provenance
+     `listen`.
+5. **Playlists.** Same order, duplicates, revisions and ids.
+6. **Preferences.** `recent:` and `track:` go to their tables, and the rest to `account_settings`.
+7. **Jobs.** Imports are split into positions, candidates and decisions. Interrupted jobs become
+   `error`, as 0.X does on start.
+8. **Access.** Sessions are not copied. OIDC links are kept, with their credential re-encrypted.
+9. **Not carried over.** Aurral tables, `outbox` and every cache. They rebuild.
+10. **Activation.** It happens only after these checks:
+    - counts per account and collection;
+    - the logical collections of the #74 captures;
+    - `foreign_key_check`;
+    - no open row in `migration_issues`.
 
-## Questions for the review
-
-1. **Sessions.** Should they be copied (no new sign-in after the update) or dropped (simpler, and
-   the token format changes)?
-2. **Shared tracks table.** Tracks are not personal: Ana's YouTube track and Bruno's are one row.
-   Their listens and lists stay private. Is that acceptable, or should every row be owned?
-3. **Cache bound.** 256 MB for `cache.db` and 90 days of stale service in degraded mode?
-4. **Unconfirmed releases.** Should a store release that is `unconfirmed` be hidden, or shown
-   marked as unconfirmed?
-5. **Listens.** No retention limit, as now?
+    The 0.X files stay untouched beside the new ones, for rollback.
