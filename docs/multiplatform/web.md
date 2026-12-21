@@ -94,10 +94,13 @@ engines gave the same results:
 
 Notes from the run:
 
-- WebKit fetches each song twice, the one already playing included. No suggestion was fetched
-  that was not played.
-- The first WebKit run found no Media Session handlers. Four later runs did, and that first
-  run left nothing to tell why.
+- Each song is read once in both engines: the server logged one read per song in 14 WebKit
+  runs. Playwright lists two requests for each WebKit song: a provisional one with status 0
+  and then the real one. The page sets `src` once per song and never calls `load()`.
+- The first WebKit run, just after its system libraries were installed, found no Media
+  Session handlers. It did not happen again in 13 runs, 3 of them against a freshly started
+  server. The page registers the handlers as soon as there is a session, without waiting for
+  the Core module.
 - Covers and audio failed with 403 until the server accepted the cookie alone for media reads
   ([accounts](accounts.md)).
 
