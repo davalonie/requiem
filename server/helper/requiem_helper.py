@@ -169,6 +169,226 @@ def resolve(job, args):
     }
 
 
+# YouTube Music through ytmusicapi (#82). The answers keep 0.X's shapes and normalisation
+# (services/ytdlp_service.py); tests/test_helper_parity.py checks them against 0.X itself.
+
+_clients = threading.local()
+
+
+def _client(job):
+    """An anonymous client per worker thread, kept so its HTTPS connection is reused; every
+    request first checks that the operation still has a caller."""
+    _clients.job = job
+    if getattr(_clients, "ytm", None) is None:
+        import requests
+        from ytmusicapi import YTMusic
+
+        session = requests.Session()
+        request = session.request
+
+        def checked(*args, **kwargs):
+            _clients.job.check()
+            kwargs.setdefault("timeout", 30)
+            return request(*args, **kwargs)
+
+        session.request = checked
+        _clients.ytm = YTMusic(requests_session=session)
+    return _clients.ytm
+
+
+def _last_thumbnail(item):
+    thumbs = item.get("thumbnails") or []
+    return thumbs[-1]["url"] if thumbs else None
+
+
+def _names(item, default="Unknown"):
+    return ", ".join(a["name"] for a in item.get("artists") or [] if a.get("name")) or default
+
+
+def _songs(entries, limit):
+    out = []
+    for r in entries:
+        video_id = r.get("videoId")
+        if not video_id:
+            continue
+        out.append({
+            "videoId": video_id,
+            "title": r.get("title") or "Unknown",
+            "channel": _names(r, "") or r.get("author") or r.get("channel") or "Unknown",
+            "duration": r.get("duration_seconds") or 0,
+            "thumbnail": _last_thumbnail(r),
+            "album": (r.get("album") or {}).get("name") or "",
+        })
+        if len(out) >= limit:
+            break
+    return out
+
+
+def _youtube_search(query, limit):
+    from yt_dlp import YoutubeDL
+
+    opts = {"quiet": True, "no_warnings": True, "noconfig": True, "extract_flat": True,
+            "skip_download": True, "cachedir": False}
+    with YoutubeDL(opts) as ydl:
+        result = ydl.extract_info(f"ytsearch{limit}:{query}", download=False)
+    out = []
+    for e in (result or {}).get("entries") or []:
+        if not e:
+            continue
+        thumbs = e.get("thumbnails")
+        thumbnail = thumbs[-1].get("url") if isinstance(thumbs, list) and thumbs else e.get("thumbnail")
+        out.append({
+            "videoId": e.get("id"),
+            "title": e.get("title") or "Unknown",
+            "channel": e.get("channel") or e.get("uploader") or "Unknown",
+            "duration": e.get("duration") or 0,
+            "thumbnail": thumbnail,
+        })
+    return out[:limit]
+
+
+def _provider(call):
+    """Runs a provider call; its exception becomes a short, retryable-or-not failure."""
+    try:
+        return call()
+    except (Cancelled, Failure):
+        raise
+    except Exception as exc:
+        reason, retryable = describe(exc)
+        raise Failure("transient" if retryable else "unavailable", reason, retryable) from None
+
+
+@op("search")
+def search(job, args):
+    query, limit, source = args["query"], args["limit"], args["source"]
+    if source != "youtube_music":
+        return _provider(lambda: _youtube_search(query, limit))
+    ytm = _client(job)
+    out = _songs(_provider(lambda: ytm.search(query, filter="songs", limit=limit)), limit)
+    if not out:
+        # Some content is filed as "videos" on YouTube Music rather than "songs".
+        job.check()
+        out = _songs(_provider(lambda: ytm.search(query, filter="videos", limit=limit)), limit)
+    return out
+
+
+def _artists(entries, limit):
+    out = []
+    for r in entries:
+        result_type = r.get("resultType") or ""
+        if result_type and result_type != "artist":
+            continue
+        channel_id = r.get("browseId") or ""
+        if not channel_id:
+            continue
+        out.append({
+            "channelId": channel_id,
+            "name": r.get("artist") or r.get("name") or "Unknown",
+            "thumbnail": _last_thumbnail(r),
+            "subscribers": r.get("subscribers") or "",
+        })
+        if len(out) >= limit:
+            break
+    return out
+
+
+@op("search_artists")
+def search_artists(job, args):
+    query, limit = args["query"], args["limit"]
+    ytm = _client(job)
+    out = _artists(_provider(lambda: ytm.search(query, filter="artists", limit=limit)), limit)
+    if not out:
+        job.check()
+        out = _artists(_provider(lambda: ytm.search(query, limit=limit)), limit)
+    return out
+
+
+def _track(s):
+    return {
+        "videoId": s.get("videoId"),
+        "title": s.get("title") or "Unknown",
+        "artist": _names(s),
+        "album": (s.get("album") or {}).get("name") or "",
+        "duration": s.get("duration_seconds") or 0,
+        "thumbnail": _last_thumbnail(s),
+    }
+
+
+def _release(r):
+    return {
+        "browseId": r.get("browseId"),
+        "title": r.get("title") or "Unknown",
+        "year": r.get("year") or "",
+        "type": r.get("type") or "Album",
+        "thumbnail": _last_thumbnail(r),
+    }
+
+
+@op("artist")
+def artist(job, args):
+    channel_id = args["channelId"]
+    ytm = _client(job)
+    data = _provider(lambda: ytm.get_artist(channel_id))
+
+    def releases(section):
+        # get_artist gives a preview; the full list needs get_artist_albums with its params.
+        params = section.get("params")
+        if params:
+            job.check()
+            try:
+                return ytm.get_artist_albums(channel_id, params, limit=100) or []
+            except Exception:  # 0.X falls back to the preview on any failure.
+                pass
+        return section.get("results") or []
+
+    return {
+        "channelId": channel_id,
+        "name": data.get("name") or "Unknown",
+        "description": data.get("description") or "",
+        "thumbnail": _last_thumbnail(data),
+        "topSongs": [_track(s) for s in (data.get("songs") or {}).get("results") or [] if s.get("videoId")],
+        "albums": [_release(r) for r in releases(data.get("albums") or {}) if r.get("browseId")],
+        "singles": [_release(r) for r in releases(data.get("singles") or {}) if r.get("browseId")],
+    }
+
+
+@op("artist_songs")
+def artist_songs(job, args):
+    channel_id = args["channelId"]
+    ytm = _client(job)
+    songs = (_provider(lambda: ytm.get_artist(channel_id)).get("songs") or {})
+    browse_id = songs.get("browseId")
+    if browse_id:
+        job.check()
+        results = _provider(lambda: ytm.get_playlist(browse_id, limit=200)).get("tracks") or []
+    else:
+        results = songs.get("results") or []
+    return [{**_track(s), "videoId": s["videoId"]} for s in results if s.get("videoId")]
+
+
+@op("album")
+def album(job, args):
+    browse_id = args["browseId"]
+    data = _provider(lambda: _client(job).get_album(browse_id))
+    artist = _names(data)
+    tracks = [{
+        "videoId": t["videoId"],
+        "title": t.get("title") or "Unknown",
+        "artist": _names(t, artist),
+        "trackNumber": t.get("trackNumber") or 0,
+        "duration": t.get("duration_seconds") or 0,
+    } for t in data.get("tracks") or [] if t.get("videoId")]
+    return {
+        "browseId": browse_id,
+        "title": data.get("title") or "Unknown",
+        "artist": artist,
+        "year": data.get("year") or "",
+        "type": data.get("type") or "Album",
+        "thumbnail": _last_thumbnail(data),
+        "tracks": tracks,
+    }
+
+
 def main():
     # Extra operations for the server's own tests (fake_ops.py); never in production.
     for module in filter(None, os.environ.get("REQUIEM_HELPER_EXTRA", "").split(",")):

@@ -265,6 +265,116 @@ server (`server/src/helper`) starts it, queues work for it, cancels it and stops
     Each adds its operations to the helper.
   - The image (#91) must ship the script with yt-dlp and ytmusicapi.
 
+## Search, artists and albums (#82)
+
+`/api/search`, `/api/search/artists`, `/api/artist/{channel_id}`,
+`/api/artist/{channel_id}/songs` and `/api/album/{browse_id}` are served by Rust. The answers come
+from the helper's ytmusicapi operations (and yt-dlp for `source: youtube`).
+
+- **Same answers as 0.X.** The helper keeps 0.X's normalisation:
+  - artists joined by commas;
+  - the largest thumbnail;
+  - videos when no song matches;
+  - the full album list of an artist.
+
+  `server/helper/test_helper_parity.py` runs 0.X's `ytdlp_service` and the helper on the same
+  ytmusicapi data, and their answers are equal:
+  - songs, including the fallback to videos;
+  - artists, filtered and unfiltered;
+  - artist pages, with and without a song playlist, and with a release list that fails;
+  - albums;
+  - a provider failure.
+
+  The middleware CI runs it.
+- **Kept searches.** As in 0.X, a session's search is kept for 2 minutes (128 entries; empty
+  answers are not kept). Identical searches in flight share one provider call. Another session
+  never reads them.
+- **Never in the way of audio.** Searches and pages queue in the helper behind playback and ahead
+  of prefetching and imports. A search whose caller went away (a person typing on) is cancelled
+  in the helper before its next provider request.
+- **Checks.** The session is checked first, then the body: limits as in 0.X, 422. Ids must be
+  plain YouTube Music ids (letters, digits, `-`, `_`), or the answer is 404.
+- **Differences from 0.X**, intentional:
+  - **Typed failures.** 0.X answered a provider failure with a bare 500. 1.0 answers 503
+    `networkUnavailable` when retrying can help (the provider unreachable, the helper busy or
+    restarting), 504 when the 14 s deadline passed, and 502 otherwise.
+  - **Numbers are numbers.** pydantic accepted `"limit": "10"` as text; 1.0 answers 422. The
+    web and Android send numbers.
+  - **Local mode.** When YouTube is off (`MUSIC_YOUTUBE_CAPABILITIES` empty), nothing reaches
+    the provider and Python is not started. Searches answer empty lists; artist and album pages
+    answer 403 `sourceUnavailable`. 0.X searched YouTube Music even then.
+- **One client per worker.** The helper keeps one ytmusicapi client per worker thread, so its
+  HTTPS connection is reused. A new client per call, as in 0.X, doubled the time of a warm
+  search: 830 ms against 390 ms (median of 5).
+- **Measured through the supervisor** on 21-12-2026 (`helper::tests::measure_search`,
+  ytmusicapi 1.12.3, real YouTube Music):
+
+  | Measure | Value |
+  | --- | --- |
+  | First result with the helper stopped (Python start included) | 1071 ms |
+  | Warm searches, 5 queries | 361–442 ms, median 390 ms |
+  | Next search after a dropped one | 819 ms (on another worker, with a new connection) |
+  | Helper memory after searching | 40 MB |
+  | Helper starts | 1 |
+
+### Choosing the YouTube Music client
+
+Rust clients for YouTube Music were compared on 21-12-2026 with ytmusicapi, the reference.
+
+- The same 17 searches were run with ytmusicapi twice, then with
+  [ytmapi-rs](https://github.com/nick42d/youtui) 0.4.0, unauthenticated:
+  - songs in Spanish, English, French, Japanese and instrumental;
+  - a live version;
+  - nonsense;
+  - videos;
+  - artists with homonyms.
+- Then 4 artist pages, 8 albums and 2 ids that do not exist.
+- The comparison program lived outside the repository. Its numbers are below.
+
+Search results (first 10 songs, first 3 artists):
+
+| Comparison | Same first result | Results in common |
+| --- | --- | --- |
+| ytmusicapi with itself, a minute apart | 16 of 17 | songs 5–10 of 10; artists 1–3 of 3 |
+| ytmusicapi with ytmapi-rs | 16 of 16 that answered | songs 8–10 of 10; videos 5 of 10; artists 1–3 of 3 |
+
+The two libraries differ about as much as YouTube Music differs from itself between two calls.
+Times were alike after the first search: 300–750 ms with ytmusicapi, 310–650 ms with ytmapi-rs.
+
+Artist pages and albums:
+
+- **Albums: equal.** 8 of 8 albums had the same tracks and year.
+- **Artist pages: top songs equal.** The 4 pages had the same top songs. Album previews shared
+  6–10 of 10 (5 of 5 for an artist with five).
+- **Singles: missing.** ytmapi-rs returned no singles for any of the 4 artists, while
+  ytmusicapi returned 10 each. 0.X shows them on the artist page.
+
+Failures:
+
+- **No consent cookie.** From Spain, ytmapi-rs 0.4.0 could not start: music.youtube.com answers
+  with the EU consent page unless a consent cookie is sent, and it sends none. It worked with its
+  own reqwest client carrying `SOCS=CAI`. Not reported upstream when checked.
+- **Empty artist search.** An artist search with no results failed in ytmapi-rs ("Expected
+  /contents/…"); ytmusicapi answered an empty list.
+- **Unknown ids.** Both failed on an unknown artist or album id, with a parse error.
+
+Other crates:
+
+| Crate | Last release | Licence | Why not |
+| --- | --- | --- | --- |
+| rustypipe 0.11.4 | 23-04-2025 | GPL-3.0 (compatible) | No release for 20 months: not reliable maintenance. Not run. |
+| rusty_ytdl 0.7.4 | 10-08-2024 | MIT/Apache | Video download, no YouTube Music pages. |
+| youtube_music 2.3.0 | 17-08-2024 | MIT/Apache | Inactive (25 recent downloads). |
+| ytmusicapi (Rust) 0.5.0 | 05-07-2026 | MIT | Small and young (1655 downloads). |
+
+**Decision: keep ytmusicapi in the helper.**
+- ytmapi-rs is active and MIT. It matches on songs, artists and albums.
+- But it misses singles, fails on an empty artist search, and needs a consent workaround in the
+  EU. Moving would mean carrying patches for an essential operation.
+- Re-evaluate it when those are fixed: the same queries and this table, with the Python start it
+  would save (1 s on a cold search).
+- yt-dlp stays for audio either way.
+
 ## Resource ownership
 
 On Unix the server locks its data directory for its lifetime. Both files pass the read-only

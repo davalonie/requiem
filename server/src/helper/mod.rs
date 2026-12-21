@@ -56,10 +56,12 @@ impl Mode {
     }
 }
 
-/// Explicit playback first, then prefetching, then imports.
+/// Explicit playback first, then what a person waits for on screen (search, an artist page),
+/// then prefetching, then imports.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Priority {
     Playback,
+    Browse,
     Prefetch,
     Import,
 }
@@ -716,4 +718,4 @@ impl Drop for InFlight {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

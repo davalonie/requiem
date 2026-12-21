@@ -55,6 +55,8 @@ def register(op, Job, Failure):
                 return {"kb": int(line.split()[1])}
         return {"kb": None}
 
+    if os.environ.get("REQUIEM_HELPER_FAKE_MUSIC") == "1":
+        music(op, Failure)
     if os.environ.get("REQUIEM_HELPER_FAKE_RESOLVE") != "1":
         return
     resolved = {"count": 0}
@@ -67,3 +69,50 @@ def register(op, Job, Failure):
         expires = int(time.time()) + 6 * 3600
         return {"url": f"https://fixture.invalid/{args['videoId']}?expire={expires}&n={resolved['count']}",
                 "headers": {"User-Agent": "fixture"}, "expires": expires, "ext": "m4a"}
+
+
+def music(op, Failure):
+    """YouTube Music answers without a network or ytmusicapi (REQUIEM_HELPER_FAKE_MUSIC=1), for
+    the server's route tests. The real operations are compared with 0.X in
+    test_helper_parity.py. Each answer counts the provider calls made so far."""
+    calls = {"n": 0}
+
+    def called():
+        calls["n"] += 1
+        return calls["n"]
+
+    def song(query, n):
+        return {"videoId": f"vid{n:08d}", "title": f"{query} {n}", "channel": "Ola Lenta",
+                "duration": 200, "thumbnail": None, "album": "Costa", "call": calls["n"]}
+
+    @op("search")
+    def search(job, args):
+        query = args["query"]
+        called()
+        if query == "falla":
+            raise Failure("transient", "provider unreachable", True)
+        if query == "lento":
+            for _ in range(2000):
+                job.check()
+                time.sleep(0.01)
+        if query == "nada":
+            return []
+        return [song(f"{args['source']}:{query}", n) for n in range(args["limit"])]
+
+    @op("search_artists")
+    def search_artists(job, args):
+        n = called()
+        return [{"channelId": f"UC{i}", "name": args["query"], "thumbnail": None, "subscribers": "",
+                 "call": n} for i in range(args["limit"])]
+
+    @op("artist")
+    def artist(job, args):
+        return {"channelId": args["channelId"], "call": called()}
+
+    @op("artist_songs")
+    def artist_songs(job, args):
+        return [{"videoId": "vid00000001", "channel": args["channelId"], "call": called()}]
+
+    @op("album")
+    def album(job, args):
+        return {"browseId": args["browseId"], "call": called()}

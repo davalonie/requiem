@@ -94,6 +94,7 @@ pub struct Server {
     pub(crate) library: crate::library::Library,
     pub(crate) playlists: crate::playlists::Playlists,
     pub(crate) helper: Arc<crate::helper::Helper>,
+    pub(crate) searches: crate::search::Searches,
     stop: CancellationToken,
     #[cfg(unix)]
     _lock: std::fs::File,
@@ -138,6 +139,7 @@ impl Server {
                     config.helper.placed(&config.data),
                     Arc::new(crate::helper::RealClock),
                 ),
+                searches: crate::search::Searches::default(),
                 access,
                 config,
                 store,
@@ -178,6 +180,7 @@ impl Server {
             .merge(crate::library::routes())
             .merge(crate::listening::routes())
             .merge(crate::playlists::routes())
+            .merge(crate::search::routes())
             .route("/api/stats", get(session::stats))
             .with_state(self.clone())
             .merge(crate::public_routes())

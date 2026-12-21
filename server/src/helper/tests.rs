@@ -29,7 +29,7 @@ impl Clock for FakeClock {
     }
 }
 
-fn config(mode: Mode, temp: &Path) -> Config {
+pub(crate) fn config(mode: Mode, temp: &Path) -> Config {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("helper");
     Config {
         python: std::env::var("REQUIEM_TEST_PYTHON")
@@ -514,4 +514,58 @@ async fn measure() {
             "peakKbBeforeResolve": idle_peak["kb"], "peakKb": peak["kb"], "resolve": resolved,
             "stopMs": start.elapsed().as_millis(), "pythonLeft": alive(pid), "foldersLeft": folders(temp.path())})
     );
+}
+
+/// #82 on the real provider: the first search with the helper stopped (Python start included),
+/// warm searches, a search dropped by its caller, and the helper's memory afterwards.
+/// `REQUIEM_TEST_PYTHON=.venv/bin/python cargo test -p requiem-server --lib
+/// helper::tests::measure_search -- --ignored --nocapture`. Reads YouTube Music.
+#[tokio::test]
+#[ignore = "network and the backend's Python"]
+async fn measure_search() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut cfg = config(Mode::Idle, temp.path());
+    cfg.env.retain(|(k, _)| k != "REQUIEM_HELPER_FAKE_RESOLVE");
+    let helper = Helper::new(cfg, FakeClock::new());
+    let search = |query: &str| {
+        let helper = helper.clone();
+        let args = json!({"query": query, "limit": 10, "source": "youtube_music"});
+        async move {
+            helper
+                .call(1, Priority::Browse, "search", args, LONG, None)
+                .await
+        }
+    };
+    let start = std::time::Instant::now();
+    let first = search("Nach Urbanologia").await.unwrap();
+    let cold = start.elapsed();
+    let mut warm = Vec::new();
+    for query in [
+        "Rosalía Malamente",
+        "Kase.O",
+        "Nirvana",
+        "Stromae",
+        "Delaossa",
+    ] {
+        let start = std::time::Instant::now();
+        search(query).await.unwrap();
+        warm.push(start.elapsed().as_millis());
+    }
+    warm.sort();
+    // A person typing on: the caller goes away 50 ms in; the next search still answers.
+    let dropped = tokio::time::timeout(Duration::from_millis(50), search("Hard GZ")).await;
+    let start = std::time::Instant::now();
+    let after = search("C. Tangana").await;
+    let after_ms = start.elapsed().as_millis();
+    let peak = helper
+        .call(1, Priority::Playback, "peak", json!({}), LONG, None)
+        .await
+        .unwrap();
+    println!(
+        "{}",
+        json!({"coldFirstResultMs": cold.as_millis(), "firstCount": first.as_array().map(Vec::len),
+            "warmMs": warm, "droppedFinished": dropped.is_ok(), "afterDropOk": after.is_ok(),
+            "afterDropMs": after_ms, "peakKb": peak["kb"], "starts": helper.status().await.starts})
+    );
+    helper.stop().await;
 }

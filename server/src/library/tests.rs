@@ -405,6 +405,9 @@ pub(crate) struct Lab {
 }
 impl Lab {
     pub(crate) async fn new(sources: Option<Value>) -> Self {
+        Self::new_with(sources, |_| ()).await
+    }
+    pub(crate) async fn new_with(sources: Option<Value>, adjust: impl FnOnce(&mut Config)) -> Self {
         let dir = tempdir().unwrap();
         let base = dir.path().canonicalize().unwrap();
         let music = base.join("music");
@@ -428,7 +431,7 @@ impl Lab {
             fs::write(&file, body.to_string()).unwrap();
             file
         });
-        let cfg = Config {
+        let mut cfg = Config {
             data: base.join("data"),
             music,
             web: base.join("web"),
@@ -444,8 +447,17 @@ impl Lab {
                 allow_http: true,
                 free_reserve: 0,
             },
+            helper: {
+                let mut helper =
+                    crate::helper::tests::config(crate::helper::Mode::Idle, &base.join("helper"));
+                helper
+                    .env
+                    .push(("REQUIEM_HELPER_FAKE_MUSIC".into(), "1".into()));
+                helper
+            },
             ..Config::default()
         };
+        adjust(&mut cfg);
         let s = Server::open(cfg).await.unwrap();
         s.store
             .facts

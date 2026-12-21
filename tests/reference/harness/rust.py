@@ -57,6 +57,8 @@ PORTED = {
     "POST /api/mixed-playlists/{key}/export-navidrome", "POST /api/recent-playlists", "GET /api/recent-playlists",
     "POST /api/playlists/{playlist_id}/edit", "PUT /api/playlist-covers/{kind}/{playlist_id}",
     "GET /api/playlists/membership", "PUT /api/playlists/{playlist_id}/membership",
+    "POST /api/search", "POST /api/search/artists", "GET /api/artist/{channel_id}",
+    "GET /api/artist/{channel_id}/songs", "GET /api/album/{browse_id}",
 }
 
 
