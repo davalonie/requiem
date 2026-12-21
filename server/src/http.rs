@@ -1,0 +1,166 @@
+//! Server-owned HTTP pools. Only the configured library origin accepts private requests.
+//! A public catalogue call never forwards client headers, credentials, or redirects to another service.
+use requiem_providers::{HttpRequest, HttpResponse, TransportError};
+use reqwest::{Client, Url, redirect::Policy};
+use std::{sync::Arc, time::Duration};
+use tokio::sync::Semaphore;
+use tokio_util::sync::CancellationToken;
+
+const MAX_METADATA: usize = 2 * 1024 * 1024;
+
+#[derive(Clone)]
+pub struct Clients {
+    library: Client,
+    origin: Url,
+    public: Client,
+    library_slots: Arc<Semaphore>,
+    public_slots: Arc<Semaphore>,
+    stop: CancellationToken,
+}
+
+fn pool(public: bool) -> std::io::Result<Client> {
+    Client::builder()
+        .https_only(public)
+        .no_proxy()
+        .redirect(Policy::none())
+        .pool_idle_timeout(Duration::from_secs(30))
+        .pool_max_idle_per_host(2)
+        .connect_timeout(Duration::from_secs(3))
+        .timeout(Duration::from_secs(15))
+        .build()
+        .map_err(|_| std::io::Error::other("HTTP client unavailable"))
+}
+
+fn unreachable<T>(_: T) -> TransportError {
+    TransportError::Unreachable
+}
+
+impl Clients {
+    pub fn new(library_url: &str, stop: CancellationToken) -> std::io::Result<Self> {
+        let origin = Url::parse(library_url)
+            .ok()
+            .filter(|url| {
+                matches!(url.scheme(), "http" | "https")
+                    && url.host().is_some()
+                    && url.username().is_empty()
+                    && url.password().is_none()
+                    && url.query().is_none()
+                    && url.fragment().is_none()
+            })
+            .ok_or_else(|| {
+                std::io::Error::new(std::io::ErrorKind::InvalidInput, "invalid NAVIDROME_URL")
+            })?;
+        Ok(Self {
+            library: pool(false)?,
+            origin,
+            public: pool(true)?,
+            library_slots: Arc::new(Semaphore::new(8)),
+            public_slots: Arc::new(Semaphore::new(4)),
+            stop,
+        })
+    }
+
+    /// Small responses only. Playback (#83) owns its own streaming limits.
+    pub async fn library_get(
+        &self,
+        path: &str,
+        timeout: Duration,
+    ) -> Result<HttpResponse, TransportError> {
+        let url = self.origin.join(path).map_err(unreachable)?;
+        if self.origin.origin() != url.origin()
+            || !url.username().is_empty()
+            || url.password().is_some()
+        {
+            return Err(TransportError::Unreachable);
+        }
+        let _slot = self
+            .library_slots
+            .clone()
+            .try_acquire_owned()
+            .map_err(unreachable)?;
+        self.execute(self.library.get(url), timeout).await
+    }
+
+    pub async fn catalogue_get(
+        &self,
+        request: &HttpRequest,
+        timeout: Duration,
+    ) -> Result<HttpResponse, TransportError> {
+        let url = Url::parse(&request.url).map_err(unreachable)?;
+        if url.scheme() != "https"
+            || url.host_str() != Some(request.provider.host())
+            || url.port().is_some()
+            || !url.username().is_empty()
+            || url.password().is_some()
+        {
+            return Err(TransportError::Unreachable);
+        }
+        let _slot = self
+            .public_slots
+            .clone()
+            .try_acquire_owned()
+            .map_err(unreachable)?;
+        let mut call = self.public.get(url);
+        for (name, value) in &request.headers {
+            if !name.eq_ignore_ascii_case("user-agent") && !name.eq_ignore_ascii_case("accept") {
+                return Err(TransportError::Unreachable);
+            }
+            call = call.header(name, value);
+        }
+        self.execute(call, timeout).await
+    }
+
+    async fn execute(
+        &self,
+        call: reqwest::RequestBuilder,
+        timeout: Duration,
+    ) -> Result<HttpResponse, TransportError> {
+        let send = async {
+            let classify = |err: reqwest::Error| {
+                if err.is_timeout() {
+                    TransportError::TimedOut
+                } else {
+                    TransportError::Unreachable
+                }
+            };
+            let mut response = call.send().await.map_err(classify)?;
+            if response.status().is_redirection()
+                || response
+                    .content_length()
+                    .is_some_and(|n| n > MAX_METADATA as u64)
+            {
+                return Err(TransportError::Unreachable);
+            }
+            let mut body = Vec::new();
+            while let Some(bytes) = response.chunk().await.map_err(classify)? {
+                if bytes.len() > MAX_METADATA - body.len() {
+                    return Err(TransportError::Unreachable);
+                }
+                body.extend_from_slice(&bytes);
+            }
+            let headers = response
+                .headers()
+                .iter()
+                .filter_map(|(name, val)| {
+                    let key = name.as_str();
+                    if !matches!(key, "retry-after" | "content-type" | "cache-control")
+                        && !key.starts_with("x-ratelimit-")
+                    {
+                        return None;
+                    }
+                    Some((key.into(), val.to_str().ok()?.into()))
+                })
+                .collect();
+            Ok(HttpResponse {
+                status: response.status().as_u16(),
+                headers,
+                body,
+            })
+        };
+        tokio::select! {
+            biased;
+            ()=self.stop.cancelled()=>Err(TransportError::Cancelled),
+            result=tokio::time::timeout(timeout.min(Duration::from_secs(15)),send)=>result.map_err(|_|TransportError::TimedOut)?,
+        }
+    }
+}

@@ -1,6 +1,12 @@
-//! Requiem 1.0 server (#75). This first slice serves the routes that need no account or library:
-//! `/health` and `/api/version`, with the security headers of 0.X. Accounts (#77), library (#78),
-//! audio (#83) and providers (#86) join as their reference scenarios pass.
+//! Rust server foundation (#75). Account issuance and playback are separate integrations.
+pub mod http;
+mod runtime;
+mod session;
+mod stats;
+use axum::{http::StatusCode, response::IntoResponse};
+use requiem_contract::{ContractError, ErrorCode};
+use requiem_store::StoreError;
+pub use runtime::{Config, Server};
 
 use axum::{
     Json, Router,
@@ -23,10 +29,13 @@ img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://
 https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'";
 
 pub fn app() -> Router {
+    public_routes().layer(middleware::from_fn(security_headers))
+}
+
+fn public_routes() -> Router {
     Router::new()
         .route("/health", get(health))
         .route("/api/version", get(version))
-        .layer(middleware::from_fn(security_headers))
 }
 
 #[derive(Serialize)]
@@ -54,12 +63,31 @@ async fn version() -> Json<Version> {
 }
 
 async fn security_headers(request: Request, next: Next) -> Response {
-    let api = request.uri().path().starts_with("/api/");
+    let path = request.uri().path();
+    let api = path.starts_with("/api/");
+    let asset = path == "/"
+        || [".html", ".css", ".js", ".wasm"]
+            .iter()
+            .any(|suffix| path.ends_with(suffix));
     let mut response = next.run(request).await;
     let headers = response.headers_mut();
+    let html = headers
+        .get(header::CONTENT_TYPE)
+        .is_some_and(|v| v.as_bytes().starts_with(b"text/html"));
+    let policy = if !api && html {
+        static WEB: std::sync::LazyLock<HeaderValue> = std::sync::LazyLock::new(|| {
+            HeaderValue::from_str(
+                &CSP.replace("script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'"),
+            )
+            .expect("static web policy")
+        });
+        WEB.clone()
+    } else {
+        HeaderValue::from_static(CSP)
+    };
     headers
         .entry(header::CONTENT_SECURITY_POLICY)
-        .or_insert(HeaderValue::from_static(CSP));
+        .or_insert(policy);
     headers
         .entry(header::X_CONTENT_TYPE_OPTIONS)
         .or_insert(HeaderValue::from_static("nosniff"));
@@ -75,6 +103,49 @@ async fn security_headers(request: Request, next: Next) -> Response {
             header::CACHE_CONTROL,
             HeaderValue::from_static("private, no-store"),
         );
+    } else if asset || html {
+        headers.insert(
+            header::CACHE_CONTROL,
+            HeaderValue::from_static("no-cache, no-store, must-revalidate"),
+        );
     }
     response
 }
+
+struct ApiError(StatusCode, ErrorCode);
+impl ApiError {
+    fn expired() -> Self {
+        Self(StatusCode::UNAUTHORIZED, ErrorCode::SessionExpired)
+    }
+    fn busy() -> Self {
+        Self(StatusCode::SERVICE_UNAVAILABLE, ErrorCode::StorageFailed)
+    }
+}
+impl From<StoreError> for ApiError {
+    fn from(err: StoreError) -> Self {
+        if err.is_busy() {
+            Self::busy()
+        } else {
+            Self(StatusCode::INTERNAL_SERVER_ERROR, ErrorCode::StorageFailed)
+        }
+    }
+}
+impl IntoResponse for ApiError {
+    fn into_response(self) -> Response {
+        let mut error = ContractError::new(self.1);
+        error.retryable = matches!(
+            self.0,
+            StatusCode::SERVICE_UNAVAILABLE | StatusCode::GATEWAY_TIMEOUT
+        );
+        let mut response = (self.0, Json(error)).into_response();
+        if self.0 == StatusCode::SERVICE_UNAVAILABLE {
+            response
+                .headers_mut()
+                .insert(header::RETRY_AFTER, HeaderValue::from_static("1"));
+        }
+        response
+    }
+}
+
+#[cfg(test)]
+mod tests;

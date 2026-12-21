@@ -12,12 +12,24 @@ name = "requiem-server"
 path = "src/main.rs"
 
 [dependencies]
+requiem-contract.workspace = true
+requiem-store = { path = "../crates/requiem-store" }
+requiem-providers = { path = "../crates/requiem-providers" }
+sha2 = "0.11.3"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+tower-http = { version = "0.6", features = ["fs", "limit"] }
+tokio-util = { version = "0.7", features = ["rt"] }
 axum.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
 
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["fs"] }
+
 [dev-dependencies]
+tempfile = "3.27.0"
+tokio = { workspace = true, features = ["io-util"] }
 tower.workspace = true
 http-body-util.workspace = true
 

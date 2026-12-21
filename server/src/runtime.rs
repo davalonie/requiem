@@ -1,0 +1,221 @@
+//! Resources of one server instance. Only the server process owns the database directory.
+use crate::{ApiError, http::Clients, session};
+use axum::{
+    Router,
+    extract::{Request, State},
+    http::StatusCode,
+    middleware::{self, Next},
+    response::{IntoResponse, Response},
+    routing::get,
+};
+use requiem_contract::ErrorCode;
+use requiem_store::{Store, migrate, now_ms, recover_interrupted_jobs};
+use std::{io, path::PathBuf, sync::Arc, time::Duration};
+use tokio::{net::TcpListener, sync::Semaphore, task, time};
+use tokio_util::sync::CancellationToken;
+use tower_http::{limit::RequestBodyLimitLayer, services::ServeDir};
+
+#[derive(Clone)]
+pub struct Config {
+    pub data: PathBuf,
+    pub web: PathBuf,
+    pub music: PathBuf,
+    pub public_origin: Option<String>,
+    pub navidrome_url: String,
+    pub storage: requiem_store::Config,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            data: "runtime/1.0".into(),
+            web: "frontend/dist".into(),
+            music: "/music".into(),
+            public_origin: None,
+            navidrome_url: "http://navidrome:4533/".into(),
+            storage: requiem_store::Config::default(),
+        }
+    }
+}
+
+impl Config {
+    pub fn from_env() -> io::Result<Self> {
+        let mut cfg = Self::default();
+        for (key, path) in [
+            ("REQUIEM_DATA_DIR", &mut cfg.data),
+            ("REQUIEM_WEB_DIR", &mut cfg.web),
+            ("MUSIC_DIR", &mut cfg.music),
+        ] {
+            if let Some(value) = std::env::var_os(key) {
+                if value.is_empty() {
+                    return Err(io::Error::other(format!("empty {key}")));
+                }
+                *path = PathBuf::from(value);
+            }
+        }
+        cfg.public_origin = std::env::var("MUSIC_PUBLIC_ORIGIN").ok();
+        if let Ok(url) = std::env::var("NAVIDROME_URL") {
+            cfg.navidrome_url = url
+        }
+        fn number<T: std::str::FromStr>(key: &str, target: &mut T) -> io::Result<()> {
+            if let Ok(text) = std::env::var(key) {
+                *target = text
+                    .parse()
+                    .map_err(|_| io::Error::other(format!("invalid {key}")))?;
+            }
+            Ok(())
+        }
+        number("REQUIEM_STORE_QUEUE", &mut cfg.storage.queue_capacity)?;
+        number("REQUIEM_STORE_READERS", &mut cfg.storage.readers)?;
+        number("REQUIEM_SQLITE_CACHE_KIB", &mut cfg.storage.page_cache_kib)?;
+        number("REQUIEM_SQLITE_HEAP_BYTES", &mut cfg.storage.heap_bytes)?;
+        number("REQUIEM_CACHE_BYTES", &mut cfg.storage.cache_bytes)?;
+        Ok(cfg)
+    }
+}
+
+const BLOCKING_SLOTS: u32 = 2;
+
+pub struct Server {
+    pub(crate) store: Store,
+    pub(crate) config: Config,
+    pub(crate) blocking: Arc<Semaphore>,
+    pub clients: Clients,
+    stop: CancellationToken,
+    #[cfg(unix)]
+    _lock: std::fs::File,
+}
+
+impl Server {
+    pub async fn open(config: Config) -> io::Result<Arc<Self>> {
+        let stop = CancellationToken::new();
+        let startup = stop.clone();
+        let server = task::spawn_blocking(move || -> io::Result<_> {
+            let clients = Clients::new(&config.navidrome_url, startup.clone())?;
+            std::fs::create_dir_all(&config.data)?;
+            if config.web.try_exists()?
+                && config
+                    .data
+                    .canonicalize()?
+                    .starts_with(config.web.canonicalize()?)
+            {
+                return Err(io::Error::other("database directory inside web root"));
+            }
+            #[cfg(unix)]
+            let lock = {
+                let dir = std::fs::File::open(&config.data)?;
+                dir.try_lock()
+                    .map_err(|_| io::Error::other("data directory already in use"))?;
+                dir
+            };
+            let store =
+                Store::open(&config.data, config.storage.clone()).map_err(io::Error::other)?;
+            Ok(Arc::new(Self {
+                config,
+                store,
+                clients,
+                blocking: Arc::new(Semaphore::new(BLOCKING_SLOTS as usize)),
+                stop: startup,
+                #[cfg(unix)]
+                _lock: lock,
+            }))
+        })
+        .await
+        .map_err(|_| io::Error::other("initialization failed"))??;
+        let active = server
+            .store
+            .facts
+            .write(|c| {
+                if migrate::activation_blockers(c)? != (0, 0) {
+                    return Ok(false);
+                }
+                recover_interrupted_jobs(c, now_ms())?;
+                Ok(true)
+            })
+            .map_err(io::Error::other)?
+            .await
+            .map_err(io::Error::other)?;
+        if !active {
+            return Err(io::Error::other(
+                "database activation blocked by unresolved rows or foreign keys",
+            ));
+        }
+        Ok(server)
+    }
+
+    pub fn router(self: &Arc<Self>) -> Router {
+        let limits = RequestBodyLimitLayer::new(1024 * 1024);
+        let routes = Router::new()
+            .route("/api/stats", get(session::stats))
+            .with_state(self.clone())
+            .merge(crate::public_routes())
+            .fallback_service(ServeDir::new(&self.config.web));
+        routes
+            .layer(limits)
+            .layer(middleware::from_fn_with_state(
+                self.stop.clone(),
+                request_lifetime,
+            ))
+            .layer(middleware::from_fn(crate::security_headers))
+    }
+
+    pub async fn run(
+        self: Arc<Self>,
+        listener: TcpListener,
+        shutdown: impl Future<Output = ()> + Send + 'static,
+    ) -> io::Result<()> {
+        let stop = self.stop.clone();
+        let _cancel_on_drop = stop.clone().drop_guard();
+        let maintenance = tokio::spawn(self.clone().housekeeping());
+        let signal = stop.clone();
+        let serving = axum::serve(listener, self.router())
+            .with_graceful_shutdown(async move {
+                shutdown.await;
+                signal.cancel()
+            })
+            .into_future();
+        tokio::pin!(serving);
+        let result = tokio::select! {
+            result=&mut serving=>result,
+            ()=stop.cancelled()=>time::timeout(Duration::from_secs(5),&mut serving)
+                .await.unwrap_or_else(|_|Err(io::Error::new(io::ErrorKind::TimedOut,"HTTP shutdown timed out"))),
+        };
+        stop.cancel();
+        maintenance
+            .await
+            .map_err(|_| io::Error::other("maintenance task failed"))?;
+        // A dropped request may already have handed a sample to a blocking worker.
+        let _drained = self.blocking.acquire_many(BLOCKING_SLOTS).await;
+        result
+    }
+
+    async fn housekeeping(self: Arc<Self>) {
+        let mut interval = time::interval(Duration::from_secs(3600));
+        interval.set_missed_tick_behavior(time::MissedTickBehavior::Skip);
+        loop {
+            tokio::select! {
+                biased;
+                ()=self.stop.cancelled()=>break,
+                _=interval.tick()=>{
+                    if self.store.maintain(now_ms()).await.is_err(){
+                        eprintln!("database maintenance failed, will retry next hour");
+                    }
+                }
+            }
+        }
+    }
+}
+
+async fn request_lifetime(
+    State(stop): State<CancellationToken>,
+    req: Request,
+    next: Next,
+) -> Response {
+    tokio::select! {
+        biased;
+        ()=stop.cancelled()=>ApiError::busy().into_response(),
+        result=time::timeout(Duration::from_secs(15),next.run(req))=>result.unwrap_or_else(|_|{
+            ApiError(StatusCode::GATEWAY_TIMEOUT,ErrorCode::NetworkUnavailable).into_response()
+        })
+    }
+}

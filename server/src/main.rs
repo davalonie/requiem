@@ -2,17 +2,23 @@
 
 use std::net::SocketAddr;
 
-#[tokio::main]
-async fn main() -> std::io::Result<()> {
+fn main() -> std::io::Result<()> {
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .max_blocking_threads(8)
+        .build()?
+        .block_on(start())
+}
+
+async fn start() -> std::io::Result<()> {
     let addr: SocketAddr = std::env::var("REQUIEM_LISTEN")
         .unwrap_or_else(|_| "127.0.0.1:8080".to_owned())
         .parse()
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e))?;
     let listener = tokio::net::TcpListener::bind(addr).await?;
+    let server = requiem_server::Server::open(requiem_server::Config::from_env()?).await?;
     eprintln!("requiem-server listening on {}", listener.local_addr()?);
-    axum::serve(listener, requiem_server::app())
-        .with_graceful_shutdown(shutdown())
-        .await
+    server.run(listener, shutdown()).await
 }
 
 async fn shutdown() {
