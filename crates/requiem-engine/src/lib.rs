@@ -7,6 +7,7 @@
 //! what was left out and why. The same inputs and seed give the same answer. There is no
 //! model, training or outside call here: locating and playing audio come afterwards.
 
+pub mod matching;
 mod model;
 pub mod recording;
 mod select;

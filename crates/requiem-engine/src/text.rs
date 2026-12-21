@@ -81,6 +81,41 @@ static FEAT_SPLIT: LazyLock<Regex> =
 /// with no corroborating list): the main field splits on commas, guests on commas and
 /// semicolons. «&», «y» and «and» stay inside a name: they are part of band names.
 pub fn credits(title: &str, artist: &str) -> (String, BTreeSet<String>) {
+    credits_known(title, artist, &BTreeSet::new())
+}
+
+static GUEST_JOIN: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)\s*&\s*|\s+(?:and|y)\s+").unwrap());
+
+/// A guest credit split on «&», «and» or «y» only when `known` (another source's explicit
+/// list) names every part; a complete known name is kept whole (0.X `_featured_credits`).
+fn featured_credits(value: &str, known: &BTreeSet<String>) -> BTreeSet<String> {
+    let whole = normalized(value);
+    if known.contains(&whole) {
+        return [whole].into();
+    }
+    let mut artists = BTreeSet::new();
+    for part in value.split([',', ';']) {
+        let name = normalized(part);
+        if name.is_empty() {
+            continue;
+        }
+        let separated: BTreeSet<String> = GUEST_JOIN.split(part).map(normalized).collect();
+        if !known.contains(&name) && separated.len() > 1 && separated.is_subset(known) {
+            artists.extend(separated);
+        } else {
+            artists.insert(name);
+        }
+    }
+    artists
+}
+
+/// [`credits`], corroborated by `known`: 0.X `credits(obj, known_artists)`.
+pub fn credits_known(
+    title: &str,
+    artist: &str,
+    known: &BTreeSet<String>,
+) -> (String, BTreeSet<String>) {
     let mut guests: Vec<String> = Vec::new();
     let title = FEAT_GROUP.replace_all(title, |c: &regex::Captures| {
         guests.push(c[1].to_owned());
@@ -101,12 +136,7 @@ pub fn credits(title: &str, artist: &str) -> (String, BTreeSet<String>) {
         .filter(|a| !a.is_empty())
         .collect();
     for guest in &guests {
-        artists.extend(
-            guest
-                .split([',', ';'])
-                .map(normalized)
-                .filter(|a| !a.is_empty()),
-        );
+        artists.extend(featured_credits(guest, known));
     }
     (normalized(&title), artists)
 }

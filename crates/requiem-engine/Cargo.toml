@@ -1,6 +1,6 @@
 [package]
 name = "requiem-engine"
-description = "Recommendation rules: musical context, ranking and radio with explicit weights (#87)"
+description = "Recommendation rules and recording matching: musical context, ranking, radio (#87) and imports (#85)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
