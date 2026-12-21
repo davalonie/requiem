@@ -277,12 +277,12 @@ impl Default for Saves {
         }
     }
 }
-struct Reservation<'a> {
+pub(super) struct Reservation<'a> {
     saves: &'a Saves,
     key: (i64, String),
 }
 impl Saves {
-    fn reserve(&self, library: i64, source: String) -> Result<Reservation<'_>> {
+    pub(super) fn reserve(&self, library: i64, source: String) -> Result<Reservation<'_>> {
         let mut active = self.active.lock().unwrap_or_else(|e| e.into_inner());
         let key = (library, source);
         if active.contains(&key) {
@@ -309,7 +309,7 @@ impl Drop for Reservation<'_> {
 }
 
 /// Copies already published from this source into this library that are still there.
-async fn require_unpublished(s: &Server, owned: &Owned, source: String) -> Result<()> {
+pub(super) async fn require_unpublished(s: &Server, owned: &Owned, source: String) -> Result<()> {
     let library = owned.local_id;
     let paths = s
         .store
@@ -478,7 +478,7 @@ pub(crate) fn tag_mp3(file: &Path, meta: &Track) -> std::io::Result<()> {
         .map_err(|e| std::io::Error::other(e.to_string()))
 }
 
-fn free_bytes(path: &Path) -> std::io::Result<u64> {
+pub(super) fn free_bytes(path: &Path) -> std::io::Result<u64> {
     let st = rustix::fs::statvfs(path)?;
     Ok(st.f_bavail.saturating_mul(st.f_frsize))
 }

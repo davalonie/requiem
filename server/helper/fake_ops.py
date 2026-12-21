@@ -57,6 +57,8 @@ def register(op, Job, Failure):
 
     if os.environ.get("REQUIEM_HELPER_FAKE_MUSIC") == "1":
         music(op, Failure)
+    if os.environ.get("REQUIEM_HELPER_FAKE_DOWNLOAD") == "1":
+        downloads(op, Failure)
     if os.environ.get("REQUIEM_HELPER_FAKE_RESOLVE") != "1":
         return
     resolved = {"count": 0}
@@ -122,3 +124,40 @@ def music(op, Failure):
     @op("album")
     def album(job, args):
         return {"browseId": args["browseId"], "call": called()}
+
+
+def downloads(op, Failure):
+    """Stands in for yt-dlp's download: one second of AAC and a JPEG thumbnail made by ffmpeg.
+    Ids starting with gone fail for good, flaky fail for now, slow take five seconds (checking
+    for cancellation) and big go over the size limit. Each call is logged, one id per line."""
+
+    @op("download")
+    def download(job, args):
+        video, folder = args["videoId"], args["dir"]
+        if not os.path.isabs(folder) or not os.path.isdir(folder) or os.listdir(folder):
+            raise Failure("invalid", "dir must be an empty folder")
+        log = os.environ.get("REQUIEM_HELPER_FAKE_DOWNLOAD_LOG")
+        if log:
+            with open(log, "a") as f:
+                f.write(video + "\n")
+        job.progress({"stage": "download"})
+        if video.startswith("gone"):
+            raise Failure("unavailable", "video unavailable", False)
+        if video.startswith("flaky"):
+            raise Failure("transient", "provider unreachable", True)
+        if video.startswith("big"):
+            raise Failure("limit", "download size or time limit reached")
+        if video.startswith("slow"):
+            end = time.monotonic() + 5
+            while time.monotonic() < end:
+                job.check()
+                time.sleep(0.01)
+        quiet = ["ffmpeg", "-nostdin", "-v", "error", "-y"]
+        subprocess.run(quiet + ["-f", "lavfi", "-i", "sine=frequency=440:duration=1",
+                                "-c:a", "aac", "-b:a", "32k", os.path.join(folder, "audio.m4a")], check=True)
+        subprocess.run(quiet + ["-f", "lavfi", "-i", "color=c=blue:s=32x32", "-frames:v", "1",
+                                os.path.join(folder, "audio.jpg")], check=True)
+        job.progress({"stage": "processing"})
+        return {"file": "audio.m4a", "thumbnail": "audio.jpg",
+                "metadata": {"album": "Álbum del proveedor", "artists": ["Ola Lenta", "Faro Sur"],
+                             "albumArtist": None, "duration": 1.0}}

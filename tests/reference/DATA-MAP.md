@@ -16,7 +16,7 @@ Classes: **fact** (user data to migrate), **job** (recoverable work), **cache** 
 | `sessions` | `user_id` (Navidrome id), `id` = SHA-256 of the bearer | secret | `sessions` (count per account) | #77. Not migrated: sign in again, or migrate after review. The Subsonic token is Fernet-encrypted with `credential.key`. |
 | `oidc_links` | `issuer`+`subject` → `user_id` | fact + secret | `oidc_links` | #77. Keep the link and re-encrypt the credential. |
 | `oidc_tickets` | `key` | job (minutes) | none | #77. Drop on migration. |
-| `downloads` | column `username` holding `nd:` + Navidrome id | fact/job | `downloads` | #85. The name lies: rename to an owner id. In-flight rows become `error` at start-up (captured in `jobs`). |
+| `downloads` | column `username` holding `nd:` + Navidrome id | fact/job | `downloads` | #85, done. A `download` job plus a `downloads` row owned by the account id; the song as asked for in `track_reports`; the file relative to the library. In-flight rows become `error` at start-up (captured in `jobs`). |
 | `playlist_imports` | `owner` = `nd:` + id, JSON `payload` | job | to do (#85 scenarios) | #85. Keep decisions and recovery. |
 | `manual_inbox` | `owner`, unique (`owner`, `origin_import_id`, `origin_index`) | job | to do | #85 |
 | `import_batches` | `owner`, JSON `payload` | job | to do | #85 |
@@ -32,7 +32,7 @@ Classes: **fact** (user data to migrate), **job** (recoverable work), **cache** 
 | `playlist_covers` | (`kind`, `id`), `owner`, `token` | fact | to do | #79. Owner-checked on read. |
 | `accounts` | `username` (NOCASE), `user_id` | fact | `accounts` | #77. Drop the `aurral` column. |
 | `setup_claim` | single row | job | none | #77 |
-| `publication_intents` | (`library`, `source`, `path`) | job | to do | #78, #85. Journal of the shared store (#18). |
+| `publication_intents` | (`library`, `source`, `path`) | job | none | #78, #85, done for saved sources and downloads. Journal of the shared store (#18). |
 | `credentials` | (`owner`, `service`) | secret | none | #54. Aurral credentials only: drop. |
 | `integration_accounts` | `owner` | aurral | none | #54. Drop. |
 | `aurral_unlinked` | `owner` | aurral | none | #54. Drop. |

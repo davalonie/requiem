@@ -264,7 +264,7 @@ server (`server/src/helper`) starts it, queues work for it, cancels it and stops
   | Python processes and temporary folders left | none |
 - **Not yet.**
   - Search, artists and albums are #82; streaming is #83; downloads and imports are #85.
-    Each adds its operations to the helper.
+    Each adds its operations to the helper (`download` since #85).
   - The image (#91) must ship the script with yt-dlp and ytmusicapi.
 
 ## Search, artists and albums (#82)
@@ -497,12 +497,69 @@ Other crates:
     YouTube song. 0.X kept it on disk under `MUSIC_CACHE_DIR` for a day; that folder is not used
     by 1.0.
 
+## Downloads (#85)
+
+A YouTube video saved into the person's own library, with 0.X's routes, answers and limits:
+`POST /api/download`, `GET /api/status/{job}`, `POST /api/jobs/{job}/cancel`,
+`GET /api/downloads`, `DELETE /api/downloads/{job}`, `POST /api/downloads/{job}/retry`.
+
+- **Steps.** The status goes `pending` → `downloading` → `tagging` → `scanning` → `done`, or
+  ends `error` or `cancelled`, as in 0.X.
+  1. The library and the source's `persist` permission are checked when the download is asked
+     for, and again before fetching and before publishing.
+  2. The helper's `download` operation runs yt-dlp into a private staging folder under the data
+     directory. It does what 0.X did: m4a when offered, otherwise the source codec remuxed by
+     ffmpeg and never re-encoded; at most 64 MiB (`MUSIC_DOWNLOAD_MAX_BYTES` can lower it) and
+     180 s. The helper only fetches.
+  3. Rust tags the file with `lofty`, as 0.X did with mutagen: title, artist, album (the one
+     asked for, else the provider's, else `Singles`), album artist (the stated one, else the
+     first performer), the performers one by one when there are several, and the thumbnail as
+     the cover.
+  4. The file goes once into the common store and is linked into the library (#18). A video
+     another library already saved is linked without fetching it again.
+  5. A targeted scan waits until Navidrome lists the new song (at most 20 s).
+- **Limits.** One download per account and video; five per account and twelve in all in
+  flight (429 beyond); three songs download at once. A video already in the library is refused
+  unless `force`.
+- **Jobs.** Each download is a `download` job plus a `downloads` row with the song as asked for
+  (`track_reports`), its origin (`youtube`, `youtube_music`), its step and its file. Job ids are
+  UUIDs. A job waits for its turn in memory, so a restart marks a queued or running download
+  `interrupted by restart`, as 0.X did.
+- **Cancellation** waits for a link in progress and never cuts one: a cancelled job leaves
+  either nothing or a whole song, and the recorded intent tells a retry which.
+- **Retry** replaces the record with a fresh job. It is refused while the song it saved is still
+  in the library, or when Navidrome already has the song.
+- **Privacy.** A job is visible to its owner only, administrators included.
+- **Differences from 0.X**, intentional:
+  - **File path.** `file_path` and `file` are relative to the person's library
+    (`Ola Lenta/Song [id].m4a`), not the server's own absolute path. No client reads them.
+  - **Reasons.** A download stopped by a permission revoked meanwhile, or by a song saved
+    meanwhile, says so instead of 0.X's generic `download unavailable`.
+  - **Album edition.** 0.X could look up the album edition of a single in iTunes when
+    `MUSIC_METADATA_PROXY_ENABLED` was set. 1.0 does that through the provider broker (#86),
+    not yet connected to downloads: until then a single keeps the album the provider states.
+- **Covered by** `library::downloads_tests` with the helper's fake download, which makes a real
+  AAC file and thumbnail with ffmpeg. The tests check:
+  - the tags, the shared copy and privacy;
+  - a refusal once Navidrome has the song;
+  - the helper's reasons, retry, cancellation and limits;
+  - validation and the `persist` permission.
+
+  The `jobs` reference scenario also compares the routes with 0.X.
+- **Checked by hand** on 21-12-2026:
+  - The helper's real `download`, with yt-dlp 2026.10.26 and the video of the helper
+    measurements, gave an AAC m4a of 3.6 MB and a WebP thumbnail in 7.8 s.
+  - `tag::unit::tags_a_real_download` (ignored; `REQUIEM_TAG_SAMPLE`) tagged a copy and kept
+    its 225 s of AAC. It turned the WebP into the JPEG cover.
+  - A synthetic m4a tagged the same way and scanned by Navidrome 0.64.2 in the lab read as
+    one album artist, two performers (from ARTISTS), the year from ORIGINALDATE, and a cover.
+
 ## Resource ownership
 
 On Unix the server locks its data directory for its lifetime. Both files pass the read-only
 preflight before the writer threads start. Unresolved conversions and broken foreign keys
-prevent activation. Running jobs are marked interrupted before serving. Queued work stays
-queued for #85. Maintenance runs at startup and once per hour, using persisted task deadlines.
+prevent activation. Running jobs, and queued single downloads, are marked interrupted before serving. Other queued
+work stays queued. Maintenance runs at startup and once per hour, using persisted task deadlines.
 
 The server owns two reusable HTTP pools. OIDC uses the configured identity origin and shares the public request budget. Only the configured library origin may receive a
 library call. Catalogue requests are restricted to the provider's HTTPS host and the two

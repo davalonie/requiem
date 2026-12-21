@@ -86,12 +86,16 @@ left from the Compose UI are no longer called.
   issue.
 - Captures compare the logical state of `harness/state.py`, never tables, so the 1.0 schema
   can change (#76) without hiding a wrong owner or a duplicated play.
+- 1.0 names jobs with UUIDs. The world's readable job ids (`dl-half`, `dl-done`) are seeded
+  under fixed UUIDs (`ALIASES` in `harness/rust.py`); the replay sends the UUID and names the
+  world id again before comparing. Nothing else is translated.
 
 ## Coverage so far
 
-Against Rust (#79): every scenario passes with its declared differences. All but audio (#83)
-and jobs (#85) compare in full, including the final state of accounts, sessions, OIDC links,
-preferences, recent playlists, listens and mixed playlists.
+Against Rust (#85): every scenario passes with its declared differences. All but audio (#83)
+and jobs compare in full, including the final state of accounts, sessions, OIDC links,
+preferences, recent playlists, listens, mixed playlists and downloads. In jobs only
+`/api/imports` is pending (#85).
 
 Nine scenarios cover sessions and sign-in, listening history and its time zones, audio ranges,
 Navidrome playlist edits, membership, covers, recent playlists and export, mixed and

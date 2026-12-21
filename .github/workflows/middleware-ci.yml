@@ -79,8 +79,9 @@ jobs:
         run: |
           ruff check --config middleware/pyproject.toml tools/lab/provider_study.py tools/lab/calendar_study.py tools/lab/test_provider_study.py tools/lab/test_calendar_study.py
           (cd tools/lab && pytest -q -p no:cacheprovider test_provider_study.py test_calendar_study.py)
-      # The 1.0 Python helper (#81, #82): its YouTube Music answers equal 0.X's for the same data.
+      # The 1.0 Python helper (#81, #82, #85): its YouTube Music answers equal 0.X's for the same
+      # data, and its download reports limits, cancellations and refusals.
       - name: Python helper parity
         run: |
           ruff check --config middleware/pyproject.toml server/helper
-          pytest -q -p no:cacheprovider server/helper/test_helper_parity.py
+          pytest -q -p no:cacheprovider server/helper/test_helper_parity.py server/helper/test_helper_download.py

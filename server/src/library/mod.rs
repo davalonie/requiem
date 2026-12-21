@@ -5,11 +5,15 @@
 //! Navidrome's library permissions apply as they are. Requiem adds no global copy of a library:
 //! the only library-sized structure is the short-lived artist index, bounded below.
 mod artists;
+mod downloads;
+#[cfg(test)]
+mod downloads_tests;
 mod files;
 mod preferences;
 mod proxy;
 mod scan;
 mod sources;
+mod tag;
 #[cfg(test)]
 pub(crate) mod tests;
 
@@ -81,6 +85,12 @@ pub(crate) fn routes() -> Router<App> {
         .route("/api/sources/{source_id}/save", post(sources::save))
         .route("/api/rescan", post(scan::rescan))
         .route("/api/track/{track_id}", delete(files::delete_track))
+        .route("/api/download", post(downloads::start))
+        .route("/api/status/{job_id}", get(downloads::status))
+        .route("/api/jobs/{job_id}/cancel", post(downloads::cancel))
+        .route("/api/downloads", get(downloads::list))
+        .route("/api/downloads/{job_id}", delete(downloads::remove))
+        .route("/api/downloads/{job_id}/retry", post(downloads::retry))
         .layer(axum::extract::DefaultBodyLimit::max(64 * 1024))
 }
 
@@ -122,6 +132,7 @@ pub(crate) struct Library {
     pub(crate) playlists: KeyedLocks<(i64, String)>,
     pub(crate) saves: sources::Saves,
     pub(crate) catalogue: Catalogue,
+    pub(crate) downloads: downloads::Downloads,
 }
 impl Library {
     pub(crate) fn new(config: &crate::Config) -> Self {
@@ -130,6 +141,12 @@ impl Library {
             playlists: KeyedLocks::default(),
             saves: sources::Saves::default(),
             catalogue: Catalogue::new(config.sources.clone()),
+            // 0.X MUSIC_DOWNLOAD_MAX_BYTES, never above 64 MiB.
+            downloads: downloads::Downloads::new(
+                std::env::var("MUSIC_DOWNLOAD_MAX_BYTES")
+                    .ok()
+                    .and_then(|v| v.parse().ok()),
+            ),
         }
     }
 }

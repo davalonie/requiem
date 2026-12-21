@@ -25,12 +25,23 @@ pub fn now_ms() -> i64 {
     i64::try_from(elapsed.as_millis()).unwrap_or(i64::MAX)
 }
 
-/// Jobs left `running` by a stopped server become errors, as 0.X does on start. Queued jobs stay
-/// queued and resume. Returns how many were interrupted.
+/// Jobs left `running` by a stopped server become errors, as 0.X does on start. A single download
+/// waits for its turn in memory, so a queued one is interrupted too; other queued jobs stay queued
+/// and resume. Returns how many were interrupted.
 pub fn recover_interrupted_jobs(conn: &rusqlite::Connection, now_ms: i64) -> Result<usize> {
+    let interrupted = "state = 'running' OR (state = 'queued' AND kind = 'download')";
+    conn.execute(
+        &format!(
+            "UPDATE downloads SET stage = NULL, completed_at_ms = ?1 \
+             WHERE job_id IN (SELECT id FROM jobs WHERE {interrupted})"
+        ),
+        [now_ms],
+    )?;
     Ok(conn.execute(
-        "UPDATE jobs SET state = 'error', error = 'interrupted by restart', finished_at_ms = ?1, \
-         updated_at_ms = ?1, revision = revision + 1 WHERE state = 'running'",
+        &format!(
+            "UPDATE jobs SET state = 'error', error = 'interrupted by restart', finished_at_ms = ?1, \
+             updated_at_ms = ?1, revision = revision + 1 WHERE {interrupted}"
+        ),
         [now_ms],
     )?)
 }

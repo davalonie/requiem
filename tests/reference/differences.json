@@ -142,6 +142,21 @@
    ],
    "reason": "A custom cover is re-encoded as a JPEG of at most 640x640 at quality 85, as in 0.X, but by the image crate instead of PIL, so the bytes differ for the same picture. Size, orientation and format are checked in server/src/playlists/tests.rs.",
    "covered_by": "server/src/playlists/tests.rs"
+  },
+  {
+   "id": "download-path-relative",
+   "issue": "#85",
+   "scenario": "jobs",
+   "where": [
+    "steps.ana-downloads.body.json.downloads[[]*].file_path"
+   ],
+   "reason": "0.X reported where a downloaded song was saved as the server's own absolute path (/music/<library>/...). 1.0 reports it relative to the person's library (Artist/Song.m4a): no client reads it, and a server path says nothing useful to the person. /api/status/{job} names the file the same way."
+  },
+  {
+   "id": "job-ids-are-uuids",
+   "issue": "#85",
+   "reason": "1.0 names every job with a UUID, as a real 0.X installation did (uuid4). The reference world seeds readable ids (dl-half, dl-done) that cannot exist in 1.0, so harness/rust.py seeds them under fixed UUIDs (ALIASES), sends the UUID in requests and names the world id again in answers and state before comparing. An id that is not a UUID names no job in 1.0 (404), as an unknown id did in 0.X.",
+   "covered_by": "harness/rust.py ALIASES"
   }
  ]
 }

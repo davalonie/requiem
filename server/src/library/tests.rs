@@ -116,8 +116,12 @@ impl Nd {
                     {
                         continue;
                     }
-                    use id3::TagLike;
-                    let Ok(tag) = id3::Tag::read_from_path(file.path()) else {
+                    // Any tagged audio file Requiem writes: ID3 for saved sources, MP4 for downloads.
+                    use lofty::prelude::*;
+                    let Ok(tagged) = lofty::read_from_path(file.path()) else {
+                        continue;
+                    };
+                    let Some(tag) = tagged.primary_tag().or_else(|| tagged.first_tag()) else {
                         continue;
                     };
                     let id = format!("s-{}-{}", user.library, songs.len());
@@ -541,7 +545,7 @@ impl Lab {
             .unwrap();
         Self { s, nd, dir }
     }
-    fn music(&self) -> std::path::PathBuf {
+    pub(crate) fn music(&self) -> std::path::PathBuf {
         self.dir.path().canonicalize().unwrap().join("music")
     }
     pub(crate) async fn song(&self, id: &str, lib: i64, title: &str, artist: &str) {

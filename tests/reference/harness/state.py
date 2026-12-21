@@ -57,7 +57,7 @@ def logical(data_dir: Path, navidrome) -> dict:
 
 # Collections the 1.0 world does not hold yet, by the issue that ports them. They stay empty in
 # logical_v1 and the comparator reports them instead of comparing.
-PENDING_V1 = {"downloads": "#85"}
+PENDING_V1: dict[str, str] = {}
 
 
 def logical_v1(data_dir: Path, navidrome) -> dict:
@@ -95,7 +95,14 @@ def logical_v1(data_dir: Path, navidrome) -> dict:
         "sessions": [{"user_id": k, "count": v} for k, v in sorted(sessions.items())],
         "oidc_links": [dict(r) for r in _rows(facts, "SELECT o.issuer, o.subject, a.navidrome_user_id AS user_id "
                                                      "FROM oidc_links o JOIN accounts a ON a.id=o.account_id")],
-        "downloads": [],
+        # A download's status as 0.X named it: the job's state, or the step a running one is on.
+        "downloads": [{"id": str(uuid.UUID(bytes=r["public_id"])), "owner": "nd:" + r["uid"],
+                       "status": {"queued": "pending", "running": r["stage"] or "downloading"}.get(r["state"], r["state"]),
+                       "error": r["error"], "title": r["title"]}
+                      for r in _rows(facts, "SELECT j.public_id, a.navidrome_user_id AS uid, j.state, d.stage, j.error, "
+                                            "t.title FROM downloads d JOIN jobs j ON j.id=d.job_id "
+                                            "JOIN accounts a ON a.id=d.account_id "
+                                            "LEFT JOIN track_reports t ON t.id=d.report_id ORDER BY j.id")],
         "preferences": preferences,
         "listens": [{"owner": r["owner"], "id": str(uuid.UUID(bytes=r["event_id"])), "started_at": r["played_at_ms"] // 1000,
                      "listened_seconds": r["listened_ms"] / 1000,

@@ -60,6 +60,11 @@ pub const REQUIEM: Schema = Schema {
             name: "recent_cover",
             sql: include_str!("../migrations/requiem/0005_recent_cover.sql"),
         },
+        Step {
+            version: 6,
+            name: "download_jobs",
+            sql: include_str!("../migrations/requiem/0006_download_jobs.sql"),
+        },
     ],
 };
 

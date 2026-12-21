@@ -61,7 +61,30 @@ PORTED = {
     "GET /api/artist/{channel_id}/songs", "GET /api/album/{browse_id}",
     "GET /api/stream/{track_id}", "POST /api/stream/preparar",
     "GET /api/preview/{video_id}", "POST /api/preview/{video_id}/prepare", "GET /api/external/{source_id}",
+    "POST /api/download", "GET /api/status/{job_id}", "POST /api/jobs/{job_id}/cancel", "GET /api/downloads",
+    "DELETE /api/downloads/{job_id}", "POST /api/downloads/{job_id}/retry",
 }
+
+# 1.0 names jobs with UUIDs, as a real 0.X installation did (uuid4). The reference world's readable
+# job ids cannot exist in 1.0, so they are seeded under these UUIDs: requests name the UUID and
+# answers and state name the world id again before the comparison (see README).
+ALIASES = {
+    "dl-half": "00000000-0000-4000-8000-00000000d1a1",
+    "dl-done": "00000000-0000-4000-8000-00000000d1a2",
+}
+
+
+def _alias(text: str) -> str:
+    for world_id, uuid_text in ALIASES.items():
+        text = text.replace(world_id, uuid_text)
+    return text
+
+
+def _unalias(value):
+    text = json.dumps(value, ensure_ascii=False)
+    for world_id, uuid_text in ALIASES.items():
+        text = text.replace(uuid_text, world_id)
+    return json.loads(text)
 
 
 def route_of(method: str, path: str) -> dict | None:
@@ -175,6 +198,23 @@ def seed(data_dir: Path) -> None:
             json.dumps(credential).encode(), world.EPOCH)  # The server's clock reads the reference epoch.
         c.execute("INSERT INTO oidc_links VALUES('https://id.reference.invalid/application/o/requiem/','sub-carla',"
                   "3,?,1)", (sealed,))
+        # ana's downloads: one running when the previous process stopped (the server's start turns
+        # it into an error), one done. File paths are relative to her library in 1.0.
+        for job, world_id, state_, created, finished, video, title, path, size in (
+                (901, "dl-half", "running", world.EPOCH - 600, None, "yt-ref-0002", "A medias", None, None),
+                (902, "dl-done", "done", world.EPOCH - 5 * world.DAY, world.EPOCH - 5 * world.DAY + 40,
+                 "yt-ref-0003", "Completa", "Ola Lenta/Completa.m4a", 41000)):
+            report = _report(c, world.track("youtube", video, title, "Ola Lenta", None), ms)[1]
+            c.execute("INSERT INTO jobs(id,public_id,account_id,kind,state,created_at_ms,updated_at_ms,finished_at_ms) "
+                      "VALUES(?,?,(SELECT id FROM accounts WHERE navidrome_user_id='u-ana'),'download',?,?,?,?)",
+                      (job, uuid.UUID(ALIASES[world_id]).bytes, state_, created * 1000, created * 1000,
+                       None if finished is None else finished * 1000))
+            c.execute("INSERT INTO downloads(account_id,job_id,library_id,video_id,report_id,origin,stage,file_path,"
+                      "file_size_bytes,completed_at_ms) VALUES((SELECT id FROM accounts WHERE navidrome_user_id='u-ana'),"
+                      "?,(SELECT library_id FROM account_libraries a JOIN accounts u ON u.id=a.account_id "
+                      "WHERE u.navidrome_user_id='u-ana'),?,?,'youtube',?,?,?,?)",
+                      (job, video, report, "downloading" if state_ == "running" else None, path, size,
+                       None if finished is None else finished * 1000))
 
 
 def content_hash(event: dict) -> bytes:
@@ -304,7 +344,7 @@ def run(scenario_path: Path, binary: Path | None = None) -> dict:
 def _replay(scenario: dict, server: Server, fake) -> dict:
     variables: dict[str, str] = {}
     steps = []
-    previous = state.logical_v1(server.data, fake)
+    previous = _unalias(state.logical_v1(server.data, fake))
     calls_seen = 0
     with httpx.Client(base_url=server.base, headers={"host": "testserver"}, timeout=60) as client:
         for step in scenario["steps"]:
@@ -330,7 +370,7 @@ def _replay(scenario: dict, server: Server, fake) -> dict:
             elif session:
                 headers["x-session-id"] = session
             client.cookies.clear()
-            response = client.request(step["method"], _expand(step["path"], variables), headers=headers,
+            response = client.request(step["method"], _alias(_expand(step["path"], variables)), headers=headers,
                                       json=_expand(step["json"], variables) if "json" in step else None,
                                       content=_raw_body(step))
             record = {
@@ -339,14 +379,14 @@ def _replay(scenario: dict, server: Server, fake) -> dict:
                             "as": step.get("as")},
                 "status": response.status_code,
                 "headers": {k: response.headers.get(k) for k in KEPT_HEADERS if k in response.headers},
-                "body": _body(response),
+                "body": _unalias(_body(response)),
             }
             for name, source in step.get("save", {}).items():
                 if source == "cookie":
                     variables[name] = response.cookies.get("music_session")
                 else:
                     variables[name] = _lookup(record["body"]["json"], source)
-            current = state.logical_v1(server.data, fake)
+            current = _unalias(state.logical_v1(server.data, fake))
             record["effects"] = {"navidrome": fake.calls[calls_seen:], "external": []}
             record["state_changes"] = state.diff(previous, current)
             calls_seen, previous = len(fake.calls), current

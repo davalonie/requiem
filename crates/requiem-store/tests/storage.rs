@@ -133,10 +133,14 @@ async fn account_isolation_progress_cascades_and_recovery() -> Result<()> {
         c.execute("delete from import_positions where position=2",[])?;
         assert_eq!(count(c,"select count from import_progress where state='review'")?,0);
         assert_eq!(count(c,"select count from import_progress where state='matched'")?,1);
-        c.execute("insert into jobs(public_id,account_id,kind,state,created_at_ms,updated_at_ms) values(randomblob(16),2,'download','queued',1,1)",[])?;
-        assert_eq!(recover_interrupted_jobs(c,200)?,1);
+        c.execute("insert into jobs(public_id,account_id,kind,state,created_at_ms,updated_at_ms) values(randomblob(16),2,'playlist_import','queued',1,1)",[])?;
+        c.execute("insert into jobs(id,public_id,account_id,kind,state,created_at_ms,updated_at_ms) values(90,randomblob(16),2,'download','queued',1,1)",[])?;
+        c.execute("insert into downloads(account_id,job_id,video_id,stage) values(2,90,'abcdefghijk',NULL)",[])?;
+        assert_eq!(recover_interrupted_jobs(c,200)?,2);
         assert_eq!(recover_interrupted_jobs(c,300)?,0);
         assert_eq!(count(c,"select count(*) from jobs where state='queued'")?,1);
+        assert_eq!(count(c,"select count(*) from jobs where id=90 and state='error'")?,1);
+        assert_eq!(count(c,"select completed_at_ms from downloads where job_id=90")?,200);
         c.execute("delete from accounts where id=1",[])?;
         assert_eq!(count(c,"select count(*) from import_progress")?,0);
         assert_eq!(count(c,"select account_id from listens")?,2);

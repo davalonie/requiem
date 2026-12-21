@@ -390,6 +390,122 @@ def album(job, args):
     }
 
 
+# Downloads (#85): yt-dlp only. Rust gives the folder, checks permissions before asking, tags
+# the file and publishes it; nothing here touches a library.
+
+DOWNLOAD_SECONDS = 180
+
+
+def _cookie_copy(opts):
+    cookies = os.environ.get("REQUIEM_HELPER_COOKIES")
+    if cookies and os.path.isfile(cookies):
+        copy = os.path.join(os.environ.get("TMPDIR", "/tmp"), f"cookies-dl-{threading.get_ident()}.txt")
+        with open(cookies, "rb") as src, open(copy, "wb") as dst:
+            dst.write(src.read())
+        opts["cookiefile"] = copy
+
+
+def _download_folder(args):
+    folder = args.get("dir")
+    if not isinstance(folder, str) or not os.path.isabs(folder) or os.path.islink(folder) \
+            or not os.path.isdir(folder) or os.listdir(folder):
+        raise Failure("invalid", "dir must be an empty folder")
+    return folder
+
+
+@op("download")
+def download(job, args):
+    """The best audio of a video into `dir` as 0.X fetched it (m4a when offered, otherwise the
+    source codec remuxed by ffmpeg, never re-encoded), plus its thumbnail. At most `maxBytes`
+    and 180 s. Returns the file names and what the provider said about the recording."""
+    from yt_dlp import YoutubeDL
+
+    video = args.get("videoId")
+    if not isinstance(video, str) or not VIDEO_ID.fullmatch(video):
+        raise Failure("invalid", "videoId must be 11 characters")
+    folder = _download_folder(args)
+    maximum = args.get("maxBytes")
+    if type(maximum) is not int or maximum <= 0:
+        raise Failure("invalid", "maxBytes must be a positive integer")
+    host = "music.youtube.com" if args.get("source") == "youtube_music" else "www.youtube.com"
+    started = time.monotonic()
+    seen = {"stage": None}
+
+    def stage(name):
+        if seen["stage"] != name:
+            seen["stage"] = name
+            job.progress({"stage": name})
+
+    def hook(d):
+        job.check()
+        stage("download" if d.get("status") != "finished" else "processing")
+        if (d.get("downloaded_bytes") or 0) > maximum or time.monotonic() - started > DOWNLOAD_SECONDS:
+            raise Failure("limit", "download size or time limit reached")
+
+    def processing(d):
+        job.check()
+        stage("processing")
+
+    opts = {
+        "quiet": True, "no_warnings": True, "noconfig": True, "noprogress": True, "cachedir": False,
+        "format": "bestaudio[ext=m4a]/bestaudio",
+        "outtmpl": os.path.join(folder, "audio.%(ext)s"),
+        "noplaylist": True,
+        "max_filesize": maximum,
+        "concurrent_fragment_downloads": 1,
+        "postprocessors": [{"key": "FFmpegExtractAudio", "preferredcodec": "best"}],
+        "writethumbnail": True,
+        "progress_hooks": [hook],
+        "postprocessor_hooks": [processing],
+        "socket_timeout": 30,
+        "retries": 2,
+        "fragment_retries": 2,
+    }
+    _cookie_copy(opts)
+    job.check()
+    try:
+        with YoutubeDL(opts) as ydl:
+            info = ydl.extract_info(f"https://{host}/watch?v={video}", download=True)
+    except (Cancelled, Failure):
+        raise
+    except Exception as exc:
+        # A hook's exception arrives wrapped by yt-dlp.
+        cause, seen_causes = exc, 0
+        while cause is not None and not isinstance(cause, (Cancelled, Failure)) and seen_causes < 10:
+            wrapped = getattr(cause, "exc_info", None)
+            cause = (wrapped[1] if wrapped and len(wrapped) > 1 else None) or cause.__cause__ or cause.__context__
+            seen_causes += 1
+        if not isinstance(cause, (Cancelled, Failure)):
+            cause = None
+        if cause is not None:
+            raise cause from None
+        reason, retryable = describe(exc)
+        raise Failure("transient" if retryable else "unavailable", reason, retryable) from None
+    if not info:
+        raise Failure("unavailable", "no information", False)
+    names = sorted(os.listdir(folder))
+    audio = [n for n in names if n.startswith("audio.") and n.rsplit(".", 1)[-1] in AUDIO_SUFFIXES]
+    if len(audio) != 1:
+        raise Failure("unavailable", "no audio format", False)
+    thumbnails = [n for n in names if n.startswith("audio.") and n.rsplit(".", 1)[-1] in IMAGE_SUFFIXES]
+    same = info.get("id") == video
+    artists = info.get("artists") if same and isinstance(info.get("artists"), list) else []
+    return {
+        "file": audio[0],
+        "thumbnail": thumbnails[0] if thumbnails else None,
+        "metadata": {
+            "album": info.get("album") if same and isinstance(info.get("album"), str) else None,
+            "artists": [a for a in artists if isinstance(a, str)],
+            "albumArtist": info.get("album_artist") if same and isinstance(info.get("album_artist"), str) else None,
+            "duration": info.get("duration") if isinstance(info.get("duration"), (int, float)) else None,
+        },
+    }
+
+
+AUDIO_SUFFIXES = {"m4a", "mp3", "opus", "ogg", "webm", "flac", "aac", "wav"}
+IMAGE_SUFFIXES = {"jpg", "jpeg", "png", "webp"}
+
+
 def main():
     # Extra operations for the server's own tests (fake_ops.py); never in production.
     for module in filter(None, os.environ.get("REQUIEM_HELPER_EXTRA", "").split(",")):
