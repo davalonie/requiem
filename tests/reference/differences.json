@@ -96,9 +96,9 @@
   {
    "id": "generic-error-detail",
    "issue": "#75",
-   "scenario": "library",
+   "scenario": "*",
    "where": [
-    "steps.anonymous.body.json.detail",
+    "steps.anonymous*.body.json.detail",
     "steps.cover-unknown-playlist-art.body.json.detail"
    ],
    "reason": "FastAPI's default texts (\"not authenticated\", \"Not Found\") are not sent. Clients show their own message per status (frontend/src/lib/api.js) and covers are loaded as images."
@@ -108,6 +108,18 @@
    "issue": "#78",
    "reason": "0.X appended Navidrome's own error message to \"Navidrome rechazó el escaneo\". 1.0 answers the fixed sentence and never forwards upstream text. The captures do not meet it: in 0.X the technical administrator always may scan.",
    "covered_by": "server/src/library/tests.rs (rescan)"
+  },
+  {
+   "id": "listen-millisecond-precision",
+   "issue": "#80",
+   "reason": "0.X kept listened_seconds as a float and the start in seconds. 1.0 keeps both in milliseconds (listened_ms rounded), so a listened time finer than a millisecond is rounded. Summaries add the same seconds within a millisecond per play. The captures do not meet it: their plays use whole seconds.",
+   "covered_by": "server/src/listening/tests.rs"
+  },
+  {
+   "id": "listen-no-aurral-identities",
+   "issue": "#80",
+   "reason": "0.X also stored each Navidrome play's artist identities (artist_identities) and the discovery quarantine that fed Aurral's recommendations. Aurral is retired; 1.0 keeps the library's description of the song (resolved_report_id) and nothing else. The recommendation engine (#81) reads listens directly.",
+   "covered_by": "docs/multiplatform/server.md (Listening history)"
   }
  ]
 }

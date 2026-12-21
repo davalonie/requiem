@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import uuid
 from pathlib import Path
 
 
@@ -56,7 +57,7 @@ def logical(data_dir: Path, navidrome) -> dict:
 
 # Collections the 1.0 world does not hold yet, by the issue that ports them. They stay empty in
 # logical_v1 and the comparator reports them instead of comparing.
-PENDING_V1 = {"downloads": "#85", "listens": "#80", "mixed_playlists": "#79"}
+PENDING_V1 = {"downloads": "#85", "mixed_playlists": "#79"}
 
 
 def logical_v1(data_dir: Path, navidrome) -> dict:
@@ -82,7 +83,12 @@ def logical_v1(data_dir: Path, navidrome) -> dict:
                                                      "FROM oidc_links o JOIN accounts a ON a.id=o.account_id")],
         "downloads": [],
         "preferences": preferences,
-        "listens": [],
+        "listens": [{"owner": r["owner"], "id": str(uuid.UUID(bytes=r["event_id"])), "started_at": r["played_at_ms"] // 1000,
+                     "listened_seconds": r["listened_ms"] / 1000,
+                     "track": {"source": r["source"], "source_id": r["source_id"]}}
+                    for r in _rows(facts, "SELECT a.navidrome_user_id AS owner, l.event_id, l.played_at_ms, l.listened_ms, "
+                                          "r.source, r.source_id FROM listens l JOIN accounts a ON a.id=l.account_id "
+                                          "JOIN track_reports r ON r.id=l.report_id")],
         "mixed_playlists": [],
         "navidrome": navidrome.state(),
     }

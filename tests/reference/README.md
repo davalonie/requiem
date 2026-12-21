@@ -62,8 +62,9 @@ REQUIEM_SERVER_BINARY=../../target/debug/requiem-server ../../.venv/bin/python -
   fictitious installation after a first start has created the schema. The 0.X world shares one
   library between several people, which a managed 1.0 installation refuses (#77), so the run
   uses an external Navidrome.
-- **Time.** The server reads the real clock, so a `tick` step moves every stored `*_at_ms`
-  instant back by the same amount.
+- **Time.** `libfaketime` (`apt install faketime`, or `REQUIEM_FAKETIME_LIB`) starts the
+  server's wall clock at the reference epoch, as 0.X's frozen clock, and a `tick` step moves it
+  forward. The binary itself has no test clock.
 - **Pending.** A step on a route the server does not serve yet is not sent. The capture
   records it as `pending` with its owning issue, and the comparator lists it without failing.
   The final state is compared only when no step is pending, and without the collections
@@ -88,12 +89,12 @@ left from the Compose UI are no longer called.
 
 ## Coverage so far
 
-Against Rust (#78): every scenario passes with its declared differences. Sessions and the
-library scenario compare in full, including the final state of accounts, sessions, OIDC links
-and preferences. Preferences and the Navidrome steps of playlists compare step by step; recent
-playlists and mixed playlists wait for #79, listening for #80, audio for #83 and jobs for #85.
+Against Rust (#80): every scenario passes with its declared differences. Sessions, the library
+and both listening scenarios compare in full, including the final state of accounts, sessions,
+OIDC links, preferences and listens. Preferences and the Navidrome steps of playlists compare
+step by step. Recent playlists and mixed playlists wait for #79, audio for #83 and jobs for #85.
 
-Seven scenarios cover sessions and sign-in, listening history, audio ranges, mixed and
+Eight scenarios cover sessions and sign-in, listening history and its time zones, audio ranges, mixed and
 Navidrome playlists, preferences, recovery of interrupted downloads, and the library proxy
 with covers, the performer index, the source catalogue and the scan. A scenario may declare
 the source catalogue (`sources`), `youtube_capabilities` and `technical_admin` (the installer's

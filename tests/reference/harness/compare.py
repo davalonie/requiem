@@ -85,9 +85,10 @@ def normalize(capture: dict, rules: dict) -> dict:
             headers.pop(name, None)
         payload = (step.get("body") or {}).get("json")
         detail = payload.get("detail") if isinstance(payload, dict) else None
-        if step.get("status") == 422 and isinstance(detail, list) and rules["framework_validation_body_is_free"]:
-            # FastAPI's validation report (pydantic locations and messages) is not part of the contract: only
-            # the status is. Errors raised by Requiem itself keep their text.
+        validation = isinstance(detail, list) or (isinstance(payload, dict) and "code" in payload and detail is None)
+        if step.get("status") == 422 and validation and rules["framework_validation_body_is_free"]:
+            # A validation report is not part of the contract, only its status: FastAPI's pydantic locations
+            # and messages, or 1.0's bare ContractError. Errors with Requiem's own text keep it.
             step["body"] = {"validation_error": True}
     result["final_state"] = state.canonical(result.get("final_state") or {})
     result.pop("backend", None)

@@ -31,6 +31,7 @@ import sys
 import tempfile
 import threading
 import time
+import uuid
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode
 
@@ -50,6 +51,7 @@ PORTED = {
     "GET /api/library/{subpath:path}", "GET /api/track-preferences", "PUT /api/track-preferences",
     "GET /api/sources", "GET /api/sources/{source}/{source_id}/capabilities", "POST /api/sources/{source_id}/save",
     "POST /api/rescan", "DELETE /api/track/{track_id}",
+    "POST /api/listening/events", "GET /api/listening/summary",
 }
 
 
@@ -134,27 +136,61 @@ def seed(data_dir: Path) -> None:
         c.execute("INSERT INTO track_reports(id,digest,source,source_id,title,artist_credit,album,duration_ms) "
                   "VALUES(1,?,'youtube','yt-ref-0001','Remoto','Ola Lenta','',210000)", (digest,))
         c.execute("INSERT INTO track_preferences VALUES(1,1,1,1,4,?)", (ms - 3 * world.DAY * 1000,))
+        # ana's forty plays: the same ids and instants as 0.X, whose start consumes six ids first.
+        ids = world.SeededIds(world.SEED)
+        for _ in range(6):
+            ids.uuid4()
+        for owner, ident, event, received in world.history(ids):
+            track = event["track"]
+            track_id, report_id = _report(c, track, ms)
+            c.execute("INSERT INTO listens(account_id,event_id,track_id,report_id,played_at_ms,received_at_ms,"
+                      "listened_ms,content_hash) VALUES((SELECT id FROM accounts WHERE navidrome_user_id=?),?,?,?,?,?,?,?)",
+                      (owner, uuid.UUID(ident).bytes, track_id, report_id, event["started_at"] * 1000,
+                       received * 1000, round(event["listened_seconds"] * 1000), content_hash(event)))
         # carla's OIDC link, with her Subsonic credential sealed by the server's own key.
         from cryptography.fernet import Fernet
         salt = hashlib.sha256(b"reference:carla").hexdigest()[:12]
         credential = {"username": "carla", "salt": salt,
                       "token": hashlib.md5((world.PASSWORDS["carla"] + salt).encode()).hexdigest()}
-        sealed = Fernet((data_dir / "credential.key").read_text().strip()).encrypt(json.dumps(credential).encode())
+        sealed = Fernet((data_dir / "credential.key").read_text().strip()).encrypt_at_time(
+            json.dumps(credential).encode(), world.EPOCH)  # The server's clock reads the reference epoch.
         c.execute("INSERT INTO oidc_links VALUES('https://id.reference.invalid/application/o/requiem/','sub-carla',"
                   "3,?,1)", (sealed,))
 
 
-def travel(data_dir: Path, seconds: int) -> None:
-    """Let time pass: the 1.0 server reads the real clock, so every stored instant moves back instead.
-    Deadlines and dates are all ``*_at_ms`` columns (docs/multiplatform/storage.md)."""
-    for name in ("requiem.db", "cache.db"):
-        with sqlite3.connect(data_dir / name, timeout=10) as c:
-            tables = [r[0] for r in c.execute("SELECT name FROM sqlite_schema WHERE type='table' "
-                                              "AND name NOT LIKE 'sqlite_%'")]
-            for table in tables:
-                for column in [r[1] for r in c.execute(f'PRAGMA table_info("{table}")') if r[1].endswith("_at_ms")]:
-                    c.execute(f'UPDATE "{table}" SET "{column}"="{column}"-? WHERE "{column}" IS NOT NULL',
-                              (seconds * 1000,))
+def content_hash(event: dict) -> bytes:
+    """The JSON 0.X compared for a retried play (pydantic's model_dump_json), as server/src/listening.rs."""
+    t = event["track"]
+    track = {"source": t["source"], "source_id": t["source_id"], "title": t["title"], "artist": t["artist"],
+             "album": t.get("album", ""), "duration": None if t.get("duration") is None else float(t["duration"]),
+             "recording_mbid": t.get("recording_mbid"), "artist_mbids": t.get("artist_mbids", []),
+             "isrc": t.get("isrc")}
+    text = json.dumps({"id": event["id"], "track": track, "started_at": event["started_at"],
+                       "listened_seconds": float(event["listened_seconds"])}, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(text.encode()).digest()[:16]
+
+
+def _report(c: sqlite3.Connection, track: dict, ms: int) -> tuple[int, int]:
+    """A track and its report as the server interns them; the digest only needs to be unique here."""
+    duration = None if track.get("duration") is None else round(track["duration"] * 1000)
+    c.execute("INSERT OR IGNORE INTO tracks(source,source_id,title,artist_credit,album,duration_ms,first_seen_at_ms) "
+              "VALUES(?,?,?,?,?,?,?)", (track["source"], track["source_id"], track["title"], track["artist"],
+                                        track.get("album", ""), duration, ms))
+    track_id = c.execute("SELECT id FROM tracks WHERE source=? AND source_id=?",
+                         (track["source"], track["source_id"])).fetchone()[0]
+    digest = hashlib.sha256(json.dumps(track, sort_keys=True).encode()).digest()[:16]
+    c.execute("INSERT OR IGNORE INTO track_reports(digest,source,source_id,title,artist_credit,album,duration_ms) "
+              "VALUES(?,?,?,?,?,?,?)", (digest, track["source"], track["source_id"], track["title"], track["artist"],
+                                        track.get("album", ""), duration))
+    return track_id, c.execute("SELECT id FROM track_reports WHERE digest=?", (digest,)).fetchone()[0]
+
+
+def faketime() -> Path | None:
+    """libfaketime, so the server's clock starts at the reference epoch like 0.X's frozen one."""
+    named = os.environ.get("REQUIEM_FAKETIME_LIB")
+    candidates = [Path(named)] if named else [Path("/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1"),
+                                              Path("/usr/lib/faketime/libfaketime.so.1")]
+    return next((p for p in candidates if p.is_file()), None)
 
 
 # ── The server ───────────────────────────────────────────────────────────────────────────────────
@@ -178,7 +214,20 @@ class Server:
         self.env = {"PATH": os.environ.get("PATH", ""), "REQUIEM_LISTEN": f"127.0.0.1:{self.port}",
                     "REQUIEM_DATA_DIR": str(self.data), "REQUIEM_WEB_DIR": str(web), "MUSIC_DIR": str(music),
                     "NAVIDROME_URL": navidrome_url, "MUSIC_PUBLIC_ORIGIN": "http://testserver"}
+        clock = faketime()
+        if clock is None:
+            raise RuntimeError("libfaketime is needed (apt install faketime, or set REQUIEM_FAKETIME_LIB)")
+        # The server's wall clock reads the reference epoch plus the scenario's ticks, as 0.X's frozen
+        # clock did; it keeps running between steps. Monotonic time stays real for timers.
+        self.clock_file, self.offset = temp_root / "faketime", world.EPOCH - time.time()
+        self.advance(0)
+        self.env.update({"LD_PRELOAD": str(clock), "FAKETIME_TIMESTAMP_FILE": str(self.clock_file),
+                         "FAKETIME_NO_CACHE": "1", "FAKETIME_DONT_FAKE_MONOTONIC": "1", "TZ": "UTC"})
         self.process: subprocess.Popen | None = None
+
+    def advance(self, seconds: float) -> None:
+        self.offset += seconds
+        self.clock_file.write_text(f"{self.offset:+.3f}\n")
 
     def start(self) -> None:
         self.process = subprocess.Popen([str(self.binary)], env=self.env, stdout=subprocess.DEVNULL,
@@ -239,7 +288,7 @@ def _replay(scenario: dict, server: Server, fake) -> dict:
     with httpx.Client(base_url=server.base, headers={"host": "testserver"}, timeout=60) as client:
         for step in scenario["steps"]:
             if "tick" in step:
-                travel(server.data, step["tick"])
+                server.advance(step["tick"])
                 steps.append({"id": step["id"], "tick": step["tick"]})
                 continue
             if "navidrome" in step:
