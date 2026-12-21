@@ -132,6 +132,8 @@
             type="password"
             bind:value={password}
             bind:this={passEl}
+            minlength={setup ? 8 : undefined}
+            maxlength={setup ? 256 : 1024}
             autocomplete={setup ? 'new-password' : 'current-password'}
             class="w-full bg-requiem-bg text-requiem-text placeholder-requiem-muted rounded-xl py-3 px-4 focus:outline-hidden focus:ring-2 focus:ring-requiem-accent/50 transition-all border border-white/10"
           >
@@ -149,7 +151,7 @@
         </button>
       </form>
       {#if authentik && !setup}
-        <button class="w-full mt-3 py-3 border border-white/20 rounded-xl" disabled={loading}
+        <button class="w-full mt-3 py-3 border border-white/40 text-requiem-text rounded-xl focus-visible:outline-2 focus-visible:outline-requiem-accent" disabled={loading}
           on:click={signInWithAuthentik}>{$t('login.authentik')}</button>
       {/if}
     </div>

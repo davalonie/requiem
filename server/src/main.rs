@@ -11,6 +11,11 @@ fn main() -> std::io::Result<()> {
 }
 
 async fn start() -> std::io::Result<()> {
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    if !args.is_empty() {
+        let server = requiem_server::Server::open(requiem_server::Config::from_env()?).await?;
+        return server.account_command(&args).await;
+    }
     let addr: SocketAddr = std::env::var("REQUIEM_LISTEN")
         .unwrap_or_else(|_| "127.0.0.1:8080".to_owned())
         .parse()

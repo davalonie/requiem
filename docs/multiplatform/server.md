@@ -6,8 +6,8 @@
 
 From the repository root with the pinned Rust toolchain, run `cargo run --locked -p requiem-server`.
 The binary creates a fresh 1.0 data directory by default. Keep the 0.X installation separate.
-Conversion of the two 0.X databases belongs to #90. A new server does not import accounts,
-issue credentials or start Python. Login, session renewal and OIDC belong to #77.
+Conversion of the two 0.X databases belongs to #90. See [accounts and sessions](accounts.md) for
+setup, external Navidrome, login, renewal and OIDC. The server starts without Python.
 
 If a Svelte build already exists in `frontend/dist`, the server serves its files. Otherwise
 run the frontend build first for browser tests. Use only a trusted build directory without
@@ -21,7 +21,7 @@ that require other API routes still need those routes to be ported.
 | REQUIEM_LISTEN | 127.0.0.1:8080 | HTTP listener |
 | REQUIEM_DATA_DIR | runtime/1.0 | Directory for both SQLite files |
 | REQUIEM_WEB_DIR | frontend/dist | Public build files only |
-| MUSIC_DIR | /music | Disk usage sample |
+| MUSIC_DIR | /music | Private library folders and disk usage sample |
 | MUSIC_PUBLIC_ORIGIN | HTTP origin of Host | Set the actual public origin behind a TLS proxy |
 | NAVIDROME_URL | http://navidrome:4533/ | Library client origin |
 | REQUIEM_STORE_QUEUE | 256 | Admission slots per queue per file |
@@ -57,7 +57,7 @@ preflight before the writer threads start. Unresolved conversions and broken for
 prevent activation. Running jobs are marked interrupted before serving. Queued work stays
 queued for #85. Maintenance runs at startup and once per hour, using persisted task deadlines.
 
-The server owns two reusable HTTP pools. Only the configured library origin may receive a
+The server owns two reusable HTTP pools. OIDC uses the configured identity origin and shares the public request budget. Only the configured library origin may receive a
 library call. Catalogue requests are restricted to the provider's HTTPS host and the two
 public headers defined in #86. Automatic redirects and system proxies are disabled. The
 metadata transport uses 8 library and 4 catalogue slots, a 3 s connection deadline, a 15 s

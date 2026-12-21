@@ -30,18 +30,19 @@ fn config(dir: &TempDir) -> Config {
 }
 
 async fn session(server: &Server) -> TestResult {
+    let credential = server.access.fixture_credential();
     server
         .store
         .facts
-        .write(|c| {
+        .write(move |c| {
             c.execute(
                 "INSERT INTO accounts VALUES(1,'id-a','alice','user','active',0,0)",
                 [],
             )?;
             for (token, expires) in [("valid", now_ms() + 60000), ("expired", 1)] {
                 c.execute(
-                    "INSERT INTO sessions VALUES(?1,1,X'FF',1,0,?2)",
-                    (&Sha256::digest(token)[..], expires),
+                    "INSERT INTO sessions VALUES(?1,1,?3,1,0,?2)",
+                    (&Sha256::digest(token)[..], expires, &credential),
                 )?;
             }
             Ok(())

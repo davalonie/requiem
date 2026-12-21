@@ -1,4 +1,4 @@
-//! Read existing 1.0 sessions for stats. Issuance, renewal and OIDC belong to #77.
+//! Resolve the live account for each client and recheck after deferred work.
 use crate::{ApiError, Server, stats};
 use axum::{
     Json,
@@ -10,7 +10,7 @@ use requiem_store::now_ms;
 use sha2::{Digest, Sha256};
 use std::sync::Arc;
 
-fn token<'a>(headers: &'a HeaderMap, origin: Option<&str>) -> Result<&'a str, ApiError> {
+pub(crate) fn token<'a>(headers: &'a HeaderMap, origin: Option<&str>) -> Result<&'a str, ApiError> {
     let get = |key: &str| headers.get(key).and_then(|v| v.to_str().ok());
     if let Some(id) = get("x-session-id").filter(|s| !s.is_empty()) {
         return Ok(id);
@@ -23,6 +23,12 @@ fn token<'a>(headers: &'a HeaderMap, origin: Option<&str>) -> Result<&'a str, Ap
         .find_map(|s| s.trim().strip_prefix("music_session="))
         .filter(|s| !s.is_empty())
         .ok_or(ApiError::expired())?;
+    check_web(headers, origin)?;
+    Ok(cookie)
+}
+
+pub(crate) fn check_web(headers: &HeaderMap, origin: Option<&str>) -> Result<(), ApiError> {
+    let get = |key: &str| headers.get(key).and_then(|v| v.to_str().ok());
     let forbidden = ApiError(StatusCode::FORBIDDEN, ErrorCode::WrongSession);
     if get("x-music-client") != Some("web") {
         return Err(forbidden);
@@ -38,31 +44,102 @@ fn token<'a>(headers: &'a HeaderMap, origin: Option<&str>) -> Result<&'a str, Ap
             return Err(forbidden);
         }
     }
-    Ok(cookie)
+    Ok(())
 }
 
-async fn authorize(server: &Server, key: [u8; 32], headers: &HeaderMap) -> Result<(), ApiError> {
-    let owner:Option<String>=server.store.facts.read(move|c|{
-        Ok(c.query_row("SELECT (SELECT a.navidrome_user_id FROM accounts a JOIN sessions s ON s.account_id=a.id
-            WHERE s.id=? AND s.expires_at_ms>? AND a.state='active')",(&key[..],now_ms()),|r|r.get(0))?)
-    })?.await?;
-    let id = owner.ok_or(ApiError::expired())?;
+pub(crate) struct Principal {
+    pub key: [u8; 32],
+    pub id: i64,
+    pub uid: String,
+    pub name: String,
+    pub admin: bool,
+    managed: bool,
+}
+impl Principal {
+    pub fn valid(&self, c: &rusqlite::Connection, admin: bool) -> requiem_store::Result<bool> {
+        Ok(c.query_row(
+            "SELECT EXISTS(SELECT 1 FROM sessions s JOIN accounts a ON a.id=s.account_id
+             WHERE s.id=? AND s.account_id=? AND a.navidrome_user_id=? AND a.state='active'
+             AND s.expires_at_ms>? AND (?=0 OR a.role='admin')
+             AND (?=0 OR EXISTS(SELECT 1 FROM account_libraries p
+                 WHERE p.account_id=a.id AND p.access='owner')))",
+            (
+                &self.key[..],
+                self.id,
+                &self.uid,
+                now_ms(),
+                admin,
+                self.managed,
+            ),
+            |r| r.get(0),
+        )?)
+    }
+}
+
+pub(crate) async fn current(server: &Server, headers: &HeaderMap) -> Result<Principal, ApiError> {
+    use rusqlite::OptionalExtension;
+    let key: [u8; 32] =
+        Sha256::digest(token(headers, server.config.public_origin.as_deref())?.as_bytes()).into();
+    let managed = server.access.managed;
+    let (p, expires) = server
+        .store
+        .facts
+        .read(move |c| {
+            let user = c
+                .query_row(
+                    "SELECT a.id,a.navidrome_user_id,a.username,a.role='admin',s.expires_at_ms
+                     FROM accounts a JOIN sessions s ON s.account_id=a.id
+                     WHERE s.id=? AND s.expires_at_ms>? AND a.state='active'
+                     AND (?=0 OR EXISTS(SELECT 1 FROM account_libraries p
+                         WHERE p.account_id=a.id AND p.access='owner'))",
+                    (&key[..], now_ms(), managed),
+                    |r| {
+                        let principal = Principal {
+                            key,
+                            managed,
+                            id: r.get(0)?,
+                            uid: r.get(1)?,
+                            name: r.get(2)?,
+                            admin: managed && r.get(3)?,
+                        };
+                        Ok((principal, r.get::<_, i64>(4)?))
+                    },
+                )
+                .optional()?;
+            Ok(user)
+        })?
+        .await?
+        .ok_or(ApiError::expired())?;
     if headers
         .get("x-music-owner")
-        .is_some_and(|v| v.as_bytes() != id.as_bytes())
+        .is_some_and(|v| v.as_bytes() != p.uid.as_bytes())
     {
         return Err(ApiError(StatusCode::CONFLICT, ErrorCode::AccountChanged));
     }
-    Ok(())
+    let now = now_ms();
+    if expires <= now + crate::access::TTL - 86_400_000 {
+        let changed = server
+            .store
+            .facts
+            .write(move |c| {
+                Ok(c.execute(
+            "UPDATE sessions SET expires_at_ms=max(expires_at_ms,?) WHERE id=? AND expires_at_ms>?
+             AND EXISTS(SELECT 1 FROM accounts WHERE id=sessions.account_id AND state='active')",
+            (now+crate::access::TTL,&key[..],now_ms()))?)
+            })?
+            .await?;
+        if changed == 0 {
+            return Err(ApiError::expired());
+        }
+    }
+    Ok(p)
 }
 
 pub async fn stats(
     State(server): State<Arc<Server>>,
     headers: HeaderMap,
 ) -> Result<Json<stats::Stats>, ApiError> {
-    let key =
-        Sha256::digest(token(&headers, server.config.public_origin.as_deref())?.as_bytes()).into();
-    authorize(&server, key, &headers).await?;
+    let p = current(&server, &headers).await?;
     let permit = server
         .blocking
         .clone()
@@ -75,6 +152,8 @@ pub async fn stats(
     })
     .await
     .map_err(|_| ApiError(StatusCode::INTERNAL_SERVER_ERROR, ErrorCode::StorageFailed))?;
-    authorize(&server, key, &headers).await?;
+    if !server.store.facts.read(move |c| p.valid(c, false))?.await? {
+        return Err(ApiError::expired());
+    }
     Ok(Json(sample))
 }

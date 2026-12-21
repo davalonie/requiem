@@ -110,6 +110,47 @@ impl Clients {
         self.execute(call, timeout).await
     }
 
+    pub(crate) async fn library_request(
+        &self,
+        method: reqwest::Method,
+        path: &str,
+        headers: reqwest::header::HeaderMap,
+        body: Option<Vec<u8>>,
+    ) -> Result<HttpResponse, TransportError> {
+        let mut url = self.origin.clone();
+        let base = url.path().trim_end_matches('/');
+        url.set_path(&format!("{base}/{path}"));
+        let _slot = self.library_slots.try_acquire().map_err(unreachable)?;
+        let mut call = self.library.request(method, url).headers(headers);
+        if let Some(body) = body {
+            call = call.body(body);
+        }
+        self.execute(call, Duration::from_secs(10)).await
+    }
+
+    pub(crate) async fn identity_request(
+        &self,
+        request: openidconnect::HttpRequest,
+    ) -> std::io::Result<openidconnect::HttpResponse> {
+        let unavailable = || std::io::Error::other("identity service unavailable");
+        let _slot = self.public_slots.try_acquire().map_err(|_| unavailable())?;
+        let (parts, body) = request.into_parts();
+        let call = self
+            .library
+            .request(parts.method, parts.uri.to_string())
+            .headers(parts.headers)
+            .body(body);
+        let result = self
+            .execute(call, Duration::from_secs(10))
+            .await
+            .map_err(|_| unavailable())?;
+        let mut builder = openidconnect::http::Response::builder().status(result.status);
+        for (k, v) in result.headers {
+            builder = builder.header(k, v);
+        }
+        builder.body(result.body).map_err(|_| unavailable())
+    }
+
     async fn execute(
         &self,
         call: reqwest::RequestBuilder,

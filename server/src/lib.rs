@@ -1,4 +1,6 @@
 //! Rust server foundation (#75). Account issuance and playback are separate integrations.
+mod access;
+pub use access::AccessConfig;
 pub mod http;
 mod runtime;
 mod session;
@@ -112,6 +114,7 @@ async fn security_headers(request: Request, next: Next) -> Response {
     response
 }
 
+#[derive(Debug)]
 struct ApiError(StatusCode, ErrorCode);
 impl ApiError {
     fn expired() -> Self {

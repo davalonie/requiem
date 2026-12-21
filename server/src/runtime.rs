@@ -22,6 +22,7 @@ pub struct Config {
     pub music: PathBuf,
     pub public_origin: Option<String>,
     pub navidrome_url: String,
+    pub access: crate::AccessConfig,
     pub storage: requiem_store::Config,
 }
 
@@ -33,6 +34,7 @@ impl Default for Config {
             music: "/music".into(),
             public_origin: None,
             navidrome_url: "http://navidrome:4533/".into(),
+            access: crate::AccessConfig::default(),
             storage: requiem_store::Config::default(),
         }
     }
@@ -70,6 +72,7 @@ impl Config {
         number("REQUIEM_SQLITE_CACHE_KIB", &mut cfg.storage.page_cache_kib)?;
         number("REQUIEM_SQLITE_HEAP_BYTES", &mut cfg.storage.heap_bytes)?;
         number("REQUIEM_CACHE_BYTES", &mut cfg.storage.cache_bytes)?;
+        cfg.access = crate::AccessConfig::from_env()?;
         Ok(cfg)
     }
 }
@@ -81,6 +84,7 @@ pub struct Server {
     pub(crate) config: Config,
     pub(crate) blocking: Arc<Semaphore>,
     pub clients: Clients,
+    pub(crate) access: crate::access::Access,
     stop: CancellationToken,
     #[cfg(unix)]
     _lock: std::fs::File,
@@ -110,7 +114,9 @@ impl Server {
             };
             let store =
                 Store::open(&config.data, config.storage.clone()).map_err(io::Error::other)?;
+            let access = crate::access::Access::open(&config)?;
             Ok(Arc::new(Self {
+                access,
                 config,
                 store,
                 clients,
@@ -146,6 +152,7 @@ impl Server {
     pub fn router(self: &Arc<Self>) -> Router {
         let limits = RequestBodyLimitLayer::new(1024 * 1024);
         let routes = Router::new()
+            .merge(crate::access::routes())
             .route("/api/stats", get(session::stats))
             .with_state(self.clone())
             .merge(crate::public_routes())
@@ -168,12 +175,16 @@ impl Server {
         let _cancel_on_drop = stop.clone().drop_guard();
         let maintenance = tokio::spawn(self.clone().housekeeping());
         let signal = stop.clone();
-        let serving = axum::serve(listener, self.router())
-            .with_graceful_shutdown(async move {
-                shutdown.await;
-                signal.cancel()
-            })
-            .into_future();
+        let serving = axum::serve(
+            listener,
+            self.router()
+                .into_make_service_with_connect_info::<std::net::SocketAddr>(),
+        )
+        .with_graceful_shutdown(async move {
+            shutdown.await;
+            signal.cancel()
+        })
+        .into_future();
         tokio::pin!(serving);
         let result = tokio::select! {
             result=&mut serving=>result,

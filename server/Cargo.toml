@@ -16,6 +16,14 @@ requiem-contract.workspace = true
 requiem-store = { path = "../crates/requiem-store" }
 requiem-providers = { path = "../crates/requiem-providers" }
 sha2 = "0.11.3"
+base64 = "0.22"
+serde_urlencoded = "0.7"
+getrandom = "0.4"
+md-5 = "0.11"
+fernet = { version = "0.2.2", default-features = false, features = ["rustcrypto"] }
+openidconnect = { version = "4.1", default-features = false }
+rusqlite = "0.44"
+rpassword = "7"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
 tower-http = { version = "0.6", features = ["fs", "limit"] }
 tokio-util = { version = "0.7", features = ["rt"] }

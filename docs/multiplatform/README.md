@@ -12,6 +12,7 @@ and [development](../development.md). For assignments, milestones and live statu
 | What do UI, service and player exchange? | [Platform contract](platform-contract.md) |
 | Which external services may the server ask, and what may it send? | [Providers](providers.md) |
 | How do I run the Rust server and check its limits? | [Server lifecycle](server.md) |
+| How do I create users, sign in and link Authentik? | [Accounts and sessions](accounts.md) |
 | How are accounts, listens, playlists and caches stored, and how does 0.X migrate? | [Storage](storage.md) |
 | How can a platform start before the Core exists? | [Desktop](desktop.md) · [iOS](ios.md) · [Android](android.md) · [Browser](web.md) |
 | Which outputs need testing or signing? | [Build and release](build-and-release.md) |
