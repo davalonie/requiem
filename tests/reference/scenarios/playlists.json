@@ -1,0 +1,36 @@
+{
+ "name": "playlists",
+ "description": "Mixed playlists keep duplicates by position and three sources; revisions refuse stale writes; another account cannot read or delete them; Navidrome playlists stay per owner.",
+ "routes": ["GET /api/mixed-playlists", "POST /api/mixed-playlists", "GET /api/mixed-playlists/{key}", "PUT /api/mixed-playlists/{key}", "DELETE /api/mixed-playlists/{key}", "GET /api/library/{subpath:path}"],
+ "steps": [
+  {"id": "login-ana", "method": "POST", "path": "/api/login", "json": {"username": "ana", "password": "ana-reference-pass"}, "save": {"ana": "$.sessionId"}},
+  {"id": "login-bruno", "method": "POST", "path": "/api/login", "json": {"username": "bruno", "password": "bruno-reference-pass"}, "save": {"bruno": "$.sessionId"}},
+  {"id": "list-ana", "as": "ana", "method": "GET", "path": "/api/mixed-playlists"},
+  {"id": "read-ana-existing", "as": "ana", "method": "GET", "path": "/api/mixed-playlists/6b1f0d5e-0000-4000-8000-00000000a001"},
+  {"id": "read-by-bruno", "as": "bruno", "method": "GET", "path": "/api/mixed-playlists/6b1f0d5e-0000-4000-8000-00000000a001"},
+  {"id": "delete-by-bruno", "as": "bruno", "method": "DELETE", "path": "/api/mixed-playlists/6b1f0d5e-0000-4000-8000-00000000a001?revision=3"},
+  {"id": "create-bruno", "as": "bruno", "method": "POST", "path": "/api/mixed-playlists", "json": {"name": "Viaje", "revision": 0, "items": [
+    {"id": "0e5d7c11-0000-4000-8000-0000000000b1", "track": {"source": "navidrome", "source_id": "s-b1", "title": "Niebla", "artist": "Niebla y Sal", "duration": 190}},
+    {"id": "0e5d7c11-0000-4000-8000-0000000000b2", "track": {"source": "navidrome", "source_id": "s-b1", "title": "Niebla", "artist": "Niebla y Sal", "duration": 190}},
+    {"id": "0e5d7c11-0000-4000-8000-0000000000b3", "track": {"source": "youtube", "source_id": "yt-ref-0009", "title": "Lejos", "artist": "Ola Lenta", "duration": 180}}]}, "save": {"viaje": "$.id"}},
+  {"id": "create-duplicate-entry-ids", "as": "bruno", "method": "POST", "path": "/api/mixed-playlists", "json": {"name": "Mal", "revision": 0, "items": [
+    {"id": "0e5d7c11-0000-4000-8000-0000000000c1", "track": {"source": "youtube", "source_id": "yt-ref-0009", "title": "Lejos", "artist": "Ola Lenta"}},
+    {"id": "0e5d7c11-0000-4000-8000-0000000000c1", "track": {"source": "youtube", "source_id": "yt-ref-0009", "title": "Lejos", "artist": "Ola Lenta"}}]}},
+  {"id": "create-nonzero-revision", "as": "bruno", "method": "POST", "path": "/api/mixed-playlists", "json": {"name": "Mal", "revision": 2, "items": []}},
+  {"id": "reorder-bruno", "as": "bruno", "method": "PUT", "path": "/api/mixed-playlists/{viaje}", "json": {"name": "Viaje", "revision": 1, "items": [
+    {"id": "0e5d7c11-0000-4000-8000-0000000000b3", "track": {"source": "youtube", "source_id": "yt-ref-0009", "title": "Lejos", "artist": "Ola Lenta", "duration": 180}},
+    {"id": "0e5d7c11-0000-4000-8000-0000000000b1", "track": {"source": "navidrome", "source_id": "s-b1", "title": "Niebla", "artist": "Niebla y Sal", "duration": 190}},
+    {"id": "0e5d7c11-0000-4000-8000-0000000000b2", "track": {"source": "navidrome", "source_id": "s-b1", "title": "Niebla", "artist": "Niebla y Sal", "duration": 190}}]}},
+  {"id": "stale-write-bruno", "as": "bruno", "method": "PUT", "path": "/api/mixed-playlists/{viaje}", "json": {"name": "Viaje viejo", "revision": 1, "items": []}},
+  {"id": "read-bruno", "as": "bruno", "method": "GET", "path": "/api/mixed-playlists/{viaje}"},
+  {"id": "stale-delete-bruno", "as": "bruno", "method": "DELETE", "path": "/api/mixed-playlists/{viaje}?revision=1"},
+  {"id": "delete-bruno", "as": "bruno", "method": "DELETE", "path": "/api/mixed-playlists/{viaje}?revision=2"},
+  {"id": "navidrome-create-ana", "as": "ana", "method": "GET", "path": "/api/library/createPlaylist?name=Costa&songId=s-a1&songId=s-a2&songId=s-a1"},
+  {"id": "navidrome-create-bruno-foreign-song", "as": "bruno", "method": "GET", "path": "/api/library/createPlaylist?name=Ajena&songId=s-a1&songId=s-b2"},
+  {"id": "navidrome-list-bruno", "as": "bruno", "method": "GET", "path": "/api/library/getPlaylists"},
+  {"id": "navidrome-read-ana-from-bruno", "as": "bruno", "method": "GET", "path": "/api/library/getPlaylist?id=pl-1"},
+  {"id": "navidrome-delete-ana-from-bruno", "as": "bruno", "method": "GET", "path": "/api/library/deletePlaylist?id=pl-1"},
+  {"id": "library-stream-verb-refused", "as": "ana", "method": "GET", "path": "/api/library/stream?id=s-a1"},
+  {"id": "library-path-escape-refused", "as": "ana", "method": "GET", "path": "/api/library/..%2Fapi%2Fuser"}
+ ]
+}

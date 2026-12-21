@@ -52,3 +52,10 @@ jobs:
           pip install -r requirements-dev.txt
           ruff check .
           pytest -q tests
+      # Frozen 0.X behaviour for the 1.0 migration (#74): reproducible captures, comparator and guard.
+      - name: Reference captures
+        working-directory: tests/reference
+        run: |
+          python -m harness.inventory --check
+          ruff check .
+          pytest -q

@@ -1,0 +1,23 @@
+{
+ "about": "Deliberate differences between 0.X and 1.0 (#59, #74). An entry with scenario and where patterns turns a matching difference into an accepted one, reported with its id. Entries without where document a difference the captures never meet, and say why. Add an entry only with the issue that approves it.",
+ "differences": [
+  {
+   "id": "continuation-from-first-song",
+   "issue": "#63",
+   "reason": "0.X starts the endless continuation only near the end (last 25 s on Android, natural end on the web). In 1.0 the Core requests continuation from the first song, so Next works on a one-song queue at second zero. Covered by Core scenarios, not by HTTP captures.",
+   "covered_by": "Core scenarios in tests/contracts/playback (#61, #63)"
+  },
+  {
+   "id": "aurral-retired",
+   "issue": "#54",
+   "reason": "1.0 removes Aurral: /api/integrations/aurral, the Aurral-backed /api/discover routes, the private 8001 listener and the metadata gateway on 8002 are retired after the Rust engine covers similar artists, weekly list and blocks. The route inventory marks them retire; no capture replays them against 1.0.",
+   "covered_by": "routes marked retire in routes.json; no capture replays them against 1.0"
+  },
+  {
+   "id": "storage-redesign",
+   "issue": "#76",
+   "reason": "1.0 redesigns tables, keys and ownership columns (#76). Captures compare the logical state built by harness/state.py, so storage layout never reaches the comparison; the 1.0 adapter must produce the same collections. Known 0.X quirks to drop: downloads.username holds 'nd:' + Navidrome id; preferences, recents and track favourites share music_preferences keyed by string prefixes.",
+   "covered_by": "harness/state.py: captures compare the logical state, never tables"
+  }
+ ]
+}

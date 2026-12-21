@@ -1,0 +1,67 @@
+# Reference behaviour of 0.X
+
+Frozen behaviour of Requiem 0.X at revision `5912539` (#74). The Rust backend (#75 onward) is
+compared against it for the whole migration, and every deliberate change is recorded.
+
+| File | Content |
+| --- | --- |
+| `routes.json`, `ROUTES.md` | Generated inventory: 102 operations on 90 paths, plus static files, FastAPI's own pages, the private 8001 listener, the 8002 gateway, Subsonic verbs and Capacitor bridge commands. Each entry has a keep, change or retire decision, the owning issue and its consumers. |
+| `DATA-MAP.md` | The 27 tables, their owner keys and class (fact, job, cache, secret, Aurral) and what 1.0 does with each one. |
+| `scenarios/*.json` | Requests replayed against a fictitious installation. |
+| `captures/0.x/*.json` | What 0.X answered: status, contract headers, body, calls to Navidrome and providers, and logical state changes. |
+| `normalization.json` | The only fields allowed to differ between two backends (random session ids, created ids). |
+| `differences.json` | Deliberate 0.X → 1.0 differences, each with its issue. |
+| `harness/` | Fake Navidrome, fictitious world, capture, comparator, guard and inventory. |
+
+## The fictitious installation
+
+`harness/world.py` builds it from fixed constants: the clock starts at 2026-12-01 12:00 UTC
+and identifiers come from seed 59074.
+
+- **ana**: veteran administrator with 40 plays over 60 days, a mixed playlist holding the same
+  song at two positions, a favourite external track, a completed download and one left
+  half-done by the previous process.
+- **bruno**: new account in another library.
+- **carla**: linked through OIDC.
+- **dora**: disabled by an administrator.
+- **Two libraries**: one recording is linked into both (#18), and one library holds the same
+  song twice.
+- **Fake Navidrome**: checks Subsonic tokens, confines each user to their libraries, honours
+  byte ranges and records every call. Other hosts are unreachable unless a scenario supplies a
+  canned provider answer.
+
+The fake's choices (for example, `createPlaylist` silently skips a song from another library)
+model what Requiem relies on. They have not been verified against Navidrome itself.
+
+## Commands
+
+From this folder, with the repository's Python 3.12 environment:
+
+```sh
+../../.venv/bin/python -m pytest -q .               # reproducibility, comparator and guard tests
+../../.venv/bin/python -m harness.refresh [name]    # recapture 0.X after an intended change
+../../.venv/bin/python -m harness.compare A.json B.json
+../../.venv/bin/python -m harness.inventory [--check]
+```
+
+`ROUTES.md` counts a route as used by Android when the path appears in the Kotlin sources. Most
+are paths the Capacitor `request` bridge forwards for Svelte. Ten of the 27 Retrofit methods
+left from the Compose UI are no longer called.
+
+## Rules
+
+- Captures only run against a backend the harness starts, with a temporary data folder and the
+  fake Navidrome (`harness/guard.py`). A repository `.env`, a real music folder, a real
+  Navidrome or a non-loopback server stops the run before anything is written.
+- A comparison fails on any undeclared difference. Making it pass means fixing the backend,
+  declaring a volatile field with its reason, or recording a deliberate difference with its
+  issue.
+- Captures compare the logical state of `harness/state.py`, never tables, so the 1.0 schema
+  can change (#76) without hiding a wrong owner or a duplicated play.
+
+## Coverage so far
+
+Six scenarios cover sessions and sign-in, listening history, audio ranges, mixed and
+Navidrome playlists, preferences, and recovery of interrupted downloads. Search, imports,
+OIDC flows, administration, covers and the home lists still need scenarios. Each owning
+issue adds its own before porting the route.

@@ -1,0 +1,25 @@
+{
+ "name": "stream",
+ "description": "Authenticated audio: whole file, ranges, suffix range, unsatisfiable and malformed ranges, a track from another library, no session and the shared recording seen from both libraries.",
+ "routes": ["GET /api/stream/{track_id}"],
+ "steps": [
+  {"id": "login-ana", "method": "POST", "path": "/api/login", "json": {"username": "ana", "password": "ana-reference-pass"}, "save": {"ana": "$.sessionId"}},
+  {"id": "login-bruno", "method": "POST", "path": "/api/login", "json": {"username": "bruno", "password": "bruno-reference-pass"}, "save": {"bruno": "$.sessionId"}},
+  {"id": "whole", "as": "ana", "method": "GET", "path": "/api/stream/s-a1"},
+  {"id": "first-100-bytes", "as": "ana", "method": "GET", "path": "/api/stream/s-a1", "headers": {"range": "bytes=0-99"}},
+  {"id": "open-ended", "as": "ana", "method": "GET", "path": "/api/stream/s-a1", "headers": {"range": "bytes=47000-"}},
+  {"id": "suffix", "as": "ana", "method": "GET", "path": "/api/stream/s-a1", "headers": {"range": "bytes=-500"}},
+  {"id": "beyond-end", "as": "ana", "method": "GET", "path": "/api/stream/s-a1", "headers": {"range": "bytes=48000-48100"}},
+  {"id": "malformed", "as": "ana", "method": "GET", "path": "/api/stream/s-a1", "headers": {"range": "bytes=abc"}},
+  {"id": "multi-range", "as": "ana", "method": "GET", "path": "/api/stream/s-a1", "headers": {"range": "bytes=0-9,20-29"}},
+  {"id": "other-library", "as": "bruno", "method": "GET", "path": "/api/stream/s-a1"},
+  {"id": "shared-from-ana", "as": "ana", "method": "GET", "path": "/api/stream/s-sh1", "headers": {"range": "bytes=0-1023"}},
+  {"id": "shared-from-bruno", "as": "bruno", "method": "GET", "path": "/api/stream/s-sh2", "headers": {"range": "bytes=0-1023"}},
+  {"id": "download-header", "as": "ana", "method": "GET", "path": "/api/stream/s-a2", "headers": {"x-requiem-transfer": "download", "range": "bytes=0-9"}},
+  {"id": "retired-variant", "as": "ana", "method": "GET", "path": "/api/stream/s-a2", "headers": {"x-requiem-variante": "baja"}},
+  {"id": "anonymous", "method": "GET", "path": "/api/stream/s-a1"},
+  {"id": "navidrome-down", "navidrome": "down"},
+  {"id": "while-navidrome-down", "as": "ana", "method": "GET", "path": "/api/stream/s-a1"},
+  {"id": "navidrome-up", "navidrome": "up"}
+ ]
+}

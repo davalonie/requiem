@@ -1,0 +1,1954 @@
+{
+ "format": 1,
+ "reference": "5912539",
+ "counts": {
+  "operations": 102,
+  "paths": 90,
+  "openapi_operations": 102,
+  "keep": 72,
+  "change": 19,
+  "retire": 11,
+  "without_consumer": 0
+ },
+ "operations": [
+  {
+   "method": "POST",
+   "path": "/api/login",
+   "module": "routes.auth",
+   "function": "login",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#77",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/api.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt",
+     "android/app/src/main/java/com/requiem/app/data/api/SessionInvalidation.kt",
+     "android/app/src/main/java/com/requiem/app/di/NetworkModule.kt"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/logout",
+   "module": "routes.auth",
+   "function": "logout",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#77",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/api.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt",
+     "android/app/src/main/java/com/requiem/app/web/MusicPlugin.kt"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/me",
+   "module": "routes.auth",
+   "function": "me",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#77",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/App.svelte",
+     "middleware/frontend/src/lib/api.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/setup",
+   "module": "routes.setup",
+   "function": "state",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#77",
+   "note": "Two concurrent first-admin requests must still yield one administrator.",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/auth/Login.svelte"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/security/PasswordLogin.kt"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/setup/admin",
+   "module": "routes.setup",
+   "function": "create_admin",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#77",
+   "note": "Two concurrent first-admin requests must still yield one administrator.",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/api.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/admin/accounts",
+   "module": "routes.admin",
+   "function": "listing",
+   "in_openapi": true,
+   "decision": "change",
+   "issue": "#77",
+   "note": "Same account actions; provisioning no longer creates Aurral users.",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/components/AccountsPanel.svelte"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/admin/accounts",
+   "module": "routes.admin",
+   "function": "create",
+   "in_openapi": true,
+   "decision": "change",
+   "issue": "#77",
+   "note": "Same account actions; provisioning no longer creates Aurral users.",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/components/AccountsPanel.svelte"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/admin/accounts/{username}/retry",
+   "module": "routes.admin",
+   "function": "retry",
+   "in_openapi": true,
+   "decision": "change",
+   "issue": "#77",
+   "note": "Same account actions; provisioning no longer creates Aurral users.",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/components/AccountsPanel.svelte"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/admin/accounts/{username}/password",
+   "module": "routes.admin",
+   "function": "reset",
+   "in_openapi": true,
+   "decision": "change",
+   "issue": "#77",
+   "note": "Same account actions; provisioning no longer creates Aurral users.",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/components/AccountsPanel.svelte"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/admin/accounts/{username}/{state}",
+   "module": "routes.admin",
+   "function": "change_state",
+   "in_openapi": true,
+   "decision": "change",
+   "issue": "#77",
+   "note": "Same account actions; provisioning no longer creates Aurral users.",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/components/AccountsPanel.svelte"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/oidc/config",
+   "module": "routes.oidc",
+   "function": "configuration",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#77",
+   "note": "Issuer+subject links and one-use tickets.",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/auth/Login.svelte"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/security/BrowserLogin.kt"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/oidc/web",
+   "module": "routes.oidc",
+   "function": "web_login",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#77",
+   "note": "Issuer+subject links and one-use tickets.",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/auth/Login.svelte"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/oidc/mobile",
+   "module": "routes.oidc",
+   "function": "mobile_login",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#77",
+   "note": "Issuer+subject links and one-use tickets.",
+   "consumers": {
+    "android": [
+     "android/app/src/main/java/com/requiem/app/security/BrowserLogin.kt"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/oidc/callback",
+   "module": "routes.oidc",
+   "function": "callback",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#77",
+   "note": "Issuer+subject links and one-use tickets.",
+   "consumers": {
+    "infrastructure": [
+     "identity provider redirect (services/oidc.py)"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/oidc/exchange",
+   "module": "routes.oidc",
+   "function": "exchange",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#77",
+   "note": "Issuer+subject links and one-use tickets.",
+   "consumers": {
+    "android": [
+     "android/app/src/main/java/com/requiem/app/security/BrowserLogin.kt"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/mixed-playlists",
+   "module": "routes.mixed_playlists",
+   "function": "listing",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#79",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/homelab.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/mixed-playlists",
+   "module": "routes.mixed_playlists",
+   "function": "create",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#79",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/homelab.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/mixed-playlists/{key}",
+   "module": "routes.mixed_playlists",
+   "function": "get",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#79",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/homelab.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "PUT",
+   "path": "/api/mixed-playlists/{key}",
+   "module": "routes.mixed_playlists",
+   "function": "edit",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#79",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/homelab.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/mixed-playlists/{key}",
+   "module": "routes.mixed_playlists",
+   "function": "remove",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#79",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/homelab.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/mixed-playlists/{key}/export-navidrome",
+   "module": "routes.mixed_playlists",
+   "function": "export",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#79",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/homelab.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/integrations/aurral",
+   "module": "routes.discover",
+   "function": "link_status",
+   "in_openapi": true,
+   "decision": "retire",
+   "issue": "#54",
+   "note": "Aurral is removed in 1.0.",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/homelab.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/integrations/aurral",
+   "module": "routes.discover",
+   "function": "link",
+   "in_openapi": true,
+   "decision": "retire",
+   "issue": "#54",
+   "note": "Aurral is removed in 1.0.",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/homelab.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/integrations/aurral",
+   "module": "routes.discover",
+   "function": "unlink",
+   "in_openapi": true,
+   "decision": "retire",
+   "issue": "#54",
+   "note": "Aurral is removed in 1.0.",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/homelab.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/discover",
+   "module": "routes.discover",
+   "function": "discover",
+   "in_openapi": true,
+   "decision": "retire",
+   "issue": "#54",
+   "note": "Aurral flows and profile; replaced by the Rust engine (#87, #88).",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/homelab.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/discover/refresh",
+   "module": "routes.discover",
+   "function": "refresh_personal",
+   "in_openapi": true,
+   "decision": "retire",
+   "issue": "#54",
+   "note": "Aurral flows and profile; replaced by the Rust engine (#87, #88).",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/homelab.js"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/discover/history",
+   "module": "routes.discover",
+   "function": "history",
+   "in_openapi": true,
+   "decision": "retire",
+   "issue": "#54",
+   "note": "Aurral flows and profile; replaced by the Rust engine (#87, #88).",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/homelab.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/discover/flows",
+   "module": "routes.discover",
+   "function": "flows",
+   "in_openapi": true,
+   "decision": "retire",
+   "issue": "#54",
+   "note": "Aurral flows and profile; replaced by the Rust engine (#87, #88).",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/homelab.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/discover/weekly",
+   "module": "routes.discover",
+   "function": "weekly",
+   "in_openapi": true,
+   "decision": "retire",
+   "issue": "#54",
+   "note": "Aurral flows and profile; replaced by the Rust engine (#87, #88).",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/homelab.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/discover/flows/{flow_id}/refresh",
+   "module": "routes.discover",
+   "function": "refresh_flow",
+   "in_openapi": true,
+   "decision": "retire",
+   "issue": "#54",
+   "note": "Aurral flows and profile; replaced by the Rust engine (#87, #88).",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/homelab.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/discover/flows/{flow_id}",
+   "module": "routes.discover",
+   "function": "flow_tracks",
+   "in_openapi": true,
+   "decision": "retire",
+   "issue": "#54",
+   "note": "Aurral flows and profile; replaced by the Rust engine (#87, #88).",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/homelab.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/discover/match",
+   "module": "routes.discover",
+   "function": "match",
+   "in_openapi": true,
+   "decision": "retire",
+   "issue": "#54",
+   "note": "Aurral flows and profile; replaced by the Rust engine (#87, #88).",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/homelab.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/sources",
+   "module": "routes.discover",
+   "function": "source_catalog",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#78",
+   "note": "Catalogue of authorised public tracks (sources.json).",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/homelab.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/home/playlists",
+   "module": "routes.home",
+   "function": "playlists",
+   "in_openapi": true,
+   "decision": "change",
+   "issue": "#88",
+   "note": "Generated lists come from the Rust engine (#87); saved lists stay independent.",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/homelab.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/home/playlists/refresh",
+   "module": "routes.home",
+   "function": "refresh",
+   "in_openapi": true,
+   "decision": "change",
+   "issue": "#88",
+   "note": "Generated lists come from the Rust engine (#87); saved lists stay independent.",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/homelab.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/home/weekly",
+   "module": "routes.home",
+   "function": "activate_weekly",
+   "in_openapi": true,
+   "decision": "change",
+   "issue": "#88",
+   "note": "Generated lists come from the Rust engine (#87); saved lists stay independent.",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/homelab.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/home/artists",
+   "module": "routes.home",
+   "function": "artists",
+   "in_openapi": true,
+   "decision": "change",
+   "issue": "#88",
+   "note": "Generated lists come from the Rust engine (#87); saved lists stay independent.",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/homelab.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/home/playlists/{key}",
+   "module": "routes.home",
+   "function": "playlist",
+   "in_openapi": true,
+   "decision": "change",
+   "issue": "#88",
+   "note": "Generated lists come from the Rust engine (#87); saved lists stay independent.",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/homelab.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/home/playlists/{key}/save",
+   "module": "routes.home",
+   "function": "save",
+   "in_openapi": true,
+   "decision": "change",
+   "issue": "#88",
+   "note": "Generated lists come from the Rust engine (#87); saved lists stay independent.",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/homelab.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/home/settings",
+   "module": "routes.home",
+   "function": "settings",
+   "in_openapi": true,
+   "decision": "change",
+   "issue": "#88",
+   "note": "Generated lists come from the Rust engine (#87); saved lists stay independent.",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/stores/playerStore.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "PUT",
+   "path": "/api/home/settings",
+   "module": "routes.home",
+   "function": "write_settings",
+   "in_openapi": true,
+   "decision": "change",
+   "issue": "#88",
+   "note": "Generated lists come from the Rust engine (#87); saved lists stay independent.",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/stores/playerStore.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/home/continue",
+   "module": "routes.home",
+   "function": "continue_similar",
+   "in_openapi": true,
+   "decision": "change",
+   "issue": "#63",
+   "note": "Continuation is requested by the Core from the first song, in versioned batches (#61).",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/stores/playerStore.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/home/releases",
+   "module": "routes.home",
+   "function": "calendar",
+   "in_openapi": true,
+   "decision": "change",
+   "issue": "#89",
+   "note": "Calendar without Deezer.",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/releases.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/home/releases/{key}/cover",
+   "module": "routes.home",
+   "function": "cover",
+   "in_openapi": true,
+   "decision": "change",
+   "issue": "#89",
+   "note": "Calendar without Deezer.",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/releases.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/RequiemApplication.kt",
+     "android/app/src/main/java/com/requiem/app/web/LibraryActivity.kt",
+     "android/app/src/main/java/com/requiem/app/web/MusicPlugin.kt"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/home/releases/{key}",
+   "module": "routes.home",
+   "function": "release_tracks",
+   "in_openapi": true,
+   "decision": "change",
+   "issue": "#89",
+   "note": "Calendar without Deezer.",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/releases.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/listening/events",
+   "module": "routes.listening",
+   "function": "event",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#80",
+   "note": "One play per event id and account.",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/listenDelivery.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/listening/summary",
+   "module": "routes.listening",
+   "function": "summary",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#80",
+   "note": "One play per event id and account.",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/listening.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/sources/{source}/{source_id}/capabilities",
+   "module": "routes.sources",
+   "function": "capabilities",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#78",
+   "note": "Per-source capabilities and saving.",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/homelab.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/sources/{source_id}/save",
+   "module": "routes.sources",
+   "function": "save",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#78",
+   "note": "Per-source capabilities and saving.",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/homelab.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/search",
+   "module": "routes.search",
+   "function": "search",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#82",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/api.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/search/artists",
+   "module": "routes.artist",
+   "function": "search_artists",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#82",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/api.js"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/artist/{channel_id}",
+   "module": "routes.artist",
+   "function": "get_artist",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#82",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/api.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/artist/{channel_id}/songs",
+   "module": "routes.artist",
+   "function": "get_artist_songs",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#82",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/api.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/album/{browse_id}",
+   "module": "routes.artist",
+   "function": "get_album",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#82",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/api.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/download",
+   "module": "routes.download",
+   "function": "download",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#85",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/api.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/status/{job_id}",
+   "module": "routes.download",
+   "function": "status",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#85",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/api.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/rescan",
+   "module": "routes.download",
+   "function": "rescan",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#78",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/api.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/jobs/{job_id}/cancel",
+   "module": "routes.download",
+   "function": "cancel_job_endpoint",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#85",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/api.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/downloads",
+   "module": "routes.download",
+   "function": "list_downloads",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#85",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/api.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/downloads/{job_id}",
+   "module": "routes.download",
+   "function": "delete_download",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#85",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/api.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/downloads/{job_id}/retry",
+   "module": "routes.download",
+   "function": "retry_download",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#85",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/api.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/library/{subpath:path}",
+   "module": "routes.library",
+   "function": "library_proxy",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#78",
+   "note": "Subsonic proxy with a verb allowlist; see library_verbs.",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/api.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/RequiemApplication.kt",
+     "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt",
+     "android/app/src/main/java/com/requiem/app/data/repository/PreferencesRepository.kt",
+     "android/app/src/main/java/com/requiem/app/web/LibraryActivity.kt"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/recent-playlists",
+   "module": "routes.library",
+   "function": "remember_playlist",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#79",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/homelab.js",
+     "middleware/frontend/src/lib/stores/playerStore.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/recent-playlists",
+   "module": "routes.library",
+   "function": "recent_playlists",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#79",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/homelab.js",
+     "middleware/frontend/src/lib/stores/playerStore.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/track-preferences",
+   "module": "routes.library",
+   "function": "track_preferences",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#78",
+   "note": "Favourites and ratings of external tracks; signals for #87.",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/components/ExternalFavorites.svelte",
+     "middleware/frontend/src/lib/lists.js",
+     "middleware/frontend/src/lib/trackActions.js"
+    ]
+   }
+  },
+  {
+   "method": "PUT",
+   "path": "/api/track-preferences",
+   "module": "routes.library",
+   "function": "set_track_preference",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#78",
+   "note": "Favourites and ratings of external tracks; signals for #87.",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/components/ExternalFavorites.svelte",
+     "middleware/frontend/src/lib/lists.js",
+     "middleware/frontend/src/lib/trackActions.js"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/stream/{track_id}",
+   "module": "routes.stream",
+   "function": "stream",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#83",
+   "note": "Ranges, variants and revocation checks.",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/api.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/data/repository/LibraryRepository.kt",
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/stream/preparar",
+   "module": "routes.stream",
+   "function": "prepare",
+   "in_openapi": true,
+   "decision": "change",
+   "issue": "#83",
+   "note": "Prepare in adaptive batches of 3, 5 or 10 resolved URLs.",
+   "consumers": {
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/preview/{video_id}",
+   "module": "routes.tracks",
+   "function": "preview_track",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#83",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/api.js",
+     "middleware/frontend/src/lib/homelab.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/data/repository/LibraryRepository.kt"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/preview/{video_id}/prepare",
+   "module": "routes.tracks",
+   "function": "prepare_track",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#83",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/stores/playerStore.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/track/{track_id}",
+   "module": "routes.tracks",
+   "function": "delete_track",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#78",
+   "note": "Shared-song protection stays while #44 is open.",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/api.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/external/{source_id}",
+   "module": "routes.tracks",
+   "function": "external",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#83",
+   "note": "Authorised HTTP sources and their cache (#84).",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/homelab.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/data/repository/LibraryRepository.kt"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/stats",
+   "module": "routes.stats",
+   "function": "get_stats",
+   "in_openapi": true,
+   "decision": "change",
+   "issue": "#75",
+   "note": "Separate host and cgroup metrics; drop process details of FastAPI.",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/api.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/import/spotify",
+   "module": "routes.import_playlist",
+   "function": "import_spotify",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#85",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/components/ImportReview.svelte",
+     "middleware/frontend/src/lib/api.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt",
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/import/file",
+   "module": "routes.import_playlist",
+   "function": "import_file",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#85",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/components/ImportReview.svelte"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/imports",
+   "module": "routes.import_playlist",
+   "function": "list_imports",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#85",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/components/ImportReview.svelte"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/import/{import_id}",
+   "module": "routes.import_playlist",
+   "function": "import_status",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#85",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/components/ImportReview.svelte",
+     "middleware/frontend/src/lib/api.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt",
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/import/{import_id}",
+   "module": "routes.import_playlist",
+   "function": "delete_import",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#85",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/components/ImportReview.svelte",
+     "middleware/frontend/src/lib/api.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt",
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/import/{import_id}/decision",
+   "module": "routes.import_playlist",
+   "function": "decide",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#85",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/components/ImportReview.svelte"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/import/{import_id}/cancel",
+   "module": "routes.import_playlist",
+   "function": "cancel",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#85",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/components/ImportReview.svelte"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/import/{import_id}/attach",
+   "module": "routes.import_playlist",
+   "function": "attach_existing",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#85",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/components/ImportReview.svelte"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/import-batch/zip",
+   "module": "routes.import_batch",
+   "function": "from_zip",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#85",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/importBatch.js"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/import-batch/spotify",
+   "module": "routes.import_batch",
+   "function": "from_spotify",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#85",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/importBatch.js"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/import-batch/config",
+   "module": "routes.import_batch",
+   "function": "config",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#85",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/importBatch.js"
+    ]
+   }
+  },
+  {
+   "method": "PUT",
+   "path": "/api/import-batch/config",
+   "module": "routes.import_batch",
+   "function": "save_config",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#85",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/importBatch.js"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/import-batch",
+   "module": "routes.import_batch",
+   "function": "latest",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#85",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/importBatch.js"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/import-batch/{ident}",
+   "module": "routes.import_batch",
+   "function": "status",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#85",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/importBatch.js"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/import-batch/{ident}/start",
+   "module": "routes.import_batch",
+   "function": "start",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#85",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/importBatch.js"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/import-batch/{ident}/resume",
+   "module": "routes.import_batch",
+   "function": "resume",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#85",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/importBatch.js"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/import-batch/{ident}/remove",
+   "module": "routes.import_batch",
+   "function": "remove",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#85",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/importBatch.js"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/import-batch/{ident}/pause",
+   "module": "routes.import_batch",
+   "function": "pause",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#85",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/importBatch.js"
+    ]
+   }
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/import-batch/{ident}",
+   "module": "routes.import_batch",
+   "function": "forget",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#85",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/importBatch.js"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/manual-inbox",
+   "module": "routes.manual_inbox",
+   "function": "listing",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#85",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/manualInbox.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/manual-inbox/{ident}",
+   "module": "routes.manual_inbox",
+   "function": "remove",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#85",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/manualInbox.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/manual-inbox/{ident}/refresh",
+   "module": "routes.manual_inbox",
+   "function": "refresh",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#85",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/manualInbox.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/manual-inbox/{ident}/upload",
+   "module": "routes.manual_inbox",
+   "function": "upload",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#85",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/manualInbox.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/playlists/{playlist_id}/edit",
+   "module": "routes.playlist_edit",
+   "function": "edit",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#79",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/playlistEdits.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "PUT",
+   "path": "/api/playlist-covers/{kind}/{playlist_id}",
+   "module": "routes.playlist_edit",
+   "function": "upload_cover",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#79",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/views/Playlists.svelte"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/playlists/membership",
+   "module": "routes.membership",
+   "function": "membership",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#79",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/saveSong.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "PUT",
+   "path": "/api/playlists/{playlist_id}/membership",
+   "module": "routes.membership",
+   "function": "change",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#79",
+   "note": "",
+   "consumers": {
+    "web": [
+     "middleware/frontend/src/lib/saveSong.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/health",
+   "module": "main",
+   "function": "health",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#75",
+   "note": "Liveness without external services or Python.",
+   "consumers": {
+    "android": [
+     "android/app/src/main/java/com/requiem/app/playback/ConnectionWarmer.kt"
+    ],
+    "infrastructure": [
+     "compose.yaml (healthcheck)",
+     "tools/release/smoke.py"
+    ]
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/version",
+   "module": "main",
+   "function": "api_version",
+   "in_openapi": true,
+   "decision": "keep",
+   "issue": "#75",
+   "note": "Contract versions; raise API_VERSION when 1.0 changes shapes.",
+   "consumers": {
+    "android": [
+     "android/app/src/main/java/com/requiem/app/data/api/ApiCompat.kt"
+    ]
+   }
+  }
+ ],
+ "other_surfaces": [
+  {
+   "surface": "static",
+   "path": "/",
+   "decision": "keep",
+   "issue": "#75",
+   "note": "Svelte build (and the WASM Core in 1.0) with no-cache for .js/.css/.html and the CSP of main.py."
+  },
+  {
+   "surface": "framework-docs",
+   "path": "/openapi.json /docs /docs/oauth2-redirect /redoc",
+   "decision": "retire",
+   "issue": "#75",
+   "note": "FastAPI's own pages, unauthenticated and used by no client; 1.0 publishes its contract as files."
+  },
+  {
+   "surface": "private-listener",
+   "path": "GET /history/{capability}/apis/web/v1/top/artists (port 8001)",
+   "decision": "retire",
+   "issue": "#54",
+   "note": "Koito-shaped history read by Aurral only."
+  },
+  {
+   "surface": "metadata-gateway",
+   "path": "CONNECT proxy (port 8002, homelab/metadata_proxy.py)",
+   "decision": "retire",
+   "issue": "#54",
+   "note": "Outbound allowlist for Aurral; 1.0 providers use the server's own HTTP clients (#86)."
+  }
+ ],
+ "library_verbs": {
+  "createPlaylist": [
+   "android",
+   "web"
+  ],
+  "deletePlaylist": [
+   "android"
+  ],
+  "getAlbum": [
+   "android",
+   "web"
+  ],
+  "getAlbumList2": [
+   "android",
+   "web"
+  ],
+  "getArtist": [
+   "web"
+  ],
+  "getCoverArt": [
+   "android",
+   "web"
+  ],
+  "getPlaylist": [
+   "android",
+   "web"
+  ],
+  "getPlaylists": [
+   "android",
+   "web"
+  ],
+  "getSong": [
+   "web"
+  ],
+  "getStarred": [
+   "android"
+  ],
+  "getStarred2": [
+   "web"
+  ],
+  "requiemArtist": [
+   "android",
+   "web"
+  ],
+  "requiemArtists": [
+   "android",
+   "web"
+  ],
+  "scrobble": [
+   "android"
+  ],
+  "search3": [
+   "android",
+   "web"
+  ],
+  "setRating": [
+   "android"
+  ],
+  "star": [
+   "android",
+   "web"
+  ],
+  "unstar": [
+   "android",
+   "web"
+  ],
+  "updatePlaylist": [
+   "android"
+  ]
+ },
+ "bridge_commands": [
+  {
+   "plugin": "RequiemImport",
+   "file": "android/app/src/main/java/com/requiem/app/web/ImportPlugin.kt",
+   "methods": [
+    "openBulkImport",
+    "pickCover",
+    "pickManualAudio"
+   ],
+   "decision": "change",
+   "issue": "#61 #64 #67",
+   "note": "Becomes Tauri commands and events under the playback contract."
+  },
+  {
+   "plugin": "RequiemLogin",
+   "file": "android/app/src/main/java/com/requiem/app/web/LoginPlugin.kt",
+   "methods": [
+    "authentik",
+    "browserSignIn",
+    "defaults",
+    "setup",
+    "signIn"
+   ],
+   "decision": "change",
+   "issue": "#61 #64 #67",
+   "note": "Becomes Tauri commands and events under the playback contract."
+  },
+  {
+   "plugin": "Requiem",
+   "file": "android/app/src/main/java/com/requiem/app/web/MusicPlugin.kt",
+   "methods": [
+    "changeDeviceSetting",
+    "command",
+    "compat",
+    "deviceSettings",
+    "downloads",
+    "identity",
+    "language",
+    "librarySongs",
+    "logout",
+    "offlineTracks",
+    "pin",
+    "playlists",
+    "request",
+    "searchHistory",
+    "snapshot",
+    "songDownload",
+    "trackDownload",
+    "unpin"
+   ],
+   "decision": "change",
+   "issue": "#61 #64 #67",
+   "note": "Becomes Tauri commands and events under the playback contract."
+  }
+ ],
+ "client_paths_without_route": {
+  "web": [],
+  "android": [
+   "/api/manual-inbox/[^/]+/upload",
+   "/api/stream"
+  ],
+  "ios": []
+ }
+}

@@ -1,0 +1,1640 @@
+{
+ "backend": "fastapi-0.x",
+ "epoch": 1796126400,
+ "final_state": {
+  "accounts": [
+   {
+    "role": "admin",
+    "state": "active",
+    "user_id": "u-ana",
+    "username": "ana"
+   },
+   {
+    "role": "user",
+    "state": "active",
+    "user_id": "u-bruno",
+    "username": "bruno"
+   },
+   {
+    "role": "user",
+    "state": "active",
+    "user_id": "u-carla",
+    "username": "carla"
+   },
+   {
+    "role": "user",
+    "state": "disabled",
+    "user_id": "u-dora",
+    "username": "dora"
+   }
+  ],
+  "downloads": [
+   {
+    "error": "interrupted by restart",
+    "id": "dl-half",
+    "owner": "nd:u-ana",
+    "status": "error",
+    "title": "A medias"
+   },
+   {
+    "error": null,
+    "id": "dl-done",
+    "owner": "nd:u-ana",
+    "status": "done",
+    "title": "Completa"
+   }
+  ],
+  "listens": [
+   {
+    "id": "91fa5a63-a795-4ff5-93e4-bdf220f40b14",
+    "listened_seconds": 200.0,
+    "owner": "u-ana",
+    "started_at": 1796101200,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a1"
+    }
+   },
+   {
+    "id": "b5eec9ae-605e-4a72-8625-f710c08d6d20",
+    "listened_seconds": 245.0,
+    "owner": "u-ana",
+    "started_at": 1795971600,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a2"
+    }
+   },
+   {
+    "id": "b0999c95-e192-4714-b6d3-1dbb70743e22",
+    "listened_seconds": 230.0,
+    "owner": "u-ana",
+    "started_at": 1795842000,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-sh1"
+    }
+   },
+   {
+    "id": "e7b28b48-f0b7-48c4-861d-b24ca7d8fc51",
+    "listened_seconds": 210.0,
+    "owner": "u-ana",
+    "started_at": 1795712400,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-ref-0001"
+    }
+   },
+   {
+    "id": "634bcf0d-3011-439f-aa1f-d6cae0998357",
+    "listened_seconds": 200.0,
+    "owner": "u-ana",
+    "started_at": 1795582800,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a1"
+    }
+   },
+   {
+    "id": "86d8495c-e257-4c42-a6e6-84e645bee538",
+    "listened_seconds": 245.0,
+    "owner": "u-ana",
+    "started_at": 1795453200,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a2"
+    }
+   },
+   {
+    "id": "c5487966-57b0-480d-a796-782bc2869570",
+    "listened_seconds": 230.0,
+    "owner": "u-ana",
+    "started_at": 1795323600,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-sh1"
+    }
+   },
+   {
+    "id": "8ed45fb8-b00c-4f7e-a4b9-56e489c62c68",
+    "listened_seconds": 210.0,
+    "owner": "u-ana",
+    "started_at": 1795194000,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-ref-0001"
+    }
+   },
+   {
+    "id": "2c2ccc42-2136-46de-9593-9efafc08a502",
+    "listened_seconds": 200.0,
+    "owner": "u-ana",
+    "started_at": 1795064400,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a1"
+    }
+   },
+   {
+    "id": "e66eba4d-b378-4527-9f4e-4a1d54343a5c",
+    "listened_seconds": 245.0,
+    "owner": "u-ana",
+    "started_at": 1794934800,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a2"
+    }
+   },
+   {
+    "id": "fa9523f6-0b8e-4a92-aea8-018246e94cae",
+    "listened_seconds": 230.0,
+    "owner": "u-ana",
+    "started_at": 1794805200,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-sh1"
+    }
+   },
+   {
+    "id": "3aaa0c5e-ff41-4f0c-86ed-187e526e54ea",
+    "listened_seconds": 210.0,
+    "owner": "u-ana",
+    "started_at": 1794675600,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-ref-0001"
+    }
+   },
+   {
+    "id": "0b33bdc0-fe05-439b-8d67-1e72b7ea23e3",
+    "listened_seconds": 200.0,
+    "owner": "u-ana",
+    "started_at": 1794546000,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a1"
+    }
+   },
+   {
+    "id": "13167841-6173-4a62-9608-5380d911f295",
+    "listened_seconds": 245.0,
+    "owner": "u-ana",
+    "started_at": 1794416400,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a2"
+    }
+   },
+   {
+    "id": "ae4aa7a3-bd81-4b5d-bdd9-459545affadc",
+    "listened_seconds": 230.0,
+    "owner": "u-ana",
+    "started_at": 1794286800,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-sh1"
+    }
+   },
+   {
+    "id": "e507ac8f-b67e-470c-9a96-ef77abc7ca36",
+    "listened_seconds": 210.0,
+    "owner": "u-ana",
+    "started_at": 1794157200,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-ref-0001"
+    }
+   },
+   {
+    "id": "8f6ac7c3-f457-4322-973d-00e5f2edee64",
+    "listened_seconds": 200.0,
+    "owner": "u-ana",
+    "started_at": 1794027600,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a1"
+    }
+   },
+   {
+    "id": "4709c047-3ba1-4385-be59-144c13af9762",
+    "listened_seconds": 245.0,
+    "owner": "u-ana",
+    "started_at": 1793898000,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a2"
+    }
+   },
+   {
+    "id": "48f495e9-379d-4abf-a9aa-5adf2013d4ae",
+    "listened_seconds": 230.0,
+    "owner": "u-ana",
+    "started_at": 1793768400,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-sh1"
+    }
+   },
+   {
+    "id": "56aa4de9-773e-4747-8af6-b25e47b6283d",
+    "listened_seconds": 210.0,
+    "owner": "u-ana",
+    "started_at": 1793638800,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-ref-0001"
+    }
+   },
+   {
+    "id": "77c7da09-1a9f-4d22-a292-7d7f7dd8ee9d",
+    "listened_seconds": 200.0,
+    "owner": "u-ana",
+    "started_at": 1793509200,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a1"
+    }
+   },
+   {
+    "id": "8b3f7e90-44f3-48be-8838-4e461dd3dfa8",
+    "listened_seconds": 245.0,
+    "owner": "u-ana",
+    "started_at": 1793379600,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a2"
+    }
+   },
+   {
+    "id": "ec6dfd1a-25a7-4ca3-8493-db355998e7c8",
+    "listened_seconds": 230.0,
+    "owner": "u-ana",
+    "started_at": 1793250000,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-sh1"
+    }
+   },
+   {
+    "id": "bb55ac14-5649-472e-808f-e194f17b8eb9",
+    "listened_seconds": 210.0,
+    "owner": "u-ana",
+    "started_at": 1793120400,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-ref-0001"
+    }
+   },
+   {
+    "id": "b7496913-b3d6-4154-9d78-3120d96b1380",
+    "listened_seconds": 200.0,
+    "owner": "u-ana",
+    "started_at": 1792990800,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a1"
+    }
+   },
+   {
+    "id": "bfa2a13e-97b7-46bd-812d-650c7434c692",
+    "listened_seconds": 245.0,
+    "owner": "u-ana",
+    "started_at": 1792861200,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a2"
+    }
+   },
+   {
+    "id": "77c47410-653d-4baf-a612-32f2a90be4c8",
+    "listened_seconds": 230.0,
+    "owner": "u-ana",
+    "started_at": 1792731600,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-sh1"
+    }
+   },
+   {
+    "id": "9e443e2f-e097-4ec2-b7ad-937ea9171eb4",
+    "listened_seconds": 210.0,
+    "owner": "u-ana",
+    "started_at": 1792602000,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-ref-0001"
+    }
+   },
+   {
+    "id": "7493d2a1-0e49-4b01-98bd-95fb6b768c59",
+    "listened_seconds": 200.0,
+    "owner": "u-ana",
+    "started_at": 1792472400,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a1"
+    }
+   },
+   {
+    "id": "b8af8bef-686a-46d9-9f4d-61bc0febf7c3",
+    "listened_seconds": 245.0,
+    "owner": "u-ana",
+    "started_at": 1792342800,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a2"
+    }
+   },
+   {
+    "id": "eb0c5175-8a4c-4525-a6bd-d5afb9221717",
+    "listened_seconds": 230.0,
+    "owner": "u-ana",
+    "started_at": 1792213200,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-sh1"
+    }
+   },
+   {
+    "id": "40f2243b-01fa-40c4-b7bf-790715ef2c18",
+    "listened_seconds": 210.0,
+    "owner": "u-ana",
+    "started_at": 1792083600,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-ref-0001"
+    }
+   },
+   {
+    "id": "cfa43128-9bcc-4bda-902b-a1e1826373f0",
+    "listened_seconds": 200.0,
+    "owner": "u-ana",
+    "started_at": 1791954000,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a1"
+    }
+   },
+   {
+    "id": "ff2f3bc8-d9e4-4f00-a715-be40e60f0818",
+    "listened_seconds": 245.0,
+    "owner": "u-ana",
+    "started_at": 1791824400,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a2"
+    }
+   },
+   {
+    "id": "252eaeb2-85e1-4bf7-b3dd-15640f1ae68f",
+    "listened_seconds": 230.0,
+    "owner": "u-ana",
+    "started_at": 1791694800,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-sh1"
+    }
+   },
+   {
+    "id": "d96366ba-fac9-4a01-9768-8b4f9df372db",
+    "listened_seconds": 210.0,
+    "owner": "u-ana",
+    "started_at": 1791565200,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-ref-0001"
+    }
+   },
+   {
+    "id": "a951982a-e264-4e14-9bde-f8e236b518ce",
+    "listened_seconds": 200.0,
+    "owner": "u-ana",
+    "started_at": 1791435600,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a1"
+    }
+   },
+   {
+    "id": "4517ad4f-ceaa-4896-a5fc-d8a2aac64ffe",
+    "listened_seconds": 245.0,
+    "owner": "u-ana",
+    "started_at": 1791306000,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a2"
+    }
+   },
+   {
+    "id": "1d48a562-7fb2-4e4d-b2f7-58fb37035464",
+    "listened_seconds": 230.0,
+    "owner": "u-ana",
+    "started_at": 1791176400,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-sh1"
+    }
+   },
+   {
+    "id": "0a9cbc50-b01a-4f93-8bb5-45ac34a610a7",
+    "listened_seconds": 210.0,
+    "owner": "u-ana",
+    "started_at": 1791046800,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-ref-0001"
+    }
+   }
+  ],
+  "mixed_playlists": [
+   {
+    "id": "6b1f0d5e-0000-4000-8000-00000000a001",
+    "items": [
+     {
+      "entry": "eca835a7-77f2-4e11-9456-9e9e08af18c7",
+      "source": "navidrome",
+      "source_id": "s-a1"
+     },
+     {
+      "entry": "569784dc-88ee-44d0-9c6f-8782a7db4c50",
+      "source": "youtube",
+      "source_id": "yt-ref-0001"
+     },
+     {
+      "entry": "49c7df7d-163c-4ac3-9b23-f2177b8e3bdb",
+      "source": "navidrome",
+      "source_id": "s-a1"
+     }
+    ],
+    "name": "Mezcla de ana",
+    "owner": "u-ana",
+    "revision": 3
+   }
+  ],
+  "navidrome": {
+   "playlists": [
+    {
+     "name": "Costa",
+     "owner": "u-ana",
+     "public": false,
+     "songs": [
+      "s-a1",
+      "s-a2",
+      "s-a1"
+     ]
+    },
+    {
+     "name": "Ajena",
+     "owner": "u-bruno",
+     "public": false,
+     "songs": [
+      "s-b2"
+     ]
+    }
+   ],
+   "starred": []
+  },
+  "oidc_links": [
+   {
+    "issuer": "https://id.reference.invalid/application/o/requiem/",
+    "subject": "sub-carla",
+    "user_id": "u-carla"
+   }
+  ],
+  "preferences": [
+   {
+    "key": "track:youtube:yt-ref-0001",
+    "owner": "u-ana",
+    "value": {
+     "favorite": true,
+     "rating": 4,
+     "track": {
+      "album": "",
+      "artist": "Ola Lenta",
+      "duration": 210,
+      "source": "youtube",
+      "source_id": "yt-ref-0001",
+      "title": "Remoto"
+     }
+    }
+   }
+  ],
+  "sessions": [
+   {
+    "count": 1,
+    "user_id": "u-ana"
+   },
+   {
+    "count": 1,
+    "user_id": "u-bruno"
+   }
+  ]
+ },
+ "format": 1,
+ "scenario": "playlists",
+ "seed": 59074,
+ "steps": [
+  {
+   "body": {
+    "json": {
+     "sessionId": "i7w2X8ttwjmLwQhGbAAV_-RTEhJ6GicQMTiNoI0elQo",
+     "userId": "u-ana",
+     "username": "ana"
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": [
+     {
+      "params": {},
+      "user": "u-ana",
+      "verb": "ping"
+     },
+     {
+      "params": {},
+      "user": null,
+      "verb": "/auth/login"
+     },
+     {
+      "params": {},
+      "user": null,
+      "verb": "/api/user/u-ana"
+     },
+     {
+      "params": {
+       "username": "ana"
+      },
+      "user": "u-ana",
+      "verb": "getUser"
+     }
+    ]
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "login-ana",
+   "request": {
+    "as": null,
+    "client": "app",
+    "method": "POST",
+    "path": "/api/login"
+   },
+   "state_changes": {
+    "sessions": {
+     "added": [
+      {
+       "count": 1,
+       "user_id": "u-ana"
+      }
+     ],
+     "removed": []
+    }
+   },
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "sessionId": "3XIA4l6igYo8tRm8J8M-HIEV-V-4spOB_1M9zQhWPu8",
+     "userId": "u-bruno",
+     "username": "bruno"
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": [
+     {
+      "params": {},
+      "user": "u-bruno",
+      "verb": "ping"
+     },
+     {
+      "params": {},
+      "user": null,
+      "verb": "/auth/login"
+     },
+     {
+      "params": {},
+      "user": null,
+      "verb": "/api/user/u-bruno"
+     },
+     {
+      "params": {
+       "username": "bruno"
+      },
+      "user": "u-bruno",
+      "verb": "getUser"
+     }
+    ]
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "login-bruno",
+   "request": {
+    "as": null,
+    "client": "app",
+    "method": "POST",
+    "path": "/api/login"
+   },
+   "state_changes": {
+    "sessions": {
+     "added": [
+      {
+       "count": 1,
+       "user_id": "u-bruno"
+      }
+     ],
+     "removed": []
+    }
+   },
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "playlists": [
+      {
+       "covers": [
+        {
+         "cover": null,
+         "source": "navidrome",
+         "source_id": "s-a1"
+        },
+        {
+         "cover": null,
+         "source": "youtube",
+         "source_id": "yt-ref-0001"
+        },
+        {
+         "cover": null,
+         "source": "navidrome",
+         "source_id": "s-a1"
+        }
+       ],
+       "id": "6b1f0d5e-0000-4000-8000-00000000a001",
+       "item_count": 3,
+       "name": "Mezcla de ana",
+       "revision": 3,
+       "updated": 1795953600
+      }
+     ]
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "list-ana",
+   "request": {
+    "as": "ana",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/mixed-playlists"
+   },
+   "state_changes": {},
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "id": "6b1f0d5e-0000-4000-8000-00000000a001",
+     "items": [
+      {
+       "id": "eca835a7-77f2-4e11-9456-9e9e08af18c7",
+       "track": {
+        "album": "Costa",
+        "artist": "Faro Sur",
+        "artist_mbids": [],
+        "duration": 200,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "navidrome",
+        "source_id": "s-a1",
+        "title": "Brisa"
+       }
+      },
+      {
+       "id": "569784dc-88ee-44d0-9c6f-8782a7db4c50",
+       "track": {
+        "album": "",
+        "artist": "Ola Lenta",
+        "artist_mbids": [],
+        "duration": 210,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-ref-0001",
+        "title": "Remoto"
+       }
+      },
+      {
+       "id": "49c7df7d-163c-4ac3-9b23-f2177b8e3bdb",
+       "track": {
+        "album": "Costa",
+        "artist": "Faro Sur",
+        "artist_mbids": [],
+        "duration": 200,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "navidrome",
+        "source_id": "s-a1",
+        "title": "Brisa"
+       }
+      }
+     ],
+     "name": "Mezcla de ana",
+     "revision": 3,
+     "updated": 1795953600
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "read-ana-existing",
+   "request": {
+    "as": "ana",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/mixed-playlists/6b1f0d5e-0000-4000-8000-00000000a001"
+   },
+   "state_changes": {},
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "detail": "playlist not found"
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "read-by-bruno",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/mixed-playlists/6b1f0d5e-0000-4000-8000-00000000a001"
+   },
+   "state_changes": {},
+   "status": 404
+  },
+  {
+   "body": {
+    "json": {
+     "detail": "playlist not found"
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "delete-by-bruno",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "DELETE",
+    "path": "/api/mixed-playlists/6b1f0d5e-0000-4000-8000-00000000a001?revision=3"
+   },
+   "state_changes": {},
+   "status": 404
+  },
+  {
+   "body": {
+    "json": {
+     "id": "4d9feb28-dc67-4bb6-8ce4-2666fd44237c",
+     "items": [
+      {
+       "id": "0e5d7c11-0000-4000-8000-0000000000b1",
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 190.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "navidrome",
+        "source_id": "s-b1",
+        "title": "Niebla"
+       }
+      },
+      {
+       "id": "0e5d7c11-0000-4000-8000-0000000000b2",
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 190.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "navidrome",
+        "source_id": "s-b1",
+        "title": "Niebla"
+       }
+      },
+      {
+       "id": "0e5d7c11-0000-4000-8000-0000000000b3",
+       "track": {
+        "album": "",
+        "artist": "Ola Lenta",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-ref-0009",
+        "title": "Lejos"
+       }
+      }
+     ],
+     "name": "Viaje",
+     "revision": 1,
+     "updated": 1796126400
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "create-bruno",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "POST",
+    "path": "/api/mixed-playlists"
+   },
+   "state_changes": {
+    "mixed_playlists": {
+     "added": [
+      {
+       "id": "4d9feb28-dc67-4bb6-8ce4-2666fd44237c",
+       "items": [
+        {
+         "entry": "0e5d7c11-0000-4000-8000-0000000000b1",
+         "source": "navidrome",
+         "source_id": "s-b1"
+        },
+        {
+         "entry": "0e5d7c11-0000-4000-8000-0000000000b2",
+         "source": "navidrome",
+         "source_id": "s-b1"
+        },
+        {
+         "entry": "0e5d7c11-0000-4000-8000-0000000000b3",
+         "source": "youtube",
+         "source_id": "yt-ref-0009"
+        }
+       ],
+       "name": "Viaje",
+       "owner": "u-bruno",
+       "revision": 1
+      }
+     ],
+     "removed": []
+    }
+   },
+   "status": 201
+  },
+  {
+   "body": {
+    "json": {
+     "detail": "duplicate playlist entry id"
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "create-duplicate-entry-ids",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "POST",
+    "path": "/api/mixed-playlists"
+   },
+   "state_changes": {},
+   "status": 422
+  },
+  {
+   "body": {
+    "json": {
+     "detail": "new playlists start at revision zero"
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "create-nonzero-revision",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "POST",
+    "path": "/api/mixed-playlists"
+   },
+   "state_changes": {},
+   "status": 409
+  },
+  {
+   "body": {
+    "json": {
+     "id": "4d9feb28-dc67-4bb6-8ce4-2666fd44237c",
+     "items": [
+      {
+       "id": "0e5d7c11-0000-4000-8000-0000000000b3",
+       "track": {
+        "album": "",
+        "artist": "Ola Lenta",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-ref-0009",
+        "title": "Lejos"
+       }
+      },
+      {
+       "id": "0e5d7c11-0000-4000-8000-0000000000b1",
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 190.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "navidrome",
+        "source_id": "s-b1",
+        "title": "Niebla"
+       }
+      },
+      {
+       "id": "0e5d7c11-0000-4000-8000-0000000000b2",
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 190.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "navidrome",
+        "source_id": "s-b1",
+        "title": "Niebla"
+       }
+      }
+     ],
+     "name": "Viaje",
+     "revision": 2,
+     "updated": 1796126400
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "reorder-bruno",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "PUT",
+    "path": "/api/mixed-playlists/{viaje}"
+   },
+   "state_changes": {
+    "mixed_playlists": {
+     "added": [
+      {
+       "id": "4d9feb28-dc67-4bb6-8ce4-2666fd44237c",
+       "items": [
+        {
+         "entry": "0e5d7c11-0000-4000-8000-0000000000b3",
+         "source": "youtube",
+         "source_id": "yt-ref-0009"
+        },
+        {
+         "entry": "0e5d7c11-0000-4000-8000-0000000000b1",
+         "source": "navidrome",
+         "source_id": "s-b1"
+        },
+        {
+         "entry": "0e5d7c11-0000-4000-8000-0000000000b2",
+         "source": "navidrome",
+         "source_id": "s-b1"
+        }
+       ],
+       "name": "Viaje",
+       "owner": "u-bruno",
+       "revision": 2
+      }
+     ],
+     "removed": [
+      {
+       "id": "4d9feb28-dc67-4bb6-8ce4-2666fd44237c",
+       "items": [
+        {
+         "entry": "0e5d7c11-0000-4000-8000-0000000000b1",
+         "source": "navidrome",
+         "source_id": "s-b1"
+        },
+        {
+         "entry": "0e5d7c11-0000-4000-8000-0000000000b2",
+         "source": "navidrome",
+         "source_id": "s-b1"
+        },
+        {
+         "entry": "0e5d7c11-0000-4000-8000-0000000000b3",
+         "source": "youtube",
+         "source_id": "yt-ref-0009"
+        }
+       ],
+       "name": "Viaje",
+       "owner": "u-bruno",
+       "revision": 1
+      }
+     ]
+    }
+   },
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "detail": "playlist changed; reload before saving"
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "stale-write-bruno",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "PUT",
+    "path": "/api/mixed-playlists/{viaje}"
+   },
+   "state_changes": {},
+   "status": 409
+  },
+  {
+   "body": {
+    "json": {
+     "id": "4d9feb28-dc67-4bb6-8ce4-2666fd44237c",
+     "items": [
+      {
+       "id": "0e5d7c11-0000-4000-8000-0000000000b3",
+       "track": {
+        "album": "",
+        "artist": "Ola Lenta",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-ref-0009",
+        "title": "Lejos"
+       }
+      },
+      {
+       "id": "0e5d7c11-0000-4000-8000-0000000000b1",
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 190.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "navidrome",
+        "source_id": "s-b1",
+        "title": "Niebla"
+       }
+      },
+      {
+       "id": "0e5d7c11-0000-4000-8000-0000000000b2",
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 190.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "navidrome",
+        "source_id": "s-b1",
+        "title": "Niebla"
+       }
+      }
+     ],
+     "name": "Viaje",
+     "revision": 2,
+     "updated": 1796126400
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "read-bruno",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/mixed-playlists/{viaje}"
+   },
+   "state_changes": {},
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "detail": "playlist changed; reload before deleting"
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "stale-delete-bruno",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "DELETE",
+    "path": "/api/mixed-playlists/{viaje}?revision=1"
+   },
+   "state_changes": {},
+   "status": 409
+  },
+  {
+   "body": {
+    "json": {
+     "ok": true
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "delete-bruno",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "DELETE",
+    "path": "/api/mixed-playlists/{viaje}?revision=2"
+   },
+   "state_changes": {
+    "mixed_playlists": {
+     "added": [],
+     "removed": [
+      {
+       "id": "4d9feb28-dc67-4bb6-8ce4-2666fd44237c",
+       "items": [
+        {
+         "entry": "0e5d7c11-0000-4000-8000-0000000000b3",
+         "source": "youtube",
+         "source_id": "yt-ref-0009"
+        },
+        {
+         "entry": "0e5d7c11-0000-4000-8000-0000000000b1",
+         "source": "navidrome",
+         "source_id": "s-b1"
+        },
+        {
+         "entry": "0e5d7c11-0000-4000-8000-0000000000b2",
+         "source": "navidrome",
+         "source_id": "s-b1"
+        }
+       ],
+       "name": "Viaje",
+       "owner": "u-bruno",
+       "revision": 2
+      }
+     ]
+    }
+   },
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "subsonic-response": {
+      "playlist": {
+       "entry": [],
+       "id": "pl-1",
+       "name": "Costa",
+       "owner": "ana",
+       "public": false,
+       "songCount": 3
+      },
+      "status": "ok",
+      "version": "1.16.1"
+     }
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": [
+     {
+      "params": {
+       "name": "Costa",
+       "songId": "s-a1"
+      },
+      "user": "u-ana",
+      "verb": "createPlaylist"
+     }
+    ]
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "navidrome-create-ana",
+   "request": {
+    "as": "ana",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/library/createPlaylist?name=Costa&songId=s-a1&songId=s-a2&songId=s-a1"
+   },
+   "state_changes": {
+    "navidrome.playlists": {
+     "added": [
+      {
+       "name": "Costa",
+       "owner": "u-ana",
+       "public": false,
+       "songs": [
+        "s-a1",
+        "s-a2",
+        "s-a1"
+       ]
+      }
+     ],
+     "removed": []
+    }
+   },
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "subsonic-response": {
+      "playlist": {
+       "entry": [],
+       "id": "pl-2",
+       "name": "Ajena",
+       "owner": "bruno",
+       "public": false,
+       "songCount": 1
+      },
+      "status": "ok",
+      "version": "1.16.1"
+     }
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": [
+     {
+      "params": {
+       "name": "Ajena",
+       "songId": "s-b2"
+      },
+      "user": "u-bruno",
+      "verb": "createPlaylist"
+     }
+    ]
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "navidrome-create-bruno-foreign-song",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/library/createPlaylist?name=Ajena&songId=s-a1&songId=s-b2"
+   },
+   "state_changes": {
+    "navidrome.playlists": {
+     "added": [
+      {
+       "name": "Ajena",
+       "owner": "u-bruno",
+       "public": false,
+       "songs": [
+        "s-b2"
+       ]
+      }
+     ],
+     "removed": []
+    }
+   },
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "subsonic-response": {
+      "playlists": {
+       "playlist": [
+        {
+         "id": "pl-2",
+         "name": "Ajena",
+         "owner": "bruno",
+         "public": false,
+         "songCount": 1
+        }
+       ]
+      },
+      "status": "ok",
+      "version": "1.16.1"
+     }
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": [
+     {
+      "params": {},
+      "user": "u-bruno",
+      "verb": "getPlaylists"
+     }
+    ]
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "navidrome-list-bruno",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/library/getPlaylists"
+   },
+   "state_changes": {},
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "subsonic-response": {
+      "error": {
+       "code": 70,
+       "message": "Playlist not found"
+      },
+      "status": "failed",
+      "version": "1.16.1"
+     }
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": [
+     {
+      "params": {
+       "id": "pl-1"
+      },
+      "user": "u-bruno",
+      "verb": "getPlaylist"
+     }
+    ]
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "navidrome-read-ana-from-bruno",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/library/getPlaylist?id=pl-1"
+   },
+   "state_changes": {},
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "subsonic-response": {
+      "error": {
+       "code": 50,
+       "message": "not authorized"
+      },
+      "status": "failed",
+      "version": "1.16.1"
+     }
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": [
+     {
+      "params": {
+       "id": "pl-1"
+      },
+      "user": "u-bruno",
+      "verb": "deletePlaylist"
+     }
+    ]
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "navidrome-delete-ana-from-bruno",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/library/deletePlaylist?id=pl-1"
+   },
+   "state_changes": {},
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "detail": "use the dedicated authenticated audio endpoint"
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "library-stream-verb-refused",
+   "request": {
+    "as": "ana",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/library/stream?id=s-a1"
+   },
+   "state_changes": {},
+   "status": 400
+  },
+  {
+   "body": {
+    "json": {
+     "detail": "invalid library path"
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "library-path-escape-refused",
+   "request": {
+    "as": "ana",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/library/..%2Fapi%2Fuser"
+   },
+   "state_changes": {},
+   "status": 400
+  }
+ ]
+}

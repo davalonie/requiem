@@ -1,0 +1,83 @@
+"""The logical state of an installation, independent of its tables (#74, #76).
+
+0.X keeps history in music.db, sessions and preferences in requiem.db and part
+of the account state in Navidrome. 1.0 will store them differently, so captures
+compare this view instead of raw rows. A 1.0 adapter must produce the same
+collections from its own schema; that mapping is the data map in DATA-MAP.md.
+"""
+from __future__ import annotations
+
+import json
+import sqlite3
+from pathlib import Path
+
+
+def _rows(path: Path, query: str) -> list[sqlite3.Row]:
+    if not path.exists():
+        return []
+    with sqlite3.connect(f"file:{path}?mode=ro", uri=True) as c:
+        c.row_factory = sqlite3.Row
+        try:
+            return c.execute(query).fetchall()
+        except sqlite3.OperationalError:
+            return []
+
+
+def logical(data_dir: Path, navidrome) -> dict:
+    requiem, music = data_dir / "requiem.db", data_dir / "music.db"
+    sessions: dict[str, int] = {}
+    for r in _rows(requiem, "SELECT user_id, is_admin FROM sessions"):
+        sessions[r["user_id"]] = sessions.get(r["user_id"], 0) + 1
+    listens = []
+    for r in _rows(music, "SELECT owner, id, payload FROM play_events"):
+        event = json.loads(r["payload"])
+        listens.append({"owner": r["owner"], "id": r["id"], "started_at": event["started_at"],
+                        "listened_seconds": event["listened_seconds"],
+                        "track": {"source": event["track"]["source"], "source_id": event["track"]["source_id"]}})
+    playlists = []
+    for r in _rows(music, "SELECT owner, id, name, revision, items FROM playlists"):
+        playlists.append({"owner": r["owner"], "id": r["id"], "name": r["name"], "revision": r["revision"],
+                          "items": [{"entry": i["id"], "source": i["track"]["source"],
+                                     "source_id": i["track"]["source_id"]} for i in json.loads(r["items"])]})
+    return {
+        "accounts": [dict(r) for r in _rows(music, "SELECT username, user_id, role, state FROM accounts")],
+        "sessions": [{"user_id": k, "count": v} for k, v in sorted(sessions.items(), key=lambda kv: str(kv[0]))],
+        "oidc_links": [dict(r) for r in _rows(requiem, "SELECT issuer, subject, user_id FROM oidc_links")],
+        # The 0.X column is named username but holds "nd:" + the Navidrome id (see DATA-MAP.md).
+        "downloads": [dict(r) for r in _rows(requiem, "SELECT id, username AS owner, status, error, title "
+                                                      "FROM downloads")],
+        "preferences": [{"owner": r["owner"], "key": r["key"], "value": json.loads(r["payload"])}
+                        for r in _rows(requiem, "SELECT owner, key, payload FROM music_preferences")],
+        "listens": listens,
+        "mixed_playlists": playlists,
+        "navidrome": navidrome.state(),
+    }
+
+
+def _key(item) -> str:
+    return json.dumps(item, sort_keys=True, ensure_ascii=False)
+
+
+def canonical(snapshot: dict) -> dict:
+    """Collections are sets: order rows so that storage order never shows up as a difference."""
+    result = {}
+    for name, items in snapshot.items():
+        if isinstance(items, dict):
+            result[name] = canonical(items)
+        else:
+            result[name] = sorted(items, key=_key)
+    return result
+
+
+def diff(before: dict, after: dict, prefix: str = "") -> dict:
+    changes = {}
+    for name in sorted(set(before) | set(after)):
+        a, b = before.get(name, []), after.get(name, [])
+        if isinstance(a, dict) or isinstance(b, dict):
+            changes.update(diff(a or {}, b or {}, f"{prefix}{name}."))
+            continue
+        old, new = {_key(i) for i in a}, {_key(i) for i in b}
+        if old != new:
+            changes[prefix + name] = {"added": [json.loads(k) for k in sorted(new - old)],
+                                      "removed": [json.loads(k) for k in sorted(old - new)]}
+    return changes
