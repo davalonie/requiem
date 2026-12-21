@@ -75,8 +75,9 @@ Android's rules, as decided in #63:
 
 ## Verified in a real browser
 
-On 21-12-2026 with Playwright 1.65 and its Chromium headless shell 1254, against the Rust
-server (debug build) and the Navidrome 0.64.2 lab, `ana` and `bea`:
+On 21-12-2026 with Playwright 1.65, in its Chromium headless shell 1254 and in WebKit 27.2,
+against the Rust server (debug build) and the Navidrome 0.64.2 lab, `ana` and `bea`. Both
+engines gave the same results:
 
 - an album plays, and Media Session shows its title;
 - the system's Next moves one song, and two presses in a row move exactly two;
@@ -91,8 +92,14 @@ server (debug build) and the Navidrome 0.64.2 lab, `ana` and `bea`:
   - with an answer 4 s late (simulated in the page: `/api/home/continue` is not yet in Rust),
     the song kept playing, and the first suggestion started once when the answer came.
 
-WebKit could not start on this machine: it lacks system libraries. Covers and audio failed
-with 403 until the server accepted the cookie alone for media reads ([accounts](accounts.md)).
+Notes from the run:
+
+- WebKit fetches each song twice, the one already playing included. No suggestion was fetched
+  that was not played.
+- The first WebKit run found no Media Session handlers. Four later runs did, and that first
+  run left nothing to tell why.
+- Covers and audio failed with 403 until the server accepted the cookie alone for media reads
+  ([accounts](accounts.md)).
 
 ## Still open
 
@@ -100,4 +107,4 @@ with 403 until the server accepted the cookie alone for media reads ([accounts](
   the Rust server has no suggestions, home lists or setting for similar music.
 - Pending listens and offline inventory by account (#69, #70): IndexedDB for metadata and
   Cache API for audio, checked after quota pressure.
-- WebKit and Firefox, a background tab on a phone, and real Media Session hardware buttons.
+- Firefox, a background tab on a phone, and real Media Session hardware buttons.
