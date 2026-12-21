@@ -57,7 +57,7 @@ class Report:
 
 def tone(path: Path, frequency: int) -> None:
     subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i",
-                    f"sine=frequency={frequency}:duration=3", "-c:a", "libmp3lame", str(path)], check=True)
+                    f"sine=frequency={frequency}:duration=40", "-c:a", "libmp3lame", str(path)], check=True)
 
 
 def source_server(folder: Path, hits: dict) -> tuple[http.server.ThreadingHTTPServer, int]:
@@ -167,7 +167,10 @@ def run(binary: Path) -> Report:
         app = httpx.Client(base_url=f"http://127.0.0.1:{app_port}", timeout=120)
         if not wait(lambda: app.get("/health").status_code == 200, 20):
             raise RuntimeError("requiem-server did not start: " + server.stderr.read1(4000).decode())
-        lab(app, report, music, hits)
+        try:
+            lab(app, report, music, hits)
+        except Exception as error:  # A crash is a failed run, reported with what passed before it.
+            report.check("the lab ran to the end", False, f"{type(error).__name__}: {error}")
         children = Path(f"/proc/{server.pid}/task/{server.pid}/children").read_text().split()
         report.measures["server_memory_kb"] = memory(int(children[0]))
     finally:
@@ -253,8 +256,12 @@ def lab(app: httpx.Client, report: Report, music: Path, hits: dict) -> None:
     check("a foreign song id never shows in bruno's own playlist", all(e.get("id") != own for e in entries),
           [e.get("title") for e in entries])
 
-    albums = sub(ana, "getAlbumList2", type="newest", size=10)["albumList2"]["album"]
-    cover = albums[0]["coverArt"]
+    covered: list[str] = []
+    # The scan may still be refreshing the album when it reports done: wait for its cover id.
+    wait(lambda: covered.extend(a["coverArt"] for a in sub(ana, "getAlbumList2", type="newest", size=10)
+                                ["albumList2"]["album"] if a.get("coverArt")) or covered, 30)
+    check("the album shows its folder cover", bool(covered))
+    cover = covered[0] if covered else "missing"
     first_cover = call("GET", "/api/library/getCoverArt", ana, params={"id": cover, "size": 300})
     check("covers stream with an image type", first_cover.status_code == 200
           and first_cover.headers.get("content-type", "").startswith("image/"), first_cover.headers.get("content-type"))
@@ -273,6 +280,22 @@ def lab(app: httpx.Client, report: Report, music: Path, hits: dict) -> None:
     check("the album of singles is named", grouped.get("defaultAlbum") == "Singles")
     performers = [a["name"] for i in sub(ana, "requiemArtists")["artists"]["index"] for a in i["artist"]]
     check("the performer index lists ana's artists only", performers == ["Faro Sur"], performers)
+
+    # Listening history: a library song is described by Navidrome itself; nothing else is asked.
+    now = int(time.time())
+    song = ana_songs["Compartida"]
+    play = {"id": "7a2e1c40-0000-4000-8000-0000000000aa", "started_at": now - 60, "listened_seconds": 25,
+            "track": {"source": "navidrome", "source_id": song["id"], "title": "Otro título", "artist": "Faro Sur",
+                      "duration": song.get("duration") or 40}}
+    first_play = call("POST", "/api/listening/events", ana, json=play)
+    again = call("POST", "/api/listening/events", ana, json=play)
+    check("a play is kept once and its retry is a duplicate", (first_play.status_code, again.json())
+          == (202, {"accepted": True, "duplicate": True}), first_play.text[:200])
+    stats = call("GET", "/api/listening/summary", ana, params={"period": "week", "tz": "Europe/Madrid"}).json()
+    check("the summary uses Navidrome's description of the song",
+          stats["count"] == 1 and stats["songs"][0]["name"] == "Compartida", stats.get("songs"))
+    check("another account's summary stays empty",
+          call("GET", "/api/listening/summary", bruno, params={"period": "week"}).json()["count"] == 0)
 
     shared = call("DELETE", f"/api/track/{ana_songs['Compartida']['id']}", ana)
     check("a song another library has is kept (423)", shared.status_code == 423, shared.text[:200])
