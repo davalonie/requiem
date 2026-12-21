@@ -98,6 +98,13 @@ otherwise they answer 403. The proxy, preferences and rescan also work with an e
 Navidrome, where a scan needs the person to be a Navidrome administrator. Unfinished copies and copies no library links any more are swept
 from `.store` at startup.
 
+`tools/lab/library_lab.py` runs these routes against a real Navidrome 0.64.2 container and the
+built server in managed mode. Everything is temporary and on loopback. It sets up two accounts,
+saves from an authorised loopback source, and checks isolation, sharing, 423, removal,
+covers with their validators, the performer index, the scan and revocation. The server runs
+under `strace -e trace=connect`, and the run fails if it connects to anything but the
+configured Navidrome and source.
+
 ## Resource ownership
 
 On Unix the server locks its data directory for its lifetime. Both files pass the read-only

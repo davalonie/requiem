@@ -31,7 +31,10 @@ and identifiers come from seed 59074.
   canned provider answer.
 
 The fake's choices (for example, `createPlaylist` silently skips a song from another library)
-model what Requiem relies on. They have not been verified against Navidrome itself.
+model what Requiem relies on. Most have not been verified against Navidrome itself. One is
+known to differ: Navidrome 0.64.2 answers `ok` to `star` on a song outside the person's
+libraries, where the fake answers 70. The star never appears in that person's `getStarred2`
+(`tools/lab/library_lab.py`), so no data leaks, but a client cannot rely on the refusal.
 
 ## Commands
 
