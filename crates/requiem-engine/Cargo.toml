@@ -1,0 +1,21 @@
+[package]
+name = "requiem-engine"
+description = "Recommendation rules: musical context, ranking and radio with explicit weights (#87)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# No I/O, clock or randomness source: the server supplies history, candidates, time and seed.
+[dependencies]
+requiem-core.workspace = true
+regex = "1.12"
+serde.workspace = true
+unicode-normalization = "0.1"
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

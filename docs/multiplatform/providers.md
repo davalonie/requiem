@@ -4,8 +4,8 @@
 
 The recommendation engine of #54 needs facts that the local library lacks: who an artist is, which
 artists are near, which recordings to propose, covers, photos and new releases. This page fixes the
-contract every provider follows and records what the free providers deliver. The engine itself is
-not built yet.
+contract every provider follows and records what the free providers deliver. The engine that
+uses them is in [Recommendations](recommendations.md).
 
 ## Contract
 
