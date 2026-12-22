@@ -222,6 +222,15 @@
     "steps.*-downloads.body.json.downloads[[]*].file_path"
    ],
    "reason": "The differences preference-track-full-shape and download-path-relative, met by the questions of test_conversion.py."
+  },
+  {
+   "id": "youtube-cache-permission",
+   "issue": "#84",
+   "scenario": "library",
+   "where": [
+    "steps.capabilities-youtube.body.json.cache"
+   ],
+   "reason": "MUSIC_YOUTUBE_CAPABILITIES may hold cache in 1.0: the server then keeps an account's YouTube songs on disk, within its share and for seven days without use. 0.X ignored the word for YouTube and kept nothing. It is not in the default list."
   }
  ]
 }

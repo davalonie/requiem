@@ -50,7 +50,7 @@ async fn find(s: &Server, name: String) -> Result<Option<Account>> {
 async fn existing(s: &Server, name: String) -> Result<Account> {
     find(s, name).await?.ok_or_else(missing)
 }
-async fn admin(s: &Server, h: &HeaderMap) -> Result<Principal> {
+pub(crate) async fn admin(s: &Server, h: &HeaderMap) -> Result<Principal> {
     let p = session::current(s, h).await?;
     if !p.admin {
         return Err(forbidden());
@@ -463,6 +463,7 @@ async fn change(
     if a.user_id == actor.uid || a.library_id.is_none() {
         return Err(conflict());
     }
+    let uid = a.user_id.clone();
     let ok = s
         .store
         .facts
@@ -486,6 +487,9 @@ async fn change(
         .await?;
     if !ok {
         return Err(forbidden());
+    }
+    if state == "disabled" {
+        s.audio.copies.purge(&uid);
     }
     Ok(Json(existing(&s, name).await?))
 }
@@ -524,6 +528,7 @@ pub(super) async fn set_password(
     {
         return Err(conflict());
     }
+    let uid = account.user_id.clone();
     // Revoke first. A timeout after the remote write must not leave the old sessions usable.
     let allowed = s.store.facts.write(move |c| {
         if let Some(p) = actor && !p.valid(c,true)? {return Ok(false);}
@@ -533,6 +538,7 @@ pub(super) async fn set_password(
     if !allowed {
         return Err(forbidden());
     }
+    s.audio.copies.forget(&uid);
     user["password"] = json!(password);
     let _: Value = call(s, Method::PUT, &path, Auth::Bearer(&t), Some(user)).await?;
     Ok(())

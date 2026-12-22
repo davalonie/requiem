@@ -502,11 +502,22 @@ async fn me(State(s): State<App>, headers: HeaderMap) -> Result<Json<Value>> {
 
 async fn logout(State(s): State<App>, headers: HeaderMap) -> Result<Response> {
     let user = session::current(&s, &headers).await?;
-    s.store
+    let last = s
+        .store
         .facts
-        .write(move |c| Ok(c.execute("DELETE FROM sessions WHERE id=?", [&user.key[..]])?))?
+        .write(move |c| {
+            c.execute("DELETE FROM sessions WHERE id=?", [&user.key[..]])?;
+            Ok(c.query_row(
+                "SELECT NOT EXISTS(SELECT 1 FROM sessions WHERE account_id=? AND expires_at_ms>?)",
+                (user.id, now_ms()),
+                |r| r.get(0),
+            )?)
+        })?
         .await?;
-    s.audio.forget(user.id);
+    // Another device of the same person may be listening.
+    if last {
+        s.audio.copies.forget(&user.uid);
+    }
     let mut response = Json(json!({"ok":true})).into_response();
     response
         .headers_mut()

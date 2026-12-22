@@ -41,4 +41,15 @@ export default {
   'accounts.recommendationsPending': ['Biblioteca lista · Recomendaciones pendientes', 'Library ready · Recommendations pending'],
   'accounts.recommendationsOff': ['Biblioteca lista · Recomendaciones no configuradas', 'Library ready · Recommendations not set up'],
   'accounts.ready': ['Biblioteca y recomendaciones listas', 'Library and recommendations ready'],
+  // The server's copies of audio (#84), for administrators.
+  'audioCache.title': ['Copias de audio en el servidor', 'Audio copies on the server'],
+  'audioCache.hint': ['Canciones externas y versiones de ahorro que el servidor guarda un tiempo para no pedirlas dos veces. Se borran solas; tu biblioteca y las descargas del teléfono no están aquí.',
+    'External songs and data-saving versions the server keeps for a while so it does not ask for them twice. They go on their own; your library and the phone\'s downloads are not here.'],
+  'audioCache.disk': ['Externas, en disco', 'External, on disk'],
+  'audioCache.memory': ['Externas, en memoria', 'External, in memory'],
+  'audioCache.saving': ['Versiones de ahorro', 'Data-saving versions'],
+  'audioCache.used': ['{used} de {limit}', '{used} of {limit}'],
+  'audioCache.clear': ['Vaciar', 'Empty'],
+  'audioCache.confirm': ['¿Borrar las copias que nadie está escuchando? Se volverán a hacer cuando hagan falta.', 'Delete the copies nobody is listening to? They will be made again when needed.'],
+  'audioCache.cleared': ['Se han liberado {size}.', '{size} freed.'],
 };

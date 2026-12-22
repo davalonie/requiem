@@ -13,18 +13,20 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 #[derive(Default)]
-struct Media {
-    files: Mutex<HashMap<String, Vec<u8>>>,
+pub(super) struct Media {
+    pub(super) files: Mutex<HashMap<String, Vec<u8>>>,
     /// Every request: path with its query, and the range asked.
     log: Mutex<Vec<(String, String)>>,
     /// Refused with 403 (a stale location).
     refused: Mutex<HashSet<String>>,
     /// Ranges starting here fail once with 500 (a dropped connection).
     fail_once: Mutex<HashSet<u64>>,
-    hits: AtomicUsize,
+    /// Ranges starting here wait until let go (a slow provider).
+    pub(super) held: Mutex<HashSet<u64>>,
+    pub(super) hits: AtomicUsize,
 }
 
-fn file(n: usize, seed: u8) -> Vec<u8> {
+pub(super) fn file(n: usize, seed: u8) -> Vec<u8> {
     (0..n)
         .map(|i| (i as u8).wrapping_mul(7).wrapping_add(seed))
         .collect()
@@ -70,6 +72,9 @@ async fn serve(
     if m.fail_once.lock().unwrap().remove(&(first as u64)) {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     }
+    while m.held.lock().unwrap().contains(&(first as u64)) {
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
     if id.starts_with('n') {
         // A source that ignores ranges.
         return ([(header::CONTENT_TYPE, "audio/mp4")], data).into_response();
@@ -89,7 +94,7 @@ async fn serve(
         .into_response()
 }
 
-async fn media() -> (Arc<Media>, String) {
+pub(super) async fn media() -> (Arc<Media>, String) {
     let m = Arc::new(Media::default());
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let origin = format!("http://{}", listener.local_addr().unwrap());
@@ -100,9 +105,19 @@ async fn media() -> (Arc<Media>, String) {
     (m, origin)
 }
 
-async fn lab_with(origin: &str, sources: Option<Value>) -> Lab {
+pub(super) async fn lab_with(origin: &str, sources: Option<Value>) -> Lab {
+    lab_set(origin, sources, |_| ()).await
+}
+
+/// As `lab_with`, with other settings.
+pub(super) async fn lab_set(
+    origin: &str,
+    sources: Option<Value>,
+    adjust: impl FnOnce(&mut crate::Config),
+) -> Lab {
     let origin = origin.to_owned();
     Lab::new_with(sources, move |cfg| {
+        adjust(cfg);
         cfg.media_origin = Some(origin.clone());
         cfg.helper
             .env
@@ -111,13 +126,18 @@ async fn lab_with(origin: &str, sources: Option<Value>) -> Lab {
     .await
 }
 
-async fn get(lab: &Lab, token: &str, path: &str, range: Option<&str>) -> (u16, HeaderMap, Vec<u8>) {
+pub(super) async fn get(
+    lab: &Lab,
+    token: &str,
+    path: &str,
+    range: Option<&str>,
+) -> (u16, HeaderMap, Vec<u8>) {
     let extra: Vec<(&str, &str)> = range.map(|r| vec![("range", r)]).unwrap_or_default();
     let (status, headers, body) = lab.call(Method::GET, path, token, None, &extra).await;
     (status, headers, body.to_vec())
 }
 
-fn timing(headers: &HeaderMap) -> &str {
+pub(super) fn timing(headers: &HeaderMap) -> &str {
     headers
         .get("server-timing")
         .and_then(|v| v.to_str().ok())
@@ -187,7 +207,7 @@ async fn preview_relays_buffers_and_outlives_python() {
     // Python stopped: the kept location still plays, and no helper starts for it.
     lab.s.helper.stop().await;
     let starts = lab.s.helper.status().await.starts;
-    lab.s.audio.forget(1);
+    lab.s.audio.copies.forget("u-ana");
     let (status, h, body) = get(&lab, &ana, "/api/preview/aaaaaaaaaaa", Some("bytes=10-19")).await;
     assert_eq!((status, &body[..]), (206, &song[10..20]));
     assert!(timing(&h).contains("url_cache;desc=\"hit\""));
@@ -199,10 +219,10 @@ async fn preview_relays_buffers_and_outlives_python() {
     assert!(!lab.s.helper.status().await.running);
 
     // Signing out forgets the account's buffered songs.
-    assert!(lab.s.audio.buffers.get_for_tests(1, "aaaaaaaaaaa"));
+    assert_eq!(lab.s.audio.copies.status()["memory"]["songs"], 1);
     let (status, _) = lab.json(Method::POST, "/api/logout", &ana, None).await;
     assert_eq!(status, 200);
-    assert!(!lab.s.audio.buffers.get_for_tests(1, "aaaaaaaaaaa"));
+    assert_eq!(lab.s.audio.copies.status()["memory"]["songs"], 0);
 }
 
 #[tokio::test]

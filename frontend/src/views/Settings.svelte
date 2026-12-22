@@ -3,6 +3,7 @@
   // sections of the app (cache, data saving, music on the phone, Android Auto) have nothing to set in a browser.
   import DeviceSettings from '../components/DeviceSettings.svelte';
   import AccountsPanel from '../components/AccountsPanel.svelte';
+  import AudioCachePanel from '../components/AudioCachePanel.svelte';
   import {mobile} from '../lib/native.js';
   import {onMount} from 'svelte';
   import {getSession,setSession,logout,me,rescan as requestRescan,library as libApi,getStats} from '../lib/api.js';
@@ -140,7 +141,7 @@
   </div>
 
   {#if mobile}<DeviceSettings {fmtBytes} />{/if}
-  {#if admin}<AccountsPanel me={myName} />{/if}
+  {#if admin}<AccountsPanel me={myName} /><AudioCachePanel {fmtBytes} />{/if}
   <h2>{$t('settings.account')}</h2>
   <div class="card pad">
     <p class="status"><i aria-hidden="true" class="ph-fill ph-user-circle user"></i><span><b>{session?.username??'—'}</b><small>{$t('settings.navidromeAccount')}</small></span></p>

@@ -1945,6 +1945,7 @@
  ],
  "client_paths_without_route": {
   "web": [
+   "/api/admin/audio-cache",
    "/api/home/lists",
    "/api/home/welcome",
    "/api/{}/{}"

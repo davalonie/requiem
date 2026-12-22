@@ -49,6 +49,7 @@ image = { version = "0.25.10", default-features = false, features = ["jpeg", "pn
 jpeg-decoder = { version = "0.3.2", default-features = false }
 lofty = { version = "0.26.0", default-features = false }
 zip = { version = "9.10.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+memmap2 = "0.9"
 
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1", features = ["fs", "process"] }

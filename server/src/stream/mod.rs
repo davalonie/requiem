@@ -3,6 +3,7 @@
 //!
 //! The answers, headers and Navidrome calls are compared with 0.X in tests/reference (`stream`).
 
+pub(crate) mod cache;
 mod external;
 mod guard;
 pub(crate) mod light;
@@ -13,7 +14,7 @@ use crate::access::Credential;
 use crate::session;
 use crate::{ApiError, Server, library};
 use axum::{
-    Router,
+    Json, Router,
     body::{Body, Bytes},
     extract::{Path, State},
     http::{HeaderMap, HeaderName, HeaderValue, StatusCode, header},
@@ -24,7 +25,7 @@ use futures_util::{Stream, StreamExt};
 use guard::{Observation, Remote, guarded, media_tag, playback_id};
 use pacing::{Plan, mp4_header_end};
 use requiem_contract::ErrorCode;
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -53,6 +54,10 @@ pub(crate) fn routes() -> Router<App> {
     Router::new()
         .route("/api/stream/{track_id}", get(library_stream))
         .route("/api/stream/preparar", axum::routing::post(prepare))
+        .route(
+            "/api/admin/audio-cache",
+            get(cache_status).delete(cache_clear),
+        )
         .merge(external::routes())
 }
 
@@ -60,25 +65,43 @@ pub(crate) fn routes() -> Router<App> {
 pub(crate) struct Audio {
     pub(crate) light: light::LightCache,
     pub(crate) low: Arc<low::LowStore>,
-    /// External songs in each account's memory.
-    pub(crate) buffers: external::Buffers,
+    /// Each account's copies of external songs, in memory and on disk (#84).
+    pub(crate) copies: Arc<cache::AudioCache>,
     pub(crate) preparing: external::Preparing,
 }
 
 impl Audio {
-    pub(crate) fn new(low: low::LowConfig) -> Self {
+    pub(crate) fn new(low: low::LowConfig, copies: cache::CacheConfig) -> Self {
         Self {
             light: light::LightCache::new(48 * 1024 * 1024),
             low: low::LowStore::new(low),
-            buffers: external::Buffers::from_env(),
+            copies: cache::AudioCache::open(copies),
             preparing: external::Preparing::default(),
         }
     }
+}
 
-    /// Buffered audio does not outlive the session (0.X logout).
-    pub(crate) fn forget(&self, account: i64) {
-        self.buffers.forget(account);
-    }
+/// What the audio copies take and how much they serve. No song, address or person is named.
+async fn cache_status(State(s): State<App>, headers: HeaderMap) -> Result<Json<Value>> {
+    crate::access::admin::admin(&s, &headers).await?;
+    let (copies, low) = (s.audio.copies.clone(), s.audio.low.clone());
+    let answer = tokio::task::spawn_blocking(move || {
+        let mut answer = copies.status();
+        answer["saving"] = low.status();
+        answer
+    });
+    Ok(Json(answer.await.map_err(|_| ApiError::busy())?))
+}
+
+/// Removes every copy nobody is listening to. The library and the phones' own copies stay.
+async fn cache_clear(State(s): State<App>, headers: HeaderMap) -> Result<Json<Value>> {
+    crate::access::admin::admin(&s, &headers).await?;
+    let (copies, low) = (s.audio.copies.clone(), s.audio.low.clone());
+    let answer = tokio::task::spawn_blocking(move || {
+        let ((songs, bytes), (saving, more)) = (copies.clear(), low.clear());
+        json!({"removed": songs + saving, "freedBytes": bytes + more})
+    });
+    Ok(Json(answer.await.map_err(|_| ApiError::busy())?))
 }
 
 fn status(code: StatusCode, error: ErrorCode, detail: &'static str) -> ApiError {

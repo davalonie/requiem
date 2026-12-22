@@ -10,7 +10,12 @@ use axum::{
 };
 use requiem_contract::ErrorCode;
 use requiem_store::{Store, migrate, now_ms, recover_interrupted_jobs};
-use std::{io, path::PathBuf, sync::Arc, time::Duration};
+use std::{
+    io,
+    path::PathBuf,
+    sync::Arc,
+    time::{Duration, SystemTime},
+};
 use tokio::{net::TcpListener, sync::Semaphore, task, time};
 use tokio_util::sync::CancellationToken;
 use tower_http::{limit::RequestBodyLimitLayer, services::ServeDir};
@@ -28,6 +33,7 @@ pub struct Config {
     pub(crate) helper: crate::helper::Config,
     pub(crate) pacing: crate::stream::pacing::Pacing,
     pub(crate) low: crate::stream::low::LowConfig,
+    pub(crate) copies: crate::stream::cache::CacheConfig,
     /// Tests only: a local media server accepted as the provider's.
     #[cfg(test)]
     pub(crate) media_origin: Option<String>,
@@ -47,6 +53,7 @@ impl Default for Config {
             helper: crate::helper::Config::default(),
             pacing: crate::stream::pacing::Pacing::default(),
             low: crate::stream::low::LowConfig::default(),
+            copies: crate::stream::cache::CacheConfig::default(),
             #[cfg(test)]
             media_origin: None,
         }
@@ -90,6 +97,7 @@ impl Config {
         cfg.helper = crate::helper::Config::from_env()?;
         cfg.pacing = crate::stream::pacing::Pacing::from_env()?;
         cfg.low = crate::stream::low::LowConfig::from_env()?;
+        cfg.copies = crate::stream::cache::CacheConfig::from_env()?;
         Ok(cfg)
     }
 }
@@ -165,7 +173,12 @@ impl Server {
                 providers: crate::providers::Providers::from_env()?,
                 home: crate::home::Home::default(),
                 streams: crate::helper::streams::Streams::new(500),
-                audio: crate::stream::Audio::new(config.low.placed(&config.data)),
+                audio: crate::stream::Audio::new(
+                    config.low.placed(&config.data, &config.copies.dir),
+                    config
+                        .copies
+                        .placed(&config.data, &config.music, &config.web)?,
+                ),
                 access,
                 config,
                 store,
@@ -266,6 +279,9 @@ impl Server {
     async fn housekeeping(self: Arc<Self>) {
         let mut interval = time::interval(Duration::from_secs(3600));
         interval.set_missed_tick_behavior(time::MissedTickBehavior::Skip);
+        // Songs in memory nobody listens to any more go within a minute of their time (#84).
+        let mut copies = time::interval(Duration::from_secs(60));
+        copies.set_missed_tick_behavior(time::MissedTickBehavior::Skip);
         // The Python helper: stopped when idle, kept up when persistent (#81).
         let mut helper = time::interval(Duration::from_secs(1));
         helper.set_missed_tick_behavior(time::MissedTickBehavior::Skip);
@@ -280,6 +296,10 @@ impl Server {
                     // Data-saving copies past their time, even when nobody asks for one (#83).
                     let low = self.audio.low.clone();
                     let _ = task::spawn_blocking(move || low.sweep()).await;
+                }
+                _=copies.tick()=>{
+                    let copies = self.audio.copies.clone();
+                    let _ = task::spawn_blocking(move || copies.sweep(SystemTime::now())).await;
                 }
                 _=helper.tick()=>{
                     self.helper.check_idle().await;

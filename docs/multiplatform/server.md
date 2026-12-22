@@ -26,7 +26,7 @@ features that require other API routes still need those routes to be ported.
 | MUSIC_PUBLIC_ORIGIN | HTTP origin of Host | Set the actual public origin behind a TLS proxy |
 | NAVIDROME_URL | http://navidrome:4533/ | Library client origin |
 | MUSIC_SOURCES_FILE | unset | JSON catalogue of sources the administrator authorised |
-| MUSIC_YOUTUBE_CAPABILITIES | unset | Comma list of `stream`, `offline`, `cache`, `persist` for YouTube |
+| MUSIC_YOUTUBE_CAPABILITIES | unset | Comma list of `stream`, `offline`, `cache`, `persist` for YouTube. `cache` lets the server keep its songs on disk |
 | MUSIC_ALLOW_HTTP_SOURCES | false | `true` lets authorised sources use plain HTTP |
 | MUSIC_FREE_SPACE_RESERVE_BYTES | 1073741824 | Free space a save must leave on the music filesystem |
 | REQUIEM_STORE_QUEUE | 256 | Admission slots per queue per file |
@@ -453,16 +453,12 @@ Other crates:
   - When too many wait to be resolved, the answer is 429, as in 0.X.
 - **Ranges of 2 MiB.** The provider throttles one unranged request to about real time, so
   audio is always fetched in ranges. Each range must come back exactly as asked.
-- **Memory per account**, as in 0.X: the whole song is fetched once, then every range, seek and
-  replay comes from memory.
-  - 160 MiB in all (`MUSIC_STREAM_BUFFER_MAX_BYTES`, 0 turns it off), 32 MiB a song, six songs
-    a person, twenty minutes unused.
-  - A song someone is listening to is never evicted.
+- **The account's own copy.** The whole song is fetched once, then every range, seek and replay
+  comes from the server, without the provider ([copies](#copies-of-external-songs-84)).
   - A range that fails (a dropped connection, 5xx, 429) is asked for again from the first
     missing byte, three times at most. A refused one is not.
-  - Signing out forgets the account's songs.
-- **Preparing the next song** resolves its location and fetches it into memory. Not a listen,
-  nothing on disk. One at a time per person, twelve a minute, sixteen in all; a refusal is
+- **Preparing the next song** resolves its location and fetches the account's copy. Not a listen.
+  One at a time per person, twelve a minute, sixteen in all; a refusal is
   `skipped`, never an error.
 - **Revocation** as for library songs (session every half second), without the library check.
 - **Covered by** `stream::external_tests`, with a local media server standing in for the
@@ -499,9 +495,73 @@ Other crates:
   - **A lasting refusal** (removed, private, blocked here) is kept for 10 minutes. A queue that
     keeps offering that song gets the same answer, without running yt-dlp again.
 - **Differences from 0.X**, intentional:
-  - **Authorised sources.** A source marked `cache` is kept in the account's memory like a
-    YouTube song. 0.X kept it on disk under `MUSIC_CACHE_DIR` for a day; that folder is not used
-    by 1.0.
+  - **Authorised sources.** A source marked `cache` is kept like a YouTube song with that
+    permission: seven days without use instead of 0.X's one day.
+
+### Copies of external songs (#84)
+
+`server/src/stream/cache.rs`. Each account has its own copies, in memory or on disk, never in
+both. They are read only with a session of that account and the source's permission at that moment.
+
+- **On disk only where allowed.** The administrator gives the `cache` permission to an authorised
+  source, or to YouTube in `MUSIC_YOUTUBE_CAPABILITIES`. YouTube does not have it by default: its
+  songs stay in memory, as in 0.X. When the permission goes, so does the file.
+- **Shares.** Each side has a total and a share per account.
+  - An account may use more than its share while there is room.
+  - When there is none, an account within its share takes back what others borrowed, the oldest
+    first, and only then the oldest of all. An account beyond its share only replaces its own.
+  - Room is taken for the whole song before its first byte, so many fetches at once never pass
+    the limit. A song someone is listening to never leaves.
+- **Complete or nothing.** A file gets its name once it is whole and synced. Parts left by a stop,
+  and files of another size, are removed at the next start.
+- **Without room or disk, the song still plays.** From disk to memory, and from memory to a plain
+  relay. If a write fails half-way, the open responses go on from the provider at the byte they had
+  reached.
+- **Signing out** removes the account's songs in memory when no other device of that person has a
+  session. Files stay for the next one. Disabling an account removes everything.
+  - 0.X forgot them at any sign-out, and another device in the middle of the song was left waiting.
+- **Names** on disk are digests: no account, song or address.
+
+What each budget covers:
+
+| What | Where | Limits | Before (0.X) |
+| --- | --- | --- | --- |
+| External songs in memory | anonymous memory | 32 MiB, 8 per account, 20 minutes unused, songs up to 16 MiB | 160 MiB, 32 a song, six songs a person |
+| External songs on disk | `cache/audio` | 2 GiB, 512 MiB per account, seven days unused | authorised HTTP sources only: 256 MiB, 16 a song, one day |
+| Data-saving versions | `cache/ahorro` | 500 MB, four days unused | the same |
+| Headers of light copies | anonymous memory | 48 MiB | the same |
+| Navidrome's songs | not copied | the library is already on this server | the same |
+| Offline songs | on the device | the app's own ([Core](core.md), #70) | the same |
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `MUSIC_STREAM_BUFFER_MAX_BYTES` | 33554432 | Memory for everybody's external songs; 0 turns it off. 0.X: 167772160 |
+| `MUSIC_STREAM_BUFFER_ACCOUNT_BYTES` | 8388608 | Share of each account in memory. New |
+| `MUSIC_CACHE_DIR` | `cache` in the data directory | Folder of the audio copies, apart from the library. With 0.X's folder, its data-saving versions are used as they are. Its other files (`*.audio`, `*.json`) can be deleted |
+| `MUSIC_CACHE_MAX_BYTES` | 2147483648 | Disk for external songs; 0 turns it off. 0.X: 268435456 |
+| `MUSIC_CACHE_ACCOUNT_BYTES` | 536870912 | Share of each account on disk, and the largest song. New |
+| `MUSIC_CACHE_TTL_SECONDS` | 604800 | Seconds without use before a file goes. 0.X: 86400 after it was made |
+| `MUSIC_CACHE_MIN_FREE_BYTES` | 2147483648 | Free disk the copies never touch: below it they are removed, the oldest first. New |
+| `REQUIEM_LOW_DIR`, `REQUIEM_LOW_MAX_MB`, `REQUIEM_LOW_MAX_DAYS`, `REQUIEM_LOW_MIN_FREE_MB` | `cache/ahorro`, 500, 4, 2048 | Data-saving versions, as in 0.X |
+
+**For administrators.** `GET /api/admin/audio-cache` gives occupation, songs in use, hits and
+evictions since the start, and `DELETE` removes every copy nobody is using. Neither names songs,
+people or addresses. Settings shows both to administrators.
+
+**Measured** on 22-12-2026 with `tools/lab/audio_cache_lab.py`: three people at once, twelve songs
+of 5 MB each, on the optimised build. MiB of the server's own (anonymous) memory; file pages
+belong to the system, which takes them back when it needs them.
+
+| Setting | At rest | Peak | After signing out | On disk | File pages |
+| --- | --- | --- | --- | --- | --- |
+| 0.X's limit (160 MiB) | 4.8 | 177.3 | 17.3 | 0 | 0 |
+| 32/8 MiB, no disk | 4.8 | 48.0 | 18.0 | 0 | 0 |
+| 32/8 MiB and disk | 4.8 | 14.1 | 13.3 | 180 | 180 |
+| Nothing kept | 4.8 | 12.9 | 11.6 | 0 | 0 |
+
+- With the disk, a song in the cache costs the server almost no memory of its own.
+- Each song in memory is a mapping of its own. As ordinary heap blocks, the allocator kept them:
+  74 MiB at the peak and 60 after signing out, with the same 32 MiB limit.
 
 ## Downloads (#85)
 

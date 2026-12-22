@@ -40,7 +40,7 @@ pub struct SourcesConfig {
     /// `MUSIC_SOURCES_FILE`: optional. An empty installation has no catalogue until the
     /// administrator writes one.
     pub file: Option<std::path::PathBuf>,
-    /// `MUSIC_YOUTUBE_CAPABILITIES`: any of stream, offline, persist. Empty: YouTube off.
+    /// `MUSIC_YOUTUBE_CAPABILITIES`: any of stream, offline, cache, persist. Empty: YouTube off.
     pub youtube: Vec<String>,
     /// `MUSIC_ALLOW_HTTP_SOURCES=true` lets a catalogue entry use plain HTTP.
     pub allow_http: bool,
@@ -144,7 +144,7 @@ impl Catalogue {
         }
         if source == "youtube" && key.len() == 11 && valid_source_id(key) {
             let mut record = json!({"authorization": "administrator-enabled provider"});
-            for cap in ["stream", "offline", "persist"] {
+            for cap in CAPABILITIES {
                 record[cap] = json!(self.config.youtube.iter().any(|c| c == cap));
             }
             return Ok(record);

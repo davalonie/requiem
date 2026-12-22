@@ -81,13 +81,29 @@ impl LowConfig {
         Ok(cfg)
     }
 
-    /// Copies go to `cache/ahorro` in the data directory unless set.
-    pub(crate) fn placed(&self, data: &Path) -> Self {
+    /// Copies go to `cache/ahorro` in the data directory unless set, or to 0.X's own folder in
+    /// `MUSIC_CACHE_DIR`: they are the same files, byte for byte.
+    pub(crate) fn placed(&self, data: &Path, cache: &Path) -> Self {
         let mut cfg = self.clone();
         if cfg.dir.as_os_str().is_empty() {
-            cfg.dir = data.join("cache").join("ahorro");
+            cfg.dir = if cache.as_os_str().is_empty() {
+                data.join("cache").join("ahorro")
+            } else {
+                cache.join("requiem-ahorro")
+            };
         }
         cfg
+    }
+
+    /// The copies on disk, for the administrator.
+    pub(crate) fn status(&self) -> serde_json::Value {
+        let files = copies(self);
+        serde_json::json!({
+            "limitBytes": self.max_bytes,
+            "usedBytes": files.iter().map(|(_, size, _)| size).sum::<u64>(),
+            "songs": files.len(),
+            "unusedSeconds": self.max_age.as_secs(),
+        })
     }
 }
 
@@ -256,6 +272,18 @@ impl LowStore {
         Ok(path.to_owned())
     }
 
+    pub(crate) fn status(&self) -> serde_json::Value {
+        self.config.status()
+    }
+
+    /// Every copy, at the administrator's request. An open response keeps its file until it ends.
+    pub(crate) fn clear(&self) -> (usize, u64) {
+        copies(&self.config)
+            .into_iter()
+            .filter(|(_, _, path)| std::fs::remove_file(path).is_ok())
+            .fold((0, 0), |(n, bytes), (_, size, _)| (n + 1, bytes + size))
+    }
+
     /// Removes what passed its time even when nobody asks for a copy (hourly, with the database).
     pub(crate) fn sweep(&self) -> usize {
         sweep(&self.config)
@@ -289,7 +317,7 @@ fn copies(config: &LowConfig) -> Vec<(SystemTime, u64, PathBuf)> {
     files
 }
 
-fn free_bytes(dir: &Path) -> Option<u64> {
+pub(super) fn free_bytes(dir: &Path) -> Option<u64> {
     #[cfg(unix)]
     {
         let stat = rustix::fs::statvfs(dir).ok()?;
