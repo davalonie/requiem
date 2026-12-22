@@ -139,6 +139,11 @@ impl Server {
                     .map_err(|_| io::Error::other("data directory already in use"))?;
                 dir
             };
+            if crate::convert::unfinished(&config.data)? {
+                return Err(io::Error::other(
+                    "a conversion from 0.X did not finish here: run requiem-convert again",
+                ));
+            }
             let store =
                 Store::open(&config.data, config.storage.clone()).map_err(io::Error::other)?;
             let access = crate::access::Access::open(&config)?;

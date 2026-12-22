@@ -11,6 +11,7 @@ compared against it for the whole migration, and every deliberate change is reco
 | `captures/0.x/*.json` | What 0.X answered: status, contract headers, body, calls to Navidrome and providers, and logical state changes. |
 | `normalization.json` | The only fields allowed to differ between two backends (random session ids, created ids). |
 | `differences.json` | Deliberate 0.X → 1.0 differences, each with its issue. |
+| `test_conversion.py` | What 0.X leaves after each scenario, converted by `requiem-convert` and asked the same questions on both sides (#90). |
 | `harness/` | Fake Navidrome, fictitious world, capture, comparator, guard, inventory and the Rust replay (`rust.py`). |
 
 ## The fictitious installation
@@ -54,14 +55,17 @@ process with a temporary data folder, behind the same fake Navidrome served over
 
 ```sh
 cargo build --locked -p requiem-server
-REQUIEM_SERVER_BINARY=../../target/debug/requiem-server ../../.venv/bin/python -m pytest -q test_rust_differential.py
+REQUIEM_SERVER_BINARY=../../target/debug/requiem-server ../../.venv/bin/python -m pytest -q test_rust_differential.py test_conversion.py
 ../../.venv/bin/python -m harness.rust scenarios/preferences.json /tmp/out.json --binary ../../target/debug/requiem-server
 ```
 
-- **World.** Until the 0.X converter (#90) exists, `rust.seed` writes the 1.0 rows of the
-  fictitious installation after a first start has created the schema. The 0.X world shares one
+- **World.** 0.X's own code writes the fictitious installation (`python -m harness.world DIR`) and
+  `requiem-convert`, built beside the server, turns it into the 1.0 folder (#90). The 0.X world shares one
   library between several people, which a managed 1.0 installation refuses (#77), so the run
   uses an external Navidrome.
+- **Converted data.** `test_conversion.py` keeps what 0.X has after a scenario (`harness.capture
+  --keep`), converts it, and compares a 0.X started again on that folder (`--kept`) with a 1.0 on the
+  converted one. The calls to Navidrome are left out: each scenario already compares them.
 - **Time.** `libfaketime` (`apt install faketime`, or `REQUIEM_FAKETIME_LIB`) stops the
   server's wall clock at the reference epoch, as 0.X's frozen clock, and a `tick` step moves it
   forward. The binary itself has no test clock.
@@ -86,8 +90,8 @@ left from the Compose UI are no longer called.
   issue.
 - Captures compare the logical state of `harness/state.py`, never tables, so the 1.0 schema
   can change (#76) without hiding a wrong owner or a duplicated play.
-- 1.0 names jobs with UUIDs. The world's readable job ids (`dl-half`, `dl-done`) are seeded
-  under fixed UUIDs (`ALIASES` in `harness/rust.py`); the replay sends the UUID and names the
+- 1.0 names jobs with UUIDs. The converter derives one from each of the world's readable job ids
+  (`dl-half`, `dl-done`; `ALIASES` in `harness/rust.py`); the replay sends the UUID and names the
   world id again before comparing. Nothing else is translated.
 
 ## Coverage so far

@@ -50,12 +50,12 @@ fn refused(detail: &'static str) -> ApiError {
 /// 0.X compared; #90 converts old plays with the same function and retries stay recognised.
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct Listen {
+pub(crate) struct Listen {
     #[serde(deserialize_with = "event_id")]
-    id: String,
-    track: Track,
-    started_at: i64,
-    listened_seconds: f64,
+    pub(crate) id: String,
+    pub(crate) track: Track,
+    pub(crate) started_at: i64,
+    pub(crate) listened_seconds: f64,
 }
 
 fn event_id<'de, D: serde::Deserializer<'de>>(d: D) -> std::result::Result<String, D::Error> {
@@ -94,7 +94,7 @@ impl Listen {
     }
 }
 
-fn uuid_bytes(id: &str) -> [u8; 16] {
+pub(crate) fn uuid_bytes(id: &str) -> [u8; 16] {
     let hex: String = id.chars().filter(|c| *c != '-').collect();
     let mut out = [0u8; 16];
     for (i, byte) in out.iter_mut().enumerate() {

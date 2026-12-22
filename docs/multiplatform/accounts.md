@@ -3,7 +3,7 @@
 [Plan](README.md) · [Server lifecycle](server.md) · [Account issue](https://github.com/davalonie/requiem/issues/77)
 
 Use a separate 1.0 data directory for testing. The 0.X stack still runs its own account
-service. [Conversion](storage.md) belongs to #90. The new server has no Aurral account,
+service. [The conversion](conversion.md) keeps its accounts and OIDC links. The new server has no Aurral account,
 key, endpoint or background login.
 
 ## Two installation modes

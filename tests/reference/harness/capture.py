@@ -14,6 +14,7 @@ import gzip
 import hashlib
 import json
 import os
+import pickle
 import secrets
 import shutil
 import socket
@@ -139,16 +140,18 @@ def settings(scenario: dict, temp_root: Path) -> dict[str, str]:
     return env
 
 
-def run(scenario_path: Path) -> dict:
+def run(scenario_path: Path, keep: Path | None = None, kept: Path | None = None) -> dict:
+    """``keep``: where to leave the final data, for the converter (#90). ``kept``: such a folder, to
+    start 0.X again on a copy of it instead of on the reference world."""
     scenario = json.loads(scenario_path.read_text())
     temp_root = Path(tempfile.mkdtemp(prefix=guard.TEMP_PREFIX))
     try:
-        return _run(scenario, temp_root)
+        return _run(scenario, temp_root, keep, kept)
     finally:
         shutil.rmtree(temp_root, ignore_errors=True)
 
 
-def _run(scenario: dict, temp_root: Path) -> dict:
+def _run(scenario: dict, temp_root: Path, keep: Path | None, kept: Path | None) -> dict:
     data_dir, music_dir, keys_dir = temp_root / "data", temp_root / "music", temp_root / "keys"
     for folder in (data_dir, music_dir):
         folder.mkdir()
@@ -172,12 +175,21 @@ def _run(scenario: dict, temp_root: Path) -> dict:
     secrets.token_bytes = ids.token_bytes
 
     navidrome = world.navidrome()
+    if kept:
+        navidrome = pickle.loads((kept / "navidrome").read_bytes())
+        navidrome.calls.clear()
+        clock.now = float((kept / "clock").read_text())
     network = Network(navidrome, scenario.get("providers", {}))
     _install_transport(network)
 
     sys.path.insert(0, str(MIDDLEWARE))
     os.chdir(MIDDLEWARE)  # The SPA is mounted from frontend/dist, relative to the server.
-    world.seed_data_dir(data_dir, keys_dir, ids)
+    if kept:
+        shutil.copytree(kept / "data", data_dir, dirs_exist_ok=True)
+        keys_dir.mkdir()
+        (keys_dir / "managed").write_text("reference\n")
+    else:
+        world.seed_data_dir(data_dir, keys_dir, ids)
     if scenario.get("technical_admin"):
         world.add_technical_admin(navidrome, keys_dir)
 
@@ -229,6 +241,10 @@ def _run(scenario: dict, temp_root: Path) -> dict:
             record["state_changes"] = state.diff(previous, current)
             calls_seen, external_seen, previous = len(navidrome.calls), len(network.external), current
             steps.append(record)
+    if keep:
+        shutil.copytree(data_dir, keep / "data")
+        (keep / "navidrome").write_bytes(pickle.dumps(navidrome))
+        (keep / "clock").write_text(str(clock.now))
     return {"format": 1, "scenario": scenario["name"], "backend": "fastapi-0.x", "epoch": world.EPOCH,
             "seed": world.SEED, "steps": steps, "final_state": previous}
 
@@ -245,8 +261,10 @@ def _chained_imports(limit: float = 60) -> None:
 
 
 def main(argv: list[str]) -> int:
+    """SCENARIO OUT [--keep DIR | --kept DIR]"""
     scenario, out = Path(argv[0]).resolve(), Path(argv[1]).resolve()
-    capture = run(scenario)
+    folder = {argv[2]: Path(argv[3]).resolve()} if len(argv) > 2 else {}
+    capture = run(scenario, folder.get("--keep"), folder.get("--kept"))
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(capture, indent=1, sort_keys=True, ensure_ascii=False) + "\n")
     return 0

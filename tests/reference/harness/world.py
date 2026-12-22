@@ -2,13 +2,18 @@
 
 Everything is derived from fixed constants: the clock starts at ``EPOCH`` and
 identifiers come from seeded generators, so two runs write identical data.
-``seed_data_dir`` writes the 0.X layout (requiem.db, music.db, keys/managed);
-the 1.0 migrator (#90) is expected to read the same directory.
+``seed_data_dir`` writes the 0.X layout (requiem.db, music.db, keys/managed).
+The 1.0 runs start from the same folder, converted by ``requiem-convert`` (#90):
+
+    python -m harness.world DATA_DIR
 """
 from __future__ import annotations
 
+import hashlib
 import json
+import secrets
 import sqlite3
+import sys
 import uuid
 from pathlib import Path
 
@@ -114,9 +119,13 @@ def seed_data_dir(data_dir: Path, keys_dir: Path, ids: SeededIds) -> None:
                   "file_path, file_size_bytes, username) VALUES ('dl-done', 'yt-ref-0003', 'Ola Lenta', 'Completa', "
                   "'', 'youtube', 'done', ?, ?, '/music/ana/Ola Lenta/Completa.m4a', 41000, 'nd:u-ana')",
                   (EPOCH - 5 * DAY, EPOCH - 5 * DAY + 40))
+        # carla's link, with the Subsonic credential 0.X seals (services/oidc.py).
+        salt = hashlib.sha256(b"reference:carla").hexdigest()[:12]
+        credential = {"username": "carla", "salt": salt,
+                      "token": hashlib.md5((PASSWORDS["carla"] + salt).encode()).hexdigest()}
         c.execute("INSERT INTO oidc_links (issuer, subject, user_id, credential) VALUES (?,?,?,?)",
                   ("https://id.reference.invalid/application/o/requiem/", "sub-carla", "u-carla",
-                   cipher(db.DB_PATH.parent).encrypt(PASSWORDS["carla"].encode()).decode()))
+                   cipher(db.DB_PATH.parent).encrypt(json.dumps(credential).encode()).decode()))
         c.execute("INSERT INTO music_preferences VALUES (?,?,?,?)",
                   ("u-ana", "track:youtube:yt-ref-0001", json.dumps({
                       "track": track("youtube", "yt-ref-0001", "Remoto", "Ola Lenta", 210),
@@ -136,3 +145,24 @@ def seed_data_dir(data_dir: Path, keys_dir: Path, ids: SeededIds) -> None:
         c.execute("INSERT INTO playlists (id, owner, name, revision, items, updated) VALUES (?,?,?,?,?,?)",
                   ("6b1f0d5e-0000-4000-8000-00000000a001", "u-ana", "Mezcla de ana", 3,
                    json.dumps(items, separators=(",", ":")), EPOCH - 2 * DAY))
+
+
+def main(argv: list[str]) -> int:
+    """The 0.X folder as it is before 0.X starts, with the ids its first start would leave behind."""
+    import os
+    import time
+    root = Path(__file__).resolve().parents[3]
+    data_dir = Path(argv[0]).resolve()
+    data_dir.mkdir(parents=True, exist_ok=True)
+    os.environ["REQUIEM_DATA_DIR"] = str(data_dir)
+    os.environ.pop("MUSIC_SECRET_KEY_FILE", None)
+    # As harness/capture.py: 0.X takes some ids of the sequence when its modules load.
+    ids = SeededIds(SEED)
+    time.time, uuid.uuid4, secrets.token_bytes = lambda: float(EPOCH), ids.uuid4, ids.token_bytes
+    sys.path.insert(0, str(root / "middleware"))
+    seed_data_dir(data_dir, data_dir / "keys", ids)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

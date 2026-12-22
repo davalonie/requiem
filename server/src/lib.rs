@@ -2,6 +2,7 @@
 mod access;
 pub use access::AccessConfig;
 mod catalog;
+pub mod convert;
 mod helper;
 mod home;
 mod library;

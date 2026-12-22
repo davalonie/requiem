@@ -57,7 +57,7 @@ const REDISCOVER_DESCRIPTION: &str =
     "Canciones que escuchabas a menudo y que llevan dos meses sin sonar.";
 const FAILED: &str = "No se pudieron actualizar tus listas. Se conservan las anteriores.";
 /// Whether the weekly list was activated; 0.X kept its Aurral flow instead.
-const WEEKLY_SETTING: &str = "setting:home_weekly";
+pub(crate) const WEEKLY_SETTING: &str = "setting:home_weekly";
 const CONTINUE_SETTING: &str = "setting:continue_similar";
 /// Where the lists of each kind go on the shelf: the daily mix, the weekly one and the radar come
 /// first, the history last.

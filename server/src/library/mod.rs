@@ -15,6 +15,7 @@ mod proxy;
 mod scan;
 mod sources;
 mod tag;
+pub(crate) use downloads::public_text;
 #[cfg(test)]
 pub(crate) mod tests;
 

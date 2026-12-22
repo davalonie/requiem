@@ -197,6 +197,31 @@
     "steps.bruno-refresh.effects.navidrome"
    ],
    "reason": "1.0 makes a daily mix, which 0.X did not have, and an update reads the person's own Navidrome favourites for it (getStarred2, read-only). Neither account has listens, so no list comes of it and the answers are equal."
+  },
+  {
+   "id": "conversion-external-navidrome",
+   "issue": "#90",
+   "scenario": "conversion",
+   "where": [
+    "steps.ana-me.body.json.admin",
+    "steps.dora-login.body.json.detail"
+   ],
+   "reason": "test_conversion.py asks a restarted 0.X and a 1.0 on the converted data the same questions. Its world has managed accounts that share one library, which 1.0 refuses, so 1.0 runs with an external Navidrome: there nobody is an administrator of Requiem, and a disabled account is refused with 1.0's bare error, as in the sessions scenario. Role and state are compared in the final state."
+  },
+  {
+   "id": "conversion-shapes",
+   "issue": "#90",
+   "scenario": "conversion",
+   "where": [
+    "steps.*-favourites.body.json.items[[]*].track.artist_mbids",
+    "steps.*-favourites.body.json.items[[]*].track.isrc",
+    "steps.*-favourites.body.json.items[[]*].track.recording_mbid",
+    "final_state.preferences[[]*].value.track.artist_mbids",
+    "final_state.preferences[[]*].value.track.isrc",
+    "final_state.preferences[[]*].value.track.recording_mbid",
+    "steps.*-downloads.body.json.downloads[[]*].file_path"
+   ],
+   "reason": "The differences preference-track-full-shape and download-path-relative, met by the questions of test_conversion.py."
   }
  ]
 }

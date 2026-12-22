@@ -11,6 +11,10 @@ publish.workspace = true
 name = "requiem-server"
 path = "src/main.rs"
 
+[[bin]]
+name = "requiem-convert"
+path = "src/bin/requiem-convert.rs"
+
 [dependencies]
 requiem-contract.workspace = true
 requiem-store = { path = "../crates/requiem-store" }

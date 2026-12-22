@@ -116,7 +116,10 @@ struct Lab {
 }
 impl Lab {
     async fn new(managed: bool) -> Self {
-        let dir = tempdir().unwrap();
+        Self::on(tempdir().unwrap(), managed).await
+    }
+    /// A server on the folder `data` of `dir`, with whatever is there.
+    async fn on(dir: TempDir, managed: bool) -> Self {
         let keys = dir.path().join("keys");
         fs::create_dir(&keys).unwrap();
         if managed {
@@ -586,4 +589,32 @@ async fn managed_login_requires_live_ownership_and_the_managed_marker() {
     cfg.access.keys_dir = None;
     drop(lab.s);
     assert!(Server::open(cfg).await.is_err());
+}
+
+#[tokio::test]
+async fn people_of_a_converted_installation_sign_in_as_before() {
+    let dir = tempdir().unwrap();
+    crate::convert::tests::converted(&dir.path().join("data"));
+    let path = |uid: &str| dir.path().join(uid).to_string_lossy().into_owned();
+    let users = [("Ana", "u-ana", 3), ("bruno", "u-bruno", 4)].map(|(name, uid, library)| {
+        json!({"id": uid, "userName": name, "password": PASSWORD, "isAdmin": false,
+               "libraries": [{"id": library, "name": name, "path": path(uid)}]})
+    });
+    let lab = Lab::on(dir, true).await;
+    lab.nd.users.lock().await.extend(users);
+    let ana = lab.login("Ana").await;
+    let (_, _, me) = lab.request("/api/me", None, &bearer(&ana)).await;
+    assert_eq!(
+        me,
+        json!({"username": "Ana", "userId": "u-ana", "admin": true})
+    );
+    let (_, _, lists) = lab
+        .request("/api/mixed-playlists", None, &bearer(&ana))
+        .await;
+    assert_eq!(lists["playlists"][0]["name"], "Mezcla");
+    // An administrator of 0.X disabled this account.
+    let (status, ..) = lab
+        .request("/api/login", Some(credentials("bruno")), &[])
+        .await;
+    assert_eq!(status, 403);
 }

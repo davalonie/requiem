@@ -5,9 +5,9 @@
 ## Run in a local lab
 
 From the repository root with the pinned Rust toolchain, run `cargo run --locked -p requiem-server`.
-The binary creates a fresh 1.0 data directory by default. Keep the 0.X installation separate.
-Conversion of the two 0.X databases belongs to #90. See [accounts and sessions](accounts.md) for
-setup, external Navidrome, login, renewal and OIDC. The server starts without Python.
+The binary creates a fresh 1.0 data directory by default. Keep the 0.X installation separate:
+`requiem-convert` creates the 1.0 folder from its data ([conversion](conversion.md)). See
+[accounts and sessions](accounts.md) for setup, external Navidrome, login, renewal and OIDC. The server starts without Python.
 
 If a Svelte build already exists in `frontend/dist`, the server serves its files. Otherwise
 run the frontend build first for browser tests. Use only a trusted build directory without
@@ -823,8 +823,8 @@ Why these providers is in [providers.md](providers.md#decision-per-capability), 
 ## Resource ownership
 
 On Unix the server locks its data directory for its lifetime. Both files pass the read-only
-preflight before the writer threads start. Unresolved conversions and broken foreign keys
-prevent activation. Running jobs, and queued single downloads, are marked interrupted before serving (a running playlist import is paused instead, to be resumed, and an import batch keeps its state). Other queued
+preflight before the writer threads start. A half-done conversion, unresolved rows of one and broken
+foreign keys prevent activation. Running jobs, and queued single downloads, are marked interrupted before serving (a running playlist import is paused instead, to be resumed, and an import batch keeps its state). Other queued
 work stays queued. Maintenance runs at startup and once per hour, using persisted task deadlines.
 
 The server owns two reusable HTTP pools. OIDC uses the configured identity origin and shares the public request budget. Only the configured library origin may receive a

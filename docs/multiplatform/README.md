@@ -14,7 +14,8 @@ and [development](../development.md). For assignments, milestones and live statu
 | How are radios, lists and the end of a queue chosen, and why each song? | [Recommendations](recommendations.md) |
 | How do I run the Rust server and check its limits? | [Server lifecycle](server.md) |
 | How do I create users, sign in and link Authentik? | [Accounts and sessions](accounts.md) |
-| How are accounts, listens, playlists and caches stored, and how does 0.X migrate? | [Storage](storage.md) |
+| How are accounts, listens, playlists and caches stored? | [Storage](storage.md) |
+| How does an installation move from 0.X to 1.0, and back? | [Conversion](conversion.md) |
 | How can a platform start before the Core exists? | [Desktop](desktop.md) · [iOS](ios.md) · [Android](android.md) · [Browser](web.md) |
 | Which outputs need testing or signing? | [Build and release](build-and-release.md) |
 | How do we keep current installations working? | [Migration](migration.md) |

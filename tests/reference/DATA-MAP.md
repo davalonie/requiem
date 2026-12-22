@@ -4,7 +4,8 @@ Every table the reference revision `5912539` can create, what it holds and what 
 with it (#74, #76, #90). `outbox` is no longer created: music.db v5 drops it (Koito, #22).
 That leaves 27 live tables. The **logical collection** column names the view in
 `harness/state.py` that captures compare. A 1.0 adapter must rebuild the same view from its
-own schema.
+own schema. `requiem-convert` (#90) turns the facts and jobs below into 1.0's tables
+([guide](../../docs/multiplatform/conversion.md)).
 
 Classes: **fact** (user data to migrate), **job** (recoverable work), **cache** (rebuildable),
 **secret**, **aurral** (removed with Aurral, #54).
@@ -13,9 +14,9 @@ Classes: **fact** (user data to migrate), **job** (recoverable work), **cache** 
 
 | Table | Owner key | Class | Logical collection | 1.0 |
 | --- | --- | --- | --- | --- |
-| `sessions` | `user_id` (Navidrome id), `id` = SHA-256 of the bearer | secret | `sessions` (count per account) | #77. Not migrated: sign in again, or migrate after review. The Subsonic token is Fernet-encrypted with `credential.key`. |
-| `oidc_links` | `issuer`+`subject` → `user_id` | fact + secret | `oidc_links` | #77. Keep the link and re-encrypt the credential. |
-| `oidc_tickets` | `key` | job (minutes) | none | #77. Drop on migration. |
+| `sessions` | `user_id` (Navidrome id), `id` = SHA-256 of the bearer | secret | `sessions` (count per account) | #77. Not converted: everybody signs in again. The Subsonic token is Fernet-encrypted with `credential.key`. |
+| `oidc_links` | `issuer`+`subject` → `user_id` | fact + secret | `oidc_links` | #77, #90. The link and its credential as it was sealed, after checking that the key opens it. |
+| `oidc_tickets` | `key` | job (minutes) | none | #77. Not converted. |
 | `downloads` | column `username` holding `nd:` + Navidrome id | fact/job | `downloads` | #85, done. A `download` job plus a `downloads` row owned by the account id; the song as asked for in `track_reports`; the file relative to the library. In-flight rows become `error` at start-up (captured in `jobs`). |
 | `playlist_imports` | `owner` = `nd:` + id, JSON `payload` | job | `imports` | #85, done. A `playlist_import` job, its `imports` header (destination, phase, source info) and one `import_positions` row per position with its candidates; `paused` stays `paused`. |
 | `manual_inbox` | `owner`, unique (`owner`, `origin_import_id`, `origin_index`) | job | `manual_inbox` | #85, done. `inbox_items`, keeping the origin's name and id; `saved` is the state `ready`. The payload's `uploadMarker` and `libraryRoot` become the columns `upload_marker` and `library_id`. |
@@ -26,13 +27,13 @@ Classes: **fact** (user data to migrate), **job** (recoverable work), **cache** 
 
 | Table | Owner key | Class | Logical collection | 1.0 |
 | --- | --- | --- | --- | --- |
-| `play_events` | (`owner`, `id`) | fact | `listens` | #80. Per account event id: the same id in two accounts is two plays (captured). `canonical` keeps the resolved local track. |
+| `play_events` | (`owner`, `id`) | fact | `listens` | #80. Per account event id: the same id in two accounts is two plays (captured). `canonical` keeps the resolved local track: the listen's `resolved_report_id`. |
 | `artist_identities` | (`owner`, `name`, `mbid`) | cache | none | #80, #86. Rebuildable from history. |
 | `playlists` | (`owner`, `id`), `revision`, `items` JSON with entry ids | fact | `mixed_playlists` | #79. Order, revision and duplicates by position (captured). |
-| `playlist_covers` | (`kind`, `id`), `owner`, `token` | fact | to do | #79. Owner-checked on read. |
+| `playlist_covers` | (`kind`, `id`), `owner`, `token` | fact | none: `requiem-convert` compares the images | #79. Owner-checked on read. |
 | `accounts` | `username` (NOCASE), `user_id` | fact | `accounts` | #77. Drop the `aurral` column. |
 | `setup_claim` | single row | job | none | #77 |
-| `publication_intents` | (`library`, `source`, `path`) | job | none | #78, #85, done for saved sources and downloads. Journal of the shared store (#18). |
+| `publication_intents` | (`library`, `source`, `path`) | job | none | #78, #85, done for saved sources and downloads. Journal of the shared store (#18). Converted by library, with paths relative to it. |
 | `credentials` | (`owner`, `service`) | secret | none | #54. Aurral credentials only: drop. |
 | `integration_accounts` | `owner` | aurral | none | #54. Drop. |
 | `aurral_unlinked` | `owner` | aurral | none | #54. Drop. |

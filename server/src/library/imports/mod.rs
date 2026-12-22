@@ -923,7 +923,7 @@ fn new_item(position: i64, track: Map<String, Value>) -> Item {
 }
 
 /// The report row of a source item: what the source said, kept as evidence (#76).
-fn intern_source(
+pub(crate) fn intern_source(
     c: &rusqlite::Connection,
     track: &Map<String, Value>,
 ) -> requiem_store::Result<i64> {

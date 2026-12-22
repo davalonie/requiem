@@ -6,7 +6,7 @@
 below.
 - **The schema** is `crates/requiem-store/migrations/`. This page explains it, and
   `tools/lab/storage_bench.py` loads the same files.
-- **The conversion of 0.X data** is #90. This page states only the rules it must keep.
+- **The conversion of 0.X data** (#90) has [its own page](conversion.md). This one states the rules it keeps.
 
 ## Principles
 
@@ -360,39 +360,35 @@ median of 7 runs.
 - **Writing.** Inserting a listen costs more, because the indexes and the evidence
   link are kept. At a few hundred listens per account a day, that is a few milliseconds.
 
-## Migration from 0.X (rules for #90)
+## Migration from 0.X
 
-The conversion is its own program (#90), run apart from the normal server. It must keep these
-rules:
+`requiem-convert` (#90) is its own program, run apart from the server. [Its guide](conversion.md)
+has the steps, the options and what happens when going back. These are the rules it keeps:
 
-1. **Read only, both versions checked.** `requiem.db` version 1 and `music.db` version 6, plus
-   their optional tables. Any other version stops the conversion before it writes anything.
-2. **Accounts.**
-   - Each 0.X account becomes one account.
-   - An installation with an external Navidrome may have no `accounts` row for a user: the
-     Navidrome user list is read to build it.
-3. **Owners.**
-   - Every form (`u-…`, `nd:u-…`, the user name) is resolved against the Navidrome id.
-   - A user name that no longer exists is matched to the account that held it, from the
-     sessions and OIDC links of 0.X.
-   - A row whose owner still cannot be resolved goes to `migration_issues` with the whole row.
-     It is never dropped.
-4. **Listens.**
-   - Each one keeps its event id.
-   - `played_at` is the 0.X `started_at`; `received_at` is the 0.X `created`.
-   - The reported track becomes a `track_report`.
-   - `canonical` becomes a verified match for that account and its library, with provenance
-     `listen`.
+1. **The origin is read only, and both versions are checked.** `requiem.db` version 1 and
+   `music.db` version 6, plus their optional tables. The files are copied and only the copy is opened.
+   Any other version, or an unknown table, stops it before anything is converted.
+2. **Accounts.** Each 0.X account becomes one account. An installation with an external Navidrome has no
+   `accounts` rows: its people are read from the sessions, the OIDC links and the Navidrome ids
+   that own rows. A name 0.X no longer knows is the id until the person signs in.
+3. **Owners.** Every form (`u-…`, `nd:u-…`, the user name) is resolved against the Navidrome id. A name
+   that no longer exists is matched to the account that held it, from the sessions and OIDC links. A row
+   whose owner cannot be resolved goes to `migration_issues` whole. It is never dropped.
+4. **Listens.** Each one keeps its event id. `played_at` is the 0.X `started_at` and `received_at` the 0.X
+   `created`. The reported track becomes a `track_report`, and `canonical` the listen's
+   `resolved_report_id`, as when the server receives one.
 5. **Playlists.** Same order, duplicates, revisions and ids.
 6. **Preferences.** `recent:` and `track:` go to their tables, and the rest to `account_settings`.
-7. **Jobs.** Imports are split into positions, candidates and decisions. Interrupted jobs become
-   `error`, as 0.X does on start.
-8. **Access.** Sessions are not copied. OIDC links are kept, with their credential re-encrypted.
-9. **Not carried over.** Aurral tables, `outbox` and every cache. They rebuild.
+7. **Jobs.** Imports are split into positions and candidates; a choice is part of its position.
+   Interrupted jobs end as 0.X ends them on start: a download is an `error`, an import is `paused`.
+   A finished import's 90 days count from the conversion, because 0.X kept them for ever.
+8. **Access.** Sessions are not copied. OIDC links are kept with their credential as it was sealed,
+   after checking that the key opens it.
+9. **Not carried over.** Aurral tables and every cache. They rebuild.
 10. **Activation.** It happens only after these checks:
-    - counts per account and collection;
-    - the logical collections of the #74 captures;
-    - `foreign_key_check`;
-    - no open row in `migration_issues`.
+    - every row of every account compared by content on both sides;
+    - `integrity_check` and `foreign_key_check`;
+    - no open row in `migration_issues`;
+    - the 0.X files did not change meanwhile.
 
-    The 0.X files stay untouched beside the new ones, for rollback.
+    The 0.X files stay untouched, and their copy stays beside the new ones.
