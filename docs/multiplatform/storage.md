@@ -177,6 +177,8 @@ below.
     (`selected_track_id`), the decision (`confirmed`, `skipped`), the outcome (`downloaded`,
     `existing`), the reason, the review order, the review details 0.X showed (`detail`) and its
     own revision.
+  - A recording confirmed for a reported item is used again when the same person imports that
+    item later, found through a partial index on `report_id` of the confirmed rows.
   - **Why migration 7.** The design reviewed in #76 had no destination playlist and fewer
     states than the web distinguishes. Porting 0.X's worker needed both, so migration 7
     replaces the import tables (refusing to run if any import row exists, which no release

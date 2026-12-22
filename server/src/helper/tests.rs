@@ -44,6 +44,8 @@ pub(crate) fn config(mode: Mode, temp: &Path) -> Config {
         idle: Duration::from_secs(60),
         workers: 3,
         per_account: 2,
+        downloads: 3,
+        downloads_per_account: 2,
         queue: 16,
         temp_root: temp.to_owned(),
         start_timeout: Duration::from_secs(20),
@@ -664,5 +666,56 @@ async fn a_lasting_refusal_is_not_asked_again_in_a_loop() {
         .await
         .unwrap();
     assert!(first.url.ends_with("&n=2"), "{}", first.url);
+    helper.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_persons_downloads_never_hold_up_their_searches() {
+    // Measured before the lanes (#85): an import's two downloads held both of the person's
+    // places, so its searches, and their playback, waited for a download to end.
+    let temp = tempfile::tempdir().unwrap();
+    let mut cfg = config(Mode::Idle, temp.path());
+    cfg.env
+        .push(("REQUIEM_HELPER_FAKE_DOWNLOAD".into(), "1".into()));
+    let helper = Helper::new(cfg, Arc::new(RealClock));
+    echo(&helper, 1).await.unwrap();
+    let download = |name: &'static str| {
+        let helper = helper.clone();
+        let dir = temp.path().join(name);
+        std::fs::create_dir(&dir).unwrap();
+        tokio::spawn(async move {
+            let begin = Instant::now();
+            let args = json!({"videoId": format!("slow-{name}"), "dir": dir});
+            let r = helper
+                .call(1, Priority::Import, "download", args, LONG, None)
+                .await;
+            (r.map(|_| ()), begin.elapsed())
+        })
+    };
+    let (first, second) = (download("a"), download("b"));
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let third = download("c");
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let begin = Instant::now();
+    echo(&helper, 1).await.unwrap();
+    assert!(
+        begin.elapsed() < Duration::from_secs(2),
+        "a short operation waited {:?} behind downloads",
+        begin.elapsed()
+    );
+    let (one, two, three) = (
+        first.await.unwrap(),
+        second.await.unwrap(),
+        third.await.unwrap(),
+    );
+    assert!(
+        one.0.is_ok() && two.0.is_ok() && three.0.is_ok(),
+        "{one:?} {two:?} {three:?}"
+    );
+    assert!(
+        three.1 > Duration::from_secs(8),
+        "two downloads per person: the third waits for one ({:?})",
+        three.1
+    );
     helper.stop().await;
 }

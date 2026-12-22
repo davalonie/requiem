@@ -7,9 +7,13 @@
 //! - **Modes.** `ondemand` stops as soon as nothing runs; `idle` (the default) after
 //!   [`Config::idle`] without work; `persistent` never stops on its own. The idle time counts
 //!   from the end of the last operation: a running download is never stopped by it.
-//! - **Queue.** At most [`Config::workers`] operations run; playback goes before prefetch and
-//!   prefetch before imports. An account has at most [`Config::per_account`] running, and the
-//!   queue holds at most [`Config::queue`] waiting (beyond that: busy).
+//! - **Queue.** Two lanes. Short operations (searches, pages, stream resolution): at most
+//!   [`Config::workers`] run, [`Config::per_account`] per account. Downloads, which take seconds
+//!   to minutes, have their own lane: at most [`Config::downloads`] run,
+//!   [`Config::downloads_per_account`] per account. A person's downloads never make their
+//!   searches or playback wait. In each lane playback goes before browsing, browsing before
+//!   prefetch and prefetch before imports. The queue holds at most [`Config::queue`] waiting
+//!   (beyond that: busy).
 //! - **Failures.** If the process dies, every pending operation fails as `crashed`
 //!   (retryable), its process group (yt-dlp's ffmpeg included) is killed and its temporary
 //!   folder removed. Three crashes in a minute pause new starts for 30 s.
@@ -76,6 +80,9 @@ pub(crate) struct Config {
     pub idle: Duration,
     pub workers: usize,
     pub per_account: usize,
+    /// The download lane: at most this many at once, as the server's shared download slots.
+    pub downloads: usize,
+    pub downloads_per_account: usize,
     pub queue: usize,
     /// Each instance gets its own folder here as TMPDIR, removed when it ends.
     pub temp_root: PathBuf,
@@ -121,6 +128,8 @@ impl Default for Config {
             idle: Duration::from_secs(60),
             workers: 3,
             per_account: 2,
+            downloads: 3,
+            downloads_per_account: 2,
             queue: 64,
             temp_root: PathBuf::new(),
             start_timeout: Duration::from_secs(20),
@@ -221,15 +230,35 @@ struct Life {
     starts: u64,
 }
 
+/// Which limits an operation counts against.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum Lane {
+    Short,
+    Download,
+}
+impl Lane {
+    fn of(op: &str) -> Self {
+        if op == "download" {
+            Lane::Download
+        } else {
+            Lane::Short
+        }
+    }
+    fn index(self) -> usize {
+        self as usize
+    }
+}
+
 struct Waiting {
     account: i64,
+    lane: Lane,
     grant: oneshot::Sender<()>,
 }
 
 #[derive(Default)]
 struct Slots {
-    running: usize,
-    per_account: HashMap<i64, usize>,
+    running: [usize; 2],
+    per_account: HashMap<(Lane, i64), usize>,
     waiting: BTreeMap<(Priority, u64), Waiting>,
     /// Operations past the queue, being sent or running.
     active: usize,
@@ -289,7 +318,7 @@ impl Helper {
         progress: Option<mpsc::UnboundedSender<Value>>,
     ) -> Result<Value, Failure> {
         let work = async {
-            let _slot = self.acquire(account, priority).await?;
+            let _slot = self.acquire(account, priority, Lane::of(op)).await?;
             let _active = Active::new(self);
             let handle = self.ensure_started().await?;
             self.send(&handle, op, args, progress).await
@@ -348,24 +377,66 @@ impl Helper {
         }
     }
 
-    async fn acquire(self: &Arc<Self>, account: i64, priority: Priority) -> Result<Slot, Failure> {
+    fn limits(&self, lane: Lane) -> (usize, usize) {
+        match lane {
+            Lane::Short => (self.config.workers, self.config.per_account),
+            Lane::Download => (self.config.downloads, self.config.downloads_per_account),
+        }
+    }
+
+    /// Room for one more operation of `account` in `lane`.
+    fn room(&self, slots: &Slots, account: i64, lane: Lane) -> bool {
+        let (total, mine) = self.limits(lane);
+        slots.running[lane.index()] < total
+            && slots
+                .per_account
+                .get(&(lane, account))
+                .copied()
+                .unwrap_or(0)
+                < mine
+    }
+
+    fn take(slots: &mut Slots, account: i64, lane: Lane) {
+        slots.running[lane.index()] += 1;
+        *slots.per_account.entry((lane, account)).or_default() += 1;
+    }
+
+    fn give_back(slots: &mut Slots, account: i64, lane: Lane) {
+        slots.running[lane.index()] -= 1;
+        if let Some(n) = slots.per_account.get_mut(&(lane, account)) {
+            *n -= 1;
+            if *n == 0 {
+                slots.per_account.remove(&(lane, account));
+            }
+        }
+    }
+
+    async fn acquire(
+        self: &Arc<Self>,
+        account: i64,
+        priority: Priority,
+        lane: Lane,
+    ) -> Result<Slot, Failure> {
         let receiver = {
             let mut slots = self.slots.lock().unwrap();
             // Waiters that went away no longer hold a place.
             slots.waiting.retain(|_, w| !w.grant.is_closed());
-            let mine = slots.per_account.get(&account).copied().unwrap_or(0);
-            if slots.running < self.config.workers && mine < self.config.per_account {
-                slots.running += 1;
-                *slots.per_account.entry(account).or_default() += 1;
+            if self.room(&slots, account, lane) {
+                Self::take(&mut slots, account, lane);
                 None
             } else if slots.waiting.len() >= self.config.queue {
                 return Err(Failure::Busy);
             } else {
                 let (grant, receiver) = oneshot::channel();
                 let seq = self.next.fetch_add(1, Ordering::Relaxed);
-                slots
-                    .waiting
-                    .insert((priority, seq), Waiting { account, grant });
+                slots.waiting.insert(
+                    (priority, seq),
+                    Waiting {
+                        account,
+                        lane,
+                        grant,
+                    },
+                );
                 Some(receiver)
             }
         };
@@ -374,6 +445,7 @@ impl Helper {
                 receiver: Some(receiver),
                 helper: self.clone(),
                 account,
+                lane,
             };
             let receiver = waiting.receiver.as_mut().unwrap();
             receiver.await.map_err(|_| Failure::Cancelled)?;
@@ -382,43 +454,29 @@ impl Helper {
         Ok(Slot {
             helper: self.clone(),
             account,
+            lane,
         })
     }
 
-    fn release(&self, account: i64) {
+    fn release(&self, account: i64, lane: Lane) {
         let mut slots = self.slots.lock().unwrap();
-        slots.running -= 1;
-        if let Some(n) = slots.per_account.get_mut(&account) {
-            *n -= 1;
-            if *n == 0 {
-                slots.per_account.remove(&account);
-            }
-        }
-        // Grant the first waiter, by priority then arrival, whose account has room.
+        Self::give_back(&mut slots, account, lane);
+        // Grant waiters, by priority then arrival, whose account has room in their lane.
         loop {
-            let limit = self.config.per_account;
             let next = slots
                 .waiting
                 .iter()
-                .find(|(_, w)| slots.per_account.get(&w.account).copied().unwrap_or(0) < limit)
+                .find(|(_, w)| self.room(&slots, w.account, w.lane))
                 .map(|(k, _)| *k);
             let Some(key) = next else { break };
             let waiting = slots.waiting.remove(&key).unwrap();
             if waiting.grant.is_closed() {
                 continue;
             }
-            slots.running += 1;
-            *slots.per_account.entry(waiting.account).or_default() += 1;
+            Self::take(&mut slots, waiting.account, waiting.lane);
             if waiting.grant.send(()).is_err() {
                 // Cancelled between the check and the send: give the slot back and go on.
-                slots.running -= 1;
-                if let Some(n) = slots.per_account.get_mut(&waiting.account) {
-                    *n -= 1;
-                }
-                continue;
-            }
-            if slots.running >= self.config.workers {
-                break;
+                Self::give_back(&mut slots, waiting.account, waiting.lane);
             }
         }
     }
@@ -467,7 +525,11 @@ impl Helper {
             .env("HOME", &temp)
             .env("PYTHONUNBUFFERED", "1")
             .env("PYTHONDONTWRITEBYTECODE", "1")
-            .env("REQUIEM_HELPER_WORKERS", self.config.workers.to_string())
+            // One thread per operation that may run: both lanes.
+            .env(
+                "REQUIEM_HELPER_WORKERS",
+                (self.config.workers + self.config.downloads).to_string(),
+            )
             .envs(self.config.env.iter().map(|(k, v)| (k, v)))
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())
@@ -643,11 +705,12 @@ fn kill_group(pid: u32) {
 struct Slot {
     helper: Arc<Helper>,
     account: i64,
+    lane: Lane,
 }
 
 impl Drop for Slot {
     fn drop(&mut self) {
-        self.helper.release(self.account);
+        self.helper.release(self.account, self.lane);
     }
 }
 
@@ -657,6 +720,7 @@ struct Wait {
     receiver: Option<oneshot::Receiver<()>>,
     helper: Arc<Helper>,
     account: i64,
+    lane: Lane,
 }
 
 impl Drop for Wait {
@@ -664,7 +728,7 @@ impl Drop for Wait {
         if let Some(mut receiver) = self.receiver.take()
             && receiver.try_recv().is_ok()
         {
-            self.helper.release(self.account);
+            self.helper.release(self.account, self.lane);
         }
     }
 }

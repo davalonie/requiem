@@ -162,6 +162,8 @@ pub(crate) fn routes() -> Router<App> {
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Item {
     pub(crate) position: i64,
+    /// The source item's report row: the same item in another import has the same one.
+    pub(crate) report: i64,
     /// The source item, with 0.X's keys.
     pub(crate) track: Map<String, Value>,
     pub(crate) state: String,
@@ -295,7 +297,7 @@ pub(crate) fn load_items(c: &rusqlite::Connection, job: i64) -> requiem_store::R
     }
     let mut q = c.prepare(
         "SELECT p.position,p.source_track,p.state,p.track_id,t.source_id,p.outcome,p.reason,
-         p.review_order,p.revision,p.detail FROM import_positions p
+         p.review_order,p.revision,p.detail,p.report_id FROM import_positions p
          LEFT JOIN tracks t ON t.id=p.track_id WHERE p.job_id=? ORDER BY p.position",
     )?;
     let rows = q.query_map([job], |r| {
@@ -318,6 +320,7 @@ pub(crate) fn load_items(c: &rusqlite::Connection, job: i64) -> requiem_store::R
             review_order: r.get(7)?,
             revision: r.get(8)?,
             detail: object(r.get(9)?),
+            report: r.get(10)?,
             candidates: Vec::new(),
         })
     })?;

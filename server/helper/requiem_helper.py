@@ -394,6 +394,10 @@ def album(job, args):
 # the file and publishes it; nothing here touches a library.
 
 DOWNLOAD_SECONDS = 180
+# YouTube refuses some media URLs it has just handed out (HTTP 403 on the audio, after the page was
+# read). Measured in the lab (#85): extracting again at once gives a working URL in 10 of 11 cases,
+# the remaining one at the second try. Waiting first does not help.
+REFUSED_URL_RETRIES = 2
 
 
 def _cookie_copy(opts):
@@ -462,25 +466,32 @@ def download(job, args):
         "fragment_retries": 2,
     }
     _cookie_copy(opts)
-    job.check()
-    try:
-        with YoutubeDL(opts) as ydl:
-            info = ydl.extract_info(f"https://{host}/watch?v={video}", download=True)
-    except (Cancelled, Failure):
-        raise
-    except Exception as exc:
-        # A hook's exception arrives wrapped by yt-dlp.
-        cause, seen_causes = exc, 0
-        while cause is not None and not isinstance(cause, (Cancelled, Failure)) and seen_causes < 10:
-            wrapped = getattr(cause, "exc_info", None)
-            cause = (wrapped[1] if wrapped and len(wrapped) > 1 else None) or cause.__cause__ or cause.__context__
-            seen_causes += 1
-        if not isinstance(cause, (Cancelled, Failure)):
-            cause = None
-        if cause is not None:
-            raise cause from None
-        reason, retryable = describe(exc)
-        raise Failure("transient" if retryable else "unavailable", reason, retryable) from None
+    for attempt in range(1 + REFUSED_URL_RETRIES):
+        job.check()
+        try:
+            with YoutubeDL(opts) as ydl:
+                info = ydl.extract_info(f"https://{host}/watch?v={video}", download=True)
+            break
+        except (Cancelled, Failure):
+            raise
+        except Exception as exc:
+            # A hook's exception arrives wrapped by yt-dlp.
+            cause, seen_causes = exc, 0
+            while cause is not None and not isinstance(cause, (Cancelled, Failure)) and seen_causes < 10:
+                wrapped = getattr(cause, "exc_info", None)
+                cause = (wrapped[1] if wrapped and len(wrapped) > 1 else None) or cause.__cause__ or cause.__context__
+                seen_causes += 1
+            if not isinstance(cause, (Cancelled, Failure)):
+                cause = None
+            if cause is not None:
+                raise cause from None
+            reason, retryable = describe(exc)
+            if reason == "blocked by the provider" and attempt < REFUSED_URL_RETRIES:
+                # The folder was empty when given: whatever is in it now is this attempt's.
+                for name in os.listdir(folder):
+                    os.remove(os.path.join(folder, name))
+                continue
+            raise Failure("transient" if retryable else "unavailable", reason, retryable) from None
     if not info:
         raise Failure("unavailable", "no information", False)
     names = sorted(os.listdir(folder))

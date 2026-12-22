@@ -17,6 +17,12 @@ const RETRY_BACKOFF: Duration = Duration::from_secs(3);
 /// Navidrome may index a new file a little later than its scan says.
 const RECHECKS: [u64; 4] = [3, 6, 12, 24];
 const SEARCH_DEADLINE: Duration = Duration::from_secs(60);
+/// Songs downloaded close together go into the playlist together: the first at once, then at
+/// most one scan and playlist write per interval while the import goes on.
+const PUBLISH_EVERY: Duration = Duration::from_secs(10);
+/// A download that failed after its retry is tried once more after the others, without searching
+/// again (YouTube often refuses a video for a moment).
+const RETRY_LATER: Duration = Duration::from_secs(5);
 const SCAN_WAIT: Duration = Duration::from_secs(30);
 /// 0.X's acoustic comparison needs an operator-provided reference manifest; 1.0 has none, so every
 /// position reports what 0.X reported without one.
@@ -99,6 +105,13 @@ struct Worker {
     header: std::sync::Mutex<Header>,
     /// Library lookups one at a time, in position order.
     turns: Turns,
+    /// The same for the lookups of downloaded songs while the round goes on.
+    index_turns: Turns,
+    /// Library folders that received a song: scans look there only.
+    targets: std::sync::Mutex<std::collections::BTreeSet<String>>,
+    /// A song was downloaded, or the round ended.
+    published: tokio::sync::Notify,
+    round_over: std::sync::atomic::AtomicBool,
     searches: tokio::sync::Semaphore,
     downloads: tokio::sync::Semaphore,
 }
@@ -404,7 +417,9 @@ impl Worker {
                 }
             }
             choice = rank(track, &candidates);
-            if choice.selected.is_some() {
+            // Chosen; or several recordings already qualify, which more queries can only add
+            // to: the person chooses among these (0.X searched on).
+            if choice.selected.is_some() || choice.reason == Some("multiple_compatible_sources") {
                 break;
             }
         }
@@ -469,7 +484,20 @@ impl Worker {
             match downloads::publish(&self.s, &self.p, &self.grant, &order, &self.run.gate, None)
                 .await
             {
-                Ok(_) => return Ok(()),
+                Ok(published) => {
+                    let root = &published.owned.root;
+                    if let Some(target) = scan::scan_target(
+                        published.owned.navidrome_id,
+                        root,
+                        &root.join(&published.folder),
+                    ) {
+                        self.targets
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .insert(target);
+                    }
+                    return Ok(());
+                }
                 Err(Stop::Cancelled) => return Err(Halt::Cancelled),
                 Err(Stop::Refused(e)) => return Err(Halt::Refused(e)),
                 Err(Stop::Transient(_)) if attempt == 0 => {
@@ -489,6 +517,18 @@ impl Worker {
 
     /// One position, as far as it can go now (0.X `handle`).
     async fn handle(&self, mut item: Item, ticket: usize) -> Step<()> {
+        // A choice the person already made for this same source item is not asked again: the
+        // recording is used as if confirmed now, without searching.
+        if item.state == "pending"
+            && item.selected().is_none()
+            && item.decision().is_none()
+            && item.detail.get("query").is_none()
+            && let Some(chosen) = self.remembered(item.report).await?
+        {
+            item.detail.insert("selected".into(), Value::Object(chosen));
+            item.detail.insert("decision".into(), json!("confirmed"));
+            item.detail.insert("remembered".into(), json!(true));
+        }
         let track = item.wanted().clone();
         let mut searched = false;
         let outcome = self.process(&mut item, &track, &mut searched, ticket).await;
@@ -536,7 +576,11 @@ impl Worker {
             } else {
                 Vec::new()
             };
+        let downloaded = item.state == "indexing";
         self.save(vec![(item, searched)], order_next).await?;
+        if downloaded {
+            self.published.notify_one();
+        }
         Ok(())
     }
 
@@ -649,13 +693,28 @@ impl Worker {
             .await?)
     }
 
+    /// The folders this import wrote to, or the whole library when it wrote nowhere yet (an
+    /// interrupted import).
     async fn scan(&self) {
-        scan::scan_and_settle(&self.s, &self.grant, &[], SCAN_WAIT).await;
+        let targets: Vec<String> = self
+            .targets
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+            .cloned()
+            .collect();
+        scan::scan_and_settle(&self.s, &self.grant, &targets, SCAN_WAIT).await;
     }
 
     /// A downloaded position, once Navidrome lists it (0.X `finish_index`).
-    async fn finish_index(&self, mut item: Item, ticket: usize) -> Step<Item> {
-        let turn = self.turns.enter(ticket).await;
+    async fn finish_index(
+        &self,
+        mut item: Item,
+        turns: &Turns,
+        ticket: usize,
+        mark: bool,
+    ) -> Step<Item> {
+        let turn = turns.enter(ticket).await;
         let _slot = self.searches.acquire().await.map_err(|_| Halt::Failed)?;
         self.active().await?;
         let recording = item.wanted().clone();
@@ -674,6 +733,8 @@ impl Worker {
                 item.song = Some(song.source_id.clone());
                 item.song_track = Some(song);
             }
+            // While the round goes on, a song not listed yet is simply checked again later.
+            None if !mark => return Ok(item),
             None => {
                 item.reason = Some("index_pending".into());
                 if item.decision() == Some("confirmed") {
@@ -714,7 +775,7 @@ impl Worker {
                     waiting
                         .drain(..)
                         .enumerate()
-                        .map(|(ticket, i)| self.finish_index(i, ticket)),
+                        .map(|(ticket, i)| self.finish_index(i, &self.turns, ticket, true)),
                 )
                 .await;
                 for item in checked {
@@ -783,6 +844,184 @@ impl Worker {
         Ok(())
     }
 
+    /// The positions that can go on, with the playlist written by batches meanwhile.
+    async fn round(&self, items: Vec<Item>) -> Step<()> {
+        self.turns.reset();
+        self.round_over.store(false, Ordering::SeqCst);
+        let unsettled = items
+            .into_iter()
+            .filter(|i| !SETTLED.contains(&i.state.as_str()))
+            .enumerate();
+        let handled = async {
+            let outcomes = join_all(unsettled.map(|(ticket, i)| self.handle(i, ticket))).await;
+            self.round_over.store(true, Ordering::SeqCst);
+            self.published.notify_one();
+            outcomes
+        };
+        let (outcomes, published) = tokio::join!(handled, self.publisher());
+        for outcome in outcomes {
+            outcome?;
+        }
+        published
+    }
+
+    /// Puts downloaded songs into the playlist while the import goes on: the person sees the first
+    /// ones within seconds instead of at the end.
+    async fn publisher(&self) -> Step<()> {
+        let over = || self.round_over.load(Ordering::SeqCst);
+        let mut last: Option<Instant> = None;
+        loop {
+            self.published.notified().await;
+            if over() {
+                return Ok(());
+            }
+            if let Some(last) = last {
+                let next = tokio::time::Instant::from_std(last + PUBLISH_EVERY);
+                loop {
+                    tokio::select! {
+                        () = tokio::time::sleep_until(next) => break,
+                        // Songs downloaded meanwhile go into the next batch; the end of the
+                        // round is never kept waiting.
+                        () = self.published.notified() => if over() { return Ok(()) },
+                    }
+                }
+            }
+            self.active().await?;
+            self.publish_ready().await?;
+            last = Some(Instant::now());
+        }
+    }
+
+    /// One batch: scan where songs were written, look them up, rewrite the playlist when it
+    /// gained songs.
+    async fn publish_ready(&self) -> Step<()> {
+        let waiting: Vec<Item> = self
+            .items()
+            .await?
+            .into_iter()
+            .filter(|i| i.state == "indexing")
+            .collect();
+        if waiting.is_empty() {
+            return Ok(());
+        }
+        let begin = Instant::now();
+        self.scan().await;
+        self.index_turns.reset();
+        let checked = join_all(
+            waiting
+                .into_iter()
+                .enumerate()
+                .map(|(ticket, i)| self.finish_index(i, &self.index_turns, ticket, false)),
+        )
+        .await;
+        add_timing(
+            &mut self.header().timings,
+            "indexing",
+            begin.elapsed().as_secs_f64(),
+        );
+        for item in checked {
+            if let Err(halt) = item {
+                self.header().phase = "indexing".into();
+                return Err(halt);
+            }
+        }
+        let ids: Vec<String> = self
+            .items()
+            .await?
+            .into_iter()
+            .filter_map(|i| i.song)
+            .collect();
+        if ids.is_empty() || ids == self.header().playlist_base {
+            return Ok(());
+        }
+        let begin = Instant::now();
+        let written = self.write_playlist(ids).await;
+        add_timing(
+            &mut self.header().timings,
+            "playlist_update",
+            begin.elapsed().as_secs_f64(),
+        );
+        if written.is_err() {
+            self.header().phase = "playlist_update".into();
+        }
+        written
+    }
+
+    /// Downloads that failed after their retry, once more after the others, with the recording
+    /// already chosen: no new search.
+    async fn retry_later(&self) -> Step<()> {
+        let late: Vec<Item> = self
+            .items()
+            .await?
+            .into_iter()
+            .filter(|i| {
+                i.state == "download_failed"
+                    && i.reason.as_deref() == Some("provider_unavailable")
+                    && i.selected().is_some()
+                    && i.detail.get("retried_later") != Some(&json!(true))
+            })
+            .collect();
+        if late.is_empty() {
+            return Ok(());
+        }
+        tokio::time::sleep(RETRY_LATER).await;
+        self.active().await?;
+        let again: Vec<Item> = late
+            .into_iter()
+            .map(|mut i| {
+                i.state = "pending".into();
+                i.reason = None;
+                i.review_order = 0;
+                i.detail.insert("retried_later".into(), json!(true));
+                i
+            })
+            .collect();
+        self.save(
+            again.iter().map(|i| (i.clone(), false)).collect(),
+            Vec::new(),
+        )
+        .await?;
+        self.round(again).await
+    }
+
+    /// The recording this person confirmed for the same source item in an earlier import.
+    async fn remembered(&self, report: i64) -> Step<Option<Map<String, Value>>> {
+        let (account, job) = (self.p.id, self.job);
+        let row = self
+            .s
+            .store
+            .facts
+            .read(move |c| {
+                Ok(c.query_row(
+                    "SELECT t.source,t.source_id,t.title,t.artist_credit,t.album,t.duration_ms,t.isrc
+                     FROM import_positions p JOIN jobs j ON j.id=p.job_id
+                     JOIN tracks t ON t.id=p.selected_track_id
+                     WHERE j.account_id=? AND p.report_id=? AND p.job_id<>?
+                       AND p.decision='confirmed' AND t.source='youtube'
+                     ORDER BY p.updated_at_ms DESC LIMIT 1",
+                    params![account, report, job],
+                    |r| {
+                        Ok(json!({
+                            "source": r.get::<_, String>(0)?,
+                            "source_id": r.get::<_, String>(1)?,
+                            "title": r.get::<_, String>(2)?,
+                            "artist": r.get::<_, String>(3)?,
+                            "album": r.get::<_, String>(4)?,
+                            "duration": r.get::<_, Option<i64>>(5)?.map(|ms| ms as f64 / 1000.0),
+                            "isrc": r.get::<_, Option<String>>(6)?,
+                        }))
+                    },
+                )
+                .optional()?)
+            })?
+            .await?;
+        // Through the model, so the recording has the keys and limits of any candidate.
+        Ok(row
+            .and_then(|v| serde_json::from_value::<catalog::Track>(v).ok())
+            .and_then(|t| serde_json::to_value(t).ok())
+            .and_then(|v| v.as_object().cloned()))
+    }
+
     /// 0.X's `try` body: rounds until nothing is pending.
     async fn rounds(&self) -> Step<tokio::sync::MutexGuard<'_, ()>> {
         // An interruption may have come after publishing and before the checkpoint: scan before
@@ -805,14 +1044,9 @@ impl Worker {
         }
         loop {
             let items = self.items().await?;
-            self.turns.reset();
-            let unsettled = items
-                .into_iter()
-                .filter(|i| !SETTLED.contains(&i.state.as_str()))
-                .enumerate();
-            for outcome in join_all(unsettled.map(|(ticket, i)| self.handle(i, ticket))).await {
-                outcome?;
-            }
+            self.round(items).await?;
+            self.active().await?;
+            self.retry_later().await?;
             self.active().await?;
             self.index().await?;
             let ids: Vec<String> = self
@@ -963,6 +1197,10 @@ pub(super) fn spawn(s: App, p: session::Principal, grant: Credential, job: Job, 
             name: job.name,
             run,
             turns: Turns::default(),
+            index_turns: Turns::default(),
+            targets: std::sync::Mutex::new(std::collections::BTreeSet::new()),
+            published: tokio::sync::Notify::new(),
+            round_over: std::sync::atomic::AtomicBool::new(false),
             searches: tokio::sync::Semaphore::new(SLOTS),
             downloads: tokio::sync::Semaphore::new(SLOTS),
         };

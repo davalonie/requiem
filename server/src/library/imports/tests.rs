@@ -181,9 +181,7 @@ async fn a_question_is_answered_by_a_choice_and_an_omission_waits_in_the_manual_
     let f = fixture(json!({
         "Ola Lenta Marea": [found("vidmarea001", "Marea", "Ola Lenta"),
                             found("vidmarea002", "Marea", "Ola Lenta")],
-        // Without a choice the next queries are tried too.
-        "Marea Ola Lenta Costa": [],
-        "\"Marea\" Ola Lenta": [],
+        // Nothing found: the next queries are tried too.
         "Ola Lenta Nada": [],
         "\"Nada\" Ola Lenta": [],
     }))
@@ -209,6 +207,11 @@ async fn a_question_is_answered_by_a_choice_and_an_omission_waits_in_the_manual_
     );
     assert_eq!(question["comparison_reason"], "multiple_compatible_sources");
     assert_eq!(question["candidates"].as_array().unwrap().len(), 2);
+    assert_eq!(
+        question["search_attempts"].as_array().unwrap().len(),
+        1,
+        "two recordings that both qualify end the search: more queries only add to them"
+    );
     assert_eq!(v["items"][1]["state"], "not_found");
     assert!(
         fetched(&f.log).is_empty(),
@@ -512,4 +515,147 @@ fn three_imports_run_at_once_and_one_per_person() {
     assert_eq!(full.2.as_deref(), Some("import queue is full"));
     imports.release(10);
     assert!(imports.reserve(4, 14).is_ok());
+}
+
+#[tokio::test]
+async fn the_playlist_grows_while_the_import_goes_on() {
+    let f = fixture(json!({
+        "Faro Sur Lluvia": [found("vidlluvia01", "Lluvia", "Faro Sur")],
+        "Ola Lenta Marea": [found("slowmarea01", "Marea", "Ola Lenta")],
+        "Ola Lenta Brisa": [found("slowbrisa01", "Brisa", "Ola Lenta")],
+    }))
+    .await;
+    let lab = &f.lab;
+    let ana = lab.login("ana").await;
+    let content = format!(
+        "{HEADER}Lluvia,Faro Sur,Costa,1000\nMarea,Ola Lenta,Costa,1000\nBrisa,Ola Lenta,Costa,1000\n"
+    );
+    let id = start(lab, &ana, &content, None).await;
+    // The first song is in the playlist while the two slow ones still download (five seconds).
+    let begin = Instant::now();
+    let early = loop {
+        let (_, v) = lab
+            .json(Method::GET, &format!("/api/import/{id}"), &ana, None)
+            .await;
+        if let Some(playlist) = v["playlistId"].as_str() {
+            break (v["status"].clone(), playlist_songs(lab, playlist).await);
+        }
+        assert!(
+            begin.elapsed() < Duration::from_secs(4),
+            "no early playlist: {v}"
+        );
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    };
+    assert_eq!(early.0, "running");
+    assert_eq!(early.1.len(), 1);
+    let v = stopped(lab, &ana, &id).await;
+    assert_eq!(
+        (v["status"].clone(), v["ready"].clone()),
+        (json!("done"), json!(3))
+    );
+    let playlist = v["playlistId"].as_str().unwrap();
+    let ids: Vec<Value> = (0..3).map(|i| v["items"][i]["song_id"].clone()).collect();
+    assert_eq!(
+        playlist_songs(lab, playlist).await,
+        ids,
+        "source order at the end"
+    );
+    assert_eq!(
+        lab.calls("createPlaylist").await.len(),
+        2,
+        "created with the first song, rewritten once with the other two"
+    );
+}
+
+#[tokio::test]
+async fn a_failed_download_is_tried_again_after_the_others() {
+    let f = fixture(json!({
+        "Faro Sur Lluvia": [found("bliplluvia1", "Lluvia", "Faro Sur")],
+        "Ola Lenta Marea": [found("vidmarea001", "Marea", "Ola Lenta")],
+    }))
+    .await;
+    let lab = &f.lab;
+    let ana = lab.login("ana").await;
+    let content = format!("{HEADER}Lluvia,Faro Sur,Costa,1000\nMarea,Ola Lenta,Costa,1000\n");
+    let id = start(lab, &ana, &content, None).await;
+    let v = stopped(lab, &ana, &id).await;
+    assert_eq!(
+        (v["status"].clone(), v["phase"].clone(), v["ready"].clone()),
+        (json!("done"), json!("complete"), json!(2)),
+        "{v}"
+    );
+    let log = fetched(&f.log);
+    assert_eq!(
+        log.iter().filter(|v| *v == "bliplluvia1").count(),
+        3,
+        "two tries in its turn, one more at the end: {log:?}"
+    );
+    assert_eq!(v["items"][0]["retried_later"], true);
+    let playlist = v["playlistId"].as_str().unwrap();
+    assert_eq!(playlist_songs(lab, playlist).await.len(), 2);
+}
+
+#[tokio::test]
+async fn a_choice_made_once_is_not_asked_again() {
+    let f = fixture(json!({
+        "Ola Lenta Marea": [found("vidmarea001", "Marea", "Ola Lenta"),
+                            found("vidmarea002", "Marea", "Ola Lenta")],
+    }))
+    .await;
+    let lab = &f.lab;
+    let ana = lab.login("ana").await;
+    let content = format!("{HEADER}Marea,Ola Lenta,Costa,1000\n");
+    let first = start(lab, &ana, &content, None).await;
+    let v = stopped(lab, &ana, &first).await;
+    assert_eq!(v["items"][0]["reason"], "ambiguous");
+    let revision = v["items"][0]["choiceRevision"].clone();
+    let (status, _) = decide(
+        lab,
+        &ana,
+        &first,
+        json!({"revision": 0, "action": "confirm", "index": 0,
+        "source_id": "vidmarea002", "itemRevision": revision}),
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(
+        stopped(lab, &ana, &first).await["items"][0]["state"],
+        "ready"
+    );
+    // The song leaves the library (another library, a deleted file): a new import of the same
+    // list does not ask again, it fetches the recording chosen before without searching.
+    lab.nd.songs.lock().await.clear();
+    remove_files(&lab.music());
+    let again = start(lab, &ana, &content, None).await;
+    let v = stopped(lab, &ana, &again).await;
+    let item = &v["items"][0];
+    assert_eq!(
+        (
+            item["state"].clone(),
+            item["decision"].clone(),
+            item["remembered"].clone()
+        ),
+        (json!("ready"), json!("confirmed"), json!(true)),
+        "{v}"
+    );
+    assert_eq!(item["search_attempts"], Value::Null, "no search");
+    assert_eq!(fetched(&f.log), ["vidmarea002", "vidmarea002"]);
+    // Another person is asked: a choice is personal.
+    let bruno = lab.login("bruno").await;
+    let theirs = start(lab, &bruno, &content, None).await;
+    assert_eq!(
+        stopped(lab, &bruno, &theirs).await["items"][0]["reason"],
+        "ambiguous"
+    );
+}
+
+fn remove_files(dir: &std::path::Path) {
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            remove_files(&path);
+        } else {
+            std::fs::remove_file(path).unwrap();
+        }
+    }
 }

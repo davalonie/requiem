@@ -56,6 +56,8 @@ CREATE TABLE import_positions (
     PRIMARY KEY (job_id, position)
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX import_positions_state ON import_positions (job_id, state);
+-- An earlier choice for the same source item is reused (#85): looked up by report.
+CREATE INDEX import_positions_report ON import_positions (report_id) WHERE decision = 'confirmed';
 -- Retention looks rows up by what they point to (as 0002 did for the previous tables).
 CREATE INDEX positions_report ON import_positions (report_id);
 CREATE INDEX positions_track ON import_positions (track_id) WHERE track_id IS NOT NULL;

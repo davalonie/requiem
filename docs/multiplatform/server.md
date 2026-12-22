@@ -217,11 +217,17 @@ server (`server/src/helper`) starts it, queues work for it, cancels it and stops
     behind, such as ffmpeg, would otherwise keep the pipe open, and a crash would go unseen.
     The tests found this.
 - **Accounts.** The helper never receives an account or a session. The server checks
-  permissions first. Each account has at most 2 operations running, so one person's import
-  does not hold back another's playback.
-- **Queue.** At most 3 operations run, and at most 64 wait (beyond that: busy, retryable).
-  Playback goes first, then prefetching, then imports. A deadline answers `timedOut` and
-  cancels the operation in the helper; so does a caller that goes away.
+  permissions first. Each account has at most 2 operations running in each lane, so one
+  person's import does not hold back another's playback.
+- **Queue.** Two lanes. Short operations (searches, pages, stream resolution): at most 3
+  run. Downloads, which take seconds to minutes: at most 3, in their own lane, so a person's
+  downloads never make their searches or playback wait. At most 64 wait (beyond that: busy,
+  retryable). In each lane playback goes first, then browsing, prefetching and imports. A
+  deadline answers `timedOut` and cancels the operation in the helper; so does a caller that
+  goes away.
+  - **Why lanes** (#85, measured in the lab with a real 12-song list): with one lane, an
+    import's two downloads held both of the person's places, and its searches waited behind
+    them. Searching took 9 to 32 s in all, against 6 to 12 s in 0.X; with the lanes, 5 to 6 s.
 - **Modes**, `REQUIEM_HELPER_MODE`:
   - `ondemand`: the helper stops when nothing runs.
   - `idle`, the default: it stops 60 s after the last operation ended
@@ -575,11 +581,19 @@ answers and recovery: `POST /api/import/spotify`, `POST /api/import/file`, `GET 
   1. The library: a strict `search3` by title, ranked with the import matcher of
      `requiem-engine`. Lookups go one at a time in position order.
   2. YouTube Music: up to three queries through the helper until one gives a recording the
-     matcher accepts on its own. Two searches run at once per import.
+     matcher accepts on its own, or two that both qualify (the person chooses). Two searches
+     run at once per import. A recording the person confirmed for the same source item in an
+     earlier import is used again without searching.
   3. The audio: `downloads::publish`, the same path as a single download, with one retry after
-     a transient provider failure. Two per import, inside the three shared slots.
-  4. Indexing: a scan, then the song looked up again, with rechecks after 3, 6, 12 and 24 s.
-  5. The playlist: created once, or rewritten in place only while it still holds what the
+     a transient provider failure. Two per import, inside the helper's download lane. Inside
+     the helper, a media URL YouTube refuses (HTTP 403) is fetched again at once, up to twice.
+  4. Indexing, while the round goes on: the first song downloaded goes into the playlist at
+     once, then at most one batch every 10 s (a scan of the folders written to, the lookups,
+     the playlist rewritten when it gained songs).
+  5. At the end of the round, a download that still failed is tried once more, without
+     searching again. Then the remaining songs are indexed, with rechecks after 3, 6, 12 and
+     24 s.
+  6. The playlist: created once, or rewritten in place only while it still holds what the
      import last wrote.
 
   A position the matcher cannot decide waits for the person (`review`, `not_found`,
@@ -600,6 +614,17 @@ answers and recovery: `POST /api/import/spotify`, `POST /api/import/file`, `GET 
   - **Indexing wait.** 0.X started a scan and slept 1.5 s. 1.0 waits until Navidrome reports
     the scan finished (at most 30 s), so fewer rechecks are needed.
   - **Timings.** Measured seconds; 0.X also timed the provider's HTTP request inside a search.
+  - **Speed** (#85). 0.X wrote the playlist only at the end of the round, searched on after
+    two recordings already qualified, asked again for a choice already made, waited 3 s after
+    a refused media URL and gave up on it after one retry. Measured in the lab with a real
+    12-song album (`tools/lab/import_bench.py`, real YouTube Music, a pinned Navidrome):
+    - the first song is in the playlist after 6 to 9 s, against 37 to 71 s (the whole import)
+      in 0.X;
+    - 12 of 12 songs in each of the last 5 runs, against 44 of 48 in 0.X and 46 of 48 before
+      these changes;
+    - the whole import takes as long: 39 to 71 s against 37 to 71 s in 0.X. The two downloads
+      at a time set it, and YouTube's speed varies that much between consecutive runs;
+    - the server's peak memory is 75 to 97 MB, against 144 to 154 MB for 0.X.
 - **Covered by:**
   - `library::imports::source` against `server/tests/import_sources.json`, what 0.X's reader
     answered for 43 exports, embed pages, Web API tracks and links (written by
@@ -607,7 +632,10 @@ answers and recovery: `POST /api/import/spotify`, `POST /api/import/file`, `GET 
   - `library::imports::tests` with the helper's fake search and download and the fixture
     Navidrome: a full import and its completion into the same playlist, a question answered by
     a choice, an omission in the manual inbox, one import per person, a pause and «Continuar»,
-    `attach`, `refresh_source` and the global limit;
+    `attach`, `refresh_source`, the global limit, the playlist growing during the import, the
+    later retry of a failed download and a remembered choice;
+  - `helper::tests` (the download lane) and `server/helper/test_helper_download.py` (a refused
+    media URL fetched again);
   - the `imports` reference scenario, which compares answers, refusals, Navidrome calls in
     order and the final state with 0.X.
 

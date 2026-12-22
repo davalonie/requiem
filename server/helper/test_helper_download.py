@@ -27,6 +27,9 @@ class FakeYoutubeDL:
 
     progress = [{"status": "downloading", "downloaded_bytes": 10}, {"status": "finished"}]
     then = "write"
+    # How many of the next attempts get a refused media URL, leaving a partial file behind.
+    forbidden = 0
+    attempts = 0
 
     def __init__(self, opts):
         self.opts = opts
@@ -39,6 +42,13 @@ class FakeYoutubeDL:
 
     def extract_info(self, url, download):
         assert download and url.startswith("https://music.youtube.com/watch?v=")
+        folder = Path(self.opts["outtmpl"]).parent
+        assert not any(folder.iterdir()), "each attempt starts in an empty folder"
+        type(self).attempts += 1
+        if type(self).forbidden > 0:
+            type(self).forbidden -= 1
+            (folder / "audio.m4a.part").write_bytes(b"part")
+            raise FakeDownloadError("ERROR: unable to download video data: HTTP Error 403: Forbidden")
         for update in self.progress:
             try:
                 for hook in self.opts["progress_hooks"]:
@@ -47,7 +57,6 @@ class FakeYoutubeDL:
                 raise FakeDownloadError("ERROR: wrapped", (type(exc), exc, None)) from None
         if self.then == "unavailable":
             raise FakeDownloadError("ERROR: [youtube] abc: Video unavailable")
-        folder = Path(self.opts["outtmpl"]).parent
         (folder / "audio.m4a").write_bytes(b"audio")
         (folder / "audio.webp").write_bytes(b"image")
         return {"id": "abcdefghijk", "album": "Costa", "artists": ["Ola Lenta", 3, "Mar"], "duration": 201}
@@ -75,6 +84,8 @@ def fake_ytdlp(monkeypatch):
     monkeypatch.setitem(sys.modules, "yt_dlp", module)
     monkeypatch.setattr(FakeYoutubeDL, "progress", list(FakeYoutubeDL.progress))
     monkeypatch.setattr(FakeYoutubeDL, "then", "write")
+    monkeypatch.setattr(FakeYoutubeDL, "forbidden", 0)
+    monkeypatch.setattr(FakeYoutubeDL, "attempts", 0)
 
 
 def args(tmp_path, **extra):
@@ -110,6 +121,22 @@ def test_a_provider_refusal_gives_its_short_reason(tmp_path):
         helper.download(Job(), args(tmp_path))
     assert (caught.value.kind, caught.value.message, caught.value.retryable) == (
         "unavailable", "video unavailable", False)
+
+
+def test_a_refused_media_url_is_fetched_again_at_once(tmp_path):
+    FakeYoutubeDL.forbidden = 2
+    result = helper.download(Job(), args(tmp_path))
+    assert result["file"] == "audio.m4a" and FakeYoutubeDL.attempts == 3
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["audio.m4a", "audio.webp"]
+
+
+def test_a_url_refused_three_times_is_a_transient_failure(tmp_path):
+    FakeYoutubeDL.forbidden = 3
+    with pytest.raises(helper.Failure) as caught:
+        helper.download(Job(), args(tmp_path))
+    assert (caught.value.kind, caught.value.message, caught.value.retryable) == (
+        "transient", "blocked by the provider", True)
+    assert FakeYoutubeDL.attempts == 3
 
 
 @pytest.mark.parametrize("bad", [
