@@ -46,6 +46,8 @@
   export let scrollLabels = null;
   /** False when the screen above already has its own search, order and play controls (Canciones, favoritos). */
   export let tools = true;
+  /** False where favourites are only in the song menu: the phone's lists, albums, artists and search. */
+  export let heart = true;
   let listEl;
   $: labels = sort !== 'original' ? songLabels(rows.map(r => r.song), sort)
     : scrollLabels && rows.length === songs.length ? scrollLabels : rows.map(r => String(r.i + 1));
@@ -300,6 +302,7 @@
       </div>
 
       <!-- Star button -->
+      {#if heart}
       <button
         class="w-9 h-9 rounded-full flex items-center justify-center hover:bg-white/10 transition-all opacity-100 md:opacity-0 group-hover:opacity-100 shrink-0"
         title={$t(starred ? 'track.unfavourite' : 'track.favourite')}
@@ -307,6 +310,7 @@
       >
         <i aria-hidden="true" class="{starred ? 'ph-fill ph-heart text-requiem-accent' : 'ph ph-heart text-requiem-muted'} text-lg pointer-events-none"></i>
       </button>
+      {/if}
 
       <!-- Dots menu button: on the phone the app's MoreVert in a 48 dp touch target. -->
       {#if mobile}

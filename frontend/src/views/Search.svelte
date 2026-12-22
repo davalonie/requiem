@@ -286,7 +286,7 @@
 
     {#if shown.songs&&local.songs.length}
       <section><h2>{$t('search.inLibrary')}</h2>
-        <div class="song-rows"><TrackList songs={local.songs.slice(0,limit)} tools={false} onPlay={(_,i)=>playLocal(i)} onRefresh={()=>{}} /></div>
+        <div class="song-rows"><TrackList songs={local.songs.slice(0,limit)} tools={false} heart={!mobile} onPlay={(_,i)=>playLocal(i)} onRefresh={()=>{}} /></div>
       </section>
     {/if}
 

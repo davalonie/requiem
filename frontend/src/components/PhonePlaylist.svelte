@@ -67,7 +67,7 @@
     </div>
   {/if}
   <slot/>
-  <TrackList bind:this={list} {songs} {playlistId} playlistKind={kind} {rowMenu} playlistName={title} {onRefresh} tools={false} filter={query} {sort} />
+  <TrackList bind:this={list} {songs} {playlistId} playlistKind={kind} {rowMenu} playlistName={title} {onRefresh} tools={false} heart={false} filter={query} {sort} />
   {#if !songs.length}<p class="empty">{$t('phonelist.empty')}</p>{/if}
 </section>
 <style>

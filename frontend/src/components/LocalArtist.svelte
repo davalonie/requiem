@@ -56,7 +56,7 @@
   {:else}
     {#if songs.length}
       <h2>{$t('search.songs')}</h2>
-      <TrackList {songs} tools={!mobile} onRefresh={load} />
+      <TrackList {songs} tools={!mobile} heart={!mobile} onRefresh={load} />
     {/if}
     {#if albums.length}
       <h2>{$t('search.albums')}</h2>
