@@ -437,6 +437,7 @@ pub(super) async fn delete_track(
         scan::Wait {
             targets,
             fallback: false,
+            limit: Duration::from_secs(20),
         },
         || async {
             // Not getSong: Navidrome keeps a removed file's song as "missing", so only listings

@@ -128,7 +128,7 @@ impl Nd {
                     // Whole seconds, cut off, as Navidrome reports them.
                     let seconds = tagged.properties().duration().as_secs();
                     songs.push(json!({"id":id,"title":tag.title(),"artist":tag.artist(),"album":tag.album(),
-                        "duration":seconds,"_lib":user.library,"_path":rel,"_file":true}));
+                        "comment":tag.comment(),"duration":seconds,"_lib":user.library,"_path":rel,"_file":true}));
                 }
             }
         }

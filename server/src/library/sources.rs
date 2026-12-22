@@ -640,6 +640,7 @@ pub(super) async fn save(
                 scan::Wait {
                     targets,
                     fallback: true,
+                    limit: Duration::from_secs(20),
                 },
                 || async {
                     let now = scan::matching_songs(&s, &grant, &meta.artist, &meta.title).await?;

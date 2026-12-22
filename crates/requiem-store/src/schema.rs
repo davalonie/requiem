@@ -75,6 +75,11 @@ pub const REQUIEM: Schema = Schema {
             name: "import_batches",
             sql: include_str!("../migrations/requiem/0008_import_batches.sql"),
         },
+        Step {
+            version: 9,
+            name: "inbox_uploads",
+            sql: include_str!("../migrations/requiem/0009_inbox_uploads.sql"),
+        },
     ],
 };
 

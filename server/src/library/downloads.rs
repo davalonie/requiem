@@ -550,6 +550,7 @@ async fn run(
             scan::Wait {
                 targets,
                 fallback: true,
+                limit: Duration::from_secs(20),
             },
             || async {
                 let now = scan::matching_songs(s, grant, &order.artist, &order.title).await?;

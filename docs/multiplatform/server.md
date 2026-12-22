@@ -566,7 +566,8 @@ A playlist read from Spotify or from the owner's own export, matched against the
 library, completed from YouTube Music and written as a Navidrome playlist, with 0.X's routes,
 answers and recovery: `POST /api/import/spotify`, `POST /api/import/file`, `GET /api/imports`,
 `GET|DELETE /api/import/{id}`, `POST /api/import/{id}/decision|cancel|attach`, and
-`GET /api/manual-inbox`, `DELETE /api/manual-inbox/{id}`.
+`GET /api/manual-inbox`, `DELETE /api/manual-inbox/{id}`,
+`POST /api/manual-inbox/{id}/upload|refresh`.
 
 - **Sources** (`library::imports::source`):
   - **The owner's export.** A CSV with a header row (Exportify's English and Spanish column
@@ -606,6 +607,18 @@ answers and recovery: `POST /api/import/spotify`, `POST /api/import/file`, `GET 
   Searches run well ahead of downloads, so the questions come in the first seconds; an answer
   joins the running round at once and its song is downloaded alongside the others (0.X took it
   only after the round's downloads and indexing).
+- **The manual inbox** (`library::imports::manual`). A skipped song waits for the owner's own
+  MP3 (`upload`, `audio/mpeg`, at most 64 MiB, the reference's revision in `X-Item-Revision`):
+  - ffmpeg reads it only as MP3 and writes a 192 kbit/s MP3 without the upload's metadata,
+    chapters or pictures, at most 96 MiB; two at a time in the server (429 with
+    `Retry-After: 5` beyond, after a second's wait);
+  - it is tagged with the reference's title, artist and album and an opaque marker as its only
+    comment, kept in the store under its own key (never shared with another library) and linked
+    into the person's library like any save, its destination recorded first;
+  - a targeted scan then waits up to 8 s for exactly one song with that marker, title and
+    artist: the song is the reference's `songId`, otherwise it stays `index_pending` and
+    `refresh` looks again. A file already published is never received again, and a published
+    file removed by hand asks for review instead of a new upload.
 - **Limits.** One running import per person and three in all (429 beyond).
 - **Recovery.** Pausing waits for a song being linked. A restart pauses a running import in
   phase `interrupted`. An unanswered creation is never repeated: `attach` names the playlist,
@@ -636,12 +649,13 @@ answers and recovery: `POST /api/import/spotify`, `POST /api/import/file`, `GET 
     Navidrome: a full import and its completion into the same playlist, a question answered by
     a choice, an omission in the manual inbox, one import per person, a pause and «Continuar»,
     `attach`, `refresh_source`, the global limit, the playlist growing during the import, the
-    later retry of a failed download, a remembered choice and a choice downloaded during the
-    import;
+    later retry of a failed download, a remembered choice, a choice downloaded during the
+    import, and an owner's MP3 saved, found by its marker, refreshed and refused once removed;
   - `helper::tests` (the download lane) and `server/helper/test_helper_download.py` (a refused
     media URL fetched again);
   - the `imports` reference scenario, which compares answers, refusals, Navidrome calls in
-    order and the final state with 0.X.
+    order and the final state with 0.X, and `manual-inbox`, the refusals of an upload and a
+    refresh before anything is converted or written.
 
 ## Import batches (#85)
 

@@ -112,9 +112,11 @@ pub(crate) struct Wait {
     /// A removal never falls back to a full scan: one that finds it first lets Navidrome take
     /// another library's copy of the song for the removed one (#18).
     pub(crate) fallback: bool,
+    /// How long to wait: 20 s for a save or removal, 8 s for an owner's upload (0.X's).
+    pub(crate) limit: Duration,
 }
 
-/// Scan (targeted when possible) and wait until `done` sees the change: at most 20 s, polling
+/// Scan (targeted when possible) and wait until `done` sees the change: at most `limit`, polling
 /// every 400 ms, with one full scan after 6 s if a targeted one is not enough. Scan errors are
 /// swallowed: a slow refresh never fails the save or removal that asked for it.
 pub(crate) async fn scan_until<F, Fut>(
@@ -135,7 +137,7 @@ where
         .collect();
     let _ = scan_call(s, who, "startScan", &targets).await;
     let mut fell_back = wait.targets.is_empty() || !wait.fallback;
-    while begin.elapsed() < Duration::from_secs(20) {
+    while begin.elapsed() < wait.limit {
         if matches!(done().await, Ok(true)) {
             return true;
         }

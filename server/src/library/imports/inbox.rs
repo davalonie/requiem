@@ -40,6 +40,31 @@ pub(crate) fn enqueue(
     Ok(())
 }
 
+/// The person's references, as [`public`] reads them.
+pub(super) const SELECT: &str =
+    "SELECT i.public_id,i.source_track,i.origin_name,i.origin_public,i.origin_position,
+     i.state,t.source_id,i.revision,i.error FROM inbox_items i
+     LEFT JOIN tracks t ON t.id=i.track_id
+     WHERE i.account_id=? AND i.state<>'discarded'";
+
+/// 0.X `public`: a reference as the web shows it.
+pub(super) fn public(r: &rusqlite::Row) -> rusqlite::Result<Value> {
+    let public: Vec<u8> = r.get(0)?;
+    let origin: Option<Vec<u8>> = r.get(3)?;
+    let state: String = r.get(5)?;
+    Ok(json!({
+        "id": downloads::public_text(&public),
+        "track": serde_json::from_str::<Value>(&r.get::<_, String>(1)?).unwrap_or(Value::Null),
+        "originName": r.get::<_, String>(2)?,
+        "originImportId": origin.map(|o| downloads::public_text(&o)),
+        "originIndex": r.get::<_, Option<i64>>(4)?,
+        "status": if state == "ready" { "saved" } else { "pending" },
+        "songId": r.get::<_, Option<String>>(6)?,
+        "revision": r.get::<_, i64>(7)?,
+        "error": r.get::<_, Option<String>>(8)?,
+    }))
+}
+
 /// GET /api/manual-inbox
 pub(crate) async fn inbox_list(State(s): State<App>, headers: HeaderMap) -> Result<Json<Value>> {
     let p = session::current(&s, &headers).await?;
@@ -49,31 +74,11 @@ pub(crate) async fn inbox_list(State(s): State<App>, headers: HeaderMap) -> Resu
         .store
         .facts
         .read(move |c| {
-            let mut q = c.prepare(
-                "SELECT i.public_id,i.source_track,i.origin_name,i.origin_public,i.origin_position,
-                 i.state,t.source_id,i.revision,i.error FROM inbox_items i
-                 LEFT JOIN tracks t ON t.id=i.track_id
-                 WHERE i.account_id=? AND i.state<>'discarded'
-                 ORDER BY i.updated_at_ms DESC, i.id DESC",
-            )?;
+            let mut q = c.prepare(&format!(
+                "{SELECT} ORDER BY i.updated_at_ms DESC, i.id DESC"
+            ))?;
             let rows = q
-                .query_map([account], |r| {
-                    let public: Vec<u8> = r.get(0)?;
-                    let origin: Option<Vec<u8>> = r.get(3)?;
-                    let state: String = r.get(5)?;
-                    Ok(json!({
-                        "id": downloads::public_text(&public),
-                        "track": serde_json::from_str::<Value>(&r.get::<_, String>(1)?)
-                            .unwrap_or(Value::Null),
-                        "originName": r.get::<_, String>(2)?,
-                        "originImportId": origin.map(|o| downloads::public_text(&o)),
-                        "originIndex": r.get::<_, Option<i64>>(4)?,
-                        "status": if state == "ready" { "saved" } else { "pending" },
-                        "songId": r.get::<_, Option<String>>(6)?,
-                        "revision": r.get::<_, i64>(7)?,
-                        "error": r.get::<_, Option<String>>(8)?,
-                    }))
-                })?
+                .query_map([account], public)?
                 .collect::<rusqlite::Result<Vec<Value>>>()?;
             Ok(rows)
         })?

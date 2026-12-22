@@ -161,7 +161,7 @@
   {
    "id": "import-timings-measured",
    "issue": "#85",
-   "scenario": "import*",
+   "scenario": ["import*", "manual-inbox"],
    "where": ["steps.*.body.json.timings*", "steps.*.body.json.items[[]*].timings*",
              "steps.*.body.json.imports[[]*].timings*"],
    "reason": "Stage timings are measured seconds, different on every run of either backend. 1.0 measures the same stages (playlist, library_lookup, search, acoustic, audio_total, indexing, playlist_update, retry_backoff, wall); 0.X also split out search_provider_http inside search, which 1.0's helper does not time separately."
@@ -172,6 +172,14 @@
    "scenario": "import-batches",
    "where": ["steps.ana-imports*.body.json.imports[[]*]*"],
    "reason": "Both backends list imports newest first. A batch starts its two imports within one step of the frozen reference clock, so both were updated at the same instant: 0.X then kept insertion order, 1.0 breaks the tie by the later job first, as a real clock would order them."
+  },
+  {
+   "id": "external-navidrome-has-no-assigned-library",
+   "issue": "#85",
+   "scenario": "manual-inbox",
+   "where": ["steps.ana-refresh-nothing.*", "steps.ana-upload-wrong-type.*", "steps.ana-upload-not-mp3.*",
+             "steps.ana-upload-empty.*"],
+   "reason": "Both refuse with 403 before reading the upload or writing anything. The 0.X world's library path lies outside MUSIC_DIR, so 0.X refuses after asking Navidrome for the person's folders (\"assigned music directory unavailable\"); harness/rust.py runs an external Navidrome (see external-navidrome-grants-no-admin), where nobody has an assigned library and 1.0 refuses before asking (\"assigned library required; sign in again\"). On a managed installation the upload is received, converted, tagged, published and indexed: library::imports::tests::an_owners_mp3_is_saved_and_found_again_by_its_marker covers it."
   }
  ]
 }

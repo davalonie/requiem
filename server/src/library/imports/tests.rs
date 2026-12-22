@@ -1094,3 +1094,222 @@ async fn an_exportify_archive_becomes_a_proposal() {
 }
 
 const MAX_ZIP_FOR_TESTS: usize = 8 << 20;
+
+/// One second of tone as an MP3, written by ffmpeg.
+fn mp3(dir: &std::path::Path) -> Vec<u8> {
+    let out = dir.join("tone.mp3");
+    let made = std::process::Command::new("ffmpeg")
+        .args(["-nostdin", "-v", "error", "-f", "lavfi", "-i"])
+        .arg("sine=frequency=440:duration=1")
+        .args(["-c:a", "libmp3lame", "-b:a", "64k"])
+        .arg(&out)
+        .status()
+        .unwrap();
+    assert!(made.success());
+    std::fs::read(out).unwrap()
+}
+
+async fn upload_mp3(
+    lab: &Lab,
+    token: &str,
+    path: &str,
+    bytes: Vec<u8>,
+    headers: &[(&str, &str)],
+) -> (u16, axum::http::HeaderMap, Value) {
+    let mut req = axum::http::Request::post(path).header("x-session-id", token);
+    for (k, v) in headers {
+        req = req.header(*k, *v);
+    }
+    let response = tower::ServiceExt::oneshot(
+        lab.s.router(),
+        req.body(axum::body::Body::from(bytes)).unwrap(),
+    )
+    .await
+    .unwrap();
+    let (parts, body) = response.into_parts();
+    let body = http_body_util::BodyExt::collect(body)
+        .await
+        .unwrap()
+        .to_bytes();
+    (
+        parts.status.as_u16(),
+        parts.headers,
+        serde_json::from_slice(&body).unwrap_or(Value::Null),
+    )
+}
+
+#[tokio::test]
+async fn an_owners_mp3_is_saved_and_found_again_by_its_marker() {
+    let f = fixture(json!({"Ola Lenta Nada": [], "\"Nada\" Ola Lenta": []})).await;
+    let lab = &f.lab;
+    let ana = lab.login("ana").await;
+    let id = start(
+        lab,
+        &ana,
+        &format!("{HEADER}Nada,Ola Lenta,Costa,1000\n"),
+        None,
+    )
+    .await;
+    let v = stopped(lab, &ana, &id).await;
+    let omitted = v["items"][0]["choiceRevision"].as_i64().unwrap();
+    let (status, _) = decide(
+        lab,
+        &ana,
+        &id,
+        json!({"revision": 0, "action": "skip", "index": 0, "itemRevision": omitted}),
+    )
+    .await;
+    assert_eq!(status, 200);
+    let (_, inbox) = lab.json(Method::GET, "/api/manual-inbox", &ana, None).await;
+    let ident = inbox["items"][0]["id"].as_str().unwrap().to_owned();
+    let upload = format!("/api/manual-inbox/{ident}/upload");
+    let refresh = format!("/api/manual-inbox/{ident}/refresh");
+    let tone = mp3(f._dir.path());
+    let mpeg = ("content-type", "audio/mpeg");
+
+    // Refusals before anything is written.
+    let (status, _) = lab
+        .json(Method::POST, &refresh, &ana, Some(json!({"revision": 0})))
+        .await;
+    assert_eq!(status, 409, "nothing uploaded yet");
+    let (status, _, _) = upload_mp3(lab, &ana, &upload, tone.clone(), &[mpeg]).await;
+    assert_eq!(status, 422, "the revision header is required");
+    let (status, _, v) = upload_mp3(
+        lab,
+        &ana,
+        &upload,
+        tone.clone(),
+        &[("x-item-revision", "0"), ("content-type", "audio/wav")],
+    )
+    .await;
+    assert_eq!(
+        (status, v["detail"].clone()),
+        (415, json!("provide an MP3 using audio/mpeg"))
+    );
+    let (status, _, _) = upload_mp3(
+        lab,
+        &ana,
+        &upload,
+        tone.clone(),
+        &[("x-item-revision", "1"), mpeg],
+    )
+    .await;
+    assert_eq!(status, 409, "a stale revision");
+    let bruno = lab.login("bruno").await;
+    let (status, _, _) = upload_mp3(
+        lab,
+        &bruno,
+        &upload,
+        tone.clone(),
+        &[("x-item-revision", "0"), mpeg],
+    )
+    .await;
+    assert_eq!(status, 404, "another person's reference");
+    let (status, _, v) = upload_mp3(
+        lab,
+        &ana,
+        &upload,
+        b"not an mp3".to_vec(),
+        &[("x-item-revision", "0"), mpeg],
+    )
+    .await;
+    assert_eq!(
+        (status, v["detail"].clone()),
+        (422, json!("the file could not be decoded as MP3"))
+    );
+    let (status, _, v) = upload_mp3(
+        lab,
+        &ana,
+        &upload,
+        Vec::new(),
+        &[("x-item-revision", "0"), mpeg],
+    )
+    .await;
+    assert_eq!(
+        (status, v["detail"].clone()),
+        (422, json!("an MP3 file is required"))
+    );
+
+    // The upload: converted, tagged with the marker, linked into ana's library and indexed.
+    let (status, _, v) = upload_mp3(
+        lab,
+        &ana,
+        &upload,
+        tone.clone(),
+        &[("x-item-revision", " 0 "), mpeg],
+    )
+    .await;
+    assert_eq!(status, 200, "{v}");
+    assert_eq!(
+        (
+            v["status"].clone(),
+            v["error"].clone(),
+            v["revision"].clone()
+        ),
+        (json!("saved"), Value::Null, json!(3))
+    );
+    let song = v["songId"].as_str().unwrap().to_owned();
+    let folder = lab.s.config.music.join("u-ana").join("Ola Lenta");
+    let files: Vec<_> = std::fs::read_dir(&folder).unwrap().flatten().collect();
+    assert_eq!(files.len(), 1);
+    let name = files[0].file_name().into_string().unwrap();
+    assert!(
+        name.starts_with("Nada [") && name.ends_with(".mp3"),
+        "{name}"
+    );
+    {
+        use lofty::prelude::*;
+        let tagged = lofty::read_from_path(files[0].path()).unwrap();
+        let tag = tagged.primary_tag().unwrap();
+        assert_eq!(tag.title().as_deref(), Some("Nada"));
+        assert_eq!(tag.album().as_deref(), Some("Costa"));
+        assert!(tag.comment().unwrap().starts_with("requiem-manual:"));
+    }
+    let (_, inbox) = lab.json(Method::GET, "/api/manual-inbox", &ana, None).await;
+    assert_eq!(inbox["items"][0], v, "the inbox lists the same");
+
+    // Again: the saved file is found, not received again.
+    let (status, _, v) = upload_mp3(
+        lab,
+        &ana,
+        &upload,
+        b"ignored".to_vec(),
+        &[("x-item-revision", "3"), mpeg],
+    )
+    .await;
+    assert_eq!(
+        (status, v["revision"].clone(), v["songId"].clone()),
+        (200, json!(4), json!(song))
+    );
+    assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 1);
+    let (status, v) = lab
+        .json(Method::POST, &refresh, &ana, Some(json!({"revision": 4})))
+        .await;
+    assert_eq!(
+        (status, v["revision"].clone(), v["songId"].clone()),
+        (200, json!(5), json!(song))
+    );
+    let (status, _) = lab
+        .json(Method::POST, &refresh, &ana, Some(json!({"revision": -1})))
+        .await;
+    assert_eq!(status, 422);
+
+    // The file removed from the library by hand: never received again without review.
+    remove_files(&folder);
+    let (status, _, v) =
+        upload_mp3(lab, &ana, &upload, tone, &[("x-item-revision", "5"), mpeg]).await;
+    assert_eq!(
+        (status, v["detail"].clone()),
+        (
+            409,
+            json!("previously uploaded file is missing; review your library")
+        )
+    );
+    let (status, v) = lab
+        .json(Method::POST, &refresh, &ana, Some(json!({"revision": 5})))
+        .await;
+    assert_eq!(
+        (status, v["detail"].clone()),
+        (409, json!("no verified uploaded file is available"))
+    );
+}

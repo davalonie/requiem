@@ -145,7 +145,8 @@ def compare(reference: dict, candidate: dict, accepted: list[dict] | None = None
         pairs.append(("final_state", reference_state, b.get("final_state")))
     for prefix, x, y in pairs:
         for where, left, right in _differences(x, y, prefix):
-            match = next((d for d in accepted if d.get("where") and fnmatch.fnmatchcase(scenario, d["scenario"])
+            match = next((d for d in accepted if d.get("where")
+                          and any(fnmatch.fnmatchcase(scenario, s) for s in _patterns(d["scenario"]))
                           and any(fnmatch.fnmatchcase(where, w) for w in _patterns(d["where"]))), None)
             entry = {"where": where, "reference": left, "candidate": right}
             if match:

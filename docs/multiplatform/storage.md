@@ -193,7 +193,9 @@ below.
   downloaded twice.
 - **`inbox_items`** and **`publication_intents`.** The manual inbox, and the journal of the
   shared song store (#18). An inbox item keeps the origin's name and id after the import is
-  deleted, as 0.X did.
+  deleted, as 0.X did. Since migration 9 it also keeps the marker written into the owner's
+  uploaded MP3 and the library it went to; its publication is recorded under the source
+  `manual:<id>`.
 - **`import_batches`** and **`import_batch_playlists`** (migration 8). A batch is an
   `import_batch` job: the proposal is `queued`, then `running`, `paused` or `done`. The header
   keeps the source (`zip`, `spotify`) and why it paused (`user`, `session`, `busy`). Each

@@ -15,6 +15,7 @@
 //! - **A restart** pauses a running import in phase `interrupted`; «Continuar» resumes it.
 mod batch;
 mod inbox;
+mod manual;
 mod run;
 pub(crate) mod source;
 #[cfg(test)]
@@ -71,6 +72,8 @@ pub(crate) struct Imports {
     pub(crate) spotify: std::sync::OnceLock<source::Spotify>,
     /// Held while a batch's queue is read and written (0.X's batch lock).
     batches: tokio::sync::Mutex<()>,
+    /// Owners' MP3s being converted.
+    uploads: manual::Uploads,
 }
 impl Imports {
     fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<i64, Arc<Run>>> {
@@ -165,6 +168,11 @@ pub(crate) fn routes() -> Router<App> {
         .route("/api/import/{import_id}/attach", post(run::attach))
         .route("/api/manual-inbox", get(inbox_list))
         .route("/api/manual-inbox/{ident}", delete(inbox_remove))
+        .route("/api/manual-inbox/{ident}/refresh", post(manual::refresh))
+        .route(
+            "/api/manual-inbox/{ident}/upload",
+            post(manual::upload).layer(axum::extract::DefaultBodyLimit::disable()),
+        )
         // A 4 Mi-character export, escaped as JSON text.
         .layer(axum::extract::DefaultBodyLimit::max(24 << 20))
         .merge(batch::routes())
