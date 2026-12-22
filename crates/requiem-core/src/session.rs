@@ -5,12 +5,13 @@ use std::collections::{HashSet, VecDeque};
 use requiem_contract::{
     AccountKey, Ack, Action, CONTRACT_VERSION, Capabilities, Command, CommandEnvelope, CommandId,
     ContinuationState, ContractError, Entry, EntryId, EntryOrigin, ErrorCode, Input,
-    InterruptReason, LoadId, Millis, Outcome, PlaybackState, PlayerEvent, PlayerEventEnvelope,
-    RepeatMode, SessionId, ShuffleMode, Snapshot, SuggestionBatch, SuggestionRequest, Track,
+    InterruptReason, Listen, LoadId, Millis, Outcome, PlaybackState, PlayerEvent,
+    PlayerEventEnvelope, RepeatMode, SessionId, ShuffleMode, Snapshot, SuggestionBatch,
+    SuggestionRequest, Track, TrackRef,
 };
 use serde::{Deserialize, Serialize};
 
-use crate::{queue, rng::SplitMix64};
+use crate::{listens::Meter, queue, rng::SplitMix64};
 use requiem_contract::Source;
 
 const MAX_EXCLUSIONS: usize = 200;
@@ -30,6 +31,8 @@ pub struct Rules {
     pub previous_restart_ms: Millis,
     /// Retries of a failed load before the entry is skipped.
     pub load_retries: u8,
+    /// Songs in a row that may fail before the queue stops: the server is the problem, not each song.
+    pub failures_in_a_row: usize,
     /// Suggestions already played that stay in the queue; older ones are dropped.
     pub played_suggestions_kept: usize,
     /// Command ids remembered to detect retried deliveries.
@@ -45,6 +48,7 @@ impl Default for Rules {
             skip_window_ms: 1_500,
             previous_restart_ms: 3_000,
             load_retries: 1,
+            failures_in_a_row: 5,
             played_suggestions_kept: 50,
             remembered_commands: 64,
             seeds_per_request: 3,
@@ -86,6 +90,9 @@ pub struct Saved {
     pub shuffle_round: u64,
     #[serde(default, skip_serializing_if = "VecDeque::is_empty")]
     pub excluded: VecDeque<(Source, String)>,
+    /// What was heard of the current entry: a restart goes on with the same listen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub listening: Option<Meter>,
     pub seed: u64,
     pub rules: Rules,
 }
@@ -115,6 +122,12 @@ pub struct Session {
     consecutive_failures: usize,
     recent: VecDeque<(CommandId, Outcome)>,
     burst: Option<Burst>,
+    /// Listening time of the current occurrence (#69).
+    meter: Option<Meter>,
+    /// The library already knows that this occurrence is sounding.
+    announced: bool,
+    /// Without a connection: the songs that can still play.
+    on_device: Option<HashSet<TrackRef>>,
     /// The continuation returned nothing for this generation: do not ask again until the queue changes.
     exhausted: Option<u64>,
 }
@@ -161,8 +174,32 @@ impl Session {
             consecutive_failures: 0,
             recent: VecDeque::new(),
             burst: None,
+            meter: None,
+            announced: false,
+            on_device: None,
             exhausted: None,
         }
+    }
+
+    /// The next `count` songs in the order they will play: what is worth preparing.
+    pub fn upcoming(&self, count: usize) -> Vec<&Track> {
+        let Some(i) = self.current_index() else {
+            return Vec::new();
+        };
+        if self.s.repeat == RepeatMode::One {
+            return Vec::new();
+        }
+        let (played, rest) = self.s.order.split_at(i + 1);
+        let wrapped = if self.s.repeat == RepeatMode::All {
+            &played[..i]
+        } else {
+            &[]
+        };
+        rest.iter()
+            .chain(wrapped)
+            .filter_map(|id| self.track_of(id))
+            .take(count)
+            .collect()
     }
 
     pub fn snapshot(&self) -> &Snapshot {
@@ -178,6 +215,7 @@ impl Session {
                 ..self.s.clone()
             },
             excluded: self.excluded.clone(),
+            listening: self.meter.clone(),
             next_entry: self.next_entry,
             next_load: self.next_load,
             next_request: self.next_request,
@@ -238,7 +276,11 @@ impl Session {
             capabilities: s.capabilities.clone(),
             rules: saved.rules.clone(),
         });
+        let ended = saved.snapshot.playback == PlaybackState::Ended;
         session.s = saved.snapshot;
+        if ended {
+            session.s.position_ms = 0; // The song was over: Play starts it again.
+        }
         session.excluded = saved.excluded;
         session.s.playback = if session.s.current.is_some() {
             PlaybackState::Paused
@@ -252,6 +294,9 @@ impl Session {
         session.next_load = saved.next_load;
         session.next_request = saved.next_request;
         session.shuffle_round = saved.shuffle_round;
+        session.meter = saved
+            .listening
+            .filter(|m| !ended && Some(&m.entry_id) == session.s.current.as_ref());
         Ok(session)
     }
 
@@ -275,6 +320,7 @@ impl Session {
             Input::Player { envelope } => envelope.at_ms,
             Input::Suggestions { at_ms, .. }
             | Input::Tick { at_ms }
+            | Input::Device { at_ms, .. }
             | Input::AccountChanged { at_ms, .. } => *at_ms,
         };
         if !matches!(&input, Input::AccountChanged { account, .. } if *account != self.s.account) {
@@ -282,9 +328,15 @@ impl Session {
         }
         match input {
             Input::Command { envelope } => out.ack = Some(self.command(envelope, &mut out.actions)),
-            Input::Player { envelope } => self.player(envelope, &mut out.actions),
+            Input::Player { envelope } => {
+                self.measure(&envelope, &mut out.actions);
+                self.player(envelope, &mut out.actions)
+            }
             Input::Suggestions { batch, .. } => self.suggestions(batch, &mut out.actions),
             Input::Tick { .. } => {}
+            Input::Device {
+                online, available, ..
+            } => self.device(online, available, &mut out.actions),
             Input::AccountChanged { account, .. } => {
                 self.account_changed(account, &mut out.actions)
             }
@@ -373,7 +425,11 @@ impl Session {
                     Some((load, _)) => actions.push(Action::Play {
                         load_id: load.clone(),
                     }),
-                    None => self.load(current, self.s.position_ms, actions),
+                    // Play after the last song ended starts it again, as another play.
+                    None if self.s.playback == PlaybackState::Ended => {
+                        self.load(current, 0, actions)
+                    }
+                    None => self.resume(current, self.s.position_ms, actions),
                 }
                 Outcome::Applied
             }
@@ -401,6 +457,7 @@ impl Session {
                     return reject(ErrorCode::EmptyQueue);
                 }
                 self.s.position_ms = position_ms;
+                self.cut_listening();
                 if let Some((load, _)) = &self.active {
                     actions.push(Action::Seek {
                         load_id: load.clone(),
@@ -437,8 +494,8 @@ impl Session {
                 self.s.continuation.waiting_to_advance = false;
                 let target = if self.s.position_ms > self.rules.previous_restart_ms {
                     None
-                } else if i > 0 {
-                    Some(self.s.order[i - 1].clone())
+                } else if let Some(before) = self.s.order[..i].iter().rfind(|e| self.playable(e)) {
+                    Some(before.clone())
                 } else if self.s.repeat == RepeatMode::All {
                     self.s.order.last().cloned()
                 } else {
@@ -449,14 +506,17 @@ impl Session {
                     Some(entry) => self.load(entry, 0, actions),
                     None => {
                         self.s.position_ms = 0;
+                        self.cut_listening();
                         match &self.active {
                             Some((load, _)) => actions.push(Action::Seek {
                                 load_id: load.clone(),
                                 position_ms: 0,
                             }),
-                            None => {
-                                self.load(self.s.current.clone().expect("index exists"), 0, actions)
-                            }
+                            None => self.resume(
+                                self.s.current.clone().expect("index exists"),
+                                0,
+                                actions,
+                            ),
                         }
                     }
                 }
@@ -692,6 +752,7 @@ impl Session {
                 };
                 self.active = Some((load, entry.clone()));
                 self.s.duration_ms = self.track_of(&entry).and_then(|t| t.duration_ms);
+                self.begin_listening(&entry);
                 self.enter(entry);
                 self.s.playback = PlaybackState::Playing;
                 self.after_queue_change(actions);
@@ -745,17 +806,28 @@ impl Session {
                 code, retryable, ..
             } => {
                 let entry = self.s.current.clone().expect("active load has an entry");
+                // Offline there is nothing to wait for, but a copy on the device can take over.
+                let retryable = match self.on_device {
+                    Some(_) => code == ErrorCode::NetworkUnavailable && self.playable(&entry),
+                    None => retryable,
+                };
                 if retryable && self.retries < self.rules.load_retries {
                     self.retries += 1;
                     self.load_keeping_retries(entry, self.s.position_ms, actions);
                 } else {
                     self.s.last_error =
                         Some(ContractError::for_entry(code, entry.clone(), retryable));
-                    // Repeat-all must stop if every entry fails to load.
+                    // Repeat-all must stop if every entry fails to load, and a long queue well before.
                     self.consecutive_failures += 1;
+                    let limit = self.rules.failures_in_a_row.min(self.s.order.len());
                     match self.next_target(&[]) {
-                        Some(next) if self.consecutive_failures < self.s.order.len() => {
+                        Some(next) if self.consecutive_failures < limit => {
+                            self.tell_skipped(&next, true, actions);
                             self.load(next, 0, actions)
+                        }
+                        // Nothing else is on the device: wait here, at the same second.
+                        None if self.on_device.is_some() => {
+                            self.strand(entry, self.s.position_ms, actions)
                         }
                         _ => {
                             self.stop(actions);
@@ -764,6 +836,80 @@ impl Session {
                     }
                 }
             }
+        }
+    }
+
+    // ── Listening (#69) ────────────────────────────────────────────────────
+
+    fn begin_listening(&mut self, entry: &EntryId) {
+        self.meter = Some(Meter::new(entry.clone()));
+        self.announced = false;
+    }
+
+    fn cut_listening(&mut self) {
+        if let Some(meter) = &mut self.meter {
+            meter.cut();
+        }
+    }
+
+    /// Time heard of the active load. Previews, preloads and events of an older load never get here.
+    fn measure(&mut self, env: &PlayerEventEnvelope, actions: &mut Vec<Action>) {
+        if env.session_id != self.s.session_id || env.version > CONTRACT_VERSION {
+            return;
+        }
+        let Some((load, entry)) = &self.active else {
+            return;
+        };
+        if self.preview_load.is_some() || env.event.load_id() != load {
+            return;
+        }
+        let entry = entry.clone();
+        let Some(meter) = self.meter.as_mut() else {
+            return;
+        };
+        let (position_ms, sounding) = match env.event {
+            PlayerEvent::Playing { position_ms, .. } => (position_ms, true),
+            PlayerEvent::Progress { position_ms, .. } => {
+                (position_ms, self.s.playback == PlaybackState::Playing)
+            }
+            PlayerEvent::Paused { position_ms, .. }
+            | PlayerEvent::Buffering { position_ms, .. } => (position_ms, false),
+            PlayerEvent::Ready { .. } => return,
+            _ => return meter.cut(),
+        };
+        meter.sample(position_ms, env.at_ms, sounding);
+        let counts = meter.counts(self.s.duration_ms);
+        let announce = sounding && !self.announced;
+        self.announced |= sounding;
+        if !announce && !counts {
+            return; // Nearly every sample ends here: nothing is copied.
+        }
+        let (id, started_at_ms, listened_ms) = (
+            meter.id(self.seed),
+            meter.started_at_ms.unwrap_or(env.at_ms),
+            meter.heard_ms,
+        );
+        let Some(track) = self.track_of(&entry).cloned() else {
+            return;
+        };
+        if announce {
+            actions.push(Action::NowPlaying {
+                entry_id: entry.clone(),
+                track: track.clone(),
+            });
+        }
+        if counts {
+            actions.push(Action::ReportListen {
+                listen: Listen {
+                    id,
+                    account: self.s.account.clone(),
+                    entry_id: entry,
+                    track,
+                    started_at_ms,
+                    listened_ms,
+                    duration_ms: self.s.duration_ms,
+                },
+            });
         }
     }
 
@@ -825,6 +971,7 @@ impl Session {
         };
         let upcoming = self.s.order.len() - i - 1;
         if !c.enabled
+            || self.on_device.is_some()
             || c.pending_request.is_some()
             || self.s.repeat == RepeatMode::All
             || self.exhausted == Some(c.queue_generation)
@@ -864,6 +1011,7 @@ impl Session {
         self.recent.clear();
         self.excluded.clear();
         self.s.account = account;
+        self.meter = None;
         self.consecutive_failures = 0;
         self.s.entries = Vec::new();
         self.s.order = Vec::new();
@@ -915,7 +1063,7 @@ impl Session {
 
     fn end_preview(&mut self, actions: &mut Vec<Action>) {
         if let Some(id) = self.s.current.clone() {
-            self.load(id, self.s.position_ms, actions);
+            self.resume(id, self.s.position_ms, actions);
         } else {
             self.stop(actions);
         }
@@ -1009,8 +1157,16 @@ impl Session {
 
     fn advance(&mut self, actions: &mut Vec<Action>) {
         match self.next_target(&[]) {
-            Some(next) => self.load(next, 0, actions),
-            None if self.s.continuation.enabled
+            Some(next) => {
+                self.tell_skipped(&next, false, actions);
+                self.load(next, 0, actions)
+            }
+            None if self.on_device.is_some() && self.next_in_order(&[], false).is_some() => {
+                let next = self.next_in_order(&[], false).expect("checked");
+                self.strand(next, 0, actions)
+            }
+            None if self.on_device.is_none()
+                && self.s.continuation.enabled
                 && self.exhausted != Some(self.s.continuation.queue_generation) =>
             {
                 // Next on the last entry: play the first suggestion as soon as it arrives.
@@ -1026,21 +1182,95 @@ impl Session {
         self.s.playback = PlaybackState::Ended;
     }
 
-    /// The entry after the current one, skipping `leaving` (entries about to be removed).
+    /// The entry after the current one that can play, skipping `leaving` (entries about to be removed).
     fn next_target(&self, leaving: &[EntryId]) -> Option<EntryId> {
+        self.next_in_order(leaving, true)
+    }
+
+    fn next_in_order(&self, leaving: &[EntryId], playable: bool) -> Option<EntryId> {
         let i = self.current_index()?;
-        let after = self.s.order[i + 1..]
-            .iter()
-            .find(|e| !leaving.contains(e))
-            .cloned();
+        let fits = |e: &&EntryId| !leaving.contains(e) && (!playable || self.playable(e));
+        let after = self.s.order[i + 1..].iter().find(fits).cloned();
         after.or_else(|| {
             (self.s.repeat == RepeatMode::All)
-                .then(|| self.s.order.iter().find(|e| !leaving.contains(e)).cloned())
+                .then(|| self.s.order.iter().find(fits).cloned())
                 .flatten()
         })
     }
 
+    // ── Without a connection (#70) ─────────────────────────────────────────
+
+    fn device(&mut self, online: bool, available: Vec<TrackRef>, actions: &mut Vec<Action>) {
+        let before = self.on_device.is_some();
+        self.on_device = (!online).then(|| available.into_iter().collect());
+        if online && !before {
+            return;
+        }
+        // Back online: ask for what could not be asked. Offline: the prepared song may not be the next one.
+        self.after_queue_change(actions);
+    }
+
+    /// Whether an entry can start now: any, or offline only those the device keeps whole.
+    fn playable(&self, id: &EntryId) -> bool {
+        self.on_device.as_ref().is_none_or(|here| {
+            self.track_of(id)
+                .is_some_and(|t| here.contains(&t.reference()))
+        })
+    }
+
+    /// Say how many songs were passed over to reach `target`, `failed` one included.
+    fn tell_skipped(&self, target: &EntryId, failed: bool, actions: &mut Vec<Action>) {
+        let (Some(_), Some(from)) = (&self.on_device, self.current_index()) else {
+            return;
+        };
+        let to = self
+            .s
+            .order
+            .iter()
+            .position(|e| e == target)
+            .unwrap_or(from);
+        let steps = if to > from {
+            to - from
+        } else {
+            self.s.order.len() - from + to
+        };
+        let skipped = steps - usize::from(!failed);
+        if skipped > 0 {
+            actions.push(Action::SkippedOffline {
+                skipped: skipped as u32,
+            });
+        }
+    }
+
+    /// Nothing left can play: stop at `entry`, ready for Play when the connection returns.
+    fn strand(&mut self, entry: EntryId, position_ms: Millis, actions: &mut Vec<Action>) {
+        self.stop(actions);
+        if self.s.current.as_ref() != Some(&entry) {
+            self.enter(entry.clone());
+            self.s.duration_ms = self.track_of(&entry).and_then(|t| t.duration_ms);
+        }
+        self.s.position_ms = position_ms;
+        self.s.playback = PlaybackState::Failed;
+        self.s.last_error = Some(ContractError::for_entry(
+            ErrorCode::NetworkUnavailable,
+            entry,
+            true,
+        ));
+    }
+
+    /// Play an entry anew: another listen, even of the same song.
     fn load(&mut self, entry: EntryId, position_ms: Millis, actions: &mut Vec<Action>) {
+        self.begin_listening(&entry);
+        self.retries = 0;
+        self.load_keeping_retries(entry, position_ms, actions);
+    }
+
+    /// Load the current entry again where it was (after a preview, a restart or a lost engine): the same listen.
+    fn resume(&mut self, entry: EntryId, position_ms: Millis, actions: &mut Vec<Action>) {
+        if self.meter.as_ref().is_none_or(|m| m.entry_id != entry) {
+            self.begin_listening(&entry);
+        }
+        self.cut_listening();
         self.retries = 0;
         self.load_keeping_retries(entry, position_ms, actions);
     }

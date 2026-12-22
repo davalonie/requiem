@@ -53,7 +53,7 @@
       {#each [['no',$t('device.saverNo')],['datos',$t('device.saverData')],['siempre',$t('device.saverAlways')]] as [v,label]}<button class:on={state.saver===v} aria-pressed={state.saver===v} disabled={busy} on:click={()=>change('saver',v)}>{label}</button>{/each}
     </div>
     <p class="muted">{$t('device.saverHint')}</p>
-    {#if state.mobileBytes!=null}<p>Este mes Requiem ha gastado {fmtBytes(state.mobileBytes)} de datos moviles y {fmtBytes(state.wifiBytes)} de Wi‑Fi.</p>{/if}
+    {#if state.mobileBytes!=null}<p>{$t('device.month',{app:APP_NAME,mobile:fmtBytes(state.mobileBytes),wifi:fmtBytes(state.wifiBytes)})}</p>{/if}
   </div>
   <h2>Android Auto</h2>
   <div class="card pad">

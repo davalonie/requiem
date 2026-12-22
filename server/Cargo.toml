@@ -55,6 +55,7 @@ memmap2 = "0.9"
 rustix = { version = "1", features = ["fs", "process"] }
 
 [dev-dependencies]
+requiem-core.workspace = true
 tempfile = "3.27.0"
 tokio = { workspace = true, features = ["io-util"] }
 tower.workspace = true

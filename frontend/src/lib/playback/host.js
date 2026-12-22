@@ -2,6 +2,7 @@
 // change of song; this host only translates. Svelte calls commands, the audio engine reports what
 // it really did, the server answers suggestion requests. Nothing here chooses a song.
 import { CONTRACT_VERSION, coreTrack, trackKey } from './tracks.js';
+import { sessionClock } from './clock.js';
 
 const EDITS = new Set(['playNext', 'enqueue', 'append', 'move', 'remove', 'undoQueued', 'skipTo']);
 const PLAYING = new Set(['loading', 'buffering', 'playing']);
@@ -16,8 +17,9 @@ const SETTLE_MS = 1600;
  * @param {Function} o.suggest  (request, known) => Promise<queue tracks> from the server.
  * @param {object} [o.storage]  localStorage-like; the session survives a reload per account.
  */
-export function createPlaybackHost({Session, account, engine, suggest, storage = null, now = Date.now,
+export function createPlaybackHost({Session, account, engine, suggest, storage = null, now = sessionClock(),
   schedule = setTimeout, unschedule = clearTimeout, decorate = t => t, onChange = () => {}, onSkips = () => {},
+  onNowPlaying = () => {}, onListen = () => {}, today = Date.now,
   onLoad = () => {}, onStorageError = () => {}, capabilities = {}, seed = Math.floor(Math.random() * 2 ** 32)}) {
   const key = `music:playback:${account}`;
   const tracks = new Map(); // `${source}:${id}` → the track as the interface draws it.
@@ -55,7 +57,7 @@ export function createPlaybackHost({Session, account, engine, suggest, storage =
     const index = new Map(s.entries.map((e, i) => [e.entryId, i]));
     const queue = s.entries.map(ui);
     const currentIndex = s.current ? index.get(s.current) ?? -1 : -1;
-    const preview = s.preview ? {track: tracks.get(trackKey(s.preview)) || fallback(s.preview), status: previewStatus} : null;
+    const preview = s.preview ? {track: detailed(s.preview), status: previewStatus} : null;
     return {
       queue, currentIndex, preview,
       order: s.order.map(id => index.get(id)),
@@ -78,6 +80,8 @@ export function createPlaybackHost({Session, account, engine, suggest, storage =
       _musicTrack: {source: t.source, source_id: t.id, title: t.title, artist: t.artist, album: t.album || '',
         duration: base.duration || null}};
   }
+
+  const detailed = track => tracks.get(trackKey(track)) || fallback(track);
 
   function feed(input) {
     if (closed) return {actions: [], revision: snapshot.revision};
@@ -104,7 +108,7 @@ export function createPlaybackHost({Session, account, engine, suggest, storage =
       }
       case 'preview':
         previewStatus = 'loading';
-        engine.preview({...action, track: tracks.get(trackKey(action.track)) || fallback(action.track)});
+        engine.preview({...action, track: detailed(action.track)});
         break;
       case 'preload': case 'cancelPreload': break; // No gapless switching in a browser: never asked for.
       case 'play': engine.play(action.loadId); break;
@@ -114,6 +118,16 @@ export function createPlaybackHost({Session, account, engine, suggest, storage =
       case 'requestSuggestions': void answer(action.request); break;
       case 'reportSkips': onSkips(action.skipped.map(id => snapshot.entries.find(e => e.entryId === id))
         .filter(Boolean).map(e => ({...e, track: ui(e)}))); break;
+      case 'nowPlaying': onNowPlaying(detailed(action.track)); break;
+      case 'reportListen': {
+        const l = action.listen;
+        // The time of day it began, counted back from now: right even if the clock was corrected meanwhile.
+        const ago = Math.max(now() - l.startedAtMs, l.listenedMs);
+        onListen({id: l.id, startedAt: Math.floor((today() - ago) / 1000), seconds: l.listenedMs / 1000,
+          duration: l.durationMs ? l.durationMs / 1000 : null}, detailed(l.track));
+        persist(); // A reload must not count it again.
+        break;
+      }
     }
   }
 
@@ -193,6 +207,8 @@ export function createPlaybackHost({Session, account, engine, suggest, storage =
       if (event.type === 'paused') persist();
       return out;
     },
+    /** The connection came or went. A browser keeps no songs: without it the queue waits at its place. */
+    device(online) { feed({input: 'device', online, available: [], atMs: now()}); },
     /** What the audio of a preview is doing: the adapter keeps it, Core only knows a preview is on. */
     setPreviewStatus(status) {
       if (previewStatus === status) return;

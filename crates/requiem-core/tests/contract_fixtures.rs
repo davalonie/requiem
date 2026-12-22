@@ -666,3 +666,122 @@ fn a_long_session_with_refills() {
         "Four refills of a one-song queue, with a restart in between. Old played suggestions leave the queue and the person's song does not. Continuation can be turned off.",
     );
 }
+
+#[test]
+fn listens_through_interruptions() {
+    let mut r = Recorder::new(false);
+    let listens = |r: &Recorder| -> Vec<Listen> {
+        r.steps
+            .iter()
+            .flat_map(|s| {
+                s["expect"]["actions"]
+                    .as_array()
+                    .cloned()
+                    .unwrap_or_default()
+            })
+            .filter(|a| a["type"] == "reportListen")
+            .map(|a| serde_json::from_value(a["listen"].clone()).unwrap())
+            .collect()
+    };
+    r.command(
+        "without continuation",
+        Origin::Ui,
+        Command::SetContinuation { enabled: false },
+    );
+    r.command("play a 200 s song", Origin::Ui, album(&["a", "b"]));
+    r.wait("40 s heard", 40_000);
+    r.command(
+        "jump over most of it",
+        Origin::Ui,
+        Command::Seek {
+            position_ms: 170_000,
+        },
+    );
+    r.command("and back", Origin::Ui, Command::Seek { position_ms: 0 });
+    r.wait("70 s heard", 30_000);
+    r.command(
+        "audition another song",
+        Origin::Ui,
+        Command::Preview {
+            track: track("sample", "Mano", 180),
+            resume_after: true,
+        },
+    );
+    r.wait("a preview adds nothing", 9_000);
+    r.command("back to the song", Origin::Ui, Command::EndPreview);
+    r.restart();
+    r.player.now_ms += 60_000;
+    r.command("play after reopening", Origin::Ui, Command::Play);
+    r.wait("99 s heard", 29_000);
+    assert!(listens(&r).is_empty());
+    r.wait("half the song: it counts", 1_000);
+    r.wait("only once", 30_000);
+    assert_eq!(listens(&r).len(), 1);
+    r.command(
+        "repeat one",
+        Origin::Ui,
+        Command::SetRepeat {
+            mode: RepeatMode::One,
+        },
+    );
+    r.skip("next song");
+    r.wait("b counts", 100_000);
+    r.wait("b ends and starts again", 100_000);
+    r.wait("another play of b", 100_000);
+    let all = listens(&r);
+    assert_eq!(
+        all.iter().map(|l| l.track.id.as_str()).collect::<Vec<_>>(),
+        ["a", "b", "b"]
+    );
+    assert_eq!(all[0].listened_ms, 100_000);
+    assert_ne!(all[1].id, all[2].id);
+    r.finish(
+        "listens-through-interruptions",
+        "Jumps, a preview and a restart neither add listening time nor lose it. A song counts once at half its length; each round of a repeated song is another listen.",
+    );
+}
+
+#[test]
+fn a_queue_without_a_connection() {
+    let mut r = Recorder::new(false);
+    let device = |r: &mut Recorder, note: &str, online: bool, available: &[&str]| {
+        let available = available
+            .iter()
+            .map(|id| track(id, "", 0).reference())
+            .collect();
+        let at_ms = r.player.now_ms;
+        r.feed(
+            note,
+            Input::Device {
+                online,
+                available,
+                at_ms,
+            },
+        );
+    };
+    r.command(
+        "play six songs",
+        Origin::Ui,
+        album(&["a", "b", "c", "d", "e", "f"]),
+    );
+    r.wait("30 s heard", 30_000);
+    device(
+        &mut r,
+        "the connection goes: only b and e are whole on the device",
+        false,
+        &["b", "e"],
+    );
+    r.skip("next: b is there");
+    r.skip("next: c and d are passed over");
+    assert_eq!(r.upcoming(), ["e", "f"]);
+    r.wait("e ends: nothing else is there, so it stays", 200_000);
+    let state = r.core.snapshot();
+    assert_eq!(state.playback, PlaybackState::Failed);
+    device(&mut r, "the connection returns", true, &[]);
+    r.command("play goes on", Origin::Ui, Command::Play);
+    assert_eq!(r.core.snapshot().playback, PlaybackState::Playing);
+    r.finish(
+        "offline-queue",
+        "Without a connection the queue goes on with the songs that are whole on the device, tells how many it passed over, asks for no suggestions and waits at its place when none is left.",
+    );
+}

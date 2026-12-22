@@ -1112,7 +1112,8 @@
    "note": "Ranges, variants and revocation checks.",
    "consumers": {
     "web": [
-     "frontend/src/lib/api.js"
+     "frontend/src/lib/api.js",
+     "frontend/src/lib/stores/playerStore.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/data/repository/LibraryRepository.kt",
@@ -1130,6 +1131,9 @@
    "issue": "#83",
    "note": "Prepare in adaptive batches of 3, 5 or 10 resolved URLs.",
    "consumers": {
+    "web": [
+     "frontend/src/lib/stores/playerStore.js"
+    ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
     ]

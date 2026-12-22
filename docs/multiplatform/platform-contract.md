@@ -16,6 +16,9 @@ without a network connection or a real decoder. Field names below are the JSON w
 | Core → player adapter | `preview` | Play a temporary `loadId` for at most `limitMs` and report its end or error |
 | Core → player adapter | `load`, `preload`, `cancelPreload`, `play`, `pause`, `stop`, `seek` | Execute an effect supported by the device |
 | Core → session | `requestSuggestions`, `reportSkips` | Ask the server for continuation; send one grouped skip signal |
+| Session → Core | `device` | The connection came or went, and which queued songs the device keeps whole |
+| Core → session | `skippedOffline` | How many songs that are not on the device were passed over |
+| Core → session | `nowPlaying`, `reportListen` | Announce the first sound of an entry; keep and deliver a play that counts |
 | Server → session | suggestion batch | Candidates for the request it echoes |
 | Player → session | `ready`, `playing`, `paused`, `buffering`, `progress`, `ended`, `transitioned`, `interrupted`, `error` | Confirm actual engine activity |
 | Session → UI | `snapshot`, `changed`, `capabilities` | Restore an existing session, report revisions and available features |

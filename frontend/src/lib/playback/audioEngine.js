@@ -8,7 +8,7 @@ const CODES = {2: 'networkUnavailable', 3: 'decodeFailed', 4: 'sourceUnavailable
 
 export function createAudioEngine(audio, {
   sourceUrl, report, schedule = setTimeout, unschedule = clearTimeout, recoveryDelays = [1500, 4000],
-  onLoad = () => {}, onAutoplayBlocked = () => {}, onReconnecting = () => {}, onFailed = () => {},
+  otherUrl = () => null, onLoad = () => {}, onAutoplayBlocked = () => {}, onReconnecting = () => {}, onFailed = () => {},
   onPreview = () => {},
 } = {}) {
   let current = null; // {loadId, preview, end, done}
@@ -28,6 +28,7 @@ export function createAudioEngine(audio, {
   function start(load, url, {positionMs = 0, play = true, ready = null} = {}) {
     reset();
     current = load; settling = true;
+    load.again = other => { load.url = other; start(load, other, {positionMs, play, ready}); };
     const mine = load.loadId;
     const atMetadata = () => {
       if (current?.loadId !== mine) return;
@@ -41,7 +42,8 @@ export function createAudioEngine(audio, {
     audio.src = url;
     if (play && !ready) {
       audio.play().catch(error => {
-        if (current?.loadId !== mine || error?.name === 'AbortError') return;
+        // Only the browser's own refusal: a copy that fails arrives as an `error` of the element.
+        if (current?.loadId !== mine || error?.name !== 'NotAllowedError') return;
         settling = false;
         onAutoplayBlocked();
         emit('paused', {positionMs: position()});
@@ -59,6 +61,7 @@ export function createAudioEngine(audio, {
   const listeners = {
     loadedmetadata() {
       settling = false;
+      if (current) current.started = true;
       emit('ready', Number.isFinite(audio.duration) ? {durationMs: ms(audio.duration)} : {});
     },
     playing() {
@@ -96,6 +99,11 @@ export function createAudioEngine(audio, {
     error() {
       if (!current || !audio.error || audio.error.code === 1) return;
       const lost = audio.error.code === 2; // The transfer broke; the song itself may be fine.
+      // The server cannot give this copy now: another one, only before anything of this one was read.
+      if (!lost && !current.started) {
+        const other = otherUrl(current.track, current.url);
+        if (other) { current.again(other); return; }
+      }
       const delays = typeof recoveryDelays === 'function' ? recoveryDelays() : recoveryDelays;
       if (lost && !current.preview && recovery.attempts < delays.length) {
         const mine = current.loadId, at = audio.currentTime;
@@ -122,15 +130,15 @@ export function createAudioEngine(audio, {
 
   return {
     load(action) {
-      const url = sourceUrl(action.track);
+      const url = sourceUrl(action.track, action.positionMs > 0);
       onLoad(action);
-      start({loadId: action.loadId, url, preview: false}, url, {positionMs: action.positionMs, play: action.play});
+      start({loadId: action.loadId, url, track: action.track, preview: false}, url, {positionMs: action.positionMs, play: action.play});
     },
     /** A short audition from the middle of the song, as 0.X: ten seconds around half its length. */
     preview(action) {
       const url = sourceUrl(action.track);
       onLoad(action);
-      const load = {loadId: action.loadId, url, preview: true, end: action.limitMs / 1000, done: false};
+      const load = {loadId: action.loadId, url, track: action.track, preview: true, end: action.limitMs / 1000, done: false};
       start(load, url, {ready() {
         if (current !== load) return;
         const duration = Number.isFinite(audio.duration) ? audio.duration : action.track.duration;

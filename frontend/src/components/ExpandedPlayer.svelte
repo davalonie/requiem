@@ -173,7 +173,7 @@
         <div class="mt-1">
           <Marquee text={track?.artist ?? '—'} cls="text-white/70 text-lg" />
         </div>
-        {#if $playbackState === 'error'}<p class="text-sm text-red-300 mt-1" role="alert">{$t('player.cannotPlay')}</p>{/if}
+        {#if $playbackState === 'error' || $playbackState === 'offline'}<p class="text-sm text-red-300 mt-1" role="alert">{$t($playbackState === 'offline' ? 'player.lost' : 'player.cannotPlay')}</p>{/if}
       </div>
       <SaveButton {track} size="lg" />
     </div>

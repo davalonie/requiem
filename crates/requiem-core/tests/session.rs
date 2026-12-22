@@ -922,6 +922,34 @@ fn repeat_all_does_not_turn_failed_loads_into_an_endless_loop() {
 }
 
 #[test]
+fn a_server_that_fails_with_every_song_does_not_run_through_a_long_queue() {
+    let mut h = Harness::new(false);
+    let tracks: Vec<Track> = (0..40).map(|i| track(&format!("t{i}"), "A", 200)).collect();
+    for t in &tracks[..20] {
+        h.player.script(
+            &t.id,
+            Behaviour::FailsToLoad {
+                code: ErrorCode::SourceUnavailable,
+                retryable: false,
+            },
+        );
+    }
+    h.command(replace(&tracks, 0));
+    assert_eq!(h.loads.len(), 5);
+    assert_eq!(h.core.snapshot().playback, PlaybackState::Failed);
+    // Each Next tries one more song.
+    h.command(next());
+    assert_eq!(h.loads.len(), 6);
+    assert_eq!(h.core.snapshot().playback, PlaybackState::Failed);
+    // One that plays starts the count again.
+    for _ in 0..15 {
+        h.command(next());
+    }
+    assert_eq!(h.current_track().as_deref(), Some("t20"));
+    assert_eq!(h.core.snapshot().playback, PlaybackState::Playing);
+}
+
+#[test]
 fn account_change_discards_pending_skip_reports_and_command_ids() {
     let mut h = Harness::new(false);
     h.command(replace(&[song("a"), song("b")], 0));

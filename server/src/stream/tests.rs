@@ -398,6 +398,13 @@ async fn data_saving_copy_is_made_once_and_repeatable() {
         mp4_header_end(&first[..64]).is_some(),
         "index first: seekable at once"
     );
+    // A browser asks in the address, and the header still wins when there are both.
+    let (status, h, web) = get(&lab, &ana, "/api/stream/s-low?variante=ahorro", &[]).await;
+    assert_eq!((status, text(&h, "x-requiem-variante")), (200, "ahorro"));
+    assert_eq!(web, first);
+    let both = [("x-requiem-variante", "original")];
+    let (_, h, _) = get(&lab, &ana, "/api/stream/s-low?variante=ahorro", &both).await;
+    assert_eq!(text(&h, "x-requiem-variante"), "original");
     let made = stream_calls(&lab).await;
 
     let (_, h, again) = get(

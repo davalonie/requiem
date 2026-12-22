@@ -13,6 +13,7 @@
     },
     "rules": {
       "batchSize": 10,
+      "failuresInARow": 5,
       "loadRetries": 1,
       "lowWater": 2,
       "playedSuggestionsKept": 50,
@@ -257,7 +258,20 @@
     },
     {
       "expect": {
-        "actions": [],
+        "actions": [
+          {
+            "entryId": "e1",
+            "track": {
+              "album": "Costa",
+              "artist": "Faro Sur",
+              "durationMs": 200000,
+              "id": "a",
+              "source": "navidrome",
+              "title": "A"
+            },
+            "type": "nowPlaying"
+          }
+        ],
         "revision": 3
       },
       "input": {
@@ -453,7 +467,20 @@
     },
     {
       "expect": {
-        "actions": [],
+        "actions": [
+          {
+            "entryId": "e5",
+            "track": {
+              "album": "Costa",
+              "artist": "Xenia",
+              "durationMs": 200000,
+              "id": "x",
+              "source": "navidrome",
+              "title": "X"
+            },
+            "type": "nowPlaying"
+          }
+        ],
         "revision": 9
       },
       "input": {
@@ -510,7 +537,20 @@
     },
     {
       "expect": {
-        "actions": [],
+        "actions": [
+          {
+            "entryId": "e6",
+            "track": {
+              "album": "Costa",
+              "artist": "Yago",
+              "durationMs": 200000,
+              "id": "y",
+              "source": "navidrome",
+              "title": "Y"
+            },
+            "type": "nowPlaying"
+          }
+        ],
         "revision": 10
       },
       "input": {

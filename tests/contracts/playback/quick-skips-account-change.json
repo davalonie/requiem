@@ -13,6 +13,7 @@
     },
     "rules": {
       "batchSize": 10,
+      "failuresInARow": 5,
       "loadRetries": 1,
       "lowWater": 2,
       "playedSuggestionsKept": 50,
@@ -182,7 +183,20 @@
     },
     {
       "expect": {
-        "actions": [],
+        "actions": [
+          {
+            "entryId": "e1",
+            "track": {
+              "album": "Costa",
+              "artist": "Faro Sur",
+              "durationMs": 200000,
+              "id": "a",
+              "source": "navidrome",
+              "title": "A"
+            },
+            "type": "nowPlaying"
+          }
+        ],
         "revision": 3
       },
       "input": {
@@ -257,7 +271,20 @@
     },
     {
       "expect": {
-        "actions": [],
+        "actions": [
+          {
+            "entryId": "e2",
+            "track": {
+              "album": "Costa",
+              "artist": "Faro Sur",
+              "durationMs": 200000,
+              "id": "b",
+              "source": "navidrome",
+              "title": "B"
+            },
+            "type": "nowPlaying"
+          }
+        ],
         "revision": 6
       },
       "input": {
@@ -332,7 +359,20 @@
     },
     {
       "expect": {
-        "actions": [],
+        "actions": [
+          {
+            "entryId": "e3",
+            "track": {
+              "album": "Costa",
+              "artist": "Faro Sur",
+              "durationMs": 200000,
+              "id": "c",
+              "source": "navidrome",
+              "title": "C"
+            },
+            "type": "nowPlaying"
+          }
+        ],
         "revision": 9
       },
       "input": {
@@ -407,7 +447,20 @@
     },
     {
       "expect": {
-        "actions": [],
+        "actions": [
+          {
+            "entryId": "e4",
+            "track": {
+              "album": "Costa",
+              "artist": "Faro Sur",
+              "durationMs": 200000,
+              "id": "d",
+              "source": "navidrome",
+              "title": "D"
+            },
+            "type": "nowPlaying"
+          }
+        ],
         "revision": 12
       },
       "input": {
@@ -482,7 +535,20 @@
     },
     {
       "expect": {
-        "actions": [],
+        "actions": [
+          {
+            "entryId": "e5",
+            "track": {
+              "album": "Costa",
+              "artist": "Faro Sur",
+              "durationMs": 200000,
+              "id": "e",
+              "source": "navidrome",
+              "title": "E"
+            },
+            "type": "nowPlaying"
+          }
+        ],
         "revision": 15
       },
       "input": {
@@ -597,7 +663,20 @@
     },
     {
       "expect": {
-        "actions": [],
+        "actions": [
+          {
+            "entryId": "e6",
+            "track": {
+              "album": "Costa",
+              "artist": "Faro Sur",
+              "durationMs": 200000,
+              "id": "f",
+              "source": "navidrome",
+              "title": "F"
+            },
+            "type": "nowPlaying"
+          }
+        ],
         "revision": 18
       },
       "input": {
@@ -695,7 +774,20 @@
     },
     {
       "expect": {
-        "actions": [],
+        "actions": [
+          {
+            "entryId": "e7",
+            "track": {
+              "album": "Costa",
+              "artist": "Faro Sur",
+              "durationMs": 200000,
+              "id": "g",
+              "source": "navidrome",
+              "title": "G"
+            },
+            "type": "nowPlaying"
+          }
+        ],
         "revision": 21
       },
       "input": {

@@ -7,9 +7,13 @@
 //! Compatibility: a reader rejects a message whose `version` is higher than [`CONTRACT_VERSION`].
 //! Adding an optional field keeps the version; removing or renaming one raises it.
 
+pub mod device;
+pub mod listening;
 pub mod playback;
 pub mod suggestions;
 
+pub use device::*;
+pub use listening::*;
 pub use playback::*;
 pub use suggestions::*;
 

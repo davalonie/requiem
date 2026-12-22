@@ -534,3 +534,146 @@ fn seconds_with_every_digit_keep_their_hash() {
         assert_eq!(serde_json::to_string(&event).unwrap(), body(kept), "{sent}");
     }
 }
+
+/// #69: a client that decides with Requiem Core and keeps its plays in Core's outbox, against this server.
+/// Answers get lost, the app restarts and the account changes; each play is kept once, for who heard it.
+#[tokio::test]
+async fn plays_decided_by_core_arrive_once_whatever_is_lost() {
+    use requiem_contract::{
+        AccountKey, Action, CONTRACT_VERSION, Command, CommandEnvelope, CommandId, Input, Origin,
+        SessionId, Source, Track,
+    };
+    use requiem_core::listens::{Delivery, Outbox};
+    use requiem_core::{Config, Rules, Session, sim::SimPlayer};
+
+    let lab = Lab::new(None).await;
+    let (ana, bruno) = (lab.login("ana").await, lab.login("bruno").await);
+    let hear = |account: &str, seed: u64, songs: usize| -> Vec<(AccountKey, String, Value)> {
+        // Hours ago, delivered now: the time it was heard is the one that stays.
+        let mut player = SimPlayer::new(SessionId::new("s1"), now_ms() as u64 - 7_200_000);
+        let mut core = Session::new(Config {
+            session_id: SessionId::new("s1"),
+            account: AccountKey::new(account),
+            seed,
+            capabilities: Default::default(),
+            rules: Rules::default(),
+        });
+        let tracks = (0..songs)
+            .map(|i| Track {
+                source: Source::Youtube,
+                id: format!("yt-ref-000{i}"),
+                title: format!("Remoto {i}"),
+                artist: "Ola Lenta".into(),
+                album: None,
+                duration_ms: Some(200_001),
+            })
+            .collect();
+        let command = |n: u32, at_ms, command| Input::Command {
+            envelope: CommandEnvelope {
+                version: CONTRACT_VERSION,
+                session_id: SessionId::new("s1"),
+                command_id: CommandId(format!("c{n}")),
+                origin: Origin::Ui,
+                base_revision: None,
+                at_ms,
+                command,
+            },
+        };
+        let mut inputs = std::collections::VecDeque::from([
+            command(
+                1,
+                player.now_ms,
+                Command::SetContinuation { enabled: false },
+            ),
+            command(
+                2,
+                player.now_ms,
+                Command::ReplaceQueue {
+                    tracks,
+                    start_index: 0,
+                    position_ms: 0,
+                    context: None,
+                    play: true,
+                },
+            ),
+        ]);
+        let mut heard = Vec::new();
+        for _ in 0..songs * 202 {
+            while let Some(input) = inputs.pop_front() {
+                let out = core.handle(input);
+                for action in &out.actions {
+                    if let Action::ReportListen { listen: l } = action {
+                        let body = json!({"id":l.id,"started_at":l.started_at_ms / 1000,
+                            "listened_seconds":l.listened_ms as f64 / 1000.0,
+                            "track":{"source":"youtube","source_id":l.track.id,"title":l.track.title,
+                                "artist":l.track.artist,"duration":l.duration_ms.unwrap() as f64 / 1000.0}});
+                        heard.push((l.account.clone(), l.id.clone(), body));
+                    }
+                }
+                inputs.extend(
+                    player
+                        .apply(&out.actions)
+                        .into_iter()
+                        .map(|envelope| Input::Player { envelope }),
+                );
+            }
+            inputs.extend(
+                player
+                    .advance(1_000)
+                    .into_iter()
+                    .map(|envelope| Input::Player { envelope }),
+            );
+        }
+        heard
+    };
+
+    let mut outbox: Outbox<Value> = Outbox::default();
+    let mine = hear("s1/ana", 7, 3);
+    assert_eq!(mine.len(), 3);
+    let started = mine[0].2["started_at"].clone();
+    for (account, id, body) in mine.into_iter().chain(hear("s1/bruno", 8, 1)) {
+        outbox.keep(account, id, body).unwrap();
+    }
+    let (a, b) = (AccountKey::new("s1/ana"), AccountKey::new("s1/bruno"));
+    let send = async |token: &str, body: Value| {
+        let (status, answer) = post(&lab, token, body).await;
+        let detail = answer["detail"].as_str().unwrap_or_default();
+        Delivery::of(
+            Some(status),
+            detail == "event id already used with different content",
+        )
+    };
+
+    // The server keeps the first play and its answer never arrives; then the app restarts.
+    let first = outbox.next(&a).unwrap().clone();
+    assert_eq!(send(&ana, first.event).await, Delivery::Confirmed);
+    assert!(!outbox.settle(&a, &first.id, Delivery::of(None, false)));
+    let saved = serde_json::to_string(&outbox).unwrap();
+    let mut outbox: Outbox<Value> = serde_json::from_str(&saved).unwrap();
+
+    // Bruno signs in on the device: only his play leaves.
+    while let Some(w) = outbox.next(&b).cloned() {
+        let answer = send(&bruno, w.event).await;
+        assert!(outbox.settle(&b, &w.id, answer));
+    }
+    assert_eq!((outbox.waiting(&a), outbox.waiting(&b)), (3, 0));
+    assert_eq!(week(&lab, &bruno).await["count"], 1);
+    // An expired session keeps everything.
+    let w = outbox.next(&a).unwrap().clone();
+    let answer = send("no-session", w.event).await;
+    assert!(!outbox.settle(&a, &w.id, answer));
+
+    // Ana comes back: the repeated one is recognised and nobody's count is off.
+    let mut sent = 0;
+    while let Some(w) = outbox.next(&a).cloned() {
+        let answer = send(&ana, w.event).await;
+        assert!(outbox.settle(&a, &w.id, answer));
+        sent += 1;
+    }
+    assert_eq!((sent, outbox.refused(&a)), (3, 0));
+    let summary = week(&lab, &ana).await;
+    assert_eq!(summary["count"], 3);
+    assert_eq!(summary["seconds"], 303.0, "101 s of each: half of 200.001");
+    assert_eq!(summary["recent"][2]["at"], started, "when it was heard");
+    assert_eq!(week(&lab, &bruno).await["count"], 1);
+}

@@ -2097,6 +2097,7 @@ dependencies = [
  "openidconnect",
  "regex",
  "requiem-contract",
+ "requiem-core",
  "requiem-engine",
  "requiem-providers",
  "requiem-store",

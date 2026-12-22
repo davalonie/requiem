@@ -2,9 +2,12 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::device::TrackRef;
+use crate::listening::Listen;
 use crate::suggestions::{SuggestionBatch, SuggestionRequest};
 
-/// Milliseconds: positions, durations and the injected clock.
+/// Milliseconds: positions, durations and the injected clock. The clock (`atMs`) is epoch time that never
+/// goes back within a session: the host anchors a monotonic clock to the time of day.
 pub type Millis = u64;
 
 macro_rules! id {
@@ -410,6 +413,19 @@ pub enum Action {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         landed_on: Option<EntryId>,
     },
+    /// The first audio of an entry sounded: tell the library what is playing now. Not a listen.
+    NowPlaying {
+        entry_id: EntryId,
+        track: Track,
+    },
+    /// Without a connection, `skipped` songs that are not on the device were passed over.
+    SkippedOffline {
+        skipped: u32,
+    },
+    /// The entry was heard long enough to count. Emitted once per occurrence played.
+    ReportListen {
+        listen: Listen,
+    },
 }
 
 /// Stable error codes. Svelte localises them; texts never travel in the contract.
@@ -594,6 +610,14 @@ pub enum Input {
     },
     /// Time passes without other input: settles grouped skips.
     Tick {
+        at_ms: Millis,
+    },
+    /// The connection came or went. Without one, `available` names the queued songs the device keeps whole;
+    /// send it again when the queue or those copies change.
+    Device {
+        online: bool,
+        #[serde(default)]
+        available: Vec<TrackRef>,
         at_ms: Millis,
     },
     /// Another account signed in on this player.

@@ -577,10 +577,17 @@ enum Source {
 
 type BoxedBody = std::pin::Pin<Box<dyn Stream<Item = std::io::Result<Bytes>> + Send>>;
 
+#[derive(serde::Deserialize)]
+struct Asked {
+    #[serde(default)]
+    variante: Option<String>,
+}
+
 async fn library_stream(
     State(s): State<App>,
     headers: HeaderMap,
     Path(track_id): Path<String>,
+    axum::extract::Query(asked): axum::extract::Query<Asked>,
 ) -> Result<Response> {
     let (principal, grant) = session::media_grant(&s, &headers).await?;
     let requested = single_range(&headers)?;
@@ -588,7 +595,7 @@ async fn library_stream(
     let asked = if whole {
         "original"
     } else {
-        pacing::variant(&headers)
+        pacing::variant(&headers, asked.variante.as_deref())
     };
     let song = current_track(&s, &grant, &track_id).await?;
     // Which bytes a variant is depends only on the song, never on this moment: a variant that

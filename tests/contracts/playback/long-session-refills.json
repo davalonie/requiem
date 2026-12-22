@@ -13,6 +13,7 @@
     },
     "rules": {
       "batchSize": 3,
+      "failuresInARow": 5,
       "loadRetries": 1,
       "lowWater": 2,
       "playedSuggestionsKept": 4,
@@ -244,7 +245,20 @@
     },
     {
       "expect": {
-        "actions": [],
+        "actions": [
+          {
+            "entryId": "e1",
+            "track": {
+              "album": "Costa",
+              "artist": "Faro Sur",
+              "durationMs": 200000,
+              "id": "solo",
+              "source": "navidrome",
+              "title": "SOLO"
+            },
+            "type": "nowPlaying"
+          }
+        ],
         "revision": 3
       },
       "input": {
@@ -378,7 +392,20 @@
     },
     {
       "expect": {
-        "actions": [],
+        "actions": [
+          {
+            "entryId": "e2",
+            "track": {
+              "album": "Costa",
+              "artist": "Ola Lenta",
+              "durationMs": 210000,
+              "id": "r0-1",
+              "source": "navidrome",
+              "title": "R0-1"
+            },
+            "type": "nowPlaying"
+          }
+        ],
         "revision": 7
       },
       "input": {
@@ -493,7 +520,20 @@
     },
     {
       "expect": {
-        "actions": [],
+        "actions": [
+          {
+            "entryId": "e3",
+            "track": {
+              "album": "Costa",
+              "artist": "Ola Lenta",
+              "durationMs": 210000,
+              "id": "r0-2",
+              "source": "navidrome",
+              "title": "R0-2"
+            },
+            "type": "nowPlaying"
+          }
+        ],
         "revision": 10
       },
       "input": {
@@ -568,7 +608,20 @@
     },
     {
       "expect": {
-        "actions": [],
+        "actions": [
+          {
+            "entryId": "e4",
+            "track": {
+              "album": "Costa",
+              "artist": "Ola Lenta",
+              "durationMs": 210000,
+              "id": "r0-3",
+              "source": "navidrome",
+              "title": "R0-3"
+            },
+            "type": "nowPlaying"
+          }
+        ],
         "revision": 13
       },
       "input": {
@@ -702,7 +755,20 @@
     },
     {
       "expect": {
-        "actions": [],
+        "actions": [
+          {
+            "entryId": "e5",
+            "track": {
+              "album": "Costa",
+              "artist": "Ola Lenta",
+              "durationMs": 210000,
+              "id": "r1-1",
+              "source": "navidrome",
+              "title": "R1-1"
+            },
+            "type": "nowPlaying"
+          }
+        ],
         "revision": 17
       },
       "input": {
@@ -817,7 +883,20 @@
     },
     {
       "expect": {
-        "actions": [],
+        "actions": [
+          {
+            "entryId": "e6",
+            "track": {
+              "album": "Costa",
+              "artist": "Ola Lenta",
+              "durationMs": 210000,
+              "id": "r1-2",
+              "source": "navidrome",
+              "title": "R1-2"
+            },
+            "type": "nowPlaying"
+          }
+        ],
         "revision": 20
       },
       "input": {
@@ -892,7 +971,20 @@
     },
     {
       "expect": {
-        "actions": [],
+        "actions": [
+          {
+            "entryId": "e7",
+            "track": {
+              "album": "Costa",
+              "artist": "Ola Lenta",
+              "durationMs": 210000,
+              "id": "r1-3",
+              "source": "navidrome",
+              "title": "R1-3"
+            },
+            "type": "nowPlaying"
+          }
+        ],
         "revision": 23
       },
       "input": {
@@ -1126,7 +1218,20 @@
     },
     {
       "expect": {
-        "actions": [],
+        "actions": [
+          {
+            "entryId": "e7",
+            "track": {
+              "album": "Costa",
+              "artist": "Ola Lenta",
+              "durationMs": 210000,
+              "id": "r1-3",
+              "source": "navidrome",
+              "title": "R1-3"
+            },
+            "type": "nowPlaying"
+          }
+        ],
         "revision": 26
       },
       "input": {
@@ -1260,7 +1365,20 @@
     },
     {
       "expect": {
-        "actions": [],
+        "actions": [
+          {
+            "entryId": "e8",
+            "track": {
+              "album": "Costa",
+              "artist": "Ola Lenta",
+              "durationMs": 210000,
+              "id": "r2-1",
+              "source": "navidrome",
+              "title": "R2-1"
+            },
+            "type": "nowPlaying"
+          }
+        ],
         "revision": 30
       },
       "input": {
@@ -1375,7 +1493,20 @@
     },
     {
       "expect": {
-        "actions": [],
+        "actions": [
+          {
+            "entryId": "e9",
+            "track": {
+              "album": "Costa",
+              "artist": "Ola Lenta",
+              "durationMs": 210000,
+              "id": "r2-2",
+              "source": "navidrome",
+              "title": "R2-2"
+            },
+            "type": "nowPlaying"
+          }
+        ],
         "revision": 33
       },
       "input": {
@@ -1450,7 +1581,20 @@
     },
     {
       "expect": {
-        "actions": [],
+        "actions": [
+          {
+            "entryId": "e10",
+            "track": {
+              "album": "Costa",
+              "artist": "Ola Lenta",
+              "durationMs": 210000,
+              "id": "r2-3",
+              "source": "navidrome",
+              "title": "R2-3"
+            },
+            "type": "nowPlaying"
+          }
+        ],
         "revision": 36
       },
       "input": {
@@ -1584,7 +1728,20 @@
     },
     {
       "expect": {
-        "actions": [],
+        "actions": [
+          {
+            "entryId": "e11",
+            "track": {
+              "album": "Costa",
+              "artist": "Ola Lenta",
+              "durationMs": 210000,
+              "id": "r3-1",
+              "source": "navidrome",
+              "title": "R3-1"
+            },
+            "type": "nowPlaying"
+          }
+        ],
         "revision": 40
       },
       "input": {
@@ -1699,7 +1856,20 @@
     },
     {
       "expect": {
-        "actions": [],
+        "actions": [
+          {
+            "entryId": "e12",
+            "track": {
+              "album": "Costa",
+              "artist": "Ola Lenta",
+              "durationMs": 210000,
+              "id": "r3-2",
+              "source": "navidrome",
+              "title": "R3-2"
+            },
+            "type": "nowPlaying"
+          }
+        ],
         "revision": 43
       },
       "input": {
@@ -1774,7 +1944,20 @@
     },
     {
       "expect": {
-        "actions": [],
+        "actions": [
+          {
+            "entryId": "e13",
+            "track": {
+              "album": "Costa",
+              "artist": "Ola Lenta",
+              "durationMs": 210000,
+              "id": "r3-3",
+              "source": "navidrome",
+              "title": "R3-3"
+            },
+            "type": "nowPlaying"
+          }
+        ],
         "revision": 46
       },
       "input": {

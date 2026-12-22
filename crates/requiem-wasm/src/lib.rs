@@ -1,6 +1,7 @@
 //! Browser binding of Requiem Core (#68). JSON in, JSON out: the same documents as the native contract tests.
 
-use requiem_contract::Input;
+use requiem_contract::{Input, Variant};
+use requiem_core::offline::{Chooser, CopyRequest, saving};
 use requiem_core::{Config, Saved, Session};
 use wasm_bindgen::prelude::*;
 
@@ -38,6 +39,51 @@ impl WasmSession {
 
     pub fn save(&self) -> Result<String, JsError> {
         Ok(serde_json::to_string(&self.inner.save())?)
+    }
+}
+
+/// Which copy of a song each load asks for (#70).
+#[wasm_bindgen]
+#[derive(Default)]
+pub struct WasmCopies {
+    inner: Chooser,
+}
+
+#[wasm_bindgen]
+impl WasmCopies {
+    #[wasm_bindgen(constructor)]
+    pub fn new() -> WasmCopies {
+        WasmCopies::default()
+    }
+
+    /// `request`: a [`CopyRequest`] document. Returns a [`requiem_contract::CopyChoice`] document or `null`.
+    pub fn choose(&mut self, request: &str, now_ms: f64) -> Result<String, JsError> {
+        let request: CopyRequest = serde_json::from_str(request)?;
+        Ok(serde_json::to_string(
+            &self.inner.choose(&request, now_ms as u64),
+        )?)
+    }
+
+    /// Whether songs started now would be asked in their data-saving copy.
+    pub fn saving(&self, request: &str) -> Result<bool, JsError> {
+        let request: CopyRequest = serde_json::from_str(request)?;
+        Ok(saving(request.saver, request.connection))
+    }
+
+    /// The server could not give `variant` (`"ahorro"`, `"ligera"`…) at the start: the next one, or `null`.
+    pub fn refused(
+        &mut self,
+        request: &str,
+        variant: &str,
+        now_ms: f64,
+    ) -> Result<String, JsError> {
+        let request: CopyRequest = serde_json::from_str(request)?;
+        let variant: Variant = serde_json::from_value(variant.into())?;
+        Ok(serde_json::to_string(&self.inner.refused(
+            &request,
+            variant,
+            now_ms as u64,
+        ))?)
     }
 }
 

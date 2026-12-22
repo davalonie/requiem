@@ -206,7 +206,11 @@ impl SimPlayer {
                     self.preloaded = None;
                     self.playing = false;
                 }
-                Action::RequestSuggestions { .. } | Action::ReportSkips { .. } => {}
+                Action::RequestSuggestions { .. }
+                | Action::ReportSkips { .. }
+                | Action::NowPlaying { .. }
+                | Action::SkippedOffline { .. }
+                | Action::ReportListen { .. } => {}
             }
         }
         self.deliver(events)

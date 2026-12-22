@@ -128,12 +128,14 @@ pub(crate) fn wants_whole_file(headers: &HeaderMap) -> bool {
     header(headers, DOWNLOAD_HEADER).eq_ignore_ascii_case("download")
 }
 
-/// original, ligera, ahorro or the retired baja; anything else is the original.
-pub(crate) fn variant(headers: &HeaderMap) -> &'static str {
-    match header(headers, VARIANT_HEADER)
-        .to_ascii_lowercase()
-        .as_str()
-    {
+/// original, ligera, ahorro or the retired baja; anything else is the original. `address`: the `variante` of
+/// the URL, for a browser, whose audio element cannot send headers (and keeps each address apart in its cache).
+pub(crate) fn variant(headers: &HeaderMap, address: Option<&str>) -> &'static str {
+    let asked = match header(headers, VARIANT_HEADER) {
+        "" => address.unwrap_or(""),
+        asked => asked,
+    };
+    match asked.to_ascii_lowercase().as_str() {
         "ligera" => "ligera",
         "ahorro" => "ahorro",
         "baja" => "baja",

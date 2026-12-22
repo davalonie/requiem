@@ -13,6 +13,7 @@
     },
     "rules": {
       "batchSize": 10,
+      "failuresInARow": 5,
       "loadRetries": 1,
       "lowWater": 2,
       "playedSuggestionsKept": 50,
@@ -284,7 +285,20 @@
     },
     {
       "expect": {
-        "actions": [],
+        "actions": [
+          {
+            "entryId": "e2",
+            "track": {
+              "album": "Costa",
+              "artist": "Faro Sur",
+              "durationMs": 200000,
+              "id": "bien",
+              "source": "navidrome",
+              "title": "BIEN"
+            },
+            "type": "nowPlaying"
+          }
+        ],
         "revision": 4
       },
       "input": {

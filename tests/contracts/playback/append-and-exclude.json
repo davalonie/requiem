@@ -13,6 +13,7 @@
     },
     "rules": {
       "batchSize": 10,
+      "failuresInARow": 5,
       "loadRetries": 1,
       "lowWater": 2,
       "playedSuggestionsKept": 50,
@@ -201,7 +202,20 @@
     },
     {
       "expect": {
-        "actions": [],
+        "actions": [
+          {
+            "entryId": "e1",
+            "track": {
+              "album": "Costa",
+              "artist": "A",
+              "durationMs": 180000,
+              "id": "a",
+              "source": "navidrome",
+              "title": "A"
+            },
+            "type": "nowPlaying"
+          }
+        ],
         "revision": 4
       },
       "input": {
@@ -426,7 +440,20 @@
     },
     {
       "expect": {
-        "actions": [],
+        "actions": [
+          {
+            "entryId": "e4",
+            "track": {
+              "album": "Costa",
+              "artist": "D",
+              "durationMs": 180000,
+              "id": "d",
+              "source": "navidrome",
+              "title": "D"
+            },
+            "type": "nowPlaying"
+          }
+        ],
         "revision": 10
       },
       "input": {

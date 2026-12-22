@@ -29,7 +29,7 @@ function setup() {
 test('reordering upcoming songs keeps the playing one, its audio and its place; played songs stay put',()=>{
  const audio=setup();player.playQueue(['a','b','c','d'].map(song),1);
  player.reorderQueue(3,2);
- assert.equal(get(player.currentTrack).id,'b');assert.equal(audio.src,'/api/stream/b');assert.equal(get(player.currentIndex),1);
+ assert.equal(get(player.currentTrack).id,'b');assert.equal(audio.src,'/api/stream/b?variante=ligera');assert.equal(get(player.currentIndex),1);
  const order=()=>get(player.nativeQueueOrder).order.map(i=>get(player.queue)[i].id);
  assert.deepEqual(order(),['a','b','d','c']);
  // Core moves only what is still to play (#63): dragging a song already heard changes nothing.
@@ -60,20 +60,62 @@ test('queue playback takes a snapshot and closing releases the HTTP source',()=>
  const audio=setup();const tracks=['a','b'].map(song);player.playQueue(tracks);tracks.pop();
  assert.equal(get(player.queue).length,2);player.closePlayer();assert.equal(audio.src,'');assert.equal(audio.released,true);
 });
-test('a transient local quota failure retries the same listen instead of marking it permanently submitted',async()=>{
- const audio=setup();let now=0;const originalNow=performance.now;Object.defineProperty(performance,'now',{value:()=>now,configurable:true});
- let blocked=true;const ids=[];
- const write=localStorage.setItem;
- localStorage.setItem=(key,value)=>{if(key.includes(':event:')){ids.push(JSON.parse(value).id);if(blocked)throw new Error('quota');}write(key,value);};
- try {
-  player.playQueue([song('a')]);
-  for(let i=0;i<=100;i++){now=i*1000;audio.currentTime=i;audio.dispatchEvent(new Event('timeupdate'));}
-  assert.equal(ids.length,1);
-  blocked=false;now=101000;audio.currentTime=101;audio.dispatchEvent(new Event('timeupdate'));
-  assert.equal(ids.length,2);assert.equal(ids[0],ids[1]);
-  await new Promise(resolve=>setImmediate(resolve));
- } finally {Object.defineProperty(performance,'now',{value:originalNow,configurable:true});}
-});
+/** The audio sounds from second `from` to `to`, a report per second, on a clock the test moves. */
+function sound(audio,clock,from,to){
+ for(let i=from;i<=to;i++){clock.now+=i===from?0:1000;audio.currentTime=i;audio.dispatchEvent(new Event(i===from?'playing':'timeupdate'));}
+}
+/** Steady time under the test's control; the time of day follows it. */
+async function withClock(run){
+ const steady=performance.now,wall=Date.now,clock={now:0,wall:wall()};
+ Object.defineProperty(performance,'now',{value:()=>clock.now,configurable:true});Date.now=()=>clock.wall+clock.now;
+ try{await run(clock);}finally{Object.defineProperty(performance,'now',{value:steady,configurable:true});Date.now=wall;}
+}
+const settle=()=>new Promise(resolve=>setImmediate(resolve));
+const posted=async(run)=>{const bodies=[],scrobbles=[];
+ globalThis.fetch=async(path,opts)=>{const url=String(path);
+  if(url.includes('/api/listening/events'))bodies.push(JSON.parse(opts.body));
+  if(url.includes('scrobble'))scrobbles.push(new URL(url,'http://x').searchParams.get('submission'));
+  return {ok:true,status:202,text:async()=>JSON.stringify({'subsonic-response':{status:'ok'}})};};
+ await run();await settle();return {bodies,scrobbles};};
+
+test('a song heard to its half is sent once, with the time it began and the time really heard',()=>withClock(async clock=>{
+ const audio=setup(),began=Math.floor((clock.wall)/1000);
+ const {bodies,scrobbles}=await posted(async()=>{
+  player.playQueue([song('a'),song('b')]);
+  sound(audio,clock,0,60);audio.pause();
+  clock.now+=600000; // Ten minutes in silence.
+  audio.paused=false;sound(audio,clock,60,160);
+ });
+ assert.equal(bodies.length,1);
+ assert.deepEqual({...bodies[0],id:null,track:{source:bodies[0].track.source,source_id:bodies[0].track.source_id,duration:bodies[0].track.duration}},
+  {id:null,track:{source:'navidrome',source_id:'a',duration:200},started_at:began,listened_seconds:100});
+ assert.match(bodies[0].id,/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
+ assert.deepEqual(scrobbles,['false','true']);
+ player.closePlayer();
+}));
+test('reopening the page goes on with the same listen, and one already sent is not sent again',()=>withClock(async clock=>{
+ let audio=setup();
+ const {bodies}=await posted(async()=>{
+  player.playQueue([song('a')]);sound(audio,clock,0,70);
+  for(let visit=0;visit<2;visit++){
+   player.saveLastTrack();audio=new Audio();player.initAudio(audio);await settle();
+   player.togglePlayPause();sound(audio,clock,70+visit*40,110+visit*40);
+  }
+ });
+ assert.equal(bodies.length,1);assert.equal(bodies[0].listened_seconds,100);
+ player.closePlayer();
+}));
+test('without room in the browser a listen is still sent, from memory',()=>withClock(async clock=>{
+ const audio=setup(),write=localStorage.setItem;
+ try{
+  const {bodies}=await posted(async()=>{
+   localStorage.setItem=(key,value)=>{if(key.includes(':event:'))throw new Error('quota');write(key,value);};
+   player.playQueue([song('a')]);sound(audio,clock,0,100);
+  });
+  assert.equal(bodies.length,1);
+ }finally{localStorage.setItem=write;}
+ player.closePlayer();
+}));
 test('a single preview resets an earlier shuffle traversal',()=>{
  setup();player.playQueue(['a','b','c'].map(song));player.toggleShuffle();
  player.playPreviewTrack({...song('external'),_previewUrl:'/api/external/fixture'});player.next();
@@ -91,7 +133,7 @@ test('audition retains queue and position, pauses at ten seconds, and never reco
  assert.deepEqual(get(player.queue),original);
  audio.dispatchEvent(new Event('loadedmetadata'));
  assert.equal(audio.currentTime,95);
- audio.dispatchEvent(new Event('play'));
+ audio.dispatchEvent(new Event('play'));audio.dispatchEvent(new Event('playing'));
  for(let i=95;i<=200;i++){audio.currentTime=i;audio.dispatchEvent(new Event('timeupdate'));}
  assert.equal(audio.paused,true);
  assert.equal([...values.keys()].some(k=>k.includes(':event:')),false);
@@ -109,12 +151,12 @@ test('rapid candidate changes and closing restore only the main queue',()=>{
  player.audition({...song('x'),_previewUrl:'/api/preview/abcdefghijk'});
  player.audition({...song('y'),_previewUrl:'/api/preview/zyxwvutsrqp'});
  audio.dispatchEvent(new Event('loadedmetadata'));assert.equal(audio.src,'/api/preview/zyxwvutsrqp');
- player.stopPreview();audio.dispatchEvent(new Event('loadedmetadata'));assert.equal(audio.src,'/api/stream/a');assert.equal(audio.paused,true);
+ player.stopPreview();audio.dispatchEvent(new Event('loadedmetadata'));assert.equal(audio.src,'/api/stream/a?variante=ligera');assert.equal(audio.paused,true);
  player.closePlayer();
 });
 test('play next precedes shuffled upcoming songs without restarting audio; undo is occurrence-specific',()=>{
  const audio=setup();player.playQueue(['a','b','c'].map(song));player.toggleShuffle();audio.currentTime=42;
- const token=player.playNext(song('b'));assert.equal(audio.currentTime,42);assert.equal(audio.src,'/api/stream/a');
+ const token=player.playNext(song('b'));assert.equal(audio.currentTime,42);assert.equal(audio.src,'/api/stream/a?variante=ligera');
  assert.deepEqual(get(player.queue).map(t=>t.id),['a','b','b','c']);
  player.undoPlayNext(token);assert.deepEqual(get(player.queue).map(t=>t.id),['a','b','c']);
  player.playNext(song('next'));player.next();assert.equal(get(player.currentTrack).id,'next');player.closePlayer();
@@ -166,12 +208,12 @@ test('a lost connection mid-song resumes from the same second, a bounded number 
    audio.dispatchEvent(new Event('error'));
    assert.equal(get(player.playbackState),'loading');
    await tick();
-   assert.equal(audio.src,'/api/stream/a',`attempt ${attempt} reloads the same song`);
+   assert.equal(audio.src,'/api/stream/a?variante=ligera',`attempt ${attempt} reloads the same song`);
    audio.currentTime=0;audio.dispatchEvent(new Event('loadedmetadata'));
    assert.equal(audio.currentTime,95,'and continues where it stopped');
   }
   audio.error={code:2};audio.dispatchEvent(new Event('error'));
-  assert.equal(get(player.playbackState),'error');assert.equal(get(player.playing),false);
+  assert.equal(get(player.playbackState),'offline');assert.equal(get(player.playing),false);
  } finally {player._setRecoveryDelaysForTest([1500,4000]);}
 });
 test('pausing during a pending reconnection is respected and unavailable songs are not retried',async()=>{
@@ -185,7 +227,10 @@ test('pausing during a pending reconnection is respected and unavailable songs a
   assert.equal(plays,0);
   player.playQueue([song('b')]);audio.paused=false;audio.error={code:4};
   audio.dispatchEvent(new Event('error'));
+  assert.equal(audio.src,'/api/stream/b?variante=original','the light copy may be the only one missing');
+  audio.dispatchEvent(new Event('error'));
   assert.equal(get(player.playbackState),'error');
+  const last=audio.src;await new Promise(resolve=>setTimeout(resolve,50));assert.equal(audio.src,last,'nothing else is asked');
  } finally {player._setRecoveryDelaysForTest([1500,4000]);}
 });
 test('held arrow keys on the progress bar add up their jumps before the next timeupdate, and pause stays',()=>{
@@ -199,7 +244,7 @@ test('held arrow keys on the progress bar add up their jumps before the next tim
 test('tapping a queued entry plays that position, even when the song is queued twice, and keeps the order',()=>{
  const audio=setup();const tracks=[song('a'),song('b'),song('a'),song('c')];player.playQueue(tracks,0);
  player.jumpTo(2);
- assert.equal(get(player.currentIndex),2);assert.equal(audio.src,'/api/stream/a');assert.equal(audio.paused,false);
+ assert.equal(get(player.currentIndex),2);assert.equal(audio.src,'/api/stream/a?variante=ligera');assert.equal(audio.paused,false);
  assert.deepEqual(get(player.queue).map(t=>t.id),['a','b','a','c']);
  player.prev();assert.equal(get(player.currentIndex),1);assert.equal(get(player.currentTrack).id,'b');
  player.jumpTo(1);player.jumpTo(9);player.jumpTo(-1);player.jumpTo('2');assert.equal(get(player.currentIndex),1);
@@ -209,4 +254,21 @@ test('with shuffle on, a tapped entry continues the shuffle order from its own p
  const order=[get(player.currentIndex)];for(let i=0;i<4;i++){player.next();order.push(get(player.currentIndex));}
  player.jumpTo(order[2]);player.prev();assert.equal(get(player.currentIndex),order[1]);
  player.next();player.next();assert.equal(get(player.currentIndex),order[3]);
+});
+test('losing the network stops at the same place instead of running through the queue',async()=>{
+ const handlers={};window.addEventListener=(name,fn)=>{handlers[name]=fn;};
+ const audio=setup();window.addEventListener=()=>{};
+ player._setRecoveryDelaysForTest([]);
+ try{
+  player.playQueue(['a','b','c'].map(song));audio.dispatchEvent(new Event('loadedmetadata'));audio.dispatchEvent(new Event('playing'));
+  audio.currentTime=42;audio.dispatchEvent(new Event('timeupdate'));
+  handlers.offline();
+  assert.equal(get(player.currentTrack).id,'a');assert.equal(audio.paused,false,'what is loaded goes on');
+  audio.error={code:2};audio.dispatchEvent(new Event('error'));
+  assert.equal(get(player.currentTrack).id,'a');assert.equal(get(player.playbackState),'offline');
+  assert.equal(get(player.playing),false,'the button offers Play, although no pause event came');
+  handlers.online();audio.paused=true;player.togglePlayPause();
+  assert.equal(audio.src,'/api/stream/a?variante=ligera');audio.dispatchEvent(new Event('loadedmetadata'));
+  assert.equal(audio.currentTime,42);
+ }finally{player._setRecoveryDelaysForTest([1500,4000]);player.closePlayer();}
 });

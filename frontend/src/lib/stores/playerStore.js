@@ -3,22 +3,20 @@ import {tr} from '../i18n.js';
 import { command, observeNativePlayer, holdPlaying, nativeSteps } from './nativePlayback.js';
 import { writable, derived, get } from 'svelte/store';
 import { call, streamUrl, coverArtUrl, library as libApi } from '../api.js';
-import { ListenClock } from '../listenClock.js';
 import { retainListen, flushListens } from '../listenDelivery.js';
 import { accountKey, fromQueueTrack, toQueueTrack } from '../homelab.js';
 import { createTrackPreparation } from '../trackPreparation.js';
 import { showToast as toast } from './toastStore.js';
 import {connectMediaSession,mediaMetadata} from '../mediaSession.js';
 import {bindVolume} from '../volume.js';
-import { loadCore } from '../playback/core.js';
+import { loadCore, newCopies } from '../playback/core.js';
+import { createCopies, createSavingPreparation } from '../playback/copies.js';
 import { createPlaybackHost } from '../playback/host.js';
 import { createAudioEngine } from '../playback/audioEngine.js';
 
 // The phone plays through its native player (nativePlayback.js). The browser plays through
 // Requiem Core compiled to WebAssembly (#65, #68): Core decides the queue, its order and every
 // change of song; this file shows its state and carries out what it asks with one audio element.
-
-let listen=null;
 
 export const previewState = writable(null);
 export const songDownloads = writable({});
@@ -51,35 +49,20 @@ let _audio = null;
 let mediaCleanup=()=>{};
 let volumeCleanup=()=>{};
 
-// Scrobbling (Navidrome play counts / recently played / Last.fm forwarding).
-// Same rule as the Android app: once per track, after half its length or four
-// minutes, whichever is first; never for tracks under 30 s or for previews.
-let _scrobbleId = null;
-let _scrobbled = false;
+// Core says what is sounding and what counts as a listen (#69). The library hears of its own songs
+// (Navidrome's play counts and recently played); the private history keeps every source.
+let _listenWarned = false;
 
-function _scrobble(id, submission) {
-  libApi('scrobble', { id, submission: String(submission) }).catch(() => {});
+function _scrobble(track, submission) {
+  if (!isPreview(track)) libApi('scrobble', { id: track.id, submission: String(submission) }).catch(() => {});
 }
 
-function _onTrackStarted(track) {
-  _scrobbleId = track && !isPreview(track) ? track.id : null;
-  _scrobbled = false;
-  listen=track ? {clock:new ListenClock(),id:crypto.randomUUID(),owner:accountKey(),started:Math.floor(Date.now()/1000),track:fromQueueTrack(track)} : null;
-  if (_scrobbleId) _scrobble(_scrobbleId, false);
-}
-
-function _maybeScrobble(currentTime, duration) {
-  if (!listen || !_audio || get(previewState)) return;
-  listen.clock.sample(currentTime,performance.now(),!_audio.paused && !_audio.ended,_audio.seeking);
-  if (!listen.clock.ready(duration)) return;
-  const retained=retainListen(listen.owner,{id:listen.id,track:{...listen.track,duration:duration>0?duration:null},
-    started_at:listen.started,listened_seconds:listen.clock.seconds});
-  if (!retained) {
-    listen.clock.submitted=false; // Retry the same event if local storage recovers.
-    if (!listen.storageError) toast(tr('player.listenStorage'), 'error');
-    listen.storageError=true;
-  }
-  if (_scrobbleId && !_scrobbled) { _scrobbled=true; _scrobble(_scrobbleId,true); }
+function onListen(listen, track) {
+  const saved=retainListen(host.account,{id:listen.id,track:{...fromQueueTrack(track),duration:listen.duration},
+    started_at:listen.startedAt,listened_seconds:listen.seconds});
+  if (!saved && !_listenWarned) toast(tr('player.listenStorage'), 'error');
+  _listenWarned=!saved;
+  _scrobble(track,true);
 }
 
 export function isPreview(track) {
@@ -95,12 +78,16 @@ export function trackArtUrl(track, size) {
 // A lost connection is retried from the same position after these delays (per song).
 let RECOVERY_DELAYS=[1500,4000];
 export function _setRecoveryDelaysForTest(delays){RECOVERY_DELAYS=delays;}
-const sourceUrl=track=>isPreview(track)?track._previewUrl:streamUrl(track.id);
+// A library song comes in the copy Core chooses for this connection (#70); an outside one has a single copy.
+let copies=null;
+const sourceUrl=(track,resumed=false)=>isPreview(track)?track._previewUrl:copies?copies.url(track.id,resumed):streamUrl(track.id);
+const otherUrl=(track,url)=>isPreview(track)?null:copies?.other(track.id,url)??null;
 const storage=()=>typeof localStorage==='undefined'?null:localStorage;
 
 // ── Requiem Core ──────────────────────────────────────────────────────────
 
-let Session=null, coreLoading=null, host=null, engine=null, previewNote='', entryNow=null, stashed=null;
+let Session=null, coreLoading=null, host=null, engine=null, previewNote='';
+let waitingNetwork=false; // The queue stopped at its place because there is no connection.
 const dismissed=[];
 
 /** Starts loading the module; a failed load is tried again at the next press. */
@@ -117,11 +104,13 @@ function session(){
   if(host?.account===owner)return host;
   host?.close();
   let warned=false;
-  host=createPlaybackHost({Session,account:owner,engine,storage:storage(),suggest,decorate,onChange:publish,onLoad,onSkips,
+  host=createPlaybackHost({Session,account:owner,engine,storage:storage(),suggest,decorate,onChange:publish,onLoad,onSkips,onListen,onNowPlaying:track=>_scrobble(track,false),
     // Without room in the browser the music goes on; only the next visit starts without this queue.
     onStorageError:()=>{if(!warned){warned=true;toast(tr('player.queueStorage'),'error');}},
     capabilities:{mediaControls:typeof navigator!=='undefined'&&!!navigator.mediaSession}});
   host.account=owner;
+  copies=createCopies(newCopies(),owner,{audio:_audio});
+  if(typeof navigator!=='undefined'&&navigator.onLine===false)host.device(false);
   migrateLastTrack(host,owner);
   publish(host.view());
   return host;
@@ -144,20 +133,17 @@ function publish(view){
   repeatMode.set(view.repeat);
   continueSimilar.set(view.continuation);
   previewState.set(view.preview?{track:view.preview.track,status:view.preview.status,note:previewNote||tr('player.previewNote')}:null);
-  if(!view.preview)playbackState.set(view.failed?'error':view.loading?'loading':'');
+  const waiting=view.failed&&view.error?.code==='networkUnavailable';
+  if(!view.preview)playbackState.set(waiting?'offline':view.failed?'error':view.loading?'loading':'');
+  // An element left without its source stops without a `pause` event.
+  if(view.failed&&!view.preview)playing.set(false);
+  if(waiting&&!waitingNetwork)toast(tr('player.lost'),'error');
+  waitingNetwork=waiting;
   if(_audio&&!_audio.src&&view.durationMs)playbackProgress.set({currentTime:view.positionMs/1000,duration:view.durationMs/1000});
   prepareNext(view);
 }
 
-function onLoad(track,action){
-  beginTiming(false); recentRecorded=false;
-  // Back from a preview to the same song: its listen goes on counting, as in 0.X.
-  const back=stashed?.entry===action.entryId?stashed:null;
-  stashed=null; entryNow=action.entryId;
-  if(back){listen=back.listen;_scrobbleId=back.scrobbleId;_scrobbled=back.scrobbled;return;}
-  _onTrackStarted(action.play?track:null);
-  if(!action.play)listen=null;
-}
+function onLoad(){beginTiming(false);recentRecorded=false;}
 
 // Rapid skips arrive grouped once they settle: suggestions skipped that way are not offered again.
 function onSkips(entries){
@@ -193,13 +179,10 @@ export function initAudio(audioEl) {
   preparation.reset();
   engine?.destroy(); host?.close(); host=null;
   _audio = audioEl;
-  engine=createAudioEngine(_audio,{sourceUrl,recoveryDelays:()=>RECOVERY_DELAYS,
+  engine=createAudioEngine(_audio,{sourceUrl,otherUrl,recoveryDelays:()=>RECOVERY_DELAYS,
     report:event=>host?.player(event),
     onLoad:action=>{
-      if(action.loadId&&!action.entryId){ // A preview: the queue's listen waits for Back.
-        if(!stashed&&listen)stashed={entry:entryNow,listen,scrobbleId:_scrobbleId,scrobbled:_scrobbled};
-        beginTiming(true);listen=null;previewNote='';
-      }
+      if(action.loadId&&!action.entryId){beginTiming(true);previewNote='';} // A preview.
     },
     onAutoplayBlocked:()=>toast(tr('player.pressPlay')),
     onReconnecting:()=>{playbackState.set('loading');toast(tr('player.reconnecting'));},
@@ -207,7 +190,7 @@ export function initAudio(audioEl) {
       preparation.cancel();
       playbackTiming.update(t=>t?{...t,error:true}:t);
       // Core moves on to the next song when there is one; the message says which happened.
-      queueMicrotask(()=>toast(tr(host?.view().failed?(lost?'player.lost':'player.unavailable'):'player.skipped'),'error'));
+      queueMicrotask(()=>{if(!waitingNetwork)toast(tr(host?.view().failed?(lost?'player.lost':'player.unavailable'):'player.skipped'),'error');});
     },
     onPreview:status=>{if(status==='fromStart'){previewNote=tr('player.previewFromStart');host?.setPreviewStatus('loading');}else host?.setPreviewStatus(status);},
   });
@@ -242,12 +225,10 @@ export function initAudio(audioEl) {
   });
   _audio.addEventListener('loadedmetadata',()=>{if(startedAt)playbackTiming.update(t=>t?{...t,metadataMs:performance.now()-startedAt}:t);});
   _audio.addEventListener('waiting',()=>{if(!get(previewState))playbackState.set('loading');if(!waitingSince){waitingSince=performance.now();playbackTiming.update(t=>t?{...t,waitingCount:t.waitingCount+1}:t);}});
-  _audio.addEventListener('play', () => { playing.set(true); if(!listen&&!get(previewState)&&get(currentTrack)) _onTrackStarted(get(currentTrack)); _maybeScrobble(_audio.currentTime,_audio.duration); });
-  _audio.addEventListener('seeking',()=>_maybeScrobble(_audio.currentTime,_audio.duration));
+  _audio.addEventListener('play', () => playing.set(true));
   _audio.addEventListener('pause', () => {
     preparation.cancel();
     playing.set(false);
-    _maybeScrobble(_audio.currentTime,_audio.duration);
   });
   _audio.addEventListener('ended',()=>playing.set(false));
   _audio.addEventListener('timeupdate', () => {
@@ -255,10 +236,11 @@ export function initAudio(audioEl) {
       currentTime: _audio.currentTime,
       duration: _audio.duration || 0,
     });
-    _maybeScrobble(_audio.currentTime, _audio.duration || 0);
   });
 
   window.addEventListener('beforeunload', saveLastTrack);
+  window.addEventListener('offline',()=>host?.device(false));
+  window.addEventListener('online',()=>host?.device(true));
   void loadSession().then(()=>session());
   void flushListens();
 }
@@ -268,16 +250,19 @@ export function initAudio(audioEl) {
 // One song ahead only; the server may buffer audio in memory. It is not a listen.
 const preparation=createTrackPreparation((id,signal)=>call(`/api/preview/${id}/prepare`,{method:'POST',signal}),{ownerNow:accountKey});
 const externalId=track=>track?._previewUrl?.match(/^\/api\/preview\/([\w-]{11})$/)?.[1];
-/** The song Core will play after this one, as it ordered them. */
-function upcoming(view){
-  if(view.repeat==='one'||view.currentIndex<0)return null;
+const prepareSaving=createSavingPreparation(ids=>call('/api/stream/preparar',{method:'POST',body:JSON.stringify({ids})}));
+/** The songs Core will play after this one, as it ordered them. */
+function following(view,count){
+  if(view.repeat==='one'||view.currentIndex<0)return [];
   const at=view.order.indexOf(view.currentIndex);
-  const next=view.order[at+1]??(view.repeat==='all'?view.order[0]:undefined);
-  return next===undefined?null:view.queue[next];
+  const later=[...view.order.slice(at+1),...(view.repeat==='all'?view.order.slice(0,at+1):[])];
+  return later.slice(0,count).map(i=>view.queue[i]);
 }
+const upcoming=view=>following(view,1)[0]??null;
 function prepareNext(view){
   if(!_audio||_audio.paused||view.preview){preparation.cancel();return;}
   preparation.prepare(accountKey(),externalId(upcoming(view)));
+  if(copies?.saving())prepareSaving([...new Set(following(view,2).filter(t=>!isPreview(t)).map(t=>t.id))]);
 }
 
 export async function loadPlaybackSettings(){
@@ -526,7 +511,7 @@ export function closePlayer() {
   if (mobile) return command('close');
   preparation.reset();
   try{host?.close({forget:true});}catch{/* Unavailable storage cannot prevent closing the player. */}
-  host=null; listen=null; stashed=null; entryNow=null; dismissed.length=0;
+  host=null; dismissed.length=0;
   engine?.stop();
   previewState.set(null);
   queue.set([]);

@@ -5,6 +5,7 @@
   import AccountsPanel from '../components/AccountsPanel.svelte';
   import AudioCachePanel from '../components/AudioCachePanel.svelte';
   import {mobile} from '../lib/native.js';
+  import {dataSaver,setDataSaver,knowsNetwork} from '../lib/playback/copies.js';
   import {onMount} from 'svelte';
   import {getSession,setSession,logout,me,rescan as requestRescan,library as libApi,getStats} from '../lib/api.js';
   import {rescanResult,rescanFailure} from '../lib/libraryStatus.js';
@@ -129,7 +130,18 @@
     {#if rescanMsg}<p class:ok={rescanOk} class:error={!rescanOk} role={rescanOk?'status':'alert'}>{rescanMsg}{#if !rescanOk}{' '}<button class="link" disabled={rescanLoading} on:click={rescan}>{$t('common.retry')}</button>{/if}</p>{/if}
   </div>
 
-  {#if mobile}<DeviceSettings {fmtBytes} />{/if}
+  {#if mobile}<DeviceSettings {fmtBytes} />{:else}
+    <h2>{$t('device.saver')}</h2>
+    <div class="card pad">
+      <div class="segmented" role="group" aria-label={$t('device.saver')}>
+        {#each [['no',$t('device.saverNo')],['datos',$t('device.saverData')],['siempre',$t('device.saverAlways')]] as [value,label]}
+          <button class:on={$dataSaver===value} aria-pressed={$dataSaver===value} on:click={()=>setDataSaver(value)}>{label}</button>
+        {/each}
+      </div>
+      <p class="muted">{$t('device.browserSaverHint')}</p>
+      {#if $dataSaver==='datos'&&!knowsNetwork()}<p class="muted">{$t('device.browserUnknown')}</p>{/if}
+    </div>
+  {/if}
   {#if admin}<AccountsPanel me={myName} /><AudioCachePanel {fmtBytes} />{/if}
   <h2>{$t('settings.account')}</h2>
   <div class="card pad">

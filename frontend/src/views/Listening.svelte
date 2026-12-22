@@ -67,7 +67,7 @@
   <h1>{$t('more.listening')}</h1>
   {#if artistError}<p role="status">{artistError}</p>{/if}
   {#if mobile && $listenProblem}<p role="alert">{$listenProblem}</p>{/if}
-  {#if rejectedListens()}<p class="note" role="status">{rejectedListens()} escuchas rechazadas se conservan en este navegador. Comprueba la fecha del dispositivo.</p>{/if}
+  {#if rejectedListens()}<p class="note" role="status">{$t('stats.rejected',{n:rejectedListens()})}</p>{/if}
 
   <nav class="chips" aria-label={$t('stats.period')}>{#each PERIODS as [id, label]}
     <button class="chip" class:on={period === id} aria-pressed={period === id} on:click={() => choose(id)}>{$t(label)}</button>

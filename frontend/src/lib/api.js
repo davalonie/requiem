@@ -165,8 +165,9 @@ export const importSpotify = (url) =>
 export const importStatus = (importId) =>
   call(`/api/import/${encodeURIComponent(importId)}`);
 
-export function streamUrl(trackId) {
-  return `/api/stream/${encodeURIComponent(trackId)}`;
+/** `variant`: ligera, ahorro… (docs/playback-and-cache.md). Without one, the file as it is stored. */
+export function streamUrl(trackId, variant = '') {
+  return `/api/stream/${encodeURIComponent(trackId)}${variant ? `?variante=${variant}` : ''}`;
 }
 
 export function previewUrl(videoId) {

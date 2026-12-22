@@ -18,7 +18,7 @@ server ──SuggestionBatch──▶ session            session ──Snapshot 
   `baseRevision` is rejected with `staleRevision`. `next` and `previous` accept `expectedCurrent`:
   when playback already left that entry, the answer is `alreadySatisfied` and nothing advances again.
 - **Action** (`load`, `preload`, `cancelPreload`, `play`, `pause`, `seek`, `stop`,
-  `requestSuggestions`, `reportSkips`): the adapter executes them in order. A `load` whose `loadId`
+  `requestSuggestions`, `reportSkips`, `nowPlaying`, `reportListen`): the adapter executes them in order. A `load` whose `loadId`
   equals a pending `preload` means *switch to that prepared buffer*.
 - **PlayerEvent** (`ready`, `playing`, `paused`, `buffering`, `progress`, `ended`, `transitioned`,
   `interrupted`, `error`): confirms what the engine really did. Core ignores events of any `loadId`
@@ -62,7 +62,14 @@ final snapshot. A step with `"restart": true` instead round-trips the saved JSON
 | `append-and-exclude` | Start with an empty queue, append before suggestions, remove a suggestion, refill and disable continuation. |
 | `hand-picked-any-moment` | Songs queued while a hand-picked one plays, after the run ends and while shuffled. The pending ones follow the first song of a new list. |
 | `quick-skips-account-change` | Five quick skips give one report. A change of account empties the queue, drops the pending report and discards the late batch. |
+| `listens-through-interruptions` | Jumps, a preview and a restart neither add listening time nor lose it. A song counts once at half its length, and each round of a repeated song is another listen. |
 | `long-session-refills` | Four refills of a one-song queue with a restart in between. Old played suggestions leave and the person's song stays. |
+
+`listens/delivery.json` lists the server's answers to a listen and what each client does with it:
+confirm it, set it aside or keep it for later. Core and the web replay it.
+
+`offline/choices.json` gives a network, a setting and the copies on the device, and the copy that must
+play. Core and the web, through WebAssembly, replay it.
 
 ### Where each Android rule went
 
@@ -74,6 +81,9 @@ native test (`crates/requiem-core/tests/session.rs`):
 | `HandPickedQueueTest` | `hand-picked-any-moment`, `manual-shuffle-headset-next`, `smart-manual-restore`; `append-and-exclude` for the end of the list; `preview-shuffle-move` for moving while shuffled |
 | `ShuffleOrdersTest` | `smart-manual-restore` (start in the middle, every other entry once) and `preview-shuffle-move` (shuffle during a preview). Core refuses a starting index outside the list, where Kotlin clamped it |
 | `PlayNextOrderTest` | `smart-manual-restore`; `append-and-exclude` for the empty queue |
+| `VariantsTest`, `DataSavingPlaybackTest`, `OfflineSkipTest`, `OfflineProgressMathTest` | `offline/choices.json` and `crates/requiem-core/tests/offline.rs` |
+| `ListeningClockTest`, `ScrobbleTrackerTest` | `listens-through-interruptions` and `crates/requiem-core/tests/listens.rs` |
+| `DurableListenQueueTest` | The outbox tests of `listens.rs`, and `listens/delivery.json` for the server's answers |
 | `SavedQueueTest` | `smart-manual-restore` and `long-session-refills` for the restart; `a_corrupt_saved_state_is_refused` and `restore_rejects_inconsistent_priority_identity_and_counter_data` for bad data. The adapter converts the queue saved by 0.X |
 
 ## Run in WebAssembly
