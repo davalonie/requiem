@@ -291,6 +291,7 @@ async fn start(s: &App, p: &session::Principal, grant: &Credential) -> Result<bo
             s: &s,
             p: &p,
             grant: &grant,
+            found: build::Found::default(),
         };
         // An expired session or a full store leaves the calendar as it was: due at the next visit.
         let _ = prepare(&cx).await;
@@ -695,6 +696,7 @@ async fn resolve(
         s: &s,
         p: &p,
         grant: &grant,
+        found: build::Found::default(),
     };
     let Ok((found, incomplete)) = locate(&cx, release, usize::MAX, &HashMap::new()).await else {
         return;

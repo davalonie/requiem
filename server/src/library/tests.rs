@@ -47,6 +47,8 @@ pub(crate) type Call = (String, String, Vec<(String, String)>);
 pub(crate) struct Nd {
     music: std::path::PathBuf,
     pub(crate) songs: Mutex<Vec<Value>>,
+    /// Songs `getSong` knows and no search returns: the ones only a history names.
+    pub(crate) heard: Mutex<HashSet<String>>,
     starred: Mutex<HashSet<(String, String)>>,
     pub(crate) playlists: Mutex<Vec<Value>>,
     pub(crate) calls: Mutex<Vec<Call>>,
@@ -245,6 +247,9 @@ async fn handle(
                 .find(|s| s["id"] == json!(get("id")) && visible(s))
             {
                 Some(s) => ok(json!({"song":public(s)})),
+                None if nd.heard.lock().await.contains(&get("id")) => {
+                    ok(json!({"song":{"id":get("id")}}))
+                }
                 None => failed(70),
             }
         }

@@ -12,6 +12,8 @@ use requiem_engine::{
 use requiem_providers::{Answer, Capability, Mbid, Query, RadioMode, RecordingInfo};
 
 pub(super) const PER_ARTIST: usize = 3;
+/// Songs looked for in the library at once.
+const LIBRARY_AT_ONCE: usize = 4;
 /// Recordings asked of LB Radio per seed, and how many proposals a weekly list weighs.
 const RADIO_PER_SEED: usize = 50;
 const WEEKLY_PROPOSALS: usize = 100;
@@ -42,6 +44,16 @@ pub(super) struct Context<'a> {
     pub(super) s: &'a App,
     pub(super) p: &'a session::Principal,
     pub(super) grant: &'a Credential,
+    pub(super) found: Found,
+}
+
+/// What a pass learns on its way.
+#[derive(Default)]
+pub(super) struct Found {
+    /// Why something is missing.
+    trouble: Mutex<BTreeSet<Why>>,
+    /// Library songs looked for, and whether this person can read them.
+    readable: Mutex<HashMap<String, bool>>,
 }
 impl Context<'_> {
     pub(super) async fn active(&self) -> Result<()> {
@@ -69,12 +81,61 @@ impl Context<'_> {
             .unwrap_or_default())
     }
 
+    /// A provider did not answer.
+    pub(super) fn note(&self, why: Why) {
+        self.found.trouble.lock().unwrap().insert(why);
+    }
+
+    pub(super) fn trouble(&self) -> BTreeSet<Why> {
+        self.found.trouble.lock().unwrap().clone()
+    }
+
+    async fn readable(&self, id: &str) -> Option<bool> {
+        let pairs = [("id", id)];
+        match crate::library::subsonic_answer(self.s, self.grant, "getSong", &pairs).await {
+            Ok(Ok(answer)) => Some(answer["song"].is_object()),
+            // Deleted, or in a library this person no longer has.
+            Ok(Err(Some(50 | 70))) => Some(false),
+            _ => None,
+        }
+    }
+
+    /// Asks the library which of these songs this person can still read, for [`Self::playable`]. A
+    /// library that does not answer takes nothing away.
+    pub(super) async fn check(&self, tracks: impl Iterator<Item = &catalog::Track>) {
+        let wanted: Vec<String> = {
+            let known = self.found.readable.lock().unwrap();
+            let ids: BTreeSet<&String> = tracks
+                .filter(|t| t.source == catalog::Source::Navidrome)
+                .map(|t| &t.source_id)
+                .filter(|id| !known.contains_key(*id))
+                .collect();
+            ids.into_iter().cloned().collect()
+        };
+        for some in wanted.chunks(LIBRARY_AT_ONCE) {
+            let answers = futures_util::future::join_all(some.iter().map(|id| self.readable(id)));
+            for (id, answer) in some.iter().zip(answers.await) {
+                let Some(answer) = answer else {
+                    return;
+                };
+                self.found
+                    .readable
+                    .lock()
+                    .unwrap()
+                    .insert(id.clone(), answer);
+            }
+        }
+    }
+
     /// YouTube Music through the helper; `None` when it failed.
     pub(super) async fn external(&self, op: &str, args: Value) -> Option<Vec<Value>> {
         if self.s.config.sources.youtube.is_empty() {
             return Some(Vec::new());
         }
-        let answer = self.helper(op, args).await?;
+        let Some(answer) = self.helper(op, args).await else {
+            self.note(Why::Failed);
+            return None;
+        };
         Some(answer.as_array().cloned().unwrap_or_default())
     }
 
@@ -103,15 +164,18 @@ impl Context<'_> {
             .unwrap_or_default()
     }
 
-    /// Whether a song may still play: one outside the library, only while its source is allowed.
+    /// Whether a song may still play: one of the library, unless [`Self::check`] found it out of
+    /// reach; one outside it, only while its source is allowed.
     pub(super) fn playable(&self, track: &catalog::Track) -> bool {
-        track.source == catalog::Source::Navidrome
-            || self
-                .s
-                .library
-                .catalogue
-                .allowed(track.source.as_str(), &track.source_id, "stream")
-                .is_ok()
+        if track.source == catalog::Source::Navidrome {
+            let readable = self.found.readable.lock().unwrap();
+            return readable.get(&track.source_id) != Some(&false);
+        }
+        self.s
+            .library
+            .catalogue
+            .allowed(track.source.as_str(), &track.source_id, "stream")
+            .is_ok()
     }
 
     pub(super) fn streamable(&self, video: &str) -> bool {
@@ -393,7 +457,10 @@ pub(super) async fn weekly(
                     .map(|r| (mbid.clone(), r)),
             ),
             Lookup::Found(_) | Lookup::Empty => {}
-            Lookup::Unavailable => failed = true,
+            Lookup::Unavailable(why) => {
+                cx.note(why);
+                failed = true;
+            }
         }
         cx.active().await?;
     }
@@ -417,7 +484,10 @@ pub(super) async fn weekly(
         {
             Lookup::Found(Answer::Recordings(list)) => details.extend(list),
             Lookup::Found(_) | Lookup::Empty => {}
-            Lookup::Unavailable => failed = true,
+            Lookup::Unavailable(why) => {
+                cx.note(why);
+                failed = true;
+            }
         }
     }
     let known = proposals(previous);
@@ -566,8 +636,8 @@ pub(super) async fn weekly(
     if entries.is_empty() {
         return Ok(Weekly::Nothing {
             message: "No hay una fuente disponible para las canciones propuestas esta semana.",
+            failed: report.provider_error > 0,
             report,
-            failed: false,
         });
     }
     failed |= report.provider_error > 0;
@@ -800,6 +870,11 @@ pub(super) async fn local(cx: &Context<'_>) -> Result<[Vec<Entry>; 2]> {
                 ))
             })?
             .await?;
+    let first = |tracks: &'_ [(catalog::Track, i64)]| tracks.len().min(2 * size());
+    let likely = repeat[..first(&repeat)]
+        .iter()
+        .chain(&rediscover[..first(&rediscover)]);
+    cx.check(likely.map(|(track, _)| track)).await;
     let keep = |tracks: Vec<(catalog::Track, i64)>| -> Vec<Entry> {
         tracks
             .into_iter()

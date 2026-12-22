@@ -288,9 +288,35 @@ impl Pass<'_> {
         if !asked && row.is_some_and(|r| day(r.updated_ms, &self.zone) >= self.today) {
             return Ok(());
         }
+        let starred = self.cx.starred().await;
+        let mut list = self.chosen(profile, &starred, asked).await?;
+        // A song this person can no longer read leaves its place to another.
+        for _ in 0..3 {
+            self.cx.check(list.iter().map(|e| &e.track)).await;
+            if list.iter().all(|e| self.cx.playable(&e.track)) {
+                break;
+            }
+            list = self.chosen(profile, &starred, asked).await?;
+        }
+        list.retain(|e| self.cx.playable(&e.track));
+        self.cx.active().await?;
+        if list.len() < LOCAL_MINIMUM {
+            return Ok(()); // Yesterday's, if there is one, is better than nothing.
+        }
+        let text = DAILY_DESCRIPTION.into();
+        self.ready("daily".into(), DAILY_NAME, text, list, DAILY_SHELF)
+            .await
+    }
+
+    /// The day's songs among the ones known to play.
+    async fn chosen(
+        &self,
+        profile: &Profile,
+        starred: &[Value],
+        asked: bool,
+    ) -> Result<Vec<Entry>> {
         let account = self.cx.p.id;
         let now = now_ms();
-        let starred = self.cx.starred().await;
         let marks: Vec<Mark> = starred.iter().map(build::mark).collect();
         let mut m = self
             .cx
@@ -324,16 +350,11 @@ impl Pass<'_> {
             day as u64 ^ ((account as u64) << 32)
         };
         let similar = profile.artists.clone();
-        let list = tokio::task::spawn_blocking(move || choose(m, about, &similar, now, seed))
-            .await
-            .unwrap_or_default();
-        self.cx.active().await?;
-        if list.len() < LOCAL_MINIMUM {
-            return Ok(()); // Yesterday's, if there is one, is better than nothing.
-        }
-        let text = DAILY_DESCRIPTION.into();
-        self.ready("daily".into(), DAILY_NAME, text, list, DAILY_SHELF)
-            .await
+        Ok(
+            tokio::task::spawn_blocking(move || choose(m, about, &similar, now, seed))
+                .await
+                .unwrap_or_default(),
+        )
     }
 
     /// The genres of the artists the account listens to and of the similar ones, with those artists
@@ -376,17 +397,18 @@ impl Pass<'_> {
             self.cx.active().await?;
         }
         found.sort_by(|a, b| b.1.total_cmp(&a.1));
-        Ok((found, pages.failed))
+        pages.trouble.iter().for_each(|why| self.cx.note(*why));
+        Ok((found, !pages.trouble.is_empty()))
     }
 
     /// «Mix *genre*», weekly: the artists of one genre among the listened and the similar ones, in
     /// turns. The genres the person chose come first and are completed with popular songs of the
-    /// genre while few of its artists are known. `false` when a provider failed a chosen genre.
+    /// genre while few of its artists are known.
     pub(super) async fn genres(
         &self,
         profile: &Profile,
         songs: &mut HashMap<String, Vec<Entry>>,
-    ) -> Result<bool> {
+    ) -> Result<()> {
         let account = self.cx.p.id;
         let (stored, chosen, short) = self
             .cx
@@ -398,7 +420,7 @@ impl Pass<'_> {
                 stored.retain(|r| kind(&r.key) == "genre");
                 // What a failed provider left short does not wait a week.
                 let mut short = HashSet::new();
-                if stored_state(c, account)?.is_some_and(|st| st.value.incomplete) {
+                if stored_state(c, account)?.is_some_and(|st| st.value.soon()) {
                     for row in &stored {
                         if entries(c, account, &row.key)?.len() < size() / 2 {
                             short.insert(row.key.clone());
@@ -427,9 +449,8 @@ impl Pass<'_> {
             && stored.iter().all(|r| current(&r.key))
             && chosen.iter().all(|f| current(&key(f)))
         {
-            return Ok(true);
+            return Ok(());
         }
-        let mut complete = true;
         let (tagged, failed) = self.tagged(profile).await?;
         let mut wanted: Vec<(&genres::Family, &[(String, String)])> = chosen
             .iter()
@@ -464,7 +485,7 @@ impl Pass<'_> {
                 .collect();
             // Half a mix of artists in this person's context is better than popular strangers.
             if list.len() < size() / 2 && index < chosen.len() {
-                complete &= self.popular(family, &key, &mut list).await?;
+                self.popular(family, &key, &mut list).await?;
             }
             self.cx.active().await?;
             if list.len() < LOCAL_MINIMUM {
@@ -487,20 +508,19 @@ impl Pass<'_> {
                 }
             }
         }
-        Ok(complete)
+        Ok(())
     }
 
-    /// Adds popular songs of a genre to its mix, at most two by one artist. `false` when a provider
-    /// failed.
+    /// Adds popular songs of a genre to its mix, at most two by one artist.
     async fn popular(
         &self,
         family: &genres::Family,
         key: &str,
         list: &mut Vec<Entry>,
-    ) -> Result<bool> {
+    ) -> Result<()> {
         let account = self.cx.p.id;
         let Some(genre) = family.genres.first().and_then(|g| Genre::parse(g)) else {
-            return Ok(true);
+            return Ok(());
         };
         let ask = || {
             providers::ask(
@@ -512,13 +532,18 @@ impl Pass<'_> {
             )
         };
         let mut found = ask().await;
-        if matches!(found, Lookup::Unavailable) {
+        if matches!(found, Lookup::Unavailable(why) if why.passes()) {
             // It usually takes 8 s, and sometimes more than its limit (22-12-2026).
             self.cx.active().await?;
             found = ask().await;
         }
-        let Lookup::Found(Answer::GenreRecordings(found)) = found else {
-            return Ok(!matches!(found, Lookup::Unavailable));
+        let found = match found {
+            Lookup::Found(Answer::GenreRecordings(found)) => found,
+            Lookup::Unavailable(why) => {
+                self.cx.note(why);
+                return Ok(());
+            }
+            _ => return Ok(()),
         };
         let week = (now_ms() / WEEK_MS) as u64;
         let mut dice = Dice(if self.again.asks(key) {
@@ -541,9 +566,13 @@ impl Pass<'_> {
             ask,
             PATIENCE,
         );
-        let details = details.await;
-        let Lookup::Found(Answer::Recordings(details)) = details else {
-            return Ok(!matches!(details, Lookup::Unavailable));
+        let details = match details.await {
+            Lookup::Found(Answer::Recordings(details)) => details,
+            Lookup::Unavailable(why) => {
+                self.cx.note(why);
+                return Ok(());
+            }
+            _ => return Ok(()),
         };
         let stored = key.to_owned();
         let previous: Vec<Entry> = self
@@ -589,7 +618,7 @@ impl Pass<'_> {
             }
             self.cx.active().await?;
         }
-        Ok(true)
+        Ok(())
     }
 
     /// «Radar de novedades»: the first songs of the calendar's releases already out, rebuilt every

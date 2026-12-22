@@ -33,13 +33,19 @@ transport and the study tool a blocking one.
   Archive answers from `archive.org`. A test with a simulated transport checks every outgoing
   request.
 - **Outcomes.** `found`; `empty` (the provider answered and knows nothing, including 404);
-  `timedOut`; `denied` (401, 403, 451); `transient` (408, 425, 429, 5xx, unreachable) with
+  `timedOut`; `denied` (401, 403, 451); `transient` (408, 425, 429, 5xx, unreachable, and iTunes'
+  403, its answer to too many calls) with
   `retryAfterMs` when the provider says it; `failed` (other statuses); `malformed` (a success whose
   body lacks the documented shape); `cancelled`.
 - **Resolution.** Providers are tried in priority order. A transient failure moves to the next
   one. Cancellation stops at once. The caller receives `found` with the provider, `empty`,
-  `cancelled`, or `unavailable` with a reason: `disabled`, `noProvider`, `busy` with the time to
-  retry, or `failed`. In every unavailable case the caller keeps the local library.
+  `cancelled`, or `unavailable` with a reason: `disabled`, `noProvider`, `busy` or `unreachable`
+  with the time to retry, `denied`, or `failed`. In every unavailable case the caller keeps the
+  local library.
+- **A refusal is left alone** (#52). A provider that answers 401 or 403 gets no request for an
+  hour, then for twice as long each time, up to a day. An answer ends it. When a person asks for
+  an update by hand, the provider gets one request more. 451 and any refusal of Cover Art Archive
+  may be about one item, so they stop nothing else.
 - **Quotas, shared by every account.** There is a minimum gap per provider: MusicBrainz 1.1 s,
   ListenBrainz 250 ms, iTunes 3.1 s (Apple asks for about 20 calls a minute). `Retry-After` and an exhausted `X-RateLimit-*` window pause the provider.
   While paused, no request is sent and the answer is `busy` with `retryAtMs`.

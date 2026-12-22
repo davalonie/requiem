@@ -152,7 +152,8 @@ them from Aurral; the rules below keep 0.X's behaviour where it had one.
     mainstream they also hear scores like its own scene: for Natos y Waor, Christina Aguilera
     0.36 and Gata Cattana 0.28 (22-12-2026).
   - **State:** `ready`, `no_similar_results`, `insufficient_profile` or `unavailable` (a
-    provider failed, or the person or the installation turned providers off).
+    provider failed, or the person or the installation turned providers off). «What is missing»,
+    below, says how each one ends.
   - It is rebuilt on each update; the provider answers it uses are cached (`cache.db`).
 - **«Requiem semanal».** Offered (`inactive`) once a seed is identified, built once the person
   activates it.
@@ -201,6 +202,28 @@ them from Aurral; the rules below keep 0.X's behaviour where it had one.
   nothing. A candidate with the exact title and version whose credit only adds guests is the
   same proposal, unless several such candidates differ in length by more than three seconds.
 - **Size:** `MUSIC_GENERATED_PLAYLIST_SIZE`, 10 to 50 songs (30).
+- **What is missing, and when it is tried again** (#52). 0.X showed a provider's refusal as an empty
+  profile and updated every five minutes for as long as anything was missing. In 1.0
+  `/api/home/playlists` adds `status.reason` when a provider left something out, and Inicio says so
+  in the person's language:
+
+  | Case | Profile | `reason` | Next update |
+  | --- | --- | --- | --- |
+  | Nothing listened to, or no artist identified | `insufficient_profile` | none | With the first listen; later ones, at most every five minutes |
+  | Nobody like the listened artists | `no_similar_results` | none | The next day |
+  | Providers switched off | `unavailable` | `disabled` | As soon as they are switched on |
+  | Providers that refuse the server | `unavailable` | `denied` | The next day |
+  | Providers that ask to wait | `unavailable` | `limited` | After 5 minutes, then twice as long each time, up to 6 hours |
+  | Providers out of reach | `unavailable` | `failed` | The same |
+
+  - The profile can be `ready` and still carry a `reason`: one provider failed and another did not.
+  - The person can always ask by hand, once a minute.
+  - An empty weekly list also waits for the next day.
+- **What was listed stays while it can play.** A pass that finds nothing keeps the stored lists.
+  Each update first asks the library for the songs in them, four at a time, and takes out the
+  deleted ones, those in a library the person no longer has, and those from a source no longer
+  allowed. The lists from the history and the daily mix leave them out too. A library that does not
+  answer takes nothing away.
 
 ## Not yet
 

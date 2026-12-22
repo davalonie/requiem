@@ -15,7 +15,7 @@
   import {loaders,context,count,likedEntry,albumEntry,rowThumbs} from '../lib/lists.js';
   import {playList,beginPlayRequest,playQueue} from '../lib/stores/playerStore.js';
   import {showToast} from '../lib/stores/toastStore.js';
-  import {listText} from '../lib/home.js';
+  import {listText,whyMissing} from '../lib/home.js';
   import HomeChoices from '../components/HomeChoices.svelte';
   import Cover from '../components/Cover.svelte';
   import PlaylistDetail from '../components/PlaylistDetail.svelte';
@@ -48,6 +48,8 @@
     if(mobile&&online&&!wasOnline&&get(currentView)==='home')void loadHome();
     wasOnline=online;
   }
+
+  $: missing=loaded&&!homeError&&!offline?whyMissing(status,generated.length>0):null;
 
   const hour=new Date().getHours();
   $: greeting=$t(hour<6?'home.night':hour<13?'home.morning':hour<21?'home.afternoon':'home.night');
@@ -154,6 +156,7 @@
   }
   const save=()=>act(()=>api.saveGenerated(detail.id),r=>tr('home.saved',{name:r.name}));
   const refresh=()=>act(()=>api.refreshHome(detail.id),()=>tr('home.refreshing'));
+  const refreshAll=()=>act(()=>api.refreshHome(),()=>tr('home.refreshing'));
   const activate=()=>act(()=>api.activateWeekly(),()=>tr('home.activated'));
 </script>
 
@@ -246,9 +249,11 @@
         <div class="shelf" aria-hidden="true">{#each Array(4) as _}<div class="card skeleton"><span class="block"></span><i></i><i></i></div>{/each}</div>
         {#if status.updating}<p class="hint">{$t('home.preparing')}</p>{/if}
       {:else}
-        <p class="hint">{homeError||status.error||(status.profile==='insufficient_profile'
-          ?$t('home.listenFirst')
-          :$t('home.noProfile'))}</p>
+        {#if homeError}<p class="hint">{homeError}</p>{/if}
+      {/if}
+      {#if missing}
+        <p class="hint" role="status">{$t(missing.text)}
+          {#if missing.again}<button class="again" disabled={busy} on:click={refreshAll}>{$t('home.again')}</button>{/if}</p>
       {/if}
     </section>
 
@@ -320,6 +325,8 @@
   .greeting{font-size:1.5rem;font-weight:800;letter-spacing:-.01em;margin-bottom:14px}
   section{margin-bottom:28px}
   .hint{color:#b3b3b3;font-size:.9rem;margin-top:10px}
+  .again{color:#c4a3ff;font-weight:600;padding:4px 2px;margin-left:4px}
+  .again:disabled{opacity:.6}
 
   .quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .quick-card{position:relative;display:flex;align-items:center;height:56px;border-radius:6px;background:#ffffff14;overflow:hidden;transition:background .15s}

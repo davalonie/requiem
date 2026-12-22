@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {changes, listText, timeZone} from '../src/lib/home.js';
+import {changes, listText, timeZone, whyMissing} from '../src/lib/home.js';
 import {choose} from '../src/lib/i18n.js';
 import messages from '../src/lib/i18n/messages.js';
 
@@ -29,6 +29,26 @@ test('every list and genre the server offers has a name', () => {
   }
   for (const slug of ['pop', 'hip-hop', 'trap', 'reggaeton', 'latin', 'flamenco', 'rock', 'indie', 'electronic', 'rnb-soul',
     'metal', 'punk', 'folk', 'jazz', 'blues', 'reggae', 'country', 'classical']) assert.ok(messages[`genre.${slug}`], slug);
+});
+
+test('Inicio says why lists are missing and when asking again helps', () => {
+  const none = profile => ({profile, updating: false, error: null});
+  assert.deepEqual(whyMissing(none('insufficient_profile'), false), {text: 'home.listenFirst', again: false});
+  assert.deepEqual(whyMissing(none('no_similar_results'), false), {text: 'home.noSimilar', again: false});
+  assert.equal(whyMissing(none('no_similar_results'), true), null);
+  for (const reason of ['denied', 'limited', 'failed']) {
+    const status = {...none('unavailable'), reason};
+    for (const lists of [true, false]) assert.deepEqual(whyMissing(status, lists), {text: `home.reason.${reason}`, again: true});
+    assert.equal(whyMissing({...status, updating: true}, false), null, 'it is still looking');
+  }
+  const off = {...none('unavailable'), reason: 'disabled'};
+  assert.deepEqual(whyMissing(off, false), {text: 'home.reason.disabled', again: false});
+  assert.equal(whyMissing(off, true), null, 'the person or the server chose it');
+  assert.deepEqual(whyMissing({...none('ready'), error: 'x'}, true), {text: 'home.updateFailed', again: true});
+  for (const key of ['noSimilar', 'updateFailed', 'again', 'reason.denied', 'reason.limited', 'reason.failed', 'reason.disabled']) {
+    const [es, en] = messages[`home.${key}`];
+    assert.ok(es && en && es !== en, key);
+  }
 });
 
 test('only what the person changed is sent', () => {

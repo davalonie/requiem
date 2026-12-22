@@ -378,11 +378,10 @@ fn nothing_found_is_not_an_error_and_is_remembered_for_less_time() {
 }
 
 #[test]
-fn a_timeout_or_a_refusal_is_not_cached() {
+fn a_timeout_or_an_unexpected_answer_is_not_cached() {
     let user = UserChoice::default();
     for (reply, label) in [
         (Err(TransportError::TimedOut), "timedOut"),
-        (status(403), "denied"),
         (status(418), "failed"),
     ] {
         let mut b = broker();
@@ -403,6 +402,68 @@ fn a_timeout_or_a_refusal_is_not_cached() {
         );
         assert_eq!(t.log.len(), 2, "{label}: asked again");
     }
+}
+
+const HOUR: u64 = 3_600_000;
+
+/// A provider that refuses this server is left alone for an hour, then two, up to a day.
+#[test]
+fn a_refusal_is_not_asked_again_soon() {
+    let mut b = broker();
+    let mut t = fake(|_| status(403));
+    let mut ask = |b: &mut Broker, now| {
+        let user = UserChoice::default();
+        let r = b.resolve(Capability::ArtistIdentity, &identity(), &user, now, &mut t);
+        assert_eq!(r.resolution, Resolution::Unavailable(Unavailable::Denied));
+        t.log.len()
+    };
+    assert_eq!(ask(&mut b, 0), 1);
+    assert_eq!(ask(&mut b, 5_000), 1);
+    assert_eq!(ask(&mut b, HOUR - 1), 1);
+    assert_eq!(ask(&mut b, HOUR), 2);
+    assert_eq!(ask(&mut b, 3 * HOUR - 1), 2, "twice as long");
+    assert_eq!(ask(&mut b, 3 * HOUR), 3);
+    // Somebody asks by hand.
+    b.retry_denied();
+    assert_eq!(ask(&mut b, 3 * HOUR + 5_000), 4);
+    assert_eq!(ask(&mut b, 3 * HOUR + 10_000), 4);
+}
+
+/// iTunes says 403 to whoever asks too often: it is a pause and not a refusal.
+#[test]
+fn a_store_that_is_asked_too_often_gets_a_minute() {
+    let mut b = broker();
+    let mut t = fake(|_| status(403));
+    let query = Query::StoreArtist {
+        id: 1,
+        storefront: Storefront::parse("ES").unwrap(),
+    };
+    let user = UserChoice::default();
+    let r = b.resolve(Capability::ReleaseCalendar, &query, &user, 5_000, &mut t);
+    let retry_at_ms = 65_000;
+    let busy = Resolution::Unavailable(Unavailable::Busy { retry_at_ms });
+    assert_eq!(r.resolution, busy, "{:?}", r.attempts);
+}
+
+/// An answer ends the refusal; one about a single item (451) says nothing of the rest.
+#[test]
+fn a_refusal_ends_with_an_answer() {
+    let user = UserChoice::default();
+    let mut b = broker();
+    let mut replies = vec![canned, |_: &HttpRequest| status(451), |_: &HttpRequest| {
+        status(401)
+    }];
+    let mut t = fake(move |r| (replies.pop().unwrap())(r));
+    let mut ask = |b: &mut Broker, now| {
+        b.resolve(Capability::ArtistIdentity, &identity(), &user, now, &mut t)
+            .resolution
+    };
+    let denied = Resolution::Unavailable(Unavailable::Denied);
+    assert_eq!(ask(&mut b, 0), denied);
+    b.retry_denied();
+    assert_eq!(ask(&mut b, 5_000), denied, "this item");
+    let found = ask(&mut b, 10_000);
+    assert!(matches!(found, Resolution::Found { .. }), "{found:?}");
 }
 
 #[test]

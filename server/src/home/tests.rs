@@ -80,6 +80,7 @@ pub(super) async fn listen(
     days_ago: i64,
     times: u8,
 ) {
+    lab.nd.heard.lock().await.insert(id.to_owned());
     let track: catalog::Track = serde_json::from_value(json!({
         "source": "navidrome", "source_id": id, "title": title, "artist": artist,
         "album": "Costa", "duration": 200.0,
@@ -603,7 +604,7 @@ async fn a_day_is_the_persons_own() {
             "INSERT INTO home_state(account_id,checked_at_ms,error,value) VALUES(1,?,NULL,'{}')",
             [checked],
         )?;
-        let due = |tz| due(c, 1, now, Some(tz));
+        let due = |tz| due(c, 1, now, Some(tz), true);
         Ok((
             due("Europe/Madrid")?,
             due("Etc/UTC")?,
@@ -713,6 +714,241 @@ async fn a_failing_provider_keeps_the_lists_and_says_so() {
     assert_eq!(artists, json!({"artists": []}));
 }
 
+/// How the providers of [`moody`] answer.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Mood {
+    Well,
+    /// They know the artist and nobody like it.
+    NobodyAlike,
+    Refuse,
+    AskToWait,
+    Lost,
+}
+
+/// The usual providers in a mood that can change, and what they were asked.
+fn moody(lab: &Lab, first: Mood) -> (Arc<Mutex<Mood>>, Arc<Mutex<Vec<String>>>) {
+    providers(lab);
+    let usual = lab.s.providers.fake.lock().unwrap().clone().unwrap();
+    let mood = Arc::new(Mutex::new(first));
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let (now, log) = (mood.clone(), asked.clone());
+    *lab.s.providers.fake.lock().unwrap() = Some(Arc::new(move |r: &HttpRequest| {
+        log.lock().unwrap().push(r.url.clone());
+        let refusal = |status, headers| {
+            let body = Vec::new();
+            Ok(HttpResponse {
+                status,
+                headers,
+                body,
+            })
+        };
+        match *now.lock().unwrap() {
+            Mood::Well => usual(r),
+            Mood::NobodyAlike if r.url.contains("/similar-artists/") => answer(json!([])),
+            Mood::NobodyAlike => usual(r),
+            Mood::Refuse => refusal(403, vec![]),
+            Mood::AskToWait => refusal(429, vec![("retry-after".into(), "900".into())]),
+            Mood::Lost => Err(requiem_providers::TransportError::Unreachable),
+        }
+    }));
+    (mood, asked)
+}
+
+/// As if the last update of every account had been `minutes` earlier.
+async fn minutes_pass(lab: &Lab, minutes: i64) {
+    let moved = lab.s.store.facts.write(move |c| {
+        c.execute(
+            "UPDATE home_state SET checked_at_ms=checked_at_ms-?",
+            [minutes * 60_000],
+        )?;
+        Ok(())
+    });
+    moved.unwrap().await.unwrap();
+}
+
+/// Whether opening Inicio starts an update.
+async fn opens(lab: &Lab, token: &str) -> bool {
+    let (_, v) = lab
+        .json(Method::GET, "/api/home/playlists", token, None)
+        .await;
+    v["status"]["updating"] == json!(true)
+}
+
+/// The case of 0.X behind #52: a provider refused every request, and Inicio showed an empty profile
+/// that never stopped updating. Each reason has its own end, and only what may pass is tried again,
+/// later each time.
+#[tokio::test]
+async fn each_reason_for_a_missing_list_has_its_own_end() {
+    // The mood, the profile, the reason and whether it is tried again the same day.
+    for (mood, profile, reason, again) in [
+        (Mood::Refuse, "unavailable", json!("denied"), false),
+        (Mood::AskToWait, "unavailable", json!("limited"), true),
+        (Mood::Lost, "unavailable", json!("failed"), true),
+        (Mood::NobodyAlike, "no_similar_results", Value::Null, false),
+    ] {
+        let (lab, _dir) = fixture().await;
+        let (_, asked) = moody(&lab, mood);
+        let ana = lab.login("ana").await;
+        listen(&lab, 1, "nd-0", "Mar abierto", "Faro Sur", 1, 3).await;
+        let v = settled(&lab, &ana).await;
+        assert_eq!(v["status"]["profile"], profile, "{mood:?}: {v}");
+        assert_eq!(v["status"]["reason"], reason, "{mood:?}: {v}");
+        assert_eq!(v["status"]["error"], Value::Null, "{mood:?}: {v}");
+        let count = asked.lock().unwrap().len();
+        for _ in 0..5 {
+            assert!(!opens(&lab, &ana).await, "{mood:?}: opening asks nothing");
+        }
+        minutes_pass(&lab, 6).await;
+        assert_eq!(opens(&lab, &ana).await, again, "{mood:?}, six minutes");
+        settled(&lab, &ana).await;
+        minutes_pass(&lab, 6).await;
+        assert!(!opens(&lab, &ana).await, "{mood:?}: it waits longer");
+        minutes_pass(&lab, 5).await;
+        assert_eq!(opens(&lab, &ana).await, again, "{mood:?}, eleven minutes");
+        settled(&lab, &ana).await;
+        let more = asked.lock().unwrap().len() - count;
+        if mood != Mood::Lost {
+            assert_eq!(more, 0, "{mood:?}: it knows better than to ask");
+        }
+        assert!(more <= 2 * count, "{mood:?}: {more} after {count}");
+    }
+}
+
+/// Nobody is told of a failure while there is nothing to miss, and new listens bring the lists.
+#[tokio::test]
+async fn a_new_profile_waits_for_listens_and_not_for_the_clock() {
+    let (lab, _dir) = fixture().await;
+    let (_, asked) = moody(&lab, Mood::Well);
+    let ana = lab.login("ana").await;
+    let v = settled(&lab, &ana).await;
+    assert_eq!(v["status"]["profile"], "insufficient_profile", "{v}");
+    assert_eq!(v["status"].get("reason"), None, "{v}");
+    minutes_pass(&lab, 60).await;
+    assert!(!opens(&lab, &ana).await, "nothing changed");
+    // An artist nobody knows keeps the profile empty: the clock alone does not ask again.
+    listen(&lab, 1, "nd-1", "Otra cosa", "Faro Sur", 1, 1).await;
+    let v = settled(&lab, &ana).await;
+    assert_eq!(v["status"]["profile"], "insufficient_profile", "{v}");
+    let count = asked.lock().unwrap().len();
+    minutes_pass(&lab, 60).await;
+    let old = lab.s.store.facts.write(|c| {
+        c.execute(
+            "UPDATE listens SET received_at_ms=received_at_ms-7200000",
+            [],
+        )?;
+        Ok(())
+    });
+    old.unwrap().await.unwrap();
+    assert!(!opens(&lab, &ana).await, "no new listen");
+    listen(&lab, 1, "nd-0", "Mar abierto", "Faro Sur", 1, 3).await;
+    let v = settled(&lab, &ana).await;
+    assert_eq!(v["status"]["profile"], "ready", "{v}");
+    assert!(asked.lock().unwrap().len() > count);
+}
+
+/// Two people, several visits and one request: the refusal is the server's, not each account's.
+/// Asking by hand tries again, and its success serves both.
+#[tokio::test]
+async fn a_refusal_is_shared_and_ends_when_somebody_asks_by_hand() {
+    let (lab, _dir) = fixture().await;
+    let (mood, asked) = moody(&lab, Mood::Refuse);
+    let (ana, bruno) = (lab.login("ana").await, lab.login("bruno").await);
+    for n in 0..5 {
+        let (id, title) = (format!("nd-faro-{n}"), format!("Ola {n}"));
+        for account in [1, 2] {
+            listen(&lab, account, &id, &title, "Faro Sur", 1, 3).await;
+        }
+    }
+    listen(&lab, 1, "nd-0", "Mar abierto", "Faro Sur", 1, 3).await;
+    listen(&lab, 2, "nd-0", "Mar abierto", "Faro Sur", 1, 3).await;
+    for _ in 0..3 {
+        for token in [&ana, &bruno] {
+            let v = settled(&lab, token).await;
+            assert_eq!(v["status"]["reason"], "denied", "{v}");
+            assert_eq!(keys(&v), ["daily", "repeat"], "what needs no provider");
+        }
+    }
+    assert_eq!(asked.lock().unwrap().len(), 1);
+
+    let refresh = "/api/home/playlists/refresh";
+    let (status, _) = lab.json(Method::POST, refresh, &ana, None).await;
+    assert_eq!(status, 202);
+    let v = settled(&lab, &ana).await;
+    assert_eq!(v["status"]["reason"], "denied", "{v}");
+    assert_eq!(asked.lock().unwrap().len(), 2, "one more, by hand");
+
+    *mood.lock().unwrap() = Mood::Well;
+    lab.s.home.manual.lock().unwrap().clear();
+    let (status, _) = lab.json(Method::POST, refresh, &ana, None).await;
+    assert_eq!(status, 202);
+    let v = settled(&lab, &ana).await;
+    let mix = format!("similar:{SEED}");
+    assert_eq!(v["status"]["profile"], "ready", "{v}");
+    assert_eq!(v["status"].get("reason"), None, "{v}");
+    assert!(keys(&v).contains(&mix.as_str()), "{v}");
+    // The other person's next day finds the provider answering.
+    move_back(&lab, 1).await;
+    let v = settled(&lab, &bruno).await;
+    assert_eq!(v["status"].get("reason"), None, "{v}");
+    assert!(keys(&v).contains(&mix.as_str()), "{v}");
+}
+
+/// A list survives a provider's failure, without the songs its owner can no longer play.
+#[tokio::test]
+async fn what_can_no_longer_play_leaves_the_lists() {
+    let (lab, _dir) = fixture().await;
+    let (mood, _) = moody(&lab, Mood::Well);
+    lab.nd.songs.lock().await.push(json!({
+        "id": "nd-brisa", "title": "Brisa", "artist": "Ola Lenta", "album": "Costa",
+        "duration": 200, "_lib": 1, "_path": "Ola Lenta/Brisa.mp3"}));
+    let ana = lab.login("ana").await;
+    for n in 0..6 {
+        let title = format!(
+            "Mar {}",
+            if n == 0 {
+                "abierto".into()
+            } else {
+                n.to_string()
+            }
+        );
+        listen(&lab, 1, &format!("nd-{n}"), &title, "Faro Sur", 1, 3).await;
+    }
+    lab.json(Method::POST, "/api/home/weekly", &ana, None).await;
+    settled(&lab, &ana).await;
+    let mix = format!("similar:{SEED}");
+    assert_eq!(songs(&lab, &ana, "weekly").await, ["nd-brisa"]);
+    let before = songs(&lab, &ana, &mix).await;
+    assert_eq!(before, ["nd-brisa", "vid00000002", "vid00000003"]);
+
+    // The library stops answering: nothing is known, so nothing is taken away.
+    *mood.lock().unwrap() = Mood::Refuse;
+    lab.nd.down.store(true, std::sync::atomic::Ordering::SeqCst);
+    move_back(&lab, 1).await;
+    opens(&lab, &ana).await;
+    lab.nd
+        .down
+        .store(false, std::sync::atomic::Ordering::SeqCst);
+    settled(&lab, &ana).await;
+    assert_eq!(songs(&lab, &ana, &mix).await, before);
+
+    lab.nd.songs.lock().await.retain(|s| s["id"] != "nd-brisa");
+    lab.nd.heard.lock().await.remove("nd-3");
+    move_back(&lab, 1).await;
+    let v = settled(&lab, &ana).await;
+    assert_eq!(songs(&lab, &ana, &mix).await, before[1..], "{v}");
+    assert!(!songs(&lab, &ana, "weekly").await.contains(&before[0]));
+    assert_eq!(songs(&lab, &ana, "repeat").await.len(), 5, "{v}");
+    let daily = songs(&lab, &ana, "daily").await;
+    assert!(!daily.contains(&"nd-3".to_owned()), "{daily:?}");
+    assert!(!daily.contains(&before[0]), "{daily:?}");
+}
+
+#[test]
+fn a_failure_is_tried_again_later_each_time() {
+    let minutes: Vec<i64> = (0..10).map(|n| retry_after(n) / 60_000).collect();
+    assert_eq!(minutes, [5, 5, 10, 20, 40, 80, 160, 320, 360, 360]);
+}
+
 #[tokio::test]
 async fn the_personal_switch_keeps_every_request_at_home() {
     let (lab, _dir) = fixture().await;
@@ -731,7 +967,15 @@ async fn the_personal_switch_keeps_every_request_at_home() {
     listen(&lab, 1, "nd-faro-0", "Mar abierto", "Faro Sur", 1, 3).await;
     let v = settled(&lab, &ana).await;
     assert_eq!(v["status"]["profile"], "unavailable", "{v}");
+    assert_eq!(v["status"]["reason"], "disabled", "{v}");
+    assert!(!opens(&lab, &ana).await, "there is nothing to wait for");
     assert!(asked.lock().unwrap().is_empty());
+    // Switched on again, the lists do not wait for the next day.
+    let on = Some(json!({"external": true}));
+    lab.json(Method::PUT, "/api/home/welcome", &ana, on).await;
+    let v = settled(&lab, &ana).await;
+    assert_eq!(v["status"]["profile"], "ready", "{v}");
+    assert_eq!(v["status"].get("reason"), None, "{v}");
 }
 
 #[tokio::test]
@@ -1106,8 +1350,8 @@ async fn live_welcome() {
         tokio::time::sleep(Duration::from_secs(1)).await;
     }
     let state = lab.s.store.facts.read(|c| Ok(stored_state(c, 1)?));
-    let incomplete = state.unwrap().await.unwrap().unwrap().value.incomplete;
-    println!("a provider failed: {incomplete}");
+    let trouble = state.unwrap().await.unwrap().unwrap().value.trouble;
+    println!("providers that did not answer: {trouble:?}");
     let seeds = profile::build(&lab.s, 1).await.unwrap().seeds;
     println!("{seeds:?}");
 }

@@ -149,7 +149,11 @@ pub enum Unavailable {
     NoProvider,
     /// Every provider is rate-limited or busy: try again at `retryAtMs`, not before.
     Busy { retry_at_ms: u64 },
-    /// Every provider failed (timeout, denial, unexpected answer).
+    /// No provider could be reached: try again at `retryAtMs`, not before.
+    Unreachable { retry_at_ms: u64 },
+    /// Every provider refuses this server (401, 403, 451): asking again soon does not help.
+    Denied,
+    /// Every provider failed (timeout, unexpected answer).
     Failed,
 }
 
@@ -169,7 +173,7 @@ pub enum Resolution {
 #[serde(rename_all = "camelCase")]
 pub struct Attempt {
     pub provider: ProviderId,
-    /// `None`: skipped because of its quota, no request sent.
+    /// `None`: skipped, no request sent: its quota, or it refused this server not long ago.
     pub outcome: Option<Outcome>,
 }
 
@@ -196,11 +200,22 @@ struct Cached {
     value: Option<(Answer, ProviderId)>,
 }
 
+/// A provider that refused this server. It is left alone for an hour, twice as long each time it
+/// refuses again, up to a day.
+struct Denial {
+    until_ms: u64,
+    held_ms: u64,
+}
+const DENIED_FIRST: u64 = 60 * MINUTE;
+
 pub struct Broker {
     settings: Settings,
     adapters: Vec<Box<dyn Adapter>>,
     cache: HashMap<String, Cached>,
     next_at_ms: HashMap<ProviderId, u64>,
+    denied: HashMap<ProviderId, Denial>,
+    /// Providers whose last request found no way to them.
+    lost: BTreeSet<ProviderId>,
 }
 
 impl Broker {
@@ -214,6 +229,8 @@ impl Broker {
             adapters,
             cache: HashMap::new(),
             next_at_ms: HashMap::new(),
+            denied: HashMap::new(),
+            lost: BTreeSet::new(),
         }
     }
 
@@ -229,6 +246,13 @@ impl Broker {
     /// When a provider may next be asked.
     pub fn next_at_ms(&self, provider: ProviderId) -> u64 {
         self.next_at_ms.get(&provider).copied().unwrap_or(0)
+    }
+
+    /// Somebody asks again by hand: a provider that refused this server gets another request.
+    pub fn retry_denied(&mut self) {
+        for denial in self.denied.values_mut() {
+            denial.until_ms = 0;
+        }
     }
 
     pub fn resolve(
@@ -303,10 +327,23 @@ impl Broker {
 
         let mut attempts = Vec::new();
         let mut empty = 0;
+        let mut denied = 0;
         let mut waiting = Vec::new();
         for (provider, path) in &allowed {
             let provider = *provider;
             let policy = self.settings.providers[&provider].clone();
+            if self
+                .denied
+                .get(&provider)
+                .is_some_and(|d| d.until_ms > now_ms)
+            {
+                denied += 1;
+                attempts.push(Attempt {
+                    provider,
+                    outcome: None,
+                });
+                continue;
+            }
             let next = self.next_at(provider);
             if next > now_ms {
                 waiting.push(next);
@@ -336,13 +373,17 @@ impl Broker {
                 }
                 Err(TransportError::TimedOut) => Outcome::TimedOut,
                 Err(TransportError::Unreachable) => {
+                    self.lost.insert(provider);
                     self.defer(provider, now_ms + policy.backoff_ms);
                     Outcome::Transient {
                         status: None,
                         retry_after_ms: None,
                     }
                 }
-                Ok(response) => self.classify(provider, capability, query, &response, now_ms),
+                Ok(response) => {
+                    self.lost.remove(&provider);
+                    self.classify(provider, capability, query, &response, now_ms)
+                }
             };
             if let Outcome::Transient { .. } = outcome {
                 waiting.push(self.next_at(provider));
@@ -357,17 +398,24 @@ impl Broker {
                     return done(Resolution::Found { answer, provider }, false, attempts);
                 }
                 Outcome::Empty => empty += 1,
+                Outcome::Denied { .. } => denied += 1,
                 _ => {}
             }
         }
+        let lost = allowed.iter().all(|(p, _)| self.lost.contains(p));
         let resolution = if empty == allowed.len() {
             self.remember(key, capability, now_ms, None);
             Resolution::Empty
         } else if empty > 0 {
             Resolution::Empty // Not cached: another provider could not be asked.
-        } else if waiting.len() == allowed.len() {
-            Resolution::Unavailable(Unavailable::Busy {
-                retry_at_ms: waiting.into_iter().min().unwrap_or(now_ms),
+        } else if denied == allowed.len() {
+            Resolution::Unavailable(Unavailable::Denied)
+        } else if waiting.len() + denied == allowed.len() {
+            let retry_at_ms = waiting.into_iter().min().unwrap_or(now_ms);
+            Resolution::Unavailable(if lost {
+                Unavailable::Unreachable { retry_at_ms }
+            } else {
+                Unavailable::Busy { retry_at_ms }
             })
         } else {
             Resolution::Unavailable(Unavailable::Failed)
@@ -384,6 +432,25 @@ impl Broker {
         *next = (*next).max(until_ms);
     }
 
+    /// What a refusal, or an answer after one, says of the provider. 451 is about one item, and so
+    /// may be any refusal of Cover Art Archive, whose covers are separate archive.org items.
+    fn note_denial(&mut self, provider: ProviderId, status: u16, now_ms: u64) {
+        match status {
+            401 | 403 if provider != ProviderId::CoverArtArchive => {
+                let held_ms = self
+                    .denied
+                    .get(&provider)
+                    .map_or(DENIED_FIRST, |d| (d.held_ms * 2).min(DAY));
+                let until_ms = now_ms + held_ms;
+                self.denied.insert(provider, Denial { until_ms, held_ms });
+            }
+            200..=299 | 404 | 410 => {
+                self.denied.remove(&provider);
+            }
+            _ => {}
+        }
+    }
+
     fn classify(
         &mut self,
         provider: ProviderId,
@@ -392,6 +459,15 @@ impl Broker {
         response: &HttpResponse,
         now_ms: u64,
     ) -> Outcome {
+        if provider == ProviderId::ItunesSearch && response.status == 403 {
+            // Apple answers this to whoever goes over its calls per minute.
+            self.defer(provider, now_ms + MINUTE);
+            return Outcome::Transient {
+                status: Some(403),
+                retry_after_ms: None,
+            };
+        }
+        self.note_denial(provider, response.status, now_ms);
         // ListenBrainz announces an exhausted window before refusing.
         let reset_ms = response
             .header("x-ratelimit-reset-in")

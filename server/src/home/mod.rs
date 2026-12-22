@@ -3,9 +3,10 @@
 //!
 //! 0.X built them from Aurral; 1.0 builds them itself with the providers of #86 and the engine
 //! of #87 (see `docs/multiplatform/recommendations.md`, «Generated lists»). An update runs in
-//! the background, at most once a day per account (five minutes after a failure), when Inicio
-//! asks for the lists, or when the person asks for it (once a minute). The lists are stored, so
-//! they survive reloads and devices; saving one makes an independent mixed playlist.
+//! the background, at most once a day per account (sooner after a failure that may pass, and less
+//! each time), when Inicio asks for the lists, or when the person asks for it (once a minute). The
+//! lists are stored, so they survive reloads and devices; saving one makes an independent mixed
+//! playlist.
 mod build;
 mod choices;
 mod continuation;
@@ -20,7 +21,7 @@ use crate::{
     ApiError, Server,
     access::Credential,
     catalog,
-    providers::{self, Lookup},
+    providers::{self, Lookup, Why},
     session,
 };
 use axum::{
@@ -66,7 +67,9 @@ const RADAR_SHELF: i64 = 1;
 const SIMILAR_SHELF: i64 = 10;
 const GENRE_SHELF: i64 = 50;
 const REREAD_AFTER_MS: i64 = 24 * 3600 * 1000;
+/// After a failure that may pass: five minutes, twice as long each time it repeats, up to six hours.
 const RETRY_AFTER_MS: i64 = 300 * 1000;
+const RETRY_AT_MOST_MS: i64 = 6 * 3600 * 1000;
 const REBUILD_AFTER_MS: i64 = 7 * 24 * 3600 * 1000;
 const WEEK_MS: i64 = 7 * 24 * 3600 * 1000;
 const MANUAL_EVERY: Duration = Duration::from_secs(60);
@@ -182,9 +185,37 @@ struct StateValue {
     /// The person's time zone, as their web last said it: when their day begins.
     #[serde(default)]
     zone: Option<String>,
-    /// A provider failed, so the next update comes soon.
+    /// Why the last update left something out: what the providers answered.
     #[serde(default)]
-    incomplete: bool,
+    trouble: BTreeSet<Why>,
+    /// Updates in a row that failed in a way that may pass.
+    #[serde(default)]
+    tries: u32,
+    /// The providers were switched off, by the installation or by the person.
+    #[serde(default)]
+    closed: bool,
+}
+impl StateValue {
+    /// Whether what is missing may come if it is asked for again soon.
+    fn soon(&self) -> bool {
+        self.trouble.iter().any(|why| why.passes())
+    }
+
+    /// What the person is told, when something is missing.
+    fn reason(&self) -> Option<Why> {
+        // Who has not listened yet misses nothing.
+        if self.profile.as_deref() == Some("insufficient_profile") {
+            return None;
+        }
+        if self.closed {
+            return Some(Why::Disabled);
+        }
+        self.trouble.last().copied()
+    }
+}
+
+fn retry_after(tries: u32) -> i64 {
+    (RETRY_AFTER_MS << tries.saturating_sub(1).min(16)).min(RETRY_AT_MOST_MS)
 }
 
 /// The zone a day is counted in: the person's, or the server's while it is unknown.
@@ -232,10 +263,28 @@ fn has_listen(c: &Connection, account: i64) -> rusqlite::Result<bool> {
     .is_some())
 }
 
-/// 0.X `due`: never updated, a first listen after an empty profile, or 24 hours (five minutes
-/// after a failure, a provider's included, or while a list waits for songs) have passed. 1.0 also updates on the person's
-/// next day, for the daily mix.
-fn due(c: &Connection, account: i64, now: i64, tz: Option<&str>) -> rusqlite::Result<bool> {
+fn listened_since(c: &Connection, account: i64, ms: i64) -> rusqlite::Result<bool> {
+    Ok(c.query_row(
+        "SELECT 1 FROM listens WHERE account_id=? AND received_at_ms>? LIMIT 1",
+        [account, ms],
+        |_| Ok(()),
+    )
+    .optional()?
+    .is_some())
+}
+
+/// 0.X `due`: never updated, a first listen after an empty profile, or 24 hours have passed. 1.0
+/// also updates on the person's next day, for the daily mix, and as soon as the providers are
+/// switched on again (`open`). 0.X tried again every five minutes while anything was missing; 1.0
+/// waits longer each time, and only for what may change: a failure that may pass, or new listens
+/// of a person whose artists are still unknown. A refusal or an empty answer waits for the next day.
+fn due(
+    c: &Connection,
+    account: i64,
+    now: i64,
+    tz: Option<&str>,
+    open: bool,
+) -> rusqlite::Result<bool> {
     let Some(state) = stored_state(c, account)? else {
         return Ok(true);
     };
@@ -243,28 +292,25 @@ fn due(c: &Connection, account: i64, now: i64, tz: Option<&str>) -> rusqlite::Re
     if day(now, &zone) > day(state.checked_ms, &zone) {
         return Ok(true);
     }
+    if state.value.closed && open {
+        return Ok(true);
+    }
     let insufficient = state.value.profile.as_deref() == Some("insufficient_profile");
     if insufficient && !state.value.had_listen && has_listen(c, account)? {
         return Ok(true);
     }
-    let empty: bool = c
-        .query_row(
-            "SELECT 1 FROM generated_playlists WHERE account_id=? AND key='weekly' AND state='empty'",
-            [account],
-            |_| Ok(()),
-        )
-        .optional()?
-        .is_some();
-    let soon = state.error.is_some()
-        || state.value.incomplete
-        || (state.value.had_listen && insufficient)
-        || empty;
-    Ok(now - state.checked_ms
-        > if soon {
-            RETRY_AFTER_MS
-        } else {
-            REREAD_AFTER_MS
-        })
+    let waited = now - state.checked_ms;
+    let wait = if state.error.is_some() || state.value.soon() {
+        retry_after(state.value.tries)
+    } else if insufficient
+        && waited > RETRY_AFTER_MS
+        && listened_since(c, account, state.checked_ms)?
+    {
+        RETRY_AFTER_MS
+    } else {
+        REREAD_AFTER_MS
+    };
+    Ok(waited > wait)
 }
 
 struct Row {
@@ -466,13 +512,19 @@ async fn status(s: &App, account: i64, started: bool) -> Result<Value> {
     Ok(match stored {
         None => json!({"updating": running, "checked": null, "profile": null, "weekly": null,
                        "error": null}),
-        Some(st) => json!({
-            "updating": running,
-            "checked": st.checked_ms / 1000,
-            "profile": st.value.profile,
-            "weekly": st.value.weekly,
-            "error": if running { None } else { st.error },
-        }),
+        Some(st) => {
+            let mut out = json!({
+                "updating": running,
+                "checked": st.checked_ms / 1000,
+                "profile": st.value.profile,
+                "weekly": st.value.weekly,
+                "error": if running { None } else { st.error },
+            });
+            if let Some(why) = st.value.reason() {
+                out["reason"] = json!(why);
+            }
+            out
+        }
     })
 }
 
@@ -503,14 +555,16 @@ async fn start(
             );
         }
         asked.insert(p.id, now);
+        s.providers.retry_denied();
     } else {
         let account = p.id;
+        let open = providers::allowed(s, account).await;
         let now = now_ms();
         let tz = tz.clone();
         if !s
             .store
             .facts
-            .read(move |c| Ok(due(c, account, now, tz.as_deref())?))?
+            .read(move |c| Ok(due(c, account, now, tz.as_deref(), open)?))?
             .await?
         {
             return Ok(false);
@@ -577,6 +631,7 @@ async fn run(
         s: &s,
         p: &p,
         grant: &grant,
+        found: build::Found::default(),
     };
     let mut done = Done::default();
     let pass = mixes::Pass {
@@ -586,13 +641,21 @@ async fn run(
         zone: zone(tz.as_deref()),
     };
     let error = update(&pass, &mut done).await.err().map(|_| FAILED);
-    let value = move |before: StateValue| StateValue {
-        had_listen,
-        profile: done.profile.or(before.profile),
-        weekly: done.report.or(before.weekly),
-        artists: done.artists.or(before.artists),
-        zone: tz,
-        incomplete: done.incomplete.unwrap_or(before.incomplete),
+    let value = move |before: StateValue| {
+        let mut value = StateValue {
+            had_listen,
+            profile: done.profile.or(before.profile),
+            weekly: done.report.or(before.weekly),
+            artists: done.artists.or(before.artists),
+            zone: tz,
+            trouble: done.trouble.unwrap_or(before.trouble),
+            tries: 0,
+            closed: done.closed.unwrap_or(before.closed),
+        };
+        if error.is_some() || value.soon() {
+            value.tries = before.tries + 1;
+        }
+        value
     };
     let written = s.store.facts.write(move |c| {
         let before = stored_state(c, account)?
@@ -622,7 +685,8 @@ struct Done {
     profile: Option<String>,
     report: Option<Report>,
     artists: Option<Vec<Value>>,
-    incomplete: Option<bool>,
+    trouble: Option<BTreeSet<Why>>,
+    closed: Option<bool>,
 }
 
 async fn update(pass: &mixes::Pass<'_>, done: &mut Done) -> Result<()> {
@@ -634,6 +698,7 @@ async fn update(pass: &mixes::Pass<'_>, done: &mut Done) -> Result<()> {
             .read(move |c| Ok(choices::hidden(c, account)?))?
             .await?;
     let builds = |group: &str| again.covers(group) && !hidden.contains(group);
+    prune(cx).await?;
     // First, because it asks nobody: a person with a history sees something at once.
     history_pass(cx, &builds).await?;
     if matches!(again, Again::List(key) if kind(key) == "history") {
@@ -646,13 +711,13 @@ async fn update(pass: &mixes::Pass<'_>, done: &mut Done) -> Result<()> {
     if builds("weekly") {
         done.report = weekly_pass(cx, &profile, again.asks("weekly")).await?;
     }
-    let mut failed = profile.partial || profile.state == "unavailable";
+    profile.trouble.iter().for_each(|why| cx.note(*why));
     let mut songs = HashMap::new();
     if builds("similar") {
         similar_pass(cx, &profile, again, &mut songs).await?;
     }
     if builds("genre") {
-        failed |= !pass.genres(&profile, &mut songs).await?;
+        pass.genres(&profile, &mut songs).await?;
     }
     if builds("radar") && again.asks("radar") {
         // Otherwise the calendar builds it, once it knows the week's releases.
@@ -664,8 +729,6 @@ async fn update(pass: &mixes::Pass<'_>, done: &mut Done) -> Result<()> {
     if matches!(again, Again::List(_)) {
         return Ok(());
     }
-    // Turned off, there is nothing to wait for.
-    done.incomplete = Some(failed && providers::allowed(cx.s, account).await);
     let known = if *again == Again::All {
         Vec::new()
     } else {
@@ -681,7 +744,73 @@ async fn update(pass: &mixes::Pass<'_>, done: &mut Done) -> Result<()> {
     if !row.is_empty() || profile.state != "unavailable" {
         done.artists = Some(row);
     }
+    let open = providers::allowed(cx.s, account).await;
+    done.closed = Some(!open);
+    // Switched off, there is nothing to wait for.
+    done.trouble = Some(if open { cx.trouble() } else { BTreeSet::new() });
     Ok(())
+}
+
+/// Takes out of the stored lists what this person can no longer play: a song deleted, or in a
+/// library taken from them, or from a source no longer allowed. What is left stays, and a list with
+/// nothing left goes, so the update that follows builds it again.
+async fn prune(cx: &Context<'_>) -> Result<()> {
+    let account = cx.p.id;
+    let stored: Vec<(String, Vec<Listed>)> =
+        cx.s.store
+            .facts
+            .read(move |c| {
+                let rows = rows(c, account, None)?.into_iter();
+                rows.map(|row| Ok((entries(c, account, &row.key)?, row)))
+                    .map(|read| read.map(|(list, row)| (row.key, list)))
+                    .collect()
+            })?
+            .await?;
+    let listed = stored.iter().flat_map(|(_, list)| list);
+    cx.check(listed.map(|e| &e.entry.track)).await;
+    cx.active().await?;
+    let mut gone: Vec<(String, Vec<String>, bool)> = Vec::new();
+    for (key, list) in stored {
+        let all = list.len();
+        let out: Vec<String> = list
+            .into_iter()
+            .filter(|e| !cx.playable(&e.entry.track))
+            .map(|e| e.id.replace('-', ""))
+            .collect();
+        if !out.is_empty() {
+            let nothing_left = out.len() == all;
+            gone.push((key, out, nothing_left));
+        }
+    }
+    if gone.is_empty() {
+        return Ok(());
+    }
+    cx.s.store
+        .facts
+        .write(move |c| {
+            for (key, out, nothing_left) in &gone {
+                for id in out {
+                    c.execute(
+                        "DELETE FROM generated_entries
+                         WHERE account_id=? AND key=? AND lower(hex(entry_id))=?",
+                        params![account, key, id],
+                    )?;
+                }
+                if *nothing_left && key == "weekly" {
+                    // The person activated it: it stays, waiting for songs.
+                    c.execute(
+                        "UPDATE generated_playlists SET state='empty'
+                         WHERE account_id=? AND key=? AND state='ready'",
+                        params![account, key],
+                    )?;
+                } else if *nothing_left {
+                    remove(c, account, key)?;
+                }
+            }
+            Ok(())
+        })?
+        .await
+        .map_err(Into::into)
 }
 
 async fn stored_list(cx: &Context<'_>, key: &'static str) -> Result<(bool, Vec<Entry>)> {

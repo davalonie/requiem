@@ -30,6 +30,20 @@ export function listText(list) {
   return {name, description, label: kind === 'genre' ? tr(`genre.${slug}`) : name.replace(/^Mix /, '')};
 }
 
+const PASSING = ['denied', 'limited', 'failed'];
+
+/** Why Inicio has no lists, or fewer than it could: a text and whether asking again by hand helps. `null` when there
+ * is nothing to say: while it updates, or with every list in place. */
+export function whyMissing(status, lists) {
+  if (status.updating) return null;
+  if (status.error) return {text: 'home.updateFailed', again: true};
+  if (PASSING.includes(status.reason)) return {text: `home.reason.${status.reason}`, again: true};
+  if (lists) return null;
+  if (status.reason === 'disabled') return {text: 'home.reason.disabled', again: false};
+  const text = {insufficient_profile: 'home.listenFirst', no_similar_results: 'home.noSimilar'}[status.profile];
+  return {text: text || 'home.noProfile', again: false};
+}
+
 /** What changed between the choices as they were read and as the person leaves them; `null` when nothing did. */
 export function changes(before, now) {
   const out = {};

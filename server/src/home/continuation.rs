@@ -232,6 +232,7 @@ pub(super) async fn continue_similar(
             s: &s,
             p: &p,
             grant: &grant,
+            found: build::Found::default(),
         };
         if let Some(video) = &body.video {
             items = radio(&cx, video, &body.exclude).await;

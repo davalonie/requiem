@@ -39,6 +39,9 @@ pub(crate) struct Seed {
     /// ISO 3166 code, once [`build`] reads it.
     #[serde(default)]
     pub(crate) country: Option<String>,
+    /// Why a provider did not say who it is.
+    #[serde(skip)]
+    pub(crate) trouble: Option<Why>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -67,7 +70,8 @@ pub(super) struct Pages<'a> {
     s: &'a App,
     account: i64,
     strikes: usize,
-    pub(super) failed: bool,
+    /// Why some pages did not come.
+    pub(super) trouble: BTreeSet<Why>,
 }
 impl<'a> Pages<'a> {
     pub(super) fn new(s: &'a App, account: i64) -> Self {
@@ -75,7 +79,7 @@ impl<'a> Pages<'a> {
             s,
             account,
             strikes: 0,
-            failed: false,
+            trouble: BTreeSet::new(),
         }
     }
 
@@ -93,9 +97,9 @@ impl<'a> Pages<'a> {
                 Some(details)
             }
             Lookup::Found(_) | Lookup::Empty => None,
-            Lookup::Unavailable => {
+            Lookup::Unavailable(why) => {
                 self.strikes += 1;
-                self.failed = true;
+                self.trouble.insert(why);
                 None
             }
         }
@@ -135,6 +139,9 @@ pub(crate) struct Profile {
     pub(crate) seeds: Vec<Seed>,
     pub(crate) artists: Vec<Related>,
     pub(crate) partial: bool,
+    /// Why something is missing, when a provider did not answer.
+    #[serde(default)]
+    pub(crate) trouble: BTreeSet<Why>,
 }
 
 /// One seed and what this account heard by it.
@@ -281,6 +288,11 @@ pub(super) async fn identify(s: &App, account: i64, heard: &Heard) -> Seed {
         status: status.into(),
         reason: reason.into(),
         country: None,
+        trouble: None,
+    };
+    let unanswered = |why| Seed {
+        trouble: Some(why),
+        ..seed("unavailable", "metadata_unavailable", None)
     };
     match heard.ids.as_slice() {
         [one] => return seed("identified", "recording_metadata", Some(one.clone())),
@@ -303,7 +315,7 @@ pub(super) async fn identify(s: &App, account: i64, heard: &Heard) -> Seed {
             .map(|a| a.mbid)
             .collect(),
         Lookup::Found(_) | Lookup::Empty => Vec::new(),
-        Lookup::Unavailable => return seed("unavailable", "metadata_unavailable", None),
+        Lookup::Unavailable(why) => return unanswered(why),
     };
     if candidates.is_empty() {
         return seed("unresolved", "not_found", None);
@@ -329,7 +341,7 @@ pub(super) async fn identify(s: &App, account: i64, heard: &Heard) -> Seed {
                 }
             }
             Lookup::Found(_) | Lookup::Empty => {}
-            Lookup::Unavailable => return seed("unavailable", "metadata_unavailable", None),
+            Lookup::Unavailable(why) => return unanswered(why),
         }
     }
     match supported.as_slice() {
@@ -369,6 +381,7 @@ pub(super) async fn build(s: &App, account: i64) -> Result<Profile> {
     let seed_keys: BTreeSet<String> = seeds.iter().map(|s| normalized(&s.name)).collect();
     let mut artists: Vec<Related> = Vec::new();
     let mut failures = false;
+    let mut trouble: BTreeSet<Why> = seeds.iter().filter_map(|s| s.trouble).collect();
     let mut pages = Pages::new(s, account);
     for seed in seeds.iter_mut().filter(|s| s.status == "identified") {
         let Some(mbid) = seed.mbid.as_deref().and_then(Mbid::parse) else {
@@ -385,8 +398,9 @@ pub(super) async fn build(s: &App, account: i64) -> Result<Profile> {
         let list = match similar {
             Lookup::Found(Answer::Similar(list)) => list,
             Lookup::Found(_) | Lookup::Empty => continue,
-            Lookup::Unavailable => {
+            Lookup::Unavailable(why) => {
                 failures = true;
+                trouble.insert(why);
                 continue;
             }
         };
@@ -459,6 +473,7 @@ pub(super) async fn build(s: &App, account: i64) -> Result<Profile> {
         seeds,
         artists,
         partial: failures,
+        trouble,
     })
 }
 

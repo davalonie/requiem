@@ -19,7 +19,15 @@ use requiem_providers::{
 };
 use requiem_store::now_ms;
 use rusqlite::{OptionalExtension, params};
-use std::{collections::BTreeSet, sync::Mutex, time::Duration};
+use serde::{Deserialize, Serialize};
+use std::{
+    collections::BTreeSet,
+    sync::{
+        Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
+};
 
 const USER_AGENT: &str = "Requiem/1.0 (+https://github.com/davalonie/requiem)";
 const DAY_MS: i64 = 24 * 3600 * 1000;
@@ -32,9 +40,28 @@ pub(crate) enum Lookup {
     Found(Answer),
     /// The provider answered and knows nothing.
     Empty,
-    /// Switched off, every provider failed or stayed busy past the caller's patience, and no
-    /// stale copy is kept.
-    Unavailable,
+    /// No answer and no stale copy, and why.
+    Unavailable(Why),
+}
+
+/// Why a lookup got no answer. The greater one explains more of what the person sees.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum Why {
+    /// The provider could not be reached, was too slow or answered nonsense.
+    Failed,
+    /// It asks to wait longer than the caller can.
+    Limited,
+    /// It refuses this server.
+    Denied,
+    /// Switched off by the installation or by the person.
+    Disabled,
+}
+impl Why {
+    /// Whether asking again soon may help.
+    pub(crate) fn passes(self) -> bool {
+        matches!(self, Why::Failed | Why::Limited)
+    }
 }
 
 /// How long an answer may be served once its freshness is over, while its provider fails.
@@ -62,6 +89,8 @@ pub(crate) struct Providers {
     broker: Mutex<Broker>,
     /// The broker's settings, fixed at start: read without waiting for a request in flight.
     settings: Settings,
+    /// Somebody asked by hand: the next request also tries the providers that refused.
+    retry: AtomicBool,
     /// Tests only: answers in place of the network.
     #[cfg(test)]
     pub(crate) fake: Mutex<Option<Fake>>,
@@ -108,6 +137,7 @@ impl Providers {
         Self {
             broker: Mutex::new(Broker::new(settings.clone())),
             settings,
+            retry: AtomicBool::new(false),
             // Tests never reach the network: a test that needs answers sets its own.
             #[cfg(test)]
             fake: Mutex::new(Some(std::sync::Arc::new(|_: &HttpRequest| {
@@ -118,6 +148,11 @@ impl Providers {
 
     pub(crate) fn external(&self) -> bool {
         self.settings.external
+    }
+
+    /// A person asks again by hand: a provider that refused this server gets one more request.
+    pub(crate) fn retry_denied(&self) {
+        self.retry.store(true, Ordering::SeqCst);
     }
 
     /// Tests only: as after a restart, nothing remembered and no provider waited for.
@@ -302,7 +337,7 @@ pub(crate) async fn ask_dated(
     patience: Duration,
 ) -> (Lookup, bool) {
     if !allowed(s, account).await {
-        return (Lookup::Unavailable, false);
+        return (Lookup::Unavailable(Why::Disabled), false);
     }
     let key = query.cache_key(capability);
     let stored = cached(s, &key).await;
@@ -310,7 +345,7 @@ pub(crate) async fn ask_dated(
         return (answer.clone().map_or(Lookup::Empty, Lookup::Found), true);
     }
     let deadline = tokio::time::Instant::now() + patience;
-    loop {
+    let why = loop {
         let resolved = {
             let server = s.clone();
             let query = query.clone();
@@ -320,26 +355,26 @@ pub(crate) async fn ask_dated(
                     server: &server,
                     runtime,
                 };
-                server
-                    .providers
-                    .broker
-                    .lock()
-                    .unwrap_or_else(|e| e.into_inner())
-                    .resolve(
-                        capability,
-                        &query,
-                        &UserChoice {
-                            external: true,
-                            disabled: BTreeSet::new(),
-                        },
-                        now_ms() as u64,
-                        &mut network,
-                    )
+                let providers = &server.providers;
+                let mut broker = providers.broker.lock().unwrap_or_else(|e| e.into_inner());
+                if providers.retry.swap(false, Ordering::SeqCst) {
+                    broker.retry_denied();
+                }
+                broker.resolve(
+                    capability,
+                    &query,
+                    &UserChoice {
+                        external: true,
+                        disabled: BTreeSet::new(),
+                    },
+                    now_ms() as u64,
+                    &mut network,
+                )
             })
             .await
         };
         let Ok(resolved) = resolved else {
-            break;
+            break Why::Failed;
         };
         match resolved.resolution {
             Resolution::Found { answer, provider } => {
@@ -354,22 +389,31 @@ pub(crate) async fn ask_dated(
                 }
                 return (Lookup::Empty, true);
             }
-            Resolution::Unavailable(Unavailable::Busy { retry_at_ms }) => {
+            Resolution::Unavailable(
+                reason @ (Unavailable::Busy { retry_at_ms }
+                | Unavailable::Unreachable { retry_at_ms }),
+            ) => {
                 let wait = Duration::from_millis(retry_at_ms.saturating_sub(now_ms() as u64));
                 if tokio::time::Instant::now() + wait > deadline {
-                    break;
+                    break match reason {
+                        Unavailable::Busy { .. } => Why::Limited,
+                        _ => Why::Failed,
+                    };
                 }
                 tokio::time::sleep(wait).await;
             }
-            Resolution::Unavailable(Unavailable::Disabled) => return (Lookup::Unavailable, false),
-            _ => break,
+            Resolution::Unavailable(Unavailable::Disabled) => {
+                return (Lookup::Unavailable(Why::Disabled), false);
+            }
+            Resolution::Unavailable(Unavailable::Denied) => break Why::Denied,
+            _ => break Why::Failed,
         }
-    }
+    };
     // Failed or still busy: an older answer is better than none while the provider is down.
     let older = match stored {
         Some((Some(answer), _)) => Lookup::Found(answer),
         Some((None, _)) => Lookup::Empty,
-        None => Lookup::Unavailable,
+        None => Lookup::Unavailable(why),
     };
     (older, false)
 }

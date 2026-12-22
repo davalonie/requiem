@@ -262,7 +262,7 @@ impl Refresh<'_> {
             .await
         {
             Lookup::Found(Answer::ReleaseGroups { items, .. }) => items,
-            Lookup::Unavailable => return Ok(None),
+            Lookup::Unavailable(_) => return Ok(None),
             _ => Vec::new(),
         };
         let known: Vec<Known> = groups
@@ -504,7 +504,7 @@ impl Refresh<'_> {
                 .map(|a| a.id)
                 .take(PROFILES)
                 .collect(),
-            Lookup::Unavailable => return Ok(None),
+            Lookup::Unavailable(_) => return Ok(None),
             _ => Vec::new(),
         };
         let named = ids.len();
@@ -560,7 +560,7 @@ impl Refresh<'_> {
                 releases: items,
                 full: truncated,
             }),
-            Lookup::Unavailable => None,
+            Lookup::Unavailable(_) => None,
             _ => Some(Profile {
                 id,
                 releases: Vec::new(),
