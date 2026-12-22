@@ -4,6 +4,7 @@ import account from './account.js';
 import settings from './settings.js';
 import nav from './nav.js';
 import home from './home.js';
+import choices from './choices.js';
 import search from './search.js';
 import player from './player.js';
 import imports from './imports.js';
@@ -17,5 +18,5 @@ import detail from './detail.js';
 import stats from './stats.js';
 import misc from './misc.js';
 
-export const areas = {common, account, settings, nav, home, search, player, imports, importReview, playlists, importAll, tracks, library, device, detail, stats, misc};
+export const areas = {common, account, settings, nav, home, choices, search, player, imports, importReview, playlists, importAll, tracks, library, device, detail, stats, misc};
 export default Object.assign({}, ...Object.values(areas));

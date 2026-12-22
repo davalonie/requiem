@@ -7,7 +7,10 @@
 //! asks for the lists, or when the person asks for it (once a minute). The lists are stored, so
 //! they survive reloads and devices; saving one makes an independent mixed playlist.
 mod build;
+mod choices;
 mod continuation;
+mod genres;
+mod mixes;
 mod profile;
 mod releases;
 #[cfg(test)]
@@ -22,12 +25,13 @@ use crate::{
 };
 use axum::{
     Json, Router,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
     routing::{get, post},
 };
 use build::{Context, Entry, Report, Weekly};
+use jiff::{civil::Date, tz::TimeZone};
 use profile::Profile;
 use requiem_contract::ErrorCode;
 use requiem_store::now_ms;
@@ -55,6 +59,12 @@ const FAILED: &str = "No se pudieron actualizar tus listas. Se conservan las ant
 /// Whether the weekly list was activated; 0.X kept its Aurral flow instead.
 const WEEKLY_SETTING: &str = "setting:home_weekly";
 const CONTINUE_SETTING: &str = "setting:continue_similar";
+/// Where the lists of each kind go on the shelf: the daily mix, the weekly one and the radar come
+/// first, the history last.
+const DAILY_SHELF: i64 = -2;
+const RADAR_SHELF: i64 = 1;
+const SIMILAR_SHELF: i64 = 10;
+const GENRE_SHELF: i64 = 50;
 const REREAD_AFTER_MS: i64 = 24 * 3600 * 1000;
 const RETRY_AFTER_MS: i64 = 300 * 1000;
 const REBUILD_AFTER_MS: i64 = 7 * 24 * 3600 * 1000;
@@ -103,6 +113,14 @@ pub(crate) fn routes() -> Router<App> {
         .route("/api/home/playlists/{key}", get(playlist))
         .route("/api/home/playlists/{key}/save", post(save))
         .route("/api/home/settings", get(settings).put(write_settings))
+        .route(
+            "/api/home/lists",
+            get(choices::lists).put(choices::write_lists),
+        )
+        .route(
+            "/api/home/welcome",
+            get(choices::read_welcome).put(choices::write_welcome),
+        )
         .route("/api/home/continue", post(continuation::continue_similar))
         .route("/api/home/releases", get(releases::listing))
         .route("/api/home/releases/{key}/cover", get(releases::cover))
@@ -111,10 +129,14 @@ pub(crate) fn routes() -> Router<App> {
 
 fn key_valid(key: &str) -> bool {
     match key {
-        "weekly" | "repeat" | "rediscover" => true,
-        _ => key
-            .strip_prefix("similar:")
-            .is_some_and(|id| id.len() == 36 && catalog::normalize_uuid(id).as_deref() == Some(id)),
+        "daily" | "weekly" | "radar" | "repeat" | "rediscover" => true,
+        _ => match key.split_once(':') {
+            Some(("similar", id)) => {
+                id.len() == 36 && catalog::normalize_uuid(id).as_deref() == Some(id)
+            }
+            Some(("genre", slug)) => genres::find(slug).is_some(),
+            _ => false,
+        },
     }
 }
 
@@ -157,6 +179,26 @@ struct StateValue {
     weekly: Option<Report>,
     #[serde(default)]
     artists: Option<Vec<Value>>,
+    /// The person's time zone, as their web last said it: when their day begins.
+    #[serde(default)]
+    zone: Option<String>,
+    /// A provider failed, so the next update comes soon.
+    #[serde(default)]
+    incomplete: bool,
+}
+
+/// The zone a day is counted in: the person's, or the server's while it is unknown.
+fn zone(name: Option<&str>) -> TimeZone {
+    name.filter(|n| !n.is_empty())
+        .and_then(|n| TimeZone::get(n).ok())
+        .unwrap_or_else(TimeZone::system)
+}
+
+fn day(ms: i64, zone: &TimeZone) -> Date {
+    jiff::Timestamp::from_millisecond(ms)
+        .unwrap_or_default()
+        .to_zoned_datetime(zone.clone())
+        .date()
 }
 
 struct Stored {
@@ -190,12 +232,17 @@ fn has_listen(c: &Connection, account: i64) -> rusqlite::Result<bool> {
     .is_some())
 }
 
-/// 0.X `due`: never updated, a first listen after an empty profile, or the day (five minutes
-/// after a failure or while a list waits for songs) has passed.
-fn due(c: &Connection, account: i64, now: i64) -> rusqlite::Result<bool> {
+/// 0.X `due`: never updated, a first listen after an empty profile, or 24 hours (five minutes
+/// after a failure, a provider's included, or while a list waits for songs) have passed. 1.0 also updates on the person's
+/// next day, for the daily mix.
+fn due(c: &Connection, account: i64, now: i64, tz: Option<&str>) -> rusqlite::Result<bool> {
     let Some(state) = stored_state(c, account)? else {
         return Ok(true);
     };
+    let zone = zone(tz.or(state.value.zone.as_deref()));
+    if day(now, &zone) > day(state.checked_ms, &zone) {
+        return Ok(true);
+    }
     let insufficient = state.value.profile.as_deref() == Some("insufficient_profile");
     if insufficient && !state.value.had_listen && has_listen(c, account)? {
         return Ok(true);
@@ -208,7 +255,10 @@ fn due(c: &Connection, account: i64, now: i64) -> rusqlite::Result<bool> {
         )
         .optional()?
         .is_some();
-    let soon = state.error.is_some() || (state.value.had_listen && insufficient) || empty;
+    let soon = state.error.is_some()
+        || state.value.incomplete
+        || (state.value.had_listen && insufficient)
+        || empty;
     Ok(now - state.checked_ms
         > if soon {
             RETRY_AFTER_MS
@@ -354,8 +404,11 @@ fn remove(c: &Connection, account: i64, key: &str) -> rusqlite::Result<()> {
 // What the web reads ---------------------------------------------------------------------------
 
 fn kind(key: &str) -> &'static str {
-    match key {
+    match choices::group(key) {
+        "daily" => "daily",
         "weekly" => "weekly",
+        "radar" => "radar",
+        "genre" => "genre",
         "repeat" | "rediscover" => "history",
         _ => "similar",
     }
@@ -427,11 +480,17 @@ async fn status(s: &App, account: i64, started: bool) -> Result<Value> {
 
 /// 0.X `refresh`: start this account's update unless one is running; a manual one at most once
 /// a minute, an automatic one only when due. Whether an update is running.
-async fn start(s: &App, p: &session::Principal, grant: &Credential, manual: bool) -> Result<bool> {
+async fn start(
+    s: &App,
+    p: &session::Principal,
+    grant: &Credential,
+    again: Again,
+    tz: Option<String>,
+) -> Result<bool> {
     if s.home.running(p.id) {
         return Ok(true);
     }
-    if manual {
+    if again != Again::Due {
         let mut asked = s.home.manual.lock().unwrap();
         let now = Instant::now();
         if asked
@@ -447,10 +506,11 @@ async fn start(s: &App, p: &session::Principal, grant: &Credential, manual: bool
     } else {
         let account = p.id;
         let now = now_ms();
+        let tz = tz.clone();
         if !s
             .store
             .facts
-            .read(move |c| Ok(due(c, account, now)?))?
+            .read(move |c| Ok(due(c, account, now, tz.as_deref())?))?
             .await?
         {
             return Ok(false);
@@ -460,31 +520,79 @@ async fn start(s: &App, p: &session::Principal, grant: &Credential, manual: bool
         return Ok(true);
     }
     let marker = Running(s.clone(), p.id);
-    tokio::spawn(run(s.clone(), p.clone(), grant.clone(), manual, marker));
+    tokio::spawn(run(s.clone(), p.clone(), grant.clone(), again, tz, marker));
     Ok(true)
 }
 
-async fn run(s: App, p: session::Principal, grant: Credential, force: bool, _marker: Running) {
+/// What an update rebuilds: what is due, every list, or one alone.
+#[derive(Clone, PartialEq)]
+enum Again {
+    Due,
+    All,
+    List(String),
+}
+impl Again {
+    /// Whether the person asked for this list now.
+    fn asks(&self, key: &str) -> bool {
+        match self {
+            Again::Due => false,
+            Again::All => true,
+            Again::List(one) => one == key,
+        }
+    }
+
+    /// Whether this update looks at a group of lists at all.
+    fn covers(&self, group: &str) -> bool {
+        match self {
+            Again::List(one) => choices::group(one) == group,
+            _ => true,
+        }
+    }
+}
+
+async fn run(
+    s: App,
+    p: session::Principal,
+    grant: Credential,
+    again: Again,
+    tz: Option<String>,
+    _marker: Running,
+) {
     let Ok(_slot) = s.home.runs.clone().acquire_owned().await else {
         return;
     };
     let account = p.id;
-    let had_listen = match s.store.facts.read(move |c| Ok(has_listen(c, account)?)) {
-        Ok(read) => read.await.unwrap_or(false),
-        Err(_) => false,
+    let read = s.store.facts.read(move |c| {
+        let stored = stored_state(c, account)?.and_then(|st| st.value.zone);
+        Ok((has_listen(c, account)?, stored))
+    });
+    let (had_listen, stored) = match read {
+        Ok(read) => read.await.unwrap_or_default(),
+        Err(_) => Default::default(),
     };
+    // An unknown name is not kept: it would hide the server's zone for ever.
+    let tz = tz.filter(|n| TimeZone::get(n).is_ok()).or(stored);
+    let today = day(now_ms(), &zone(tz.as_deref()));
     let cx = Context {
         s: &s,
         p: &p,
         grant: &grant,
     };
     let mut done = Done::default();
-    let error = update(&cx, force, &mut done).await.err().map(|_| FAILED);
+    let pass = mixes::Pass {
+        cx: &cx,
+        again: &again,
+        today,
+        zone: zone(tz.as_deref()),
+    };
+    let error = update(&pass, &mut done).await.err().map(|_| FAILED);
     let value = move |before: StateValue| StateValue {
         had_listen,
         profile: done.profile.or(before.profile),
         weekly: done.report.or(before.weekly),
         artists: done.artists.or(before.artists),
+        zone: tz,
+        incomplete: done.incomplete.unwrap_or(before.incomplete),
     };
     let written = s.store.facts.write(move |c| {
         let before = stored_state(c, account)?
@@ -514,16 +622,51 @@ struct Done {
     profile: Option<String>,
     report: Option<Report>,
     artists: Option<Vec<Value>>,
+    incomplete: Option<bool>,
 }
 
-async fn update(cx: &Context<'_>, force: bool, done: &mut Done) -> Result<()> {
-    let profile = profile::build(cx.s, cx.p.id).await?;
+async fn update(pass: &mixes::Pass<'_>, done: &mut Done) -> Result<()> {
+    let (cx, again) = (pass.cx, pass.again);
+    let account = cx.p.id;
+    let hidden =
+        cx.s.store
+            .facts
+            .read(move |c| Ok(choices::hidden(c, account)?))?
+            .await?;
+    let builds = |group: &str| again.covers(group) && !hidden.contains(group);
+    // First, because it asks nobody: a person with a history sees something at once.
+    history_pass(cx, &builds).await?;
+    if matches!(again, Again::List(key) if kind(key) == "history") {
+        return Ok(());
+    }
+    choices::evidence(cx).await?;
+    let profile = profile::build(cx.s, account).await?;
     done.profile = Some(profile.state.clone());
     cx.active().await?;
-    done.report = weekly_pass(cx, &profile).await?;
-    similar_pass(cx, &profile, force).await?;
-    let account = cx.p.id;
-    let known = if force {
+    if builds("weekly") {
+        done.report = weekly_pass(cx, &profile, again.asks("weekly")).await?;
+    }
+    let mut failed = profile.partial || profile.state == "unavailable";
+    let mut songs = HashMap::new();
+    if builds("similar") {
+        similar_pass(cx, &profile, again, &mut songs).await?;
+    }
+    if builds("genre") {
+        failed |= !pass.genres(&profile, &mut songs).await?;
+    }
+    if builds("radar") && again.asks("radar") {
+        // Otherwise the calendar builds it, once it knows the week's releases.
+        pass.radar().await?;
+    }
+    if builds("daily") {
+        pass.daily(&profile).await?;
+    }
+    if matches!(again, Again::List(_)) {
+        return Ok(());
+    }
+    // Turned off, there is nothing to wait for.
+    done.incomplete = Some(failed && providers::allowed(cx.s, account).await);
+    let known = if *again == Again::All {
         Vec::new()
     } else {
         cx.s.store
@@ -538,7 +681,7 @@ async fn update(cx: &Context<'_>, force: bool, done: &mut Done) -> Result<()> {
     if !row.is_empty() || profile.state != "unavailable" {
         done.artists = Some(row);
     }
-    history_pass(cx).await
+    Ok(())
 }
 
 async fn stored_list(cx: &Context<'_>, key: &'static str) -> Result<(bool, Vec<Entry>)> {
@@ -588,7 +731,11 @@ fn same_songs(a: &[Entry], b: &[Entry]) -> bool {
 
 /// 0.X `build_weekly`: offered once there are identified seeds, built once activated. A failed or
 /// empty pass never replaces a playable list.
-async fn weekly_pass(cx: &Context<'_>, profile: &Profile) -> Result<Option<Report>> {
+async fn weekly_pass(
+    cx: &Context<'_>,
+    profile: &Profile,
+    other_songs: bool,
+) -> Result<Option<Report>> {
     let account = cx.p.id;
     let active =
         cx.s.store
@@ -619,7 +766,7 @@ async fn weekly_pass(cx: &Context<'_>, profile: &Profile) -> Result<Option<Repor
     }
     let week = (now_ms() / WEEK_MS) as u64;
     Ok(Some(
-        match build::weekly(cx, profile, &previous, week).await? {
+        match build::weekly(cx, profile, &previous, week, other_songs).await? {
             Weekly::Nothing {
                 message,
                 report,
@@ -650,7 +797,12 @@ async fn weekly_pass(cx: &Context<'_>, profile: &Profile) -> Result<Option<Repor
 
 /// 0.X `build_similar`: one mix per identified seed, rebuilt weekly, dropped when the seed leaves
 /// the month's ranking.
-async fn similar_pass(cx: &Context<'_>, profile: &Profile, force: bool) -> Result<()> {
+async fn similar_pass(
+    cx: &Context<'_>,
+    profile: &Profile,
+    again: &Again,
+    cache: &mut HashMap<String, Vec<Entry>>,
+) -> Result<()> {
     let account = cx.p.id;
     let seeds: Vec<_> = profile
         .seeds
@@ -662,7 +814,6 @@ async fn similar_pass(cx: &Context<'_>, profile: &Profile, force: bool) -> Resul
             .facts
             .read(move |c| Ok(rows(c, account, None)?))?
             .await?;
-    let mut cache = HashMap::new();
     let now = now_ms();
     for (index, seed) in seeds.iter().enumerate() {
         let key = format!("similar:{}", seed.mbid.as_deref().unwrap_or(""));
@@ -670,26 +821,29 @@ async fn similar_pass(cx: &Context<'_>, profile: &Profile, force: bool) -> Resul
             continue;
         }
         let row = stored.iter().find(|r| r.key == key);
+        if matches!(again, Again::List(_)) && !again.asks(&key) {
+            continue;
+        }
         if let Some(row) = row
-            && !force
+            && !again.asks(&key)
             && row.state == "ready"
             && now - row.updated_ms < REBUILD_AFTER_MS
         {
             continue;
         }
-        let related: Vec<&str> = profile
+        let related: Vec<(&str, &str)> = profile
             .artists
             .iter()
             .filter(|a| a.seeds.iter().any(|s| Some(&s.mbid) == seed.mbid.as_ref()))
-            .map(|a| a.name.as_str())
+            .map(|a| (a.name.as_str(), a.mbid.as_str()))
             .take(10)
             .collect();
         if related.is_empty() {
             continue;
         }
         let mut per_artist = Vec::new();
-        for name in &related {
-            per_artist.push(build::artist_songs(cx, name, &mut cache).await?);
+        for (name, mbid) in &related {
+            per_artist.push(build::artist_songs(cx, name, mbid, cache).await?);
         }
         let items = build::round_robin(&per_artist);
         cx.active().await?;
@@ -697,9 +851,9 @@ async fn similar_pass(cx: &Context<'_>, profile: &Profile, force: bool) -> Resul
             .iter()
             .zip(&per_artist)
             .filter(|(_, songs)| !songs.is_empty())
-            .map(|(name, _)| *name)
+            .map(|((name, _), _)| *name)
             .collect();
-        let shelf = 1 + index as i64;
+        let shelf = SIMILAR_SHELF + index as i64;
         if items.is_empty() {
             if let Some(row) = row {
                 save_list(
@@ -761,13 +915,19 @@ async fn similar_pass(cx: &Context<'_>, profile: &Profile, force: bool) -> Resul
 
 /// The two lists from the account's own history (new in 1.0). A list without enough songs is
 /// not offered.
-async fn history_pass(cx: &Context<'_>) -> Result<()> {
+async fn history_pass(cx: &Context<'_>, builds: &impl Fn(&str) -> bool) -> Result<()> {
+    if !builds("repeat") && !builds("rediscover") {
+        return Ok(());
+    }
     let lists = build::local(cx).await?;
     let names = [
         ("repeat", REPEAT_NAME, REPEAT_DESCRIPTION),
         ("rediscover", REDISCOVER_NAME, REDISCOVER_DESCRIPTION),
     ];
     for ((key, name, description), list) in names.into_iter().zip(lists) {
+        if !builds(key) {
+            continue;
+        }
         let (exists, previous) = stored_list(cx, key).await?;
         if list.is_empty() {
             if exists {
@@ -801,7 +961,11 @@ async fn summaries(s: &App, account: i64) -> Result<Vec<Value>> {
         .facts
         .read(move |c| {
             let mut out = Vec::new();
+            let hidden = choices::hidden(c, account)?;
             for row in rows(c, account, None)? {
+                if hidden.contains(choices::group(&row.key)) {
+                    continue;
+                }
                 let list = entries(c, account, &row.key)?;
                 out.push(public(&row, &list, false));
             }
@@ -810,19 +974,41 @@ async fn summaries(s: &App, account: i64) -> Result<Vec<Value>> {
         .await?)
 }
 
-async fn playlists(State(s): State<App>, headers: HeaderMap) -> Result<Json<Value>> {
+/// What the web may add to a request for its lists.
+#[derive(Deserialize)]
+struct Wish {
+    /// Its time zone, such as `Europe/Madrid`.
+    tz: Option<String>,
+    /// The only list to rebuild.
+    only: Option<String>,
+}
+
+async fn playlists(
+    State(s): State<App>,
+    headers: HeaderMap,
+    Query(wish): Query<Wish>,
+) -> Result<Json<Value>> {
     let (p, grant) = session::grant(&s, &headers).await?;
-    let started = start(&s, &p, &grant, false).await?;
+    let started = start(&s, &p, &grant, Again::Due, wish.tz).await?;
     Ok(Json(json!({
         "playlists": summaries(&s, p.id).await?,
         "status": status(&s, p.id, started).await?,
     })))
 }
 
-async fn refresh(State(s): State<App>, headers: HeaderMap) -> Result<Response> {
+async fn refresh(
+    State(s): State<App>,
+    headers: HeaderMap,
+    Query(wish): Query<Wish>,
+) -> Result<Response> {
     let (p, grant) = session::grant(&s, &headers).await?;
     crate::library::still_valid(&s, &p).await?;
-    let started = start(&s, &p, &grant, true).await?;
+    let again = match wish.only {
+        None => Again::All,
+        Some(key) if key_valid(&key) => Again::List(key),
+        Some(_) => return Err(not_found()),
+    };
+    let started = start(&s, &p, &grant, again, wish.tz).await?;
     Ok((
         StatusCode::ACCEPTED,
         Json(json!({"status": status(&s, p.id, started).await?})),
@@ -847,7 +1033,7 @@ async fn weekly(State(s): State<App>, headers: HeaderMap) -> Result<Response> {
         })?
         .await??;
     s.home.manual.lock().unwrap().remove(&account);
-    let started = start(&s, &p, &grant, true).await?;
+    let started = start(&s, &p, &grant, Again::All, None).await?;
     Ok((
         StatusCode::ACCEPTED,
         Json(json!({"status": status(&s, account, started).await?})),
@@ -909,13 +1095,14 @@ async fn save(
                 .detail("esta lista todavia no tiene canciones"),
         );
     }
-    let day = jiff::Timestamp::from_second(source["updated"].as_i64().unwrap_or(0))
-        .map(|t| {
-            t.to_zoned_datetime(jiff::tz::TimeZone::system())
-                .strftime("%d/%m/%Y")
-                .to_string()
-        })
-        .unwrap_or_default();
+    let account = p.id;
+    let state = s
+        .store
+        .facts
+        .read(move |c| Ok(stored_state(c, account)?))?
+        .await?;
+    let zone = zone(state.and_then(|st| st.value.zone).as_deref());
+    let day = day(source["updated"].as_i64().unwrap_or(0) * 1000, &zone).strftime("%d/%m/%Y");
     let name: String = format!("{} · {day}", source["name"].as_str().unwrap_or(""))
         .chars()
         .take(150)
@@ -1002,6 +1189,8 @@ mod unit {
         assert!(key_valid("weekly"));
         assert!(key_valid("similar:0383dadf-2a4e-4d10-a46a-e9e041da8eb3"));
         assert!(!key_valid("similar:0383DADF-2a4e-4d10-a46a-e9e041da8eb3"));
+        assert!(key_valid("daily") && key_valid("radar") && key_valid("genre:hip-hop"));
+        assert!(!key_valid("genre:polka") && !key_valid("genre:") && !key_valid("genre"));
         assert!(!key_valid("@status"));
     }
 

@@ -62,6 +62,8 @@ pub enum Capability {
     SimilarArtists,
     /// Ready-made recordings around an artist (LB Radio).
     RadioRecordings,
+    /// Popular recordings of one genre.
+    GenreRecordings,
     /// Title, credits, length and release of recordings.
     RecordingDetails,
     /// Which artist profiles of a store carry a name, to read their releases (homonyms included).
@@ -106,6 +108,38 @@ impl TryFrom<String> for Mbid {
 
 impl From<Mbid> for String {
     fn from(value: Mbid) -> Self {
+        value.0
+    }
+}
+
+/// A MusicBrainz genre name such as `hip hop` or `r&b`. Only short lower-case names can be built.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct Genre(String);
+
+impl Genre {
+    pub fn parse(text: &str) -> Option<Self> {
+        let ok = (1..=40).contains(&text.len())
+            && text.trim() == text
+            && text
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || " &-".contains(c));
+        ok.then(|| Self(text.to_owned()))
+    }
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl TryFrom<String> for Genre {
+    type Error = String;
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        Self::parse(&value).ok_or(value)
+    }
+}
+
+impl From<Genre> for String {
+    fn from(value: Genre) -> Self {
         value.0
     }
 }
@@ -199,6 +233,7 @@ pub enum Query {
         artist: Mbid,
         mode: RadioMode,
     },
+    Genre(Genre),
     Recordings(Vec<Mbid>),
     ReleaseGroup(Mbid),
     WikidataImage(WikidataId),
@@ -284,6 +319,14 @@ pub struct CreditedArtist {
     pub name: String,
     pub area: Option<String>,
     pub wikidata: Option<WikidataId>,
+}
+
+/// A recording tagged with a genre and how popular it is, from 0 to 100.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GenreRecording {
+    pub recording: Mbid,
+    pub popularity: f64,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -406,6 +449,7 @@ pub enum Answer {
     },
     Similar(Vec<SimilarArtist>),
     Radio(Vec<RadioRecording>),
+    GenreRecordings(Vec<GenreRecording>),
     Recordings(Vec<RecordingInfo>),
     ReleaseGroups {
         items: Vec<ReleaseGroupInfo>,

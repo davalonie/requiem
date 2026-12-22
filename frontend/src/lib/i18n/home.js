@@ -34,6 +34,7 @@ export default {
   'home.newForYou': ['Novedades para ti', 'New for you'],
   'home.upcoming': ['Próximamente', 'Coming soon'],
   'home.similarArtists': ['Artistas similares a los que escuchas', 'Artists similar to the ones you listen to'],
+  'home.similarTo': ['Similar a {name}', 'Similar to {name}'],
   'home.mostPlayed': ['Lo que más escuchas', 'Your most played'],
   'home.recentlyAdded': ['Añadido recientemente a tu biblioteca', 'Recently added to your library'],
   'lists.liked': ['Tus favoritos', 'Your favourites'],

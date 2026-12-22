@@ -1,5 +1,6 @@
 <script>
   import {artUrl} from '../lib/homelab.js';
+  import {t} from '../lib/i18n.js';
   export let covers=[];        // track references or image URLs
   export let variant='plain';  // plain | liked | weekly | mix | artist
   export let label='';
@@ -19,7 +20,7 @@
     {#if variant==='weekly'||variant==='mix'}
       <span class="tint" aria-hidden="true"></span>
       <i aria-hidden="true" class="ph-fill {variant==='weekly'?'ph-sparkle':'ph-waveform'} spark"></i>
-      <span class="band" aria-hidden="true"><small>{variant==='weekly'?'Cada semana':'Mix'}</small><b>{label}</b></span>
+      <span class="band" aria-hidden="true"><small>{variant==='weekly'?$t('list.everyWeek'):'Mix'}</small><b>{label}</b></span>
     {/if}
   {/if}
 </div>

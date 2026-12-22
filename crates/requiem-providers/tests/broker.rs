@@ -82,6 +82,10 @@ fn canned(request: &HttpRequest) -> Reply {
     } else if url.contains("/ws/2/release-group?") {
         json!({"release-group-count": 1, "release-groups": [
             {"id": GROUP, "title": "El Madrileño", "primary-type": "Album", "secondary-types": [], "first-release-date": "2021-02-26"}]})
+    } else if url.contains("/1/lb-radio/tags?") {
+        json!([{"percent": 95.9, "recording_mbid": REC_1, "source": "artist", "tag_count": 8},
+               {"percent": 60, "recording_mbid": "not-an-mbid"},
+               {"recording_mbid": REC_2, "source": "recording", "tag_count": 1}])
     } else if url.contains("/1/lb-radio/") {
         json!({OMAR_APOLLO: [
             {"recording_mbid": REC_1, "similar_artist_mbid": OMAR_APOLLO, "similar_artist_name": "Omar Apollo", "total_listen_count": 2500},
@@ -177,6 +181,15 @@ fn every_capability_parses_the_documented_shapes() {
         panic!()
     };
     assert_eq!(radio.len(), 1, "an invalid identifier is dropped");
+    let genre = Query::Genre(Genre::parse("hip hop").unwrap());
+    let Answer::GenreRecordings(popular) = ask(&mut b, Capability::GenreRecordings, genre) else {
+        panic!()
+    };
+    let popular: Vec<_> = popular
+        .iter()
+        .map(|r| (r.recording.as_str(), r.popularity))
+        .collect();
+    assert_eq!(popular, [(REC_1, 95.9), (REC_2, 0.0)]);
     let Answer::Recordings(recs) = ask(
         &mut b,
         Capability::RecordingDetails,
@@ -248,6 +261,10 @@ fn nothing_personal_leaves_the_server() {
                 artist: mbid(C_TANGANA),
                 mode: RadioMode::Medium,
             },
+        ),
+        (
+            Capability::GenreRecordings,
+            Query::Genre(Genre::parse("r&b").unwrap()),
         ),
         (Capability::SimilarArtists, Query::Artist(mbid(C_TANGANA))),
         (
@@ -875,4 +892,15 @@ fn a_person_who_turns_the_store_off_sends_it_nothing() {
     );
     assert_eq!(r.resolution, Resolution::Unavailable(Unavailable::Disabled));
     assert!(t.log.is_empty());
+}
+
+#[test]
+fn only_a_genre_name_can_be_asked_for() {
+    for good in ["hip hop", "r&b", "post-punk", "2 tone"] {
+        assert_eq!(Genre::parse(good).unwrap().as_str(), good);
+    }
+    for bad in ["", " pop", "Pop", "pop?x=1", "canción", &"a".repeat(41)] {
+        assert!(Genre::parse(bad).is_none(), "{bad}");
+    }
+    assert!(serde_json::from_value::<Genre>(json!("../x")).is_err());
 }

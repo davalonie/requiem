@@ -16,7 +16,7 @@ mod tests;
 use super::*;
 use jiff::civil::Date;
 use refresh::{Artist, DAY_MS, Patience};
-use requiem_engine::matching::Recording;
+use requiem_engine::{matching::Recording, text::normalized};
 use requiem_providers::{Mbid, ProviderId};
 use rules::{Kind, Row, Song, release_key};
 
@@ -333,6 +333,7 @@ async fn prepare(cx: &Context<'_>) -> Result<()> {
         failed: false,
         strikes: 0,
     };
+    choices::evidence(cx).await?;
     let heard = profile::followed(cx.s, account).await?;
     let count = heard.len() as f64;
     for (position, h) in heard.iter().enumerate() {
@@ -357,7 +358,8 @@ async fn prepare(cx: &Context<'_>) -> Result<()> {
                 .await?;
         }
     }
-    pass.finish(seeded).await
+    pass.finish(seeded).await?;
+    mixes::after_calendar(cx).await
 }
 
 impl Pass<'_> {
@@ -586,6 +588,98 @@ fn readings(song: &Song, release: &Row) -> Vec<Recording> {
     .collect()
 }
 
+/// The first `limit` songs of a release that can be played, and whether something was left unasked
+/// by a failure. `known` holds songs already located, by the artist and title each was found for.
+async fn locate(
+    cx: &Context<'_>,
+    release: Visible,
+    limit: usize,
+    known: &HashMap<(String, String), &Entry>,
+) -> Result<(Vec<Entry>, bool)> {
+    let mut row = release.row;
+    if row.tracks.is_empty() && row.kind == Kind::Single {
+        row.tracks.push(Song {
+            title: row.title.clone(),
+            artist: row.credit.clone(),
+            duration: None,
+        });
+    }
+    let mut incomplete = row.tracks.is_empty();
+    let wanted: Vec<(Vec<Recording>, Option<&Entry>)> = row
+        .tracks
+        .iter()
+        .take(limit)
+        .map(|song| {
+            let readings = readings(song, &row);
+            let found = readings
+                .first()
+                .and_then(|r| known.get(&(normalized(&r.artist), normalized(&r.title))))
+                .copied();
+            (readings, found)
+        })
+        .collect();
+    let youtube = !cx.s.config.sources.youtube.is_empty();
+    let page = match &release.page {
+        Some(id) if youtube && wanted.iter().any(|(_, found)| found.is_none()) => {
+            cx.helper("album", json!({"browseId": id})).await
+        }
+        _ => None,
+    };
+    let listed: Vec<catalog::Track> = page
+        .as_ref()
+        .and_then(|a| a["tracks"].as_array())
+        .into_iter()
+        .flatten()
+        .filter(|t| t["videoId"].as_str().is_some_and(|v| cx.streamable(v)))
+        .filter_map(|t| {
+            let mut t = t.clone();
+            t["album"] = json!(row.title);
+            build::youtube_track(&t)
+        })
+        .collect();
+    let mut songs = Vec::new();
+    for (readings, found) in wanted {
+        if let Some(entry) = found {
+            songs.push(entry.clone());
+            continue;
+        }
+        let (entry, outcome) = build::resolve_among(cx, &readings, &listed).await?;
+        incomplete |= outcome == "provider_error";
+        songs.extend(entry);
+    }
+    Ok((songs, incomplete))
+}
+
+/// The first songs of each release already out, the listened artists' and the latest first, for the
+/// weekly radar.
+pub(super) async fn radar(
+    cx: &Context<'_>,
+    known: &HashMap<(String, String), &Entry>,
+) -> Result<Vec<Vec<Entry>>> {
+    let today = today();
+    let mut open: HashMap<String, Visible> = HashMap::new();
+    let mut candidates = Vec::new();
+    for v in visible(cx.s, cx.p.id).await? {
+        if !v.owned && v.row.date <= today {
+            candidates.push(v.row.clone());
+            open.insert(v.row.id.clone(), v);
+        }
+    }
+    let mut songs = Vec::new();
+    for row in rules::choose(candidates, today) {
+        if let Some(release) = open.remove(&row.id) {
+            let limit = if row.kind == Kind::Single {
+                1
+            } else {
+                build::PER_ARTIST
+            };
+            songs.push(locate(cx, release, limit, known).await?.0);
+            cx.active().await?;
+        }
+    }
+    Ok(songs)
+}
+
 async fn resolve(
     s: App,
     p: session::Principal,
@@ -602,43 +696,13 @@ async fn resolve(
         p: &p,
         grant: &grant,
     };
-    let mut row = release.row;
-    if row.tracks.is_empty() && row.kind == Kind::Single {
-        row.tracks.push(Song {
-            title: row.title.clone(),
-            artist: row.credit.clone(),
-            duration: None,
-        });
-    }
-    let mut incomplete = row.tracks.is_empty();
-    let page = match &release.page {
-        Some(id) if !s.config.sources.youtube.is_empty() => {
-            cx.helper("album", json!({"browseId": id})).await
-        }
-        _ => None,
+    let Ok((found, incomplete)) = locate(&cx, release, usize::MAX, &HashMap::new()).await else {
+        return;
     };
-    let known: Vec<catalog::Track> = page
-        .as_ref()
-        .and_then(|a| a["tracks"].as_array())
+    let items = found
         .into_iter()
-        .flatten()
-        .filter(|t| t["videoId"].as_str().is_some_and(|v| cx.streamable(v)))
-        .filter_map(|t| {
-            let mut t = t.clone();
-            t["album"] = json!(row.title);
-            build::youtube_track(&t)
-        })
+        .map(|e| json!({"track": e.track, "cover": e.cover}))
         .collect();
-    let mut items = Vec::new();
-    for song in &row.tracks {
-        match build::resolve_among(&cx, &readings(song, &row), &known).await {
-            Ok((entry, outcome)) => {
-                incomplete |= outcome == "provider_error";
-                items.extend(entry.map(|e| json!({"track": e.track, "cover": e.cover})));
-            }
-            Err(_) => return,
-        }
-    }
     let lasts = Duration::from_secs(if incomplete { 300 } else { 24 * 3600 });
     let mut resolved = calendar.resolved.lock().unwrap();
     if resolved.len() >= RESOLVED

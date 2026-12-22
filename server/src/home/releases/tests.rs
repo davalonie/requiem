@@ -47,6 +47,8 @@ fn world(url: &str) -> Option<Value> {
             (OLA, "Ola Lenta")
         };
         json!({"artists": [{"id": id, "name": name, "score": 100}]})
+    } else if url.contains("/ws/2/artist/") {
+        json!({"id": if url.contains(FARO) { FARO } else { OLA }, "name": "x", "genres": []})
     } else if url.contains("/ws/2/recording?artist=") {
         let title = if url.contains(FARO) {
             "Mar abierto"
@@ -151,6 +153,9 @@ async fn fixture() -> (Lab, tempfile::TempDir) {
                            "topSongs": [{"title": "Brisa"}]},
             "album:MPcosta": {"browseId": "MPcosta", "tracks": [
                 {"videoId": "vid00000010", "title": "Orilla", "artist": "Faro Sur", "duration": 201}]},
+            "Faro Sur & Ola Lenta Encuentro": [
+                {"videoId": "vid00000012", "title": "Encuentro", "channel": "Faro Sur, Ola Lenta",
+                 "duration": 200, "album": "Encuentro"}],
             "Faro Sur Trío (feat. Mar, Ana & Bea)": [
                 {"videoId": "vid00000011", "title": "Trío (feat. Bea, Mar & Ana)", "channel": "Faro Sur",
                  "duration": 200, "album": "Trío"}],
@@ -310,6 +315,30 @@ async fn an_account_sees_what_its_artists_release() {
         )?)
     });
     assert_eq!(kept.unwrap().await.unwrap(), 0);
+
+    // The radar: a song of each single and the first ones of a record, once they are out.
+    let radar = |token: String| {
+        let lab = &lab;
+        async move {
+            let (status, v) = lab
+                .json(Method::GET, "/api/home/playlists/radar", &token, None)
+                .await;
+            assert_eq!(status, 200, "{v}");
+            v
+        }
+    };
+    let first = radar(ana.clone()).await;
+    assert_eq!(first["kind"], "radar");
+    let found: Vec<&str> = first["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i["track"]["source_id"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        found,
+        ["vid00000012", "vid00000011", "nd-marea", "vid00000010"]
+    );
 
     // Read again the same day, or by another account with the same artists, nothing is asked.
     assert_eq!(settled(&lab, &ana).await, items);

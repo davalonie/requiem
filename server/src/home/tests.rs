@@ -10,6 +10,7 @@ use requiem_providers::{HttpRequest, HttpResponse};
 const SEED: &str = "11111111-1111-4111-8111-111111111111";
 const SIMILAR: &str = "22222222-2222-4222-8222-222222222222";
 const RADIO: &str = "33333333-3333-4333-8333-333333333333";
+const POPULAR: &str = "66666666-6666-4666-8666-666666666666";
 pub(super) const DAY: i64 = 24 * 3600 * 1000;
 
 pub(super) fn answer(
@@ -39,6 +40,15 @@ fn providers(lab: &Lab) -> Arc<Mutex<Vec<String>>> {
             )
         } else if url.contains("/similar-artists/") {
             answer(json!([{"artist_mbid": SIMILAR, "name": "Ola Lenta", "score": 500}]))
+        } else if url.contains("/ws/2/artist/") {
+            answer(json!({"id": SEED, "name": "x", "genres": [{"count": 3, "name": "hip hop"}]}))
+        } else if url.contains("/1/lb-radio/tags?") {
+            answer(json!([{"percent": 90, "recording_mbid": POPULAR}]))
+        } else if url.contains(POPULAR) {
+            answer(
+                json!({POPULAR: {"recording": {"name": "Clásico", "length": 200000},
+                                    "artist": {"name": "Nube Gris", "artists": []}}}),
+            )
         } else if url.contains("/1/lb-radio/") {
             answer(
                 json!({"Ola Lenta": [{"recording_mbid": RADIO, "similar_artist_mbid": SIMILAR,
@@ -140,7 +150,13 @@ async fn fixture() -> (Lab, tempfile::TempDir) {
     std::fs::write(
         &search,
         json!({"Ola Lenta": [song("vid00000001", "Brisa"), song("vid00000002", "Marea"),
-                             song("vid00000003", "Resaca")]})
+                             song("vid00000003", "Resaca")],
+               "Faro Sur": [
+                   {"videoId": "vid00000004", "title": "Mar abierto", "channel": "Faro Sur", "duration": 200},
+                   {"videoId": "vid00000005", "title": "Mar cerrado", "channel": "Faro Sur", "duration": 200}],
+               "Nube Gris Clásico": [
+                   {"videoId": "vid00000006", "title": "Clásico", "channel": "Nube Gris", "duration": 200}],
+               "songs:UCfaro": [{"videoId": "vid00000004", "title": "Mar abierto"}]})
         .to_string(),
     )
     .unwrap();
@@ -194,7 +210,7 @@ async fn an_account_gets_its_mix_artists_history_and_weekly_list() {
     let mix = format!("similar:{SEED}");
     assert_eq!(
         keys,
-        ["weekly", mix.as_str(), "repeat", "rediscover"],
+        ["daily", "weekly", mix.as_str(), "repeat", "rediscover"],
         "{v}"
     );
     // Offered, not built: the person activates it.
@@ -317,6 +333,355 @@ async fn an_account_gets_its_mix_artists_history_and_weekly_list() {
     assert_eq!(artists, json!({"artists": []}));
 }
 
+fn keys(v: &Value) -> Vec<&str> {
+    let lists = v["playlists"].as_array().unwrap().iter();
+    lists.map(|p| p["key"].as_str().unwrap()).collect()
+}
+
+async fn songs(lab: &Lab, token: &str, key: &str) -> Vec<String> {
+    let path = format!("/api/home/playlists/{key}");
+    let (status, v) = lab.json(Method::GET, &path, token, None).await;
+    assert_eq!(status, 200, "{v}");
+    let items = v["items"].as_array().unwrap().iter();
+    items
+        .map(|i| i["track"]["source_id"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+/// A new account without a single listen gets lists from what it says in the welcome.
+#[tokio::test]
+async fn the_welcome_gives_a_new_account_its_first_lists() {
+    let (lab, _dir) = fixture().await;
+    let asked = providers(&lab);
+    let ana = lab.login("ana").await;
+    let v = settled(&lab, &ana).await;
+    assert_eq!(v["status"]["profile"], "insufficient_profile");
+    assert!(keys(&v).is_empty(), "{v}");
+    let welcome = "/api/home/welcome";
+    let (_, v) = lab.json(Method::GET, welcome, &ana, None).await;
+    assert_eq!(
+        (&v["pending"], &v["external"]),
+        (&json!(true), &json!(true))
+    );
+    assert_eq!(v["profile"], "balanced");
+    let answers = json!({"artists": [{"name": "Faro Sur", "channelId": "UCfaro"}],
+                         "genres": ["hip-hop"], "profile": "discovery"});
+    let (status, v) = lab
+        .json(Method::PUT, welcome, &ana, Some(answers.clone()))
+        .await;
+    assert_eq!((status, &v["pending"]), (200, &json!(false)), "{v}");
+    for key in ["artists", "genres", "profile"] {
+        assert_eq!(v[key], answers[key]);
+    }
+
+    let v = settled(&lab, &ana).await;
+    assert_eq!(v["status"]["profile"], "ready", "{v}");
+    let mix = format!("similar:{SEED}");
+    assert_eq!(keys(&v), ["daily", "weekly", mix.as_str(), "genre:hip-hop"]);
+    // Both artists make hip hop; a popular song completes a chosen genre with few artists.
+    let genre = list(&v, "genre:hip-hop").unwrap();
+    assert_eq!(
+        (&genre["name"], &genre["kind"]),
+        (&json!("Mix Hip hop"), &json!("genre"))
+    );
+    assert_eq!(genre["description"], "Canciones de Faro Sur y Ola Lenta.");
+    let found = songs(&lab, &ana, "genre:hip-hop").await;
+    assert_eq!(
+        found,
+        [
+            "vid00000004",
+            "vid00000001",
+            "vid00000005",
+            "vid00000002",
+            "vid00000003",
+            "vid00000006"
+        ]
+    );
+    let mut daily = songs(&lab, &ana, "daily").await;
+    daily.sort();
+    assert_eq!(daily.len(), 6, "{daily:?}");
+    // The channel says who the artist is; only names and genres were asked for.
+    assert!(
+        asked
+            .lock()
+            .unwrap()
+            .iter()
+            .all(|url| !url.contains("UCfaro"))
+    );
+
+    // The answers can change one by one, and skipping keeps them.
+    let (_, v) = lab
+        .json(Method::PUT, welcome, &ana, Some(json!({"external": false})))
+        .await;
+    assert_eq!(
+        (&v["external"], &v["genres"]),
+        (&json!(false), &json!(["hip-hop"]))
+    );
+    let before = asked.lock().unwrap().len();
+    settled(&lab, &ana).await;
+    assert_eq!(
+        asked.lock().unwrap().len(),
+        before,
+        "nothing leaves any more"
+    );
+    for body in [
+        json!({"genres": ["polka"]}),
+        json!({"artists": [{"name": " ", "channelId": "UCfaro"}]}),
+        json!({"artists": [{"name": "Mar", "channelId": "../x"}]}),
+        json!({"profile": "wild"}),
+        json!({"other": 1}),
+    ] {
+        let (status, _) = lab.json(Method::PUT, welcome, &ana, Some(body)).await;
+        assert_eq!(status, 422);
+    }
+
+    // Skipped, or never opened by an account that already listens: it is not offered.
+    let bruno = lab.login("bruno").await;
+    let (_, v) = lab
+        .json(Method::PUT, welcome, &bruno, Some(json!({})))
+        .await;
+    assert_eq!((&v["pending"], &v["artists"]), (&json!(false), &json!([])));
+    let forget = lab.s.store.facts.write(|c| {
+        c.execute("DELETE FROM account_settings WHERE account_id=2", [])?;
+        Ok(())
+    });
+    forget.unwrap().await.unwrap();
+    let (_, v) = lab.json(Method::GET, welcome, &bruno, None).await;
+    assert_eq!(v["pending"], json!(true));
+    listen(&lab, 2, "nd-0", "Mar abierto", "Faro Sur", 1, 1).await;
+    let (_, v) = lab.json(Method::GET, welcome, &bruno, None).await;
+    assert_eq!(v["pending"], json!(false));
+}
+
+/// Eight artists with ten songs each, without any provider.
+async fn history(lab: &Lab) {
+    for artist in 0..8 {
+        for song in 0..10 {
+            let (id, title) = (
+                format!("nd-{artist}-{song}"),
+                format!("Canto {artist}{song}"),
+            );
+            listen(lab, 1, &id, &title, &format!("Isla {artist}"), 2, 3).await;
+        }
+    }
+}
+
+async fn move_back(lab: &Lab, days: i64) {
+    let moved = lab.s.store.facts.write(move |c| {
+        for (table, column) in [
+            ("generated_playlists", "updated_at_ms"),
+            ("home_state", "checked_at_ms"),
+        ] {
+            c.execute(
+                &format!("UPDATE {table} SET {column}={column}-?"),
+                [days * DAY],
+            )?;
+        }
+        Ok(())
+    });
+    moved.unwrap().await.unwrap();
+}
+
+#[tokio::test]
+async fn the_daily_mix_changes_with_the_day_or_when_asked() {
+    let (lab, _dir) = fixture().await;
+    let ana = lab.login("ana").await;
+    history(&lab).await;
+    settled(&lab, &ana).await;
+    let first = songs(&lab, &ana, "daily").await;
+    assert_eq!(first.len(), build::size());
+    let artists = |list: &[String]| {
+        let all: BTreeSet<_> = list.iter().map(|id| id[..4].to_owned()).collect();
+        all.len()
+    };
+    assert!(artists(&first) >= 5, "{first:?}");
+    let (status, saved) = lab
+        .json(Method::POST, "/api/home/playlists/daily/save", &ana, None)
+        .await;
+    assert_eq!(status, 201, "{saved}");
+
+    // An update on the same day leaves it as it is; the next day's shares no song with it.
+    let same = lab.s.store.facts.write(|c| {
+        c.execute(
+            "UPDATE home_state SET error='x',checked_at_ms=checked_at_ms-600000",
+            [],
+        )?;
+        Ok(())
+    });
+    same.unwrap().await.unwrap();
+    settled(&lab, &ana).await;
+    assert_eq!(songs(&lab, &ana, "daily").await, first);
+    move_back(&lab, 1).await;
+    settled(&lab, &ana).await;
+    let second = songs(&lab, &ana, "daily").await;
+    assert!(second.iter().all(|s| !first.contains(s)), "{second:?}");
+
+    // Asked for again, it changes alone.
+    let repeat = songs(&lab, &ana, "repeat").await;
+    let (status, v) = lab
+        .json(
+            Method::POST,
+            "/api/home/playlists/refresh?only=daily",
+            &ana,
+            None,
+        )
+        .await;
+    assert_eq!(status, 202, "{v}");
+    settled(&lab, &ana).await;
+    let third = songs(&lab, &ana, "daily").await;
+    assert!(third.iter().all(|s| !second.contains(s)), "{third:?}");
+    assert_eq!(songs(&lab, &ana, "repeat").await, repeat);
+    let (status, _) = lab
+        .json(
+            Method::POST,
+            "/api/home/playlists/refresh?only=genre:polka",
+            &ana,
+            None,
+        )
+        .await;
+    assert_eq!(status, 404);
+
+    // The copy the person saved is theirs: no update touched it.
+    let path = format!("/api/mixed-playlists/{}", saved["id"].as_str().unwrap());
+    let (_, copy) = lab.json(Method::GET, &path, &ana, None).await;
+    let kept: Vec<&str> = copy["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i["track"]["source_id"].as_str().unwrap())
+        .collect();
+    assert_eq!(kept, first);
+}
+
+#[tokio::test]
+async fn the_person_chooses_which_lists_are_made() {
+    let (lab, _dir) = fixture().await;
+    let ana = lab.login("ana").await;
+    history(&lab).await;
+    let lists = "/api/home/lists";
+    let (_, v) = lab.json(Method::GET, lists, &ana, None).await;
+    let shown = v["lists"].as_array().unwrap();
+    assert!(shown.iter().all(|l| l["visible"] == json!(true)));
+    let hide = |hidden: Value| Some(json!({ "hidden": hidden }));
+    let (status, v) = lab
+        .json(Method::PUT, lists, &ana, hide(json!(["daily"])))
+        .await;
+    assert_eq!(status, 200);
+    assert_eq!(v["lists"][0], json!({"key": "daily", "visible": false}));
+    assert_eq!(
+        keys(&settled(&lab, &ana).await),
+        ["repeat"],
+        "it was not built"
+    );
+    let (_, v) = lab
+        .json(Method::PUT, lists, &ana, hide(json!(["repeat"])))
+        .await;
+    assert_eq!(v["lists"][0]["visible"], json!(true));
+    // Shown again, it is built at the next visit; the hidden one is kept out of sight.
+    assert_eq!(keys(&settled(&lab, &ana).await), ["daily"]);
+    let (status, _) = lab
+        .json(Method::PUT, lists, &ana, hide(json!(["other"])))
+        .await;
+    assert_eq!(status, 422);
+    let bruno = lab.login("bruno").await;
+    let (_, v) = lab.json(Method::GET, lists, &bruno, None).await;
+    assert_eq!(
+        v["lists"][5]["visible"],
+        json!(true),
+        "each account its own"
+    );
+}
+
+/// The day begins at the person's midnight, not the server's.
+#[tokio::test]
+async fn a_day_is_the_persons_own() {
+    let (lab, _dir) = fixture().await;
+    let at = |t: &str| t.parse::<jiff::Timestamp>().unwrap().as_millisecond();
+    let (checked, now) = (at("2026-12-21T22:30:00Z"), at("2026-12-21T23:30:00Z"));
+    let state = lab.s.store.facts.write(move |c| {
+        c.execute(
+            "INSERT INTO home_state(account_id,checked_at_ms,error,value) VALUES(1,?,NULL,'{}')",
+            [checked],
+        )?;
+        let due = |tz| due(c, 1, now, Some(tz));
+        Ok((
+            due("Europe/Madrid")?,
+            due("Etc/UTC")?,
+            due("America/Bogota")?,
+        ))
+    });
+    assert_eq!(state.unwrap().await.unwrap(), (true, false, false));
+}
+
+/// ListenBrainz takes long to answer for a genre: it is asked twice, and when both fail the chosen
+/// genre comes minutes later instead of the next day.
+#[tokio::test]
+async fn a_chosen_genre_whose_provider_fails_comes_soon() {
+    for (failures, at_once) in [(1, true), (2, false)] {
+        let (lab, _dir) = fixture().await;
+        providers(&lab);
+        let usual = lab.s.providers.fake.lock().unwrap().clone().unwrap();
+        let left = Mutex::new(failures);
+        *lab.s.providers.fake.lock().unwrap() = Some(Arc::new(move |r: &HttpRequest| {
+            if r.url.contains("/1/lb-radio/tags?") {
+                let mut left = left.lock().unwrap();
+                if *left > 0 {
+                    *left -= 1;
+                    return Err(requiem_providers::TransportError::TimedOut);
+                }
+            }
+            usual(r)
+        }));
+        let ana = lab.login("ana").await;
+        let answers = json!({"artists": [{"name": "Faro Sur", "channelId": "UCfaro"}],
+                             "genres": ["hip-hop"]});
+        let welcome = "/api/home/welcome";
+        lab.json(Method::PUT, welcome, &ana, Some(answers)).await;
+        let popular = async || {
+            settled(&lab, &ana).await;
+            let found = songs(&lab, &ana, "genre:hip-hop").await;
+            found.contains(&"vid00000006".to_owned())
+        };
+        assert_eq!(popular().await, at_once, "{failures} failures");
+        let earlier = lab.s.store.facts.write(|c| {
+            c.execute(
+                "UPDATE home_state SET checked_at_ms=checked_at_ms-360000",
+                [],
+            )?;
+            Ok(())
+        });
+        earlier.unwrap().await.unwrap();
+        assert!(popular().await, "{failures} failures, six minutes later");
+    }
+}
+
+/// YouTube only finds songs by name. When MusicBrainz knows the related artist's recordings and
+/// none is there, they are a homonym's and stay out of the mix. Knowing a few says nothing.
+#[tokio::test]
+async fn a_homonyms_songs_stay_out_of_the_mix() {
+    for (known, expected) in [(3, 3), (41, 0)] {
+        let (lab, _dir) = fixture().await;
+        providers(&lab);
+        let usual = lab.s.providers.fake.lock().unwrap().clone().unwrap();
+        *lab.s.providers.fake.lock().unwrap() = Some(Arc::new(move |r: &HttpRequest| {
+            if r.url.contains("/ws/2/recording?artist=") && r.url.contains(SIMILAR) {
+                let titles: Vec<Value> = (0..known)
+                    .map(|n| json!({"title": format!("Otra {n}")}))
+                    .collect();
+                return answer(json!({"recordings": titles, "recording-count": known}));
+            }
+            usual(r)
+        }));
+        let ana = lab.login("ana").await;
+        listen(&lab, 1, "nd-0", "Mar abierto", "Faro Sur", 1, 3).await;
+        let v = settled(&lab, &ana).await;
+        assert_eq!(v["status"]["profile"], "ready", "{v}");
+        let count =
+            list(&v, &format!("similar:{SEED}")).map_or(0, |l| l["count"].as_i64().unwrap());
+        assert_eq!(count, expected, "{known} recordings known: {v}");
+    }
+}
+
 #[tokio::test]
 async fn a_failing_provider_keeps_the_lists_and_says_so() {
     let (lab, _dir) = fixture().await;
@@ -342,8 +707,8 @@ async fn a_failing_provider_keeps_the_lists_and_says_so() {
         .iter()
         .map(|p| p["key"].as_str().unwrap())
         .collect();
-    // The history list does not need any provider.
-    assert_eq!(keys, ["repeat"], "{v}");
+    // These lists do not need any provider.
+    assert_eq!(keys, ["daily", "repeat"], "{v}");
     let (_, artists) = lab.json(Method::GET, "/api/home/artists", &ana, None).await;
     assert_eq!(artists, json!({"artists": []}));
 }
@@ -678,4 +1043,71 @@ async fn without_lists_it_follows_the_radio_or_the_library() {
         let (status, _) = next(&lab, &ana, body).await;
         assert_eq!(status, 422);
     }
+}
+
+/// A new account's lists with the real providers and the real helper, from what the welcome asks:
+/// `REQUIEM_LIVE_PROVIDERS='Nach;Recycled J|hip-hop,flamenco' REQUIEM_TEST_PYTHON=$PWD/.venv/bin/python
+/// cargo test -p requiem-server --lib live_welcome -- --ignored --nocapture`
+#[tokio::test]
+#[ignore = "network and the backend's Python"]
+async fn live_welcome() {
+    let lab = Lab::new_with(None, |cfg| cfg.helper.env.clear()).await;
+    *lab.s.providers.fake.lock().unwrap() = None;
+    let ana = lab.login("ana").await;
+    let wanted = std::env::var("REQUIEM_LIVE_PROVIDERS").unwrap();
+    let (names, genres) = wanted.split_once('|').unwrap();
+    let mut artists = Vec::new();
+    for name in names.split(';').filter(|n| !n.is_empty()) {
+        let body = json!({"query": name, "limit": 3});
+        let (_, v) = lab
+            .json(Method::POST, "/api/search/artists", &ana, Some(body))
+            .await;
+        let found = v.as_array().or(v["artists"].as_array()).unwrap()[0].clone();
+        println!("{name}: {} {}", found["name"], found["channelId"]);
+        artists.push(json!({"name": found["name"], "channelId": found["channelId"]}));
+    }
+    let genres: Vec<&str> = genres.split(',').filter(|g| !g.is_empty()).collect();
+    let answers = json!({"artists": artists, "genres": genres});
+    let (status, v) = lab
+        .json(Method::PUT, "/api/home/welcome", &ana, Some(answers))
+        .await;
+    assert_eq!(status, 200, "{v}");
+    let begin = Instant::now();
+    let mut seen = HashSet::new();
+    loop {
+        let (_, calendar) = lab
+            .json(Method::GET, "/api/home/releases", &ana, None)
+            .await;
+        let (_, v) = lab
+            .json(Method::GET, "/api/home/playlists", &ana, None)
+            .await;
+        for l in v["playlists"].as_array().unwrap() {
+            let key = l["key"].as_str().unwrap().to_owned();
+            if l["count"] == json!(0) || !seen.insert(key.clone()) {
+                continue;
+            }
+            println!(
+                "\n{:>4} s  {} ({}) {}",
+                begin.elapsed().as_secs(),
+                l["name"],
+                l["count"],
+                l["description"]
+            );
+            let path = format!("/api/home/playlists/{key}");
+            let (_, d) = lab.json(Method::GET, &path, &ana, None).await;
+            for i in d["items"].as_array().unwrap() {
+                println!("       {} — {}", i["track"]["title"], i["track"]["artist"]);
+            }
+        }
+        if v["status"]["updating"] == json!(false) && calendar["preparing"] == json!(false) {
+            println!("\n{:>4} s  {}", begin.elapsed().as_secs(), v["status"]);
+            break;
+        }
+        tokio::time::sleep(Duration::from_secs(1)).await;
+    }
+    let state = lab.s.store.facts.read(|c| Ok(stored_state(c, 1)?));
+    let incomplete = state.unwrap().await.unwrap().unwrap().value.incomplete;
+    println!("a provider failed: {incomplete}");
+    let seeds = profile::build(&lab.s, 1).await.unwrap().seeds;
+    println!("{seeds:?}");
 }

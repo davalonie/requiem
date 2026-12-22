@@ -9,14 +9,14 @@ use requiem_engine::{
     matching::{Credits, Recording, rank},
     text::{credits, normalized},
 };
-use requiem_providers::{Answer, Capability, Mbid, Query, RadioMode};
+use requiem_providers::{Answer, Capability, Mbid, Query, RadioMode, RecordingInfo};
 
 pub(super) const PER_ARTIST: usize = 3;
 /// Recordings asked of LB Radio per seed, and how many proposals a weekly list weighs.
 const RADIO_PER_SEED: usize = 50;
 const WEEKLY_PROPOSALS: usize = 100;
-/// The local lists need this many songs to be worth a card.
-const LOCAL_MINIMUM: usize = 5;
+/// A list needs this many songs to be worth a card.
+pub(super) const LOCAL_MINIMUM: usize = 5;
 const REPEAT_DAYS: i64 = 30;
 const REDISCOVER_DAYS: i64 = 60;
 const DAY_MS: i64 = 24 * 3600 * 1000;
@@ -95,6 +95,26 @@ impl Context<'_> {
             .ok()
     }
 
+    /// The favourites of the person's library; none when it does not answer.
+    pub(super) async fn starred(&self) -> Vec<Value> {
+        crate::library::subsonic(self.s, self.grant, "getStarred2", &[])
+            .await
+            .ok()
+            .and_then(|a| a["starred2"]["song"].as_array().cloned())
+            .unwrap_or_default()
+    }
+
+    /// Whether a song may still play: one outside the library, only while its source is allowed.
+    pub(super) fn playable(&self, track: &catalog::Track) -> bool {
+        track.source == catalog::Source::Navidrome
+            || self
+                .s
+                .library
+                .catalogue
+                .allowed(track.source.as_str(), &track.source_id, "stream")
+                .is_ok()
+    }
+
     pub(super) fn streamable(&self, video: &str) -> bool {
         self.s
             .library
@@ -121,6 +141,46 @@ pub(super) fn youtube_track(found: &Value) -> Option<catalog::Track> {
         "duration": found["duration"].as_f64().filter(|d| *d > 0.0),
     }))
     .ok()
+}
+
+/// A library favourite as the engine reads it.
+pub(super) fn mark(song: &Value) -> requiem_engine::Mark {
+    let text = |k: &str| song[k].as_str().unwrap_or("").to_owned();
+    requiem_engine::Mark {
+        title: text("title"),
+        credit: text("artist"),
+        recording: None,
+        favorite: true,
+        rating: song["userRating"].as_u64().unwrap_or(0).min(5) as u8,
+    }
+}
+
+/// A provider's recording as something to locate.
+pub(super) fn proposal(d: &RecordingInfo) -> Recording {
+    Recording {
+        source: "musicbrainz".into(),
+        source_id: d.mbid.as_str().to_owned(),
+        title: d.title.clone(),
+        artist: d.credit.clone(),
+        album: d.release.clone().unwrap_or_default(),
+        duration: d.length_ms.map(|ms| ms as f64 / 1000.0),
+        isrc: None,
+        recording_mbid: Some(d.mbid.as_str().to_owned()),
+    }
+}
+
+/// 0.X `_reusable`: the songs already located, by the artist and title each was found for, or its
+/// own.
+pub(super) fn proposals(list: &[Entry]) -> HashMap<(String, String), &Entry> {
+    list.iter()
+        .map(|e| {
+            let (artist, title) = match &e.wanted {
+                Some((artist, title)) => (artist, title),
+                None => (&e.track.artist, &e.track.title),
+            };
+            ((normalized(artist), normalized(title)), e)
+        })
+        .collect()
 }
 
 fn recording(t: &catalog::Track) -> Recording {
@@ -294,23 +354,28 @@ pub(super) enum Weekly {
 }
 
 /// The weekly discovery list: LB Radio around the identified seeds, chosen by the engine with the
-/// Discovery profile (mostly songs this account has not heard), then located.
+/// Discovery profile (mostly songs this account has not heard), then located. `other_songs` leaves
+/// out the ones already listed, when enough remain.
 pub(super) async fn weekly(
     cx: &Context<'_>,
     profile: &Profile,
     previous: &[Entry],
     week: u64,
+    other_songs: bool,
 ) -> Result<Weekly> {
-    let seeds: Vec<(&str, Mbid)> = profile
+    let seeds: Vec<(&str, Mbid, Option<String>)> = profile
         .seeds
         .iter()
         .filter(|s| s.status == "identified")
-        .filter_map(|s| Some((s.name.as_str(), Mbid::parse(s.mbid.as_deref()?)?)))
+        .filter_map(|s| {
+            let mbid = Mbid::parse(s.mbid.as_deref()?)?;
+            Some((s.name.as_str(), mbid, s.country.clone()))
+        })
         .collect();
     let account = cx.p.id;
     let mut radio = Vec::new();
     let mut failed = false;
-    for (_, mbid) in &seeds {
+    for (_, mbid, _) in &seeds {
         let found = providers::ask(
             cx.s,
             account,
@@ -356,6 +421,14 @@ pub(super) async fn weekly(
             Lookup::Unavailable => failed = true,
         }
     }
+    let known = proposals(previous);
+    if other_songs {
+        let listed =
+            |d: &RecordingInfo| known.contains_key(&(normalized(&d.credit), normalized(&d.title)));
+        if details.iter().filter(|d| !listed(d)).count() >= size() {
+            details.retain(|d| !listed(d));
+        }
+    }
     let mut report = Report {
         proposed: details.len(),
         ..Report::default()
@@ -376,10 +449,10 @@ pub(super) async fn weekly(
     let request = Request {
         seeds: seeds
             .iter()
-            .map(|(name, mbid)| Artist {
+            .map(|(name, mbid, country)| Artist {
                 name: (*name).to_owned(),
                 mbid: Some(mbid.as_str().to_owned()),
-                country: None,
+                country: country.clone(),
             })
             .collect(),
         seed_track: None,
@@ -388,12 +461,12 @@ pub(super) async fn weekly(
             .iter()
             .flat_map(|a| {
                 a.seeds.iter().filter_map(|seed| {
-                    let index = seeds.iter().position(|(_, m)| m.as_str() == seed.mbid)?;
+                    let index = seeds.iter().position(|(_, m, _)| m.as_str() == seed.mbid)?;
                     Some(EngineRelated {
                         artist: Artist {
                             name: a.name.clone(),
                             mbid: Some(a.mbid.clone()),
-                            country: None,
+                            country: a.country.clone(),
                         },
                         seed: index,
                         via: Via::Similar,
@@ -402,7 +475,7 @@ pub(super) async fn weekly(
                 })
             })
             .chain(radio.iter().filter_map(|(seed, r)| {
-                let index = seeds.iter().position(|(_, m)| m == seed)?;
+                let index = seeds.iter().position(|(_, m, _)| m == seed)?;
                 Some(EngineRelated {
                     artist: Artist {
                         name: r.artist_name.clone(),
@@ -446,24 +519,14 @@ pub(super) async fn weekly(
     };
     let taste = {
         let now = now_ms();
+        let marks: Vec<_> = cx.starred().await.iter().map(mark).collect();
         cx.s.store
             .facts
-            .read(move |c| Ok(crate::recommend::taste(c, account, now)?))?
+            .read(move |c| Ok(crate::recommend::taste(c, account, now, &marks)?))?
             .await?
     };
     let selection = requiem_engine::select(&request, &taste);
     report.eligible = selection.picks.len();
-    // 0.X `_reusable`: an entry answers the proposal it was found for, or its own song.
-    let known: HashMap<(String, String), &Entry> = previous
-        .iter()
-        .map(|e| {
-            let (artist, title) = e
-                .wanted
-                .clone()
-                .unwrap_or_else(|| (e.track.artist.clone(), e.track.title.clone()));
-            ((normalized(&artist), normalized(&title)), e)
-        })
-        .collect();
     let by_id: HashMap<&str, _> = details.iter().map(|d| (d.mbid.as_str(), d)).collect();
     let mut entries: Vec<Entry> = Vec::new();
     for pick in &selection.picks {
@@ -474,16 +537,7 @@ pub(super) async fn weekly(
         let Some(d) = by_id.get(pick.track.id.as_str()) else {
             continue;
         };
-        let wanted = Recording {
-            source: "musicbrainz".into(),
-            source_id: d.mbid.as_str().to_owned(),
-            title: d.title.clone(),
-            artist: d.credit.clone(),
-            album: d.release.clone().unwrap_or_default(),
-            duration: d.length_ms.map(|ms| ms as f64 / 1000.0),
-            isrc: None,
-            recording_mbid: Some(d.mbid.as_str().to_owned()),
-        };
+        let wanted = proposal(d);
         let key = (normalized(&wanted.artist), normalized(&wanted.title));
         let (entry, outcome) = match known.get(&key) {
             Some(entry) => (Some((*entry).clone()), "reused"),
@@ -529,10 +583,32 @@ fn same_credit(name: &str, artist: &str) -> bool {
     credits("x", artist).1.contains(&normalized(name))
 }
 
+/// How many recordings MusicBrainz must know to judge a name: fewer say little of the artist, and
+/// its answer holds a hundred.
+const JUDGED: std::ops::RangeInclusive<usize> = 20..=100;
+
+/// Whether songs found by an artist's name are a homonym's: MusicBrainz lists the artist's
+/// recordings and none is there. Measured on 22-12-2026: Denom (32 recordings) and Gata Cattana (34)
+/// share 3 and 9 of ten titles; the Hungarian Charlie shares none with the Spanish one (41).
+async fn homonym(cx: &Context<'_>, mbid: &str, titles: &[&str]) -> bool {
+    let Some(mbid) = Mbid::parse(mbid) else {
+        return false;
+    };
+    let ask = Query::Artist(mbid);
+    let known = providers::ask(cx.s, cx.p.id, Capability::ArtistRecordings, ask, PATIENCE);
+    let Lookup::Found(Answer::RecordingTitles { titles: all, total }) = known.await else {
+        return false;
+    };
+    let key = |t: &str| credits(t, "x").0;
+    let all: BTreeSet<_> = all.iter().map(|t| key(t)).collect();
+    JUDGED.contains(&(total as usize)) && !titles.iter().any(|t| all.contains(&key(t)))
+}
+
 /// 0.X `_artist_songs`: up to three songs credited to `name`, from the library, then YouTube.
 pub(super) async fn artist_songs(
     cx: &Context<'_>,
     name: &str,
+    mbid: &str,
     cache: &mut HashMap<String, Vec<Entry>>,
 ) -> Result<Vec<Entry>> {
     let key = normalized(name);
@@ -563,7 +639,13 @@ pub(super) async fn artist_songs(
             )
             .await
             .unwrap_or_default();
-        for r in results {
+        let titles: Vec<&str> = results
+            .iter()
+            .filter(|r| same_credit(name, r["channel"].as_str().unwrap_or("")))
+            .filter_map(|r| r["title"].as_str())
+            .collect();
+        let strangers = !titles.is_empty() && homonym(cx, mbid, &titles).await;
+        for r in results.iter().filter(|_| !strangers) {
             if found.len() >= PER_ARTIST {
                 break;
             }
@@ -573,7 +655,7 @@ pub(super) async fn artist_songs(
             if !cx.streamable(video) || !same_credit(name, r["channel"].as_str().unwrap_or("")) {
                 continue;
             }
-            let Some(track) = youtube_track(&r) else {
+            let Some(track) = youtube_track(r) else {
                 continue;
             };
             if found
@@ -652,41 +734,47 @@ pub(super) async fn artist_row(cx: &Context<'_>, profile: &Profile, known: &[Val
     row
 }
 
-/// Songs this account played, as the history reports them, with their play counts.
-fn played(
+/// Songs this account played, as the history reports them, with their play counts, most played
+/// first.
+pub(super) fn played(
     c: &rusqlite::Connection,
     account: i64,
     since: Option<i64>,
     before: Option<i64>,
     minimum: i64,
-) -> rusqlite::Result<Vec<catalog::Track>> {
+    limit: usize,
+) -> rusqlite::Result<Vec<(catalog::Track, i64)>> {
     let mut q = c.prepare(
         "SELECT r.source,r.source_id,r.title,r.artist_credit,r.album,r.duration_ms,r.recording_mbid,
          r.artist_mbids,r.isrc,count(*) AS plays,max(l.played_at_ms) AS last
          FROM listens l JOIN track_reports r ON r.id=coalesce(l.resolved_report_id,l.report_id)
          WHERE l.account_id=?1 AND (?2 IS NULL OR l.played_at_ms>=?2)
          GROUP BY r.source,r.source_id HAVING plays>=?4 AND (?3 IS NULL OR last<?3)
-         ORDER BY plays DESC,last DESC LIMIT 200",
+         ORDER BY plays DESC,last DESC LIMIT ?5",
     )?;
     let rows = q
-        .query_map(params![account, since, before, minimum], |r| {
-            let mbids: String = r.get(7)?;
-            Ok(json!({
-                "source": r.get::<_, String>(0)?,
-                "source_id": r.get::<_, String>(1)?,
-                "title": r.get::<_, String>(2)?,
-                "artist": r.get::<_, String>(3)?,
-                "album": r.get::<_, Option<String>>(4)?.unwrap_or_default(),
-                "duration": r.get::<_, Option<i64>>(5)?.map(|ms| ms as f64 / 1000.0),
-                "recording_mbid": r.get::<_, Option<String>>(6)?,
-                "artist_mbids": serde_json::from_str::<Value>(&mbids).unwrap_or(json!([])),
-                "isrc": r.get::<_, Option<String>>(8)?,
-            }))
-        })?
-        .collect::<rusqlite::Result<Vec<Value>>>()?;
+        .query_map(
+            params![account, since, before, minimum, limit as i64],
+            |r| {
+                let mbids: String = r.get(7)?;
+                let track = json!({
+                    "source": r.get::<_, String>(0)?,
+                    "source_id": r.get::<_, String>(1)?,
+                    "title": r.get::<_, String>(2)?,
+                    "artist": r.get::<_, String>(3)?,
+                    "album": r.get::<_, Option<String>>(4)?.unwrap_or_default(),
+                    "duration": r.get::<_, Option<i64>>(5)?.map(|ms| ms as f64 / 1000.0),
+                    "recording_mbid": r.get::<_, Option<String>>(6)?,
+                    "artist_mbids": serde_json::from_str::<Value>(&mbids).unwrap_or(json!([])),
+                    "isrc": r.get::<_, Option<String>>(8)?,
+                });
+                Ok((track, r.get(9)?))
+            },
+        )?
+        .collect::<rusqlite::Result<Vec<(Value, i64)>>>()?;
     Ok(rows
         .into_iter()
-        .filter_map(|v| serde_json::from_value(v).ok())
+        .filter_map(|(v, plays)| Some((serde_json::from_value(v).ok()?, plays)))
         .collect())
 }
 
@@ -701,24 +789,23 @@ pub(super) async fn local(cx: &Context<'_>) -> Result<[Vec<Entry>; 2]> {
             .facts
             .read(move |c| {
                 Ok((
-                    played(c, account, Some(now - REPEAT_DAYS * DAY_MS), None, 3)?,
-                    played(c, account, None, Some(now - REDISCOVER_DAYS * DAY_MS), 3)?,
+                    played(c, account, Some(now - REPEAT_DAYS * DAY_MS), None, 3, 200)?,
+                    played(
+                        c,
+                        account,
+                        None,
+                        Some(now - REDISCOVER_DAYS * DAY_MS),
+                        3,
+                        200,
+                    )?,
                 ))
             })?
             .await?;
-    let keep = |tracks: Vec<catalog::Track>| -> Vec<Entry> {
+    let keep = |tracks: Vec<(catalog::Track, i64)>| -> Vec<Entry> {
         tracks
             .into_iter()
-            .filter(|t| match t.source {
-                catalog::Source::Navidrome => true,
-                catalog::Source::Youtube => cx.streamable(&t.source_id),
-                catalog::Source::AuthorizedHttp => {
-                    cx.s.library
-                        .catalogue
-                        .allowed("authorized_http", &t.source_id, "stream")
-                        .is_ok()
-                }
-            })
+            .map(|(track, _)| track)
+            .filter(|t| cx.playable(t))
             .take(size())
             .map(|track| Entry {
                 track,

@@ -29,5 +29,5 @@ export const likedEntry={type:'liked',id:'liked',get title(){return tr('lists.li
 export const rowThumbs=type=>type!=='album'&&type!=='release';
 export const albumEntry=a=>({type:'album',id:a.id,title:a.name,covers:a.coverArt?[coverArtUrl(a.coverArt,300)]:[],variant:'plain',eyebrow:tr('lists.album'),description:a.artist});
 // A library playlist: native (Navidrome) or mixed (may hold external songs). One concept for the user.
-export const playlistEntry=p=>({type:p.kind,id:p.id,title:p.name,variant:'plain',eyebrow:'Lista',
+export const playlistEntry=p=>({type:p.kind,id:p.id,title:p.name,variant:'plain',get eyebrow(){return tr('home.list');},
   covers:p.coverArt?[coverArtUrl(p.coverArt,300)]:(p.covers||[]),songs:p.songCount??p.item_count??null});

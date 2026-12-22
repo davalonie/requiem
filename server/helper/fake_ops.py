@@ -140,7 +140,8 @@ def music(op, Failure):
         return []
 
     def page(key, empty):
-        """The catalogue's own answer for a page ("artist:<channelId>", "album:<browseId>")."""
+        """The catalogue's own answer for a page ("artist:<channelId>",
+        "songs:<channelId>", "album:<browseId>")."""
         catalogue = os.environ.get("REQUIEM_HELPER_FAKE_SEARCH")
         if catalogue:
             with open(catalogue) as f:
@@ -153,7 +154,8 @@ def music(op, Failure):
 
     @op("artist_songs")
     def artist_songs(job, args):
-        return [{"videoId": "vid00000001", "channel": args["channelId"], "call": called()}]
+        return page("songs:" + args["channelId"],
+                    [{"videoId": "vid00000001", "channel": args["channelId"], "call": called()}])
 
     @op("album")
     def album(job, args):

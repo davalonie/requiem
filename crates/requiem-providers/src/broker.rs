@@ -74,6 +74,7 @@ impl Settings {
             (C::ArtistRecordings, vec![P::MusicBrainz]),
             (C::SimilarArtists, vec![P::ListenBrainzLabs]),
             (C::RadioRecordings, vec![P::ListenBrainz]),
+            (C::GenreRecordings, vec![P::ListenBrainz]),
             (C::RecordingDetails, vec![P::ListenBrainz]),
             (C::StoreArtists, vec![P::ItunesSearch]),
             (C::ReleaseCalendar, vec![P::ItunesSearch, P::MusicBrainz]),
@@ -97,6 +98,7 @@ impl Settings {
                     empty_ms: DAY,
                 },
             ),
+            (C::GenreRecordings, fresh(1, 1)),
             (C::RecordingDetails, fresh(30, 7)),
             (C::StoreArtists, fresh(30, 7)),
             (

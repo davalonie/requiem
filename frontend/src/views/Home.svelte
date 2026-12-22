@@ -1,6 +1,6 @@
 <script>
   import {mobile} from '../lib/native.js';
-  import {locale,t,tr} from '../lib/i18n.js';
+  import {language,locale,t,tr} from '../lib/i18n.js';
   import PhonePlaylist from '../components/PhonePlaylist.svelte';
   import LibraryPlaylist from '../components/LibraryPlaylist.svelte';
   import PhoneDownloads from '../components/PhoneDownloads.svelte';
@@ -15,6 +15,8 @@
   import {loaders,context,count,likedEntry,albumEntry,rowThumbs} from '../lib/lists.js';
   import {playList,beginPlayRequest,playQueue} from '../lib/stores/playerStore.js';
   import {showToast} from '../lib/stores/toastStore.js';
+  import {listText} from '../lib/home.js';
+  import HomeChoices from '../components/HomeChoices.svelte';
   import Cover from '../components/Cover.svelte';
   import PlaylistDetail from '../components/PlaylistDetail.svelte';
   import ArtistPage from '../components/ArtistPage.svelte';
@@ -48,10 +50,26 @@
   $: greeting=$t(hour<6?'home.night':hour<13?'home.morning':hour<21?'home.afternoon':'home.night');
   const liked=likedEntry;
   const day=seconds=>new Date(seconds*1000).toLocaleDateString(locale(),{day:'numeric',month:'long'});
-  const recentEntry=p=>({type:p.kind,id:p.id,title:p.name,covers:p.coverArt?[coverArtUrl(p.coverArt,160)]:(p.covers||[]),
-    variant:p.kind==='generated'?(p.id==='weekly'?'weekly':'mix'):'plain',label:p.name.replace(/^Mix /,''),eyebrow:tr(p.kind==='generated'?'home.madeForYou':'home.list')});
-  const generatedEntry=g=>({type:'generated',id:g.key,title:g.name,covers:g.covers,variant:g.kind==='weekly'?'weekly':'mix',
-    label:g.name.replace(/^Mix /,''),description:g.description,eyebrow:tr('home.madeForYou'),state:g.state,count:g.count});
+  const recentText=p=>p.kind==='generated'?listText({key:p.id,name:p.name}):{name:p.name,label:p.name};
+  const recentEntry=p=>({type:p.kind,id:p.id,title:recentText(p).name,covers:p.coverArt?[coverArtUrl(p.coverArt,160)]:(p.covers||[]),
+    variant:p.kind==='generated'?(p.id==='weekly'?'weekly':'mix'):'plain',label:recentText(p).label,eyebrow:tr(p.kind==='generated'?'home.madeForYou':'home.list')});
+  function generatedEntry(g,_language){
+    const {name,description,label}=listText(g);
+    return {type:'generated',id:g.key,title:name,covers:g.covers,variant:g.kind==='weekly'?'weekly':'mix',
+      label,description,eyebrow:tr('home.madeForYou'),state:g.state,count:g.count};
+  }
+
+  // «Personalizar Inicio» (#88). A server without it answers an error and nothing of it shows.
+  let choices=null,choosing=false;
+  async function loadChoices(){
+    const [w,l]=await Promise.allSettled([api.welcome(),api.homeLists()]);
+    choices=w.status==='fulfilled'&&l.status==='fulfilled'?{...w.value,lists:l.value.lists}:null;
+  }
+  async function skipWelcome(){
+    try{await api.saveWelcome({});choices={...choices,pending:false};choosing=false;}
+    catch(e){showToast(e.message,'error');}
+  }
+  async function chosen(){choosing=false;loaded=false;generated=[];await Promise.all([loadChoices(),loadHome()]);releaseTries=0;void loadReleases();}
 
   async function loadHome(){
     const [r,g,a]=await Promise.allSettled([api.recent(),api.homePlaylists(),api.homeArtists()]);
@@ -75,6 +93,8 @@
     try{
       const r=await calendar();releases=r.items||[];
       if(r.preparing&&++releaseTries<60&&get(currentView)==='home')releasePoll=setTimeout(loadReleases,5000);
+      // The radar is made from the releases once they are ready.
+      else if(!r.preparing&&releaseTries){releaseTries=0;void loadHome();}
     }catch{/* The row simply does not show. */}
   }
   function openRelease(r){
@@ -87,9 +107,9 @@
     if(n.status==='fulfilled')newest=n.value;
   }
   onMount(()=>{
-    const stopView=currentView.subscribe(view=>{if(view==='home'){void loadHome();void loadAlbums();releaseTries=0;void loadReleases();}else{clearTimeout(poll);clearTimeout(releasePoll);}});
+    const stopView=currentView.subscribe(view=>{if(view==='home'){void loadHome();void loadChoices();void loadAlbums();releaseTries=0;void loadReleases();}else{clearTimeout(poll);clearTimeout(releasePoll);}});
     let first=true;
-    const stopRoot=homeRoot.subscribe(()=>{if(first){first=false;return;}detail=null;pages=[];phone=null;libraryList=null;favourites=null;});
+    const stopRoot=homeRoot.subscribe(()=>{if(first){first=false;return;}detail=null;pages=[];phone=null;libraryList=null;favourites=null;choosing=false;});
     return()=>{stopView();stopRoot();clearTimeout(poll);clearTimeout(releasePoll);};
   });
 
@@ -106,7 +126,7 @@
       if(mine!==token||detail?.id!==entry.id||detail?.type!==entry.type)return;
       const parts=[count(data.rows.length)];
       if(data.updated&&data.rows.length)parts.push(tr('home.updatedOn',{day:day(data.updated)}));
-      detail={...detail,...data,description:data.description||entry.description||'',meta:parts.join(' · '),loading:false};
+      detail={...detail,...data,description:(entry.type==='generated'?entry.description:data.description)||entry.description||'',meta:parts.join(' · '),loading:false};
     }catch(e){
       if(mine===token&&detail)detail={...detail,loading:false,rows:detail.rows||[],notice:e.message};
     }
@@ -130,11 +150,13 @@
     finally{busy=false;}
   }
   const save=()=>act(()=>api.saveGenerated(detail.id),r=>tr('home.saved',{name:r.name}));
-  const refresh=()=>act(()=>api.refreshHome(),()=>tr('home.refreshing'));
+  const refresh=()=>act(()=>api.refreshHome(detail.id),()=>tr('home.refreshing'));
   const activate=()=>act(()=>api.activateWeekly(),()=>tr('home.activated'));
 </script>
 
-{#if libraryList}
+{#if choosing&&choices}
+  <HomeChoices answers={choices} lists={choices.pending?[]:choices.lists} welcome={choices.pending} on:back={()=>choosing=false} on:skip={skipWelcome} on:done={chosen} />
+{:else if libraryList}
   {#key libraryList.id}<LibraryPlaylist id={libraryList.id} title={libraryList.title} kind={libraryList.kind} on:back={()=>libraryList=null} />{/key}
 {:else if favourites?.songs}
   <PhonePlaylist title={likedEntry.title} songs={favourites.songs} kind="liked" variant="liked" onRefresh={loadFavourites} on:back={()=>favourites=null} />
@@ -189,14 +211,24 @@
       {#if loaded&&!recent.length}<p class="hint">{$t('home.recentEmpty')}</p>{/if}
     </section>
 
+    {#if choices?.pending&&!offline}
+      <section class="welcome" aria-label={$t('choices.welcomeTitle')}>
+        <h2>{$t('choices.welcomeTitle')}</h2>
+        <p>{$t('choices.cardText')}</p>
+        <div><button class="pill" on:click={()=>choosing=true}>{$t('choices.open')}</button><button class="later" on:click={skipWelcome}>{$t('choices.skip')}</button></div>
+      </section>
+    {/if}
     {#if mobile&&offline}<PhoneDownloads on:collection={e=>phone=e.detail} />{/if}
     <section>
       <header class="shelf-head"><h2>{$t('home.madeForYouShelf')}</h2>
-        {#if status.updating}<span class="updating" role="status"><i aria-hidden="true" class="ph ph-arrows-clockwise"></i> {$t('home.updating')}</span>{/if}
+        <span class="head-actions">
+          {#if status.updating}<span class="updating" role="status"><i aria-hidden="true" class="ph ph-arrows-clockwise"></i> {$t('home.updating')}</span>{/if}
+          {#if choices&&!choices.pending}<button class="customise" aria-label={$t('choices.title')} title={$t('choices.title')} on:click={()=>choosing=true}><i aria-hidden="true" class="ph ph-sliders-horizontal"></i></button>{/if}
+        </span>
       </header>
       {#if generated.length}
         <div class="shelf">
-          {#each generated.map(generatedEntry) as entry (entry.id)}
+          {#each generated.map(g=>generatedEntry(g,$language)) as entry (entry.id)}
             <div class="card">
               <button class="card-open" on:click={()=>open(entry)} aria-label={$t('home.open',{name:entry.title})}>
                 <Cover covers={entry.covers} variant={entry.variant} label={entry.label} />
@@ -248,7 +280,7 @@
               <button class="card-open" on:click={()=>pages=[{type:'artist',id:artist.channelId}]} aria-label={$t('home.open',{name:artist.name})}>
                 <Cover covers={artist.thumbnail?[artist.thumbnail]:[]} variant="artist" />
                 <strong>{artist.name}</strong>
-                <small>Similar a {artist.similarTo}</small>
+                <small>{$t('home.similarTo',{name:artist.similarTo})}</small>
               </button>
             </div>
           {/each}
@@ -297,6 +329,13 @@
 
   .shelf-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:12px}
   h2{font-size:1.35rem;font-weight:800;letter-spacing:-.01em;line-height:1.2}
+  .head-actions{flex:none;display:inline-flex;align-items:center;gap:.4rem}
+  .customise{width:44px;height:44px;margin:-8px -8px -8px 0;display:grid;place-items:center;border-radius:50%;font-size:1.3rem;color:#b3b3b3}
+  .customise:hover{color:#fff}
+  .welcome{padding:1.1rem;border-radius:14px;background:linear-gradient(120deg,#c4a3ff2e,#ffffff0d)}
+  .welcome p{margin-top:.35rem;color:#d0d0d0;font-size:.92rem;line-height:1.4}
+  .welcome div{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem 1rem}
+  .later{margin-top:14px;min-height:44px;padding:0 .6rem;color:#b3b3b3;font-weight:600}
   .updating{flex:none;font-size:.78rem;color:#c4a3ff;display:inline-flex;align-items:center;gap:.3rem}
   .updating i{animation:spin 1.2s linear infinite}
   .shelf{display:grid;grid-auto-flow:column;grid-auto-columns:148px;gap:14px;overflow-x:auto;margin:0 calc(-1 * var(--gutter));padding:0 var(--gutter) 6px;scroll-snap-type:x proximity;scroll-padding-left:var(--gutter);scrollbar-width:none}

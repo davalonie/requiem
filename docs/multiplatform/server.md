@@ -713,11 +713,21 @@ The lists of Inicio, with 0.X's routes and answers: `GET /api/home/playlists`,
 `POST /api/home/playlists/refresh`, `POST /api/home/weekly`, `GET /api/home/artists`,
 `GET /api/home/playlists/{key}`, `POST /api/home/playlists/{key}/save` and
 `GET|PUT /api/home/settings` (`server/src/home`). How they are chosen is in
-[recommendations.md](recommendations.md#generated-lists-88).
+[recommendations.md](recommendations.md#generated-lists-88). New in 1.0:
+
+- `GET|PUT /api/home/lists`: the groups of lists in shelf order, `{"lists": [{"key", "visible"}]}`;
+  `PUT` takes `{"hidden": [...]}`. A hidden group is neither built nor listed.
+- `GET|PUT /api/home/welcome`: the optional welcome of a new account and what «Personalizar Inicio»
+  edits later: `pending`, `artists` (`name`, `channelId`), `genres`, `available`, `profile`
+  (`familiar`, `balanced`, `discovery`), `external` (the person's provider switch) and
+  `externalAvailable` (the installation's). Every field of `PUT` is optional; `{}` skips it.
+- `tz`, an IANA zone, on `GET /api/home/playlists` and on `refresh`: the person's day, which
+  renews the daily mix and the radar. The last one is kept; without any, the server's zone.
+- `only`, a list's key, on `refresh`: rebuilds that list alone.
 
 - **Updates.** One per account at a time, at most two on the server. `GET /api/home/playlists`
-  starts one when it is due: once a day, or five minutes after a failure, while the weekly list
-  waits for songs, or after a first listen. `refresh` starts one at once, at most once a minute
+  starts one when it is due: once a day, or five minutes after a failure (a provider's included),
+  while the weekly list waits for songs, or after a first listen. `refresh` starts one at once, at most once a minute
   (429 «Espera un minuto antes de volver a actualizar.»). The answer is the stored lists and
   `status` (`updating`, `checked`, `profile`, the weekly list's counts, `error`).
 - **Every step checks the session.** An update stops when the session ends, and lists are
@@ -746,9 +756,12 @@ The lists of Inicio, with 0.X's routes and answers: `GET /api/home/playlists`,
     account.
 - **Covered by:**
   - `home::tests`: an account with listens gets its mix, its artists row, its history lists
-    and, once activated, its weekly list from the fake providers, the library and YouTube;
+    and, once activated, its weekly list from the fake providers, the library and YouTube; a
+    new account gets its first lists from the welcome; the daily mix changes with the person's
+    day or when asked; hidden lists are not built; a homonym's songs stay out;
     a failing provider keeps the history list; the personal switch sends nothing; refusals
     and settings;
+  - `live_welcome`, run by hand, makes a new account's lists with the real providers;
   - the `home-lists` reference scenario: refusals, settings and the first load and refresh of
     an account without listens; `home-continue`: refusals, the library follow-up asked of
     Navidrome and the setting turning it off.

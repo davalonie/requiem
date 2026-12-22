@@ -11,7 +11,7 @@
 //!   Only catalogue names and MBIDs leave the server ([`crate::providers`]).
 use super::*;
 use requiem_engine::text::{credits, normalized};
-use requiem_providers::{Answer, Capability, Mbid, Query};
+use requiem_providers::{Answer, ArtistDetails, Capability, Mbid, Query};
 
 const SEEDS: usize = 5;
 const SIMILAR: usize = 10;
@@ -22,6 +22,8 @@ const QUARTER_MS: i64 = 90 * 24 * 3600 * 1000;
 /// Artists with one name told apart by their recordings: one request each, kept a month. 0.X gave
 /// up at three; Nach has five.
 const HOMONYMS: usize = 8;
+/// Unanswered lookups in a row after which a provider is left alone.
+const STRIKES: usize = 2;
 /// Titles heard by an artist kept as evidence of who it is.
 const EVIDENCE: usize = 50;
 /// How long a lookup may wait for a provider's quota.
@@ -34,6 +36,9 @@ pub(crate) struct Seed {
     /// identified, ambiguous, unresolved or unavailable, as 0.X.
     pub(crate) status: String,
     pub(crate) reason: String,
+    /// ISO 3166 code, once [`build`] reads it.
+    #[serde(default)]
+    pub(crate) country: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -52,6 +57,75 @@ pub(crate) struct Related {
     pub(crate) seeds: Vec<SeedRef>,
     /// The best similarity to one of its seeds, relative to that seed's best match (0–1).
     pub(crate) score: f64,
+    #[serde(default)]
+    pub(crate) country: Option<String>,
+}
+
+/// MusicBrainz's page of artists. After [`STRIKES`] unanswered lookups in a row the rest do not
+/// wait: only what is stored answers.
+pub(super) struct Pages<'a> {
+    s: &'a App,
+    account: i64,
+    strikes: usize,
+    pub(super) failed: bool,
+}
+impl<'a> Pages<'a> {
+    pub(super) fn new(s: &'a App, account: i64) -> Self {
+        Self {
+            s,
+            account,
+            strikes: 0,
+            failed: false,
+        }
+    }
+
+    pub(super) async fn read(&mut self, mbid: Mbid) -> Option<ArtistDetails> {
+        let wait = if self.strikes < STRIKES {
+            PATIENCE
+        } else {
+            Duration::ZERO
+        };
+        let (s, account) = (self.s, self.account);
+        let page = Query::Artist(mbid);
+        match providers::ask(s, account, Capability::ArtistDetails, page, wait).await {
+            Lookup::Found(Answer::ArtistDetails(details)) => {
+                self.strikes = 0;
+                Some(details)
+            }
+            Lookup::Found(_) | Lookup::Empty => None,
+            Lookup::Unavailable => {
+                self.strikes += 1;
+                self.failed = true;
+                None
+            }
+        }
+    }
+}
+
+/// The genres MusicBrainz gives an artist, or its tags without them.
+pub(super) fn tags(artist: &ArtistDetails) -> &[String] {
+    if artist.genres.is_empty() {
+        &artist.tags
+    } else {
+        &artist.genres
+    }
+}
+
+/// Whether an artist listened to with a seed belongs beside it. Few people listen to a small
+/// artist, and the mainstream they also hear scores like its own scene: Christina Aguilera 0.36 and
+/// Gata Cattana 0.28 for Natos y Waor (22-12-2026). Below the engine's threshold it must share the
+/// seed's country or a genre. An unknown country excludes nobody.
+fn fits(score: f64, seed: Option<&ArtistDetails>, artist: Option<&ArtistDetails>) -> bool {
+    let (Some(seed), Some(artist)) = (seed, artist) else {
+        return true;
+    };
+    score >= requiem_engine::STRONG_SIMILARITY
+        || seed.country.is_none()
+        || artist.country.is_none()
+        || seed.country == artist.country
+        || tags(artist)
+            .iter()
+            .any(|g| tags(seed).iter().any(|s| normalized(s) == normalized(g)))
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -175,6 +249,30 @@ fn heard(
         .collect())
 }
 
+/// Completes the listened artists with the ones chosen in the welcome, up to `limit`: as the person
+/// listens, what they hear takes their place.
+fn with_chosen(
+    c: &rusqlite::Connection,
+    account: i64,
+    mut heard: Vec<Heard>,
+    limit: usize,
+) -> rusqlite::Result<Vec<Heard>> {
+    let chosen = choices::welcome(c, account)?.unwrap_or_default().artists;
+    for artist in chosen {
+        let key = normalized(&artist.name);
+        if let Some(h) = heard.iter_mut().find(|h| normalized(&h.name) == key) {
+            h.titles.extend(artist.titles);
+        } else if heard.len() < limit {
+            heard.push(Heard {
+                name: artist.name,
+                titles: artist.titles,
+                ids: Vec::new(),
+            });
+        }
+    }
+    Ok(heard)
+}
+
 /// 0.X `identify`, with the providers of #86 in place of its own MusicBrainz client.
 pub(super) async fn identify(s: &App, account: i64, heard: &Heard) -> Seed {
     let seed = |status: &str, reason: &str, mbid: Option<String>| Seed {
@@ -182,6 +280,7 @@ pub(super) async fn identify(s: &App, account: i64, heard: &Heard) -> Seed {
         mbid,
         status: status.into(),
         reason: reason.into(),
+        country: None,
     };
     match heard.ids.as_slice() {
         [one] => return seed("identified", "recording_metadata", Some(one.clone())),
@@ -245,7 +344,10 @@ pub(super) async fn followed(s: &App, account: i64) -> Result<Vec<Heard>> {
     let since = now_ms() - QUARTER_MS;
     Ok(s.store
         .facts
-        .read(move |c| Ok(heard(c, account, since, FOLLOWED)?))?
+        .read(move |c| {
+            let heard = heard(c, account, since, FOLLOWED)?;
+            Ok(with_chosen(c, account, heard, FOLLOWED)?)
+        })?
         .await?)
 }
 
@@ -255,7 +357,10 @@ pub(super) async fn build(s: &App, account: i64) -> Result<Profile> {
     let heard = s
         .store
         .facts
-        .read(move |c| Ok(heard(c, account, since, SEEDS)?))?
+        .read(move |c| {
+            let heard = heard(c, account, since, SEEDS)?;
+            Ok(with_chosen(c, account, heard, SEEDS)?)
+        })?
         .await?;
     let mut seeds = Vec::new();
     for h in &heard {
@@ -264,7 +369,8 @@ pub(super) async fn build(s: &App, account: i64) -> Result<Profile> {
     let seed_keys: BTreeSet<String> = seeds.iter().map(|s| normalized(&s.name)).collect();
     let mut artists: Vec<Related> = Vec::new();
     let mut failures = false;
-    for seed in seeds.iter().filter(|s| s.status == "identified") {
+    let mut pages = Pages::new(s, account);
+    for seed in seeds.iter_mut().filter(|s| s.status == "identified") {
         let Some(mbid) = seed.mbid.as_deref().and_then(Mbid::parse) else {
             continue;
         };
@@ -285,6 +391,8 @@ pub(super) async fn build(s: &App, account: i64) -> Result<Profile> {
             }
         };
         let best = list.iter().map(|a| a.score).fold(0.0, f64::max);
+        let page = pages.read(mbid.clone()).await;
+        seed.country = page.as_ref().and_then(|p| p.country.clone());
         for candidate in list.into_iter().take(SIMILAR) {
             let name = candidate.name.trim();
             if name.is_empty() || name.chars().count() > 300 {
@@ -299,6 +407,16 @@ pub(super) async fn build(s: &App, account: i64) -> Result<Profile> {
             } else {
                 0.0
             };
+            // Only a weak match needs its page.
+            let theirs = if score < requiem_engine::STRONG_SIMILARITY {
+                pages.read(candidate.mbid.clone()).await
+            } else {
+                None
+            };
+            if !fits(score, page.as_ref(), theirs.as_ref()) {
+                continue;
+            }
+            let country = theirs.and_then(|p| p.country);
             let entry = match artists.iter_mut().position(|a| normalized(&a.name) == key) {
                 Some(i) => &mut artists[i],
                 None => {
@@ -308,6 +426,7 @@ pub(super) async fn build(s: &App, account: i64) -> Result<Profile> {
                         source_artist: String::new(),
                         seeds: Vec::new(),
                         score,
+                        country,
                     });
                     artists.last_mut().unwrap()
                 }
@@ -345,7 +464,29 @@ pub(super) async fn build(s: &App, account: i64) -> Result<Profile> {
 
 #[cfg(test)]
 mod unit {
-    use super::seed_names;
+    use super::{fits, seed_names};
+    use requiem_providers::{ArtistDetails, Mbid};
+
+    #[test]
+    fn a_weak_match_shares_the_country_or_a_genre_with_its_seed() {
+        let page = |country: Option<&str>, genres: &[&str]| ArtistDetails {
+            mbid: Mbid::parse("11111111-1111-4111-8111-111111111111").unwrap(),
+            name: "x".into(),
+            country: country.map(str::to_owned),
+            area: None,
+            disambiguation: None,
+            genres: genres.iter().map(|g| (*g).to_owned()).collect(),
+            tags: Vec::new(),
+            wikidata: None,
+        };
+        let seed = page(Some("ES"), &["hip hop"]);
+        let fits = |score, other: &ArtistDetails| fits(score, Some(&seed), Some(other));
+        assert!(!fits(0.36, &page(Some("US"), &["pop"])));
+        assert!(fits(0.28, &page(Some("ES"), &[])), "same country");
+        assert!(fits(0.34, &page(Some("PR"), &["Hip Hop"])), "same genre");
+        assert!(fits(0.34, &page(None, &[])), "unknown country");
+        assert!(fits(0.5, &page(Some("US"), &["pop"])), "a strong match");
+    }
 
     #[test]
     fn a_shared_credit_names_each_artist_and_a_band_stays_whole() {

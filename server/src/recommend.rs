@@ -1,14 +1,19 @@
 //! The account's history as the recommendation engine reads it (#87). Only this account's
 //! listens and marks are read; the engine sees them for one request and keeps nothing.
 //!
-//! Navidrome favourites and ratings stay in Navidrome: the routes that use the engine (#88,
-//! #63) add them as marks after asking Navidrome with the person's own session.
+//! Navidrome favourites and ratings stay in Navidrome: the lists that use the engine (#88) ask
+//! Navidrome for them with the person's own session and pass them as `library`.
 
 use requiem_engine::{Mark, Reported, Taste};
 use rusqlite::Connection;
 use std::collections::HashMap;
 
-pub(crate) fn taste(c: &Connection, account: i64, now_ms: i64) -> rusqlite::Result<Taste> {
+pub(crate) fn taste(
+    c: &Connection,
+    account: i64,
+    now_ms: i64,
+    library: &[Mark],
+) -> rusqlite::Result<Taste> {
     // Plays as (report, time); each report's text is read once. The report is the one resolved
     // when the listen arrived, as the summaries read it (#80).
     let mut plays = c.prepare_cached(
@@ -50,7 +55,7 @@ pub(crate) fn taste(c: &Connection, account: i64, now_ms: i64) -> rusqlite::Resu
          FROM track_preferences p JOIN track_reports r ON r.id = p.report_id
          WHERE p.account_id = ? AND (p.favorite = 1 OR p.rating > 0)",
     )?;
-    let marks: Vec<Mark> = marks
+    let mut marks: Vec<Mark> = marks
         .query_map([account], |r| {
             Ok(Mark {
                 title: r.get(0)?,
@@ -61,6 +66,7 @@ pub(crate) fn taste(c: &Connection, account: i64, now_ms: i64) -> rusqlite::Resu
             })
         })?
         .collect::<rusqlite::Result<_>>()?;
+    marks.extend_from_slice(library);
     Ok(Taste::from_plays(&reports, &plays, &marks, now_ms))
 }
 

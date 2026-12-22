@@ -187,6 +187,16 @@
    "scenario": "home-releases",
    "where": "steps.ana-releases.body.json.preparing",
    "reason": "The reference runs 1.0 with MUSIC_EXTERNAL_PROVIDERS=off, so nothing may leave it: the calendar is empty and says it is not being prepared. 0.X answered preparing:true and started a pass whose lookups it then refused one by one. With the providers on, 1.0 answers preparing:true on the first load too: home::releases::tests cover it."
+  },
+  {
+   "id": "daily-mix-reads-favourites",
+   "issue": "#88",
+   "scenario": "home-lists",
+   "where": [
+    "steps.ana-playlists.effects.navidrome",
+    "steps.bruno-refresh.effects.navidrome"
+   ],
+   "reason": "1.0 makes a daily mix, which 0.X did not have, and an update reads the person's own Navidrome favourites for it (getStarred2, read-only). Neither account has listens, so no list comes of it and the answers are equal."
   }
  ]
 }

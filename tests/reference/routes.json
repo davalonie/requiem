@@ -1945,6 +1945,8 @@
  ],
  "client_paths_without_route": {
   "web": [
+   "/api/home/lists",
+   "/api/home/welcome",
    "/api/{}/{}"
   ],
   "android": [

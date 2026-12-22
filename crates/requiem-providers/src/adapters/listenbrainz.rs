@@ -6,9 +6,10 @@ use serde_json::Value;
 
 use super::{Adapter, Malformed, mbid, text, wikidata_from_links};
 use crate::contract::{
-    Answer, Capability, CreditedArtist, ProviderId, Query, RadioRecording, RecordingInfo,
-    SimilarArtist,
+    Answer, Capability, CreditedArtist, GenreRecording, ProviderId, Query, RadioRecording,
+    RecordingInfo, SimilarArtist,
 };
+use crate::http::encode;
 
 pub struct ListenBrainz;
 pub struct ListenBrainzLabs;
@@ -33,6 +34,11 @@ impl Adapter for ListenBrainz {
                 artist.as_str(),
                 mode.as_str()
             ),
+            // The less popular third is mostly recordings nobody can play.
+            (Capability::GenreRecordings, Query::Genre(genre)) => format!(
+                "/1/lb-radio/tags?tag={}&operator=and&pop_begin=33&pop_end=100&count=100",
+                encode(genre.as_str())
+            ),
             (Capability::RecordingDetails, Query::Recordings(ids))
                 if !ids.is_empty() && ids.len() <= RECORDINGS_PER_REQUEST =>
             {
@@ -52,6 +58,20 @@ impl Adapter for ListenBrainz {
         _query: &Query,
         body: &Value,
     ) -> Result<Option<Answer>, Malformed> {
+        if capability == Capability::GenreRecordings {
+            let found: Vec<GenreRecording> = body
+                .as_array()
+                .ok_or(Malformed)?
+                .iter()
+                .filter_map(|r| {
+                    Some(GenreRecording {
+                        recording: mbid(&r["recording_mbid"])?,
+                        popularity: r["percent"].as_f64().unwrap_or(0.0).clamp(0.0, 100.0),
+                    })
+                })
+                .collect();
+            return Ok((!found.is_empty()).then_some(Answer::GenreRecordings(found)));
+        }
         let map = body.as_object().ok_or(Malformed)?;
         match capability {
             Capability::RadioRecordings => {

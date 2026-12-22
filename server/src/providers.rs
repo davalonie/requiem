@@ -116,7 +116,7 @@ impl Providers {
         }
     }
 
-    fn external(&self) -> bool {
+    pub(crate) fn external(&self) -> bool {
         self.settings.external
     }
 

@@ -139,14 +139,18 @@ Inicio's lists, built by `server/src/home` with the providers of #86 and this en
 them from Aurral; the rules below keep 0.X's behaviour where it had one.
 
 - **The profile** (`home::profile`).
-  - **Seeds:** the month's five most listened artists. A shared credit («A, B», «A feat. B»)
-    gives each artist, only when the split reads the credit the same way.
+  - **Seeds:** the month's five most listened artists, completed with the ones chosen in the
+    welcome: what a person hears takes their place. A shared credit («A, B», «A feat. B») gives
+    each artist, only when the split reads the credit the same way.
   - **Identity:** the MusicBrainz id the seed's own songs carry, when exactly one. Otherwise a
     MusicBrainz artist with exactly that name whose recordings include a title this account
-    heard. A name alone never identifies: homonyms stay `ambiguous`, more than eight
-    candidates too.
+    heard. A chosen artist brings the titles of its YouTube Music page instead. A name alone
+    never identifies: homonyms stay `ambiguous`, more than eight candidates too.
   - **Similar artists:** ListenBrainz's labs dataset, at most ten per identified seed, scored
-    against that seed's best match.
+    against that seed's best match. One below 0.5 must share the seed's country or a genre in
+    MusicBrainz; an unknown country excludes nobody. Few people listen to a small artist, and the
+    mainstream they also hear scores like its own scene: for Natos y Waor, Christina Aguilera
+    0.36 and Gata Cattana 0.28 (22-12-2026).
   - **State:** `ready`, `no_similar_results`, `insufficient_profile` or `unavailable` (a
     provider failed, or the person or the installation turned providers off).
   - It is rebuilt on each update; the provider answers it uses are cached (`cache.db`).
@@ -164,11 +168,35 @@ them from Aurral; the rules below keep 0.X's behaviour where it had one.
   songs by each of its first ten similar artists, taken in turns. A song is credited to the
   artist, found in the library first, then on YouTube Music. A mix whose seed left the
   ranking is removed.
+  - YouTube Music finds songs by name, so they may be a homonym's. When MusicBrainz knows 20 to
+    100 recordings of the artist and none of the found titles is there, its songs are left out.
+    An artist that returns few titles can be left out by mistake.
+- **«Mix diario».** Chosen again each day of the person's calendar, by the engine, from what is
+  already stored: it asks no provider.
+  - Known songs: the past year's listens and the favourites, Navidrome's included. New ones: the
+    songs of the other generated lists.
+  - The person's profile (Familiar, Balanced or Discovery) sets the share of each.
+  - The day and the account seed the choice, so repeating an update changes nothing. Asking for
+    it gives other songs. Yesterday's are left out while enough others remain.
+- **«Mix *genre*».** Weekly, up to three, or up to five when chosen in the welcome. The families
+  and the MusicBrainz genres each one covers are in `home::genres`.
+  - Its artists are the seeds and similar artists whose two main genres include it, three at
+    least unless it was chosen; up to three songs each, in turns.
+  - A chosen genre with less than half a list is completed with ListenBrainz's popular
+    recordings of that genre, at most two by one artist. ListenBrainz took 8 to 9 s to answer,
+    and once more than 25 s (22-12-2026): it is asked twice, and a list left short by a failure
+    is made again minutes later.
+- **«Radar de novedades».** Every Friday, from the releases the calendar (#89) shows as already
+  out: the first songs of each, in turns. It is made when the calendar ends its pass. A quiet
+  week keeps the last one, for up to four weeks.
 - **The artists row:** up to twelve similar artists, each with the YouTube Music channel of
   exactly that name.
 - **From the history**, without providers: «En bucle» (played at least three times in the last
   30 days) and «Vuelve a escuchar» (played at least three times, not in the last 60 days).
   Each needs five songs; an external song stays only while its source may stream.
+- **Favourites** stay the live «Tus favoritos» view; there is no generated copy.
+- **The welcome.** An account without listens may name up to ten artists, genres and a profile.
+  Everything is optional, and nothing is downloaded.
 - **Locating a proposal** (0.X `_acceptable`). The matcher's recommended candidate, or
   nothing. A candidate with the exact title and version whose credit only adds guests is the
   same proposal, unless several such candidates differ in length by more than three seconds.
@@ -178,9 +206,7 @@ them from Aurral; the rules below keep 0.X's behaviour where it had one.
 
 - The end of a queue (#63) takes songs from the generated lists, as 0.X did, not from the
   engine.
-- Navidrome's own favourites and ratings are not yet added to the taste of the weekly list.
-- Inicio's daily mix, radar, genre mixes, favourites list, the choice of visible lists and the
-  first-run guide of #88 are not built yet.
+- Navidrome's own favourites and ratings count in the daily mix, not yet in the weekly list.
 - There is no storage for blocks.
 - Reading the taste is not cached. If those routes ask for it often, they should keep a
   bounded per-account cache, invalidated by a new listen.

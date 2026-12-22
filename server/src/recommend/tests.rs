@@ -75,8 +75,8 @@ fn each_account_reads_only_its_own_history_and_marks() {
     )
     .unwrap();
 
-    let ana = taste(&c, 1, NOW).unwrap();
-    let bruno = taste(&c, 2, NOW).unwrap();
+    let ana = taste(&c, 1, NOW, &[]).unwrap();
+    let bruno = taste(&c, 2, NOW, &[]).unwrap();
     assert_eq!((ana.listens, bruno.listens), (1, 1));
     assert!(ana.affinity(&Artist::named("Faro Sur")) > 0.0);
     assert_eq!(ana.affinity(&Artist::named("Ola Lenta")), 0.0);
@@ -177,7 +177,7 @@ fn taste_at_scale() {
     let mut picks = 0;
     for _ in 0..5 {
         let start = std::time::Instant::now();
-        let t = taste(&c, 1, NOW).unwrap();
+        let t = taste(&c, 1, NOW, &[]).unwrap();
         let read = start.elapsed().as_secs_f64() * 1000.0;
         let request = Request {
             seeds: vec![Artist::named("Artista 7")],

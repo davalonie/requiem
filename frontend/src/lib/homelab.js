@@ -1,4 +1,5 @@
 import { call, getSession, coverArtUrl } from './api.js';
+import { timeZone } from './home.js';
 
 export const api = {
   sources: () => call('/api/sources'),
@@ -22,10 +23,15 @@ export const api = {
   capabilities: t => call(`/api/sources/${t.source}/${t.source_id}/capabilities`),
   saveSource: t => call(`/api/sources/${t.source_id}/save`,{method:"POST"}),
   recent: () => call('/api/recent-playlists'),
-  homePlaylists: () => call('/api/home/playlists'),
+  homePlaylists: () => call(`/api/home/playlists?tz=${encodeURIComponent(timeZone())}`),
   homePlaylist: key => call(`/api/home/playlists/${encodeURIComponent(key)}`),
   homeArtists: () => call('/api/home/artists'),
-  refreshHome: () => call('/api/home/playlists/refresh', {method:'POST'}),
+  /** Every list, or only the one with this key. */
+  refreshHome: (key='') => call(`/api/home/playlists/refresh?tz=${encodeURIComponent(timeZone())}${key?`&only=${encodeURIComponent(key)}`:''}`, {method:'POST'}),
+  homeLists: () => call('/api/home/lists'),
+  saveHomeLists: hidden => call('/api/home/lists', {method:'PUT',body:JSON.stringify({hidden})}),
+  welcome: () => call('/api/home/welcome'),
+  saveWelcome: answers => call('/api/home/welcome', {method:'PUT',body:JSON.stringify(answers)}),
   activateWeekly: () => call('/api/home/weekly', {method:'POST'}),
   saveGenerated: key => call(`/api/home/playlists/${encodeURIComponent(key)}/save`, {method:'POST'}),
 };
