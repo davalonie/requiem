@@ -18,6 +18,7 @@ and [development](../development.md). For assignments, milestones and live statu
 | How does an installation move from 0.X to 1.0, and back? | [Conversion](conversion.md) |
 | How is the installed app built, and what may its interface do? | [Installed app](app.md) |
 | How can a platform start before the Core exists? | [Desktop](desktop.md) · [iOS](ios.md) · [Android](android.md) · [Browser](web.md) |
+| What did 0.X cost, what does 1.0 cost, and what may a change not exceed? | [Comparison](performance.md) |
 | Which outputs need testing or signing? | [Build and release](build-and-release.md) |
 | How do we keep current installations working? | [Migration](migration.md) |
 

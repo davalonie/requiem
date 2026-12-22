@@ -35,6 +35,8 @@ active. Accounts are managed with the server itself: `requiem-server reset-passw
 | `tools/lab/lab.py up\|seed\|server\|down` | The isolated lab: its own Navidrome, fictitious library and user `ana`, and the real Requiem on `127.0.0.1:18480` ([development.md](development.md#the-lab)) |
 | `tools/lab/server_app.py` | The Requiem app the lab runs, with Spotify and YouTube replaced by fictitious answers |
 | `tools/lab/canciones_datos.py` | Fictitious songs the size of real ones (AAC 128 kbit/s, 3:20–4:30, large embedded cover) to measure data use and start times |
+| `tools/lab/compare_images.py --new IMAGE [--old 0.9.1] [--youtube]` | What 0.X and 1.0 cost, measured on the published images with invented data: memory, CPU and times ([results](multiplatform/performance.md)). About nine minutes, with nothing else running |
+| `tools/lab/core_speed/run.sh` | Time of each step of Requiem Core in Rust, WebAssembly and JNI, with the shared examples |
 | `tools/lab/nueva_importacion.py` | A new song tagged the way an import leaves it |
 | `tools/lab/camino_lento.py` | A slow, delayed link between the emulator and the lab server (speed and delay read live from `camino-lento.json`) |
 
