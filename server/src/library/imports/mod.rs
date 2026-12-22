@@ -57,6 +57,8 @@ pub(crate) struct Run {
     turn: tokio::sync::Mutex<()>,
     /// Held while a song is linked; `true` once paused (see `downloads::publish`).
     gate: tokio::sync::Mutex<bool>,
+    /// A choice was accepted while running: the worker takes it into the current round.
+    answered: tokio::sync::Notify,
 }
 
 /// Imports of this server in flight. Bounded by [`RUNNING_TOTAL`].
@@ -93,6 +95,7 @@ impl Imports {
             accepting: AtomicBool::new(true),
             turn: tokio::sync::Mutex::new(()),
             gate: tokio::sync::Mutex::new(false),
+            answered: tokio::sync::Notify::new(),
         });
         running.insert(job, run.clone());
         Ok(run)
@@ -111,6 +114,7 @@ impl Imports {
                 accepting: AtomicBool::new(false),
                 turn: tokio::sync::Mutex::new(()),
                 gate: tokio::sync::Mutex::new(false),
+                answered: tokio::sync::Notify::new(),
             }),
         );
         Some(Hold { imports: self, job })

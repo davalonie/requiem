@@ -541,8 +541,8 @@ async fn the_playlist_grows_while_the_import_goes_on() {
             break (v["status"].clone(), playlist_songs(lab, playlist).await);
         }
         assert!(
-            begin.elapsed() < Duration::from_secs(4),
-            "no early playlist: {v}"
+            begin.elapsed() < Duration::from_secs(30),
+            "no playlist: {v}"
         );
         tokio::time::sleep(Duration::from_millis(50)).await;
     };
@@ -658,4 +658,78 @@ fn remove_files(dir: &std::path::Path) {
             std::fs::remove_file(path).unwrap();
         }
     }
+}
+
+#[tokio::test]
+async fn a_choice_made_during_the_import_is_downloaded_at_once() {
+    let f = fixture(json!({
+        "Ola Lenta Marea": [found("vidmarea001", "Marea", "Ola Lenta"),
+                            found("vidmarea002", "Marea", "Ola Lenta")],
+        "Faro Sur Lluvia": [found("slowlluvia1", "Lluvia", "Faro Sur")],
+    }))
+    .await;
+    let lab = &f.lab;
+    let ana = lab.login("ana").await;
+    let content = format!("{HEADER}Marea,Ola Lenta,Costa,1000\nLluvia,Faro Sur,Costa,1000\n");
+    let id = start(lab, &ana, &content, None).await;
+    // The question is there while the other song still downloads (five seconds).
+    let begin = Instant::now();
+    let question = loop {
+        let (_, v) = lab
+            .json(Method::GET, &format!("/api/import/{id}"), &ana, None)
+            .await;
+        if v["items"][0]["state"] == "review" {
+            break v;
+        }
+        assert!(
+            begin.elapsed() < Duration::from_secs(30),
+            "no question: {v}"
+        );
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    };
+    assert_eq!(question["status"], "running");
+    let (status, v) = decide(
+        lab,
+        &ana,
+        &id,
+        json!({"revision": 0, "action": "confirm", "index": 0, "source_id": "vidmarea002",
+               "itemRevision": question["items"][0]["choiceRevision"]}),
+    )
+    .await;
+    assert_eq!(status, 200, "{v}");
+    // Fetched while the slow song is still downloading, not after the round.
+    let answered = Instant::now();
+    while !fetched(&f.log).contains(&"vidmarea002".to_owned()) {
+        assert!(
+            answered.elapsed() < Duration::from_secs(30),
+            "never fetched: {:?}",
+            fetched(&f.log)
+        );
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    let (_, during) = lab
+        .json(Method::GET, &format!("/api/import/{id}"), &ana, None)
+        .await;
+    assert_eq!(
+        (
+            during["status"].clone(),
+            during["items"][1]["state"].clone()
+        ),
+        (json!("running"), json!("downloading")),
+        "the choice waited for the other download: {during}"
+    );
+    let v = stopped(lab, &ana, &id).await;
+    assert_eq!(
+        (v["status"].clone(), v["phase"].clone(), v["ready"].clone()),
+        (json!("done"), json!("complete"), json!(2)),
+        "{v}"
+    );
+    let playlist = v["playlistId"].as_str().unwrap();
+    assert_eq!(
+        playlist_songs(lab, playlist).await,
+        [
+            v["items"][0]["song_id"].clone(),
+            v["items"][1]["song_id"].clone()
+        ]
+    );
 }

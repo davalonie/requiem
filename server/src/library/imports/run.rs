@@ -9,7 +9,9 @@ use super::*;
 use crate::helper::Priority;
 use crate::library::downloads::{Order, Stop};
 use futures_util::future::join_all;
+use futures_util::stream::{FuturesUnordered, StreamExt};
 use requiem_engine::matching::{self, Recording};
+use std::collections::HashSet;
 use std::time::{Duration, Instant};
 
 const SLOTS: usize = 2;
@@ -523,7 +525,9 @@ impl Worker {
             && item.selected().is_none()
             && item.decision().is_none()
             && item.detail.get("query").is_none()
-            && let Some(chosen) = self.remembered(item.report).await?
+            // Never an error here: the position has not taken its lookup turn yet, and the
+            // positions after it wait for that turn. Without the memory it is searched as usual.
+            && let Ok(Some(chosen)) = self.remembered(item.report).await
         {
             item.detail.insert("selected".into(), Value::Object(chosen));
             item.detail.insert("decision".into(), json!("confirmed"));
@@ -848,20 +852,64 @@ impl Worker {
     async fn round(&self, items: Vec<Item>) -> Step<()> {
         self.turns.reset();
         self.round_over.store(false, Ordering::SeqCst);
-        let unsettled = items
-            .into_iter()
-            .filter(|i| !SETTLED.contains(&i.state.as_str()))
-            .enumerate();
         let handled = async {
-            let outcomes = join_all(unsettled.map(|(ticket, i)| self.handle(i, ticket))).await;
+            let mut running = FuturesUnordered::new();
+            let mut busy: HashSet<i64> = HashSet::new();
+            // Answered while still finishing: looked at again when it ends.
+            let mut answered_busy: HashSet<i64> = HashSet::new();
+            let mut ticket = 0;
+            let start = |item: Item, ticket: usize| {
+                let position = item.position;
+                async move { (position, self.handle(item, ticket).await) }
+            };
+            for item in items {
+                if !SETTLED.contains(&item.state.as_str()) {
+                    busy.insert(item.position);
+                    running.push(start(item, ticket));
+                    ticket += 1;
+                }
+            }
+            let mut outcome = Ok(());
+            loop {
+                let fresh = tokio::select! {
+                    done = running.next() => {
+                        let Some((position, result)) = done else { break };
+                        busy.remove(&position);
+                        if let Err(halt) = result
+                            && outcome.is_ok()
+                        {
+                            outcome = Err(halt);
+                        }
+                        answered_busy.remove(&position)
+                    }
+                    // A choice accepted while the round runs joins it at once: the song is
+                    // searched or downloaded now, not after the other downloads.
+                    () = self.run.answered.notified() => true,
+                };
+                if !fresh || outcome.is_err() {
+                    continue;
+                }
+                match self.items().await {
+                    Ok(all) => {
+                        for item in all.into_iter().filter(|i| i.state == "pending") {
+                            if busy.contains(&item.position) {
+                                answered_busy.insert(item.position);
+                            } else {
+                                busy.insert(item.position);
+                                running.push(start(item, ticket));
+                                ticket += 1;
+                            }
+                        }
+                    }
+                    Err(halt) => outcome = Err(halt),
+                }
+            }
             self.round_over.store(true, Ordering::SeqCst);
             self.published.notify_one();
-            outcomes
+            outcome
         };
-        let (outcomes, published) = tokio::join!(handled, self.publisher());
-        for outcome in outcomes {
-            outcome?;
-        }
+        let (handled, published) = tokio::join!(handled, self.publisher());
+        handled?;
         published
     }
 
@@ -1403,6 +1451,9 @@ pub(super) async fn decide(
             },
         )
         .await?;
+        if let Some(running) = &running {
+            running.answered.notify_one();
+        }
         return answer(&s, job.id).await;
     }
     let Some(run) = run else {

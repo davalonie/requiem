@@ -603,6 +603,9 @@ answers and recovery: `POST /api/import/spotify`, `POST /api/import/file`, `GET 
   owner's export, without moving a position already imported) and `create_new` (only when the
   destination disappeared). A choice names the position's revision, so choices on other
   positions are accepted while the import runs; one on a position being processed is refused.
+  Searches run well ahead of downloads, so the questions come in the first seconds; an answer
+  joins the running round at once and its song is downloaded alongside the others (0.X took it
+  only after the round's downloads and indexing).
 - **Limits.** One running import per person and three in all (429 beyond).
 - **Recovery.** Pausing waits for a song being linked. A restart pauses a running import in
   phase `interrupted`. An unanswered creation is never repeated: `attach` names the playlist,
@@ -633,7 +636,8 @@ answers and recovery: `POST /api/import/spotify`, `POST /api/import/file`, `GET 
     Navidrome: a full import and its completion into the same playlist, a question answered by
     a choice, an omission in the manual inbox, one import per person, a pause and «Continuar»,
     `attach`, `refresh_source`, the global limit, the playlist growing during the import, the
-    later retry of a failed download and a remembered choice;
+    later retry of a failed download, a remembered choice and a choice downloaded during the
+    import;
   - `helper::tests` (the download lane) and `server/helper/test_helper_download.py` (a refused
     media URL fetched again);
   - the `imports` reference scenario, which compares answers, refusals, Navidrome calls in
