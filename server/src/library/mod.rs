@@ -93,7 +93,12 @@ pub(crate) fn routes() -> Router<App> {
         .route("/api/downloads/{job_id}", delete(downloads::remove))
         .route("/api/downloads/{job_id}/retry", post(downloads::retry))
         .layer(axum::extract::DefaultBodyLimit::max(64 * 1024))
-        .merge(imports::routes())
+}
+
+/// Imports carry exports of up to 4 Mi characters and archives of up to 8 MiB: outside the
+/// server's 1 MiB request limit, each route with its own.
+pub(crate) fn import_routes() -> Router<App> {
+    imports::routes()
 }
 
 /// Per-key async locks that disappear with their last holder: the map never outgrows the work

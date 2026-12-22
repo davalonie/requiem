@@ -733,3 +733,364 @@ async fn a_choice_made_during_the_import_is_downloaded_at_once() {
         ]
     );
 }
+
+// Batches (#85). ---------------------------------------------------------------------------------
+
+fn spotify_track(title: &str, artist: &str) -> Value {
+    json!({"title": title, "artist": artist, "album": "Costa", "duration": 1})
+}
+
+/// The batch once its queue stopped moving: no import running and the batch not running.
+async fn batch_settled(lab: &Lab, token: &str, id: &str) -> Value {
+    let begin = Instant::now();
+    loop {
+        // Nothing running first, then the batch: read the other way round, the batch could be
+        // from just before its import's end.
+        let idle = lab.s.library.imports.lock().is_empty();
+        let (status, v) = lab
+            .json(Method::GET, &format!("/api/import-batch/{id}"), token, None)
+            .await;
+        assert_eq!(status, 200, "{v}");
+        if idle && v["status"] != "running" {
+            return v;
+        }
+        assert!(
+            begin.elapsed() < Duration::from_secs(60),
+            "still running: {v}"
+        );
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+}
+
+async fn batch_post(lab: &Lab, token: &str, id: &str, verb: &str, body: Value) -> (u16, Value) {
+    lab.json(
+        Method::POST,
+        &format!("/api/import-batch/{id}/{verb}"),
+        token,
+        Some(body),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn a_batch_imports_its_playlists_one_after_another() {
+    let f = fixture(json!({
+        "Faro Sur Lluvia": [found("vidlluvia01", "Lluvia", "Faro Sur")],
+        "Ola Lenta Marea": [found("vidmarea001", "Marea", "Ola Lenta")],
+    }))
+    .await;
+    let lab = &f.lab;
+    let ana = lab.login("ana").await;
+    // An earlier import named like one of the playlists marks it as existing.
+    let earlier = start(
+        lab,
+        &ana,
+        &format!("{HEADER}Lluvia,Faro Sur,Costa,1000\n"),
+        None,
+    )
+    .await;
+    stopped(lab, &ana, &earlier).await;
+    let body = json!({"playlists": [
+        {"name": " viaje ", "tracks": [spotify_track("Lluvia", "Faro Sur")]},
+        {"name": "Vacía", "tracks": []},
+        {"name": "Otra", "tracks": [spotify_track("Marea", "Ola Lenta")]},
+    ]});
+    let (status, proposal) = lab
+        .json(
+            Method::POST,
+            "/api/import-batch/spotify",
+            &ana,
+            Some(body.clone()),
+        )
+        .await;
+    assert_eq!(status, 200, "{proposal}");
+    assert_eq!(
+        (proposal["status"].clone(), proposal["source"].clone()),
+        (json!("preview"), json!("spotify"))
+    );
+    let summary: Vec<Value> = proposal["playlists"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| json!([p["name"], p["total"], p["note"], p["existing"], p["state"]]))
+        .collect();
+    assert_eq!(
+        summary,
+        [
+            json!(["viaje", 1, null, true, "idle"]),
+            json!(["Vacía", 0, "empty", false, "idle"]),
+            json!(["Otra", 1, null, false, "idle"])
+        ]
+    );
+    // A new proposal replaces one never started.
+    let (_, replaced) = lab
+        .json(Method::POST, "/api/import-batch/spotify", &ana, Some(body))
+        .await;
+    let id = replaced["id"].as_str().unwrap().to_owned();
+    let (status, _) = lab
+        .json(
+            Method::GET,
+            &format!("/api/import-batch/{}", proposal["id"].as_str().unwrap()),
+            &ana,
+            None,
+        )
+        .await;
+    assert_eq!(status, 404);
+    let (_, latest) = lab.json(Method::GET, "/api/import-batch", &ana, None).await;
+    assert_eq!(latest["batch"]["id"], json!(id));
+    let bruno = lab.login("bruno").await;
+    let (status, _) = lab
+        .json(
+            Method::GET,
+            &format!("/api/import-batch/{id}"),
+            &bruno,
+            None,
+        )
+        .await;
+    assert_eq!(status, 404, "a batch is private");
+
+    let (status, refused) = batch_post(lab, &ana, &id, "start", json!({"selected": [3]})).await;
+    assert_eq!(
+        (status, refused["detail"].clone()),
+        (400, json!("invalid playlist position"))
+    );
+    let (status, _) = batch_post(lab, &ana, &id, "start", json!({"selected": [1]})).await;
+    assert_eq!(status, 422, "the empty playlist cannot be imported");
+    let (status, started) = batch_post(
+        lab,
+        &ana,
+        &id,
+        "start",
+        json!({"selected": [0, 1, 2], "names": {"2": "  Otra lista  "}}),
+    )
+    .await;
+    assert_eq!(status, 200, "{started}");
+    assert_eq!(started["status"], "running");
+    assert_eq!(started["playlists"][0]["state"], "running");
+    assert_eq!(started["playlists"][1]["state"], "skipped");
+    assert_eq!(started["playlists"][2]["state"], "waiting");
+    let (status, _) = batch_post(lab, &ana, &id, "start", json!({"selected": [0]})).await;
+    assert_eq!(status, 409, "already started");
+
+    let v = batch_settled(lab, &ana, &id).await;
+    assert_eq!(v["status"], "done", "{v}");
+    for (index, name) in [(0, "viaje"), (2, "Otra lista")] {
+        let entry = &v["playlists"][index];
+        assert_eq!(entry["state"], "started", "{v}");
+        assert_eq!(entry["name"], name);
+        assert_eq!(entry["import"]["status"], "done");
+        assert_eq!(
+            (
+                entry["import"]["total"].clone(),
+                entry["import"]["current"].clone()
+            ),
+            (json!(1), json!(1))
+        );
+        let import = entry["importId"].as_str().unwrap();
+        let (_, view) = lab
+            .json(Method::GET, &format!("/api/import/{import}"), &ana, None)
+            .await;
+        assert_eq!(view["sourceInfo"]["batch_id"], json!(id));
+        assert_eq!(view["sourceInfo"]["metadata_source"], "spotify_login");
+        assert_eq!(view["name"], name);
+    }
+    let (status, _) = batch_post(lab, &ana, &id, "remove", json!({"index": 0})).await;
+    assert_eq!(status, 409, "only a waiting playlist leaves the queue");
+
+    // Forgetting the batch keeps the imports.
+    let (status, v) = lab
+        .json(
+            Method::DELETE,
+            &format!("/api/import-batch/{id}"),
+            &ana,
+            None,
+        )
+        .await;
+    assert_eq!((status, v), (200, json!({"deleted": true})));
+    let (_, latest) = lab.json(Method::GET, "/api/import-batch", &ana, None).await;
+    assert_eq!(latest, json!({"batch": null}));
+    let (_, imports) = lab.json(Method::GET, "/api/imports", &ana, None).await;
+    assert_eq!(imports["imports"].as_array().unwrap().len(), 3);
+}
+
+#[tokio::test]
+async fn a_paused_batch_finishes_its_import_and_waits_for_continuar() {
+    let f = fixture(json!({
+        "Faro Sur Lluvia": [found("slowlluvia1", "Lluvia", "Faro Sur")],
+        "Ola Lenta Marea": [found("vidmarea001", "Marea", "Ola Lenta")],
+        "Ola Lenta Brisa": [found("vidbrisa001", "Brisa", "Ola Lenta")],
+    }))
+    .await;
+    let lab = &f.lab;
+    let ana = lab.login("ana").await;
+    let body = json!({"playlists": [
+        {"name": "Una", "tracks": [spotify_track("Lluvia", "Faro Sur")]},
+        {"name": "Dos", "tracks": [spotify_track("Marea", "Ola Lenta")]},
+        {"name": "Tres", "tracks": [spotify_track("Brisa", "Ola Lenta")]},
+    ]});
+    let (_, proposal) = lab
+        .json(Method::POST, "/api/import-batch/spotify", &ana, Some(body))
+        .await;
+    let id = proposal["id"].as_str().unwrap().to_owned();
+    let (status, _) = batch_post(lab, &ana, &id, "start", json!({"selected": [0, 1, 2]})).await;
+    assert_eq!(status, 200);
+    // Paused while the first (slow) one runs: it finishes, the next does not start.
+    let (_, paused) = batch_post(lab, &ana, &id, "pause", json!({})).await;
+    assert_eq!(
+        (paused["status"].clone(), paused["reason"].clone()),
+        (json!("paused"), json!("user"))
+    );
+    let (status, _) = batch_post(lab, &ana, &id, "remove", json!({"index": 2})).await;
+    assert_eq!(status, 200, "a waiting playlist leaves the queue");
+    let v = batch_settled(lab, &ana, &id).await;
+    assert_eq!(v["status"], "paused");
+    assert_eq!(v["playlists"][0]["state"], "started");
+    assert_eq!(v["playlists"][0]["import"]["status"], "done");
+    assert_eq!(v["playlists"][1]["state"], "waiting");
+    assert_eq!(v["playlists"][2]["state"], "skipped");
+
+    let (status, resumed) = batch_post(lab, &ana, &id, "resume", json!({})).await;
+    assert_eq!(status, 200, "{resumed}");
+    assert_eq!(resumed["playlists"][1]["state"], "running");
+    let v = batch_settled(lab, &ana, &id).await;
+    assert_eq!(v["status"], "done", "{v}");
+    assert_eq!(v["playlists"][1]["import"]["status"], "done");
+    let (status, _) = batch_post(lab, &ana, &id, "resume", json!({})).await;
+    assert_eq!(status, 409, "a finished batch cannot be continued");
+}
+
+#[tokio::test]
+async fn a_batch_waits_for_another_import_and_stops_when_its_import_is_paused() {
+    let f = fixture(json!({
+        "Faro Sur Lluvia": [found("slowlluvia1", "Lluvia", "Faro Sur")],
+        "Ola Lenta Marea": [found("slowmarea01", "Marea", "Ola Lenta")],
+        "Ola Lenta Brisa": [found("vidbrisa001", "Brisa", "Ola Lenta")],
+    }))
+    .await;
+    let lab = &f.lab;
+    let ana = lab.login("ana").await;
+    // Another import of hers runs: the queue cannot start and waits as `busy`.
+    let other = start(
+        lab,
+        &ana,
+        &format!("{HEADER}Lluvia,Faro Sur,Costa,1000\n"),
+        None,
+    )
+    .await;
+    let body = json!({"playlists": [
+        {"name": "Dos", "tracks": [spotify_track("Marea", "Ola Lenta")]},
+        {"name": "Tres", "tracks": [spotify_track("Brisa", "Ola Lenta")]},
+    ]});
+    let (_, proposal) = lab
+        .json(Method::POST, "/api/import-batch/spotify", &ana, Some(body))
+        .await;
+    let id = proposal["id"].as_str().unwrap().to_owned();
+    let (_, busy) = batch_post(lab, &ana, &id, "start", json!({"selected": [0, 1]})).await;
+    assert_eq!(
+        (
+            busy["status"].clone(),
+            busy["reason"].clone(),
+            busy["playlists"][0]["state"].clone()
+        ),
+        (json!("paused"), json!("busy"), json!("waiting"))
+    );
+    stopped(lab, &ana, &other).await;
+    let (_, resumed) = batch_post(lab, &ana, &id, "resume", json!({})).await;
+    assert_eq!(resumed["playlists"][0]["state"], "running", "{resumed}");
+    // Pausing that import (its «Pausar») pauses the queue as the person's choice.
+    let import = resumed["playlists"][0]["importId"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let (status, _) = lab
+        .json(
+            Method::POST,
+            &format!("/api/import/{import}/cancel"),
+            &ana,
+            None,
+        )
+        .await;
+    assert_eq!(status, 200);
+    let v = batch_settled(lab, &ana, &id).await;
+    assert_eq!(
+        (v["status"].clone(), v["reason"].clone()),
+        (json!("paused"), json!("user")),
+        "{v}"
+    );
+    assert_eq!(v["playlists"][0]["state"], "started");
+    assert_eq!(v["playlists"][0]["import"]["status"], "paused");
+    // «Continuar» on the batch leaves the import the person paused as it is and goes on.
+    let (_, resumed) = batch_post(lab, &ana, &id, "resume", json!({})).await;
+    assert_eq!(resumed["playlists"][1]["state"], "running", "{resumed}");
+    let v = batch_settled(lab, &ana, &id).await;
+    assert_eq!(v["status"], "done", "{v}");
+    assert_eq!(v["playlists"][0]["import"]["status"], "paused");
+}
+
+#[tokio::test]
+async fn an_exportify_archive_becomes_a_proposal() {
+    use std::io::Write;
+    let f = fixture(json!({})).await;
+    let lab = &f.lab;
+    let ana = lab.login("ana").await;
+    let mut raw = std::io::Cursor::new(Vec::new());
+    {
+        let mut zip = zip::ZipWriter::new(&mut raw);
+        let options = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Stored);
+        zip.start_file("road_trip.csv", options).unwrap();
+        zip.write_all(format!("{HEADER}Lluvia,Faro Sur,Costa,1000\n").as_bytes())
+            .unwrap();
+        zip.start_file("notes.txt", options).unwrap();
+        zip.write_all(b"x").unwrap();
+        zip.finish().unwrap();
+    }
+    let upload = |bytes: Vec<u8>| {
+        let req = axum::http::Request::post("/api/import-batch/zip")
+            .header("x-session-id", ana.as_str())
+            .header("content-type", "application/zip")
+            .body(axum::body::Body::from(bytes))
+            .unwrap();
+        async {
+            let response = tower::ServiceExt::oneshot(lab.s.router(), req)
+                .await
+                .unwrap();
+            let status = response.status().as_u16();
+            let body = http_body_util::BodyExt::collect(response.into_body())
+                .await
+                .unwrap()
+                .to_bytes();
+            (
+                status,
+                serde_json::from_slice::<Value>(&body).unwrap_or(Value::Null),
+            )
+        }
+    };
+    let (status, v) = upload(raw.into_inner()).await;
+    assert_eq!(status, 200, "{v}");
+    assert_eq!(
+        (v["source"].clone(), v["status"].clone()),
+        (json!("zip"), json!("preview"))
+    );
+    assert_eq!(v["playlists"][0]["name"], "Road trip");
+    assert_eq!(v["playlists"][0]["total"], 1);
+    let (status, v) = upload(vec![0; MAX_ZIP_FOR_TESTS + 1]).await;
+    assert_eq!(
+        (status, v["detail"].clone()),
+        (413, json!("the archive exceeds the 8 MiB limit"))
+    );
+    let (status, v) = upload(b"not a zip".to_vec()).await;
+    assert_eq!(
+        (status, v["detail"].clone()),
+        (422, json!("the file is not a ZIP archive"))
+    );
+    // An owner's export past the server's 1 MiB request limit still reaches the import.
+    let long = format!(
+        "{HEADER}Lluvia,Faro Sur,Costa,1000\n{}",
+        "\n".repeat(2 << 20)
+    );
+    let id = start(lab, &ana, &long, None).await;
+    stopped(lab, &ana, &id).await;
+}
+
+const MAX_ZIP_FOR_TESTS: usize = 8 << 20;

@@ -223,6 +223,7 @@ def _run(scenario: dict, temp_root: Path) -> dict:
                     variables[name] = response.cookies.get("music_session")
                 else:
                     variables[name] = _lookup(record["body"]["json"], source)
+            _chained_imports()
             current = state.logical(data_dir, navidrome)
             record["effects"] = {"navidrome": navidrome.calls[calls_seen:], "external": network.external[external_seen:]}
             record["state_changes"] = state.diff(previous, current)
@@ -230,6 +231,17 @@ def _run(scenario: dict, temp_root: Path) -> dict:
             steps.append(record)
     return {"format": 1, "scenario": scenario["name"], "backend": "fastapi-0.x", "epoch": world.EPOCH,
             "seed": world.SEED, "steps": steps, "final_state": previous}
+
+
+def _chained_imports(limit: float = 60) -> None:
+    """A batch starts its imports as tasks of the test client's event loop, not before answering:
+    wait for them (each one starts the next), so a step records everything it started."""
+    import routes.import_playlist as imports
+    deadline = time.monotonic() + limit
+    while imports._chained and time.monotonic() < deadline:
+        time.sleep(0.01)
+    if imports._chained:
+        raise RuntimeError("a batch import did not finish")
 
 
 def main(argv: list[str]) -> int:

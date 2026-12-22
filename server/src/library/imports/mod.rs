@@ -13,6 +13,7 @@
 //!   changed meanwhile, and never asks twice to create one: an unanswered creation is attached by
 //!   hand (`/attach`).
 //! - **A restart** pauses a running import in phase `interrupted`; «Continuar» resumes it.
+mod batch;
 mod inbox;
 mod run;
 pub(crate) mod source;
@@ -59,6 +60,8 @@ pub(crate) struct Run {
     gate: tokio::sync::Mutex<bool>,
     /// A choice was accepted while running: the worker takes it into the current round.
     answered: tokio::sync::Notify,
+    /// The person paused it (0.X `cancelled`): a batch then stops starting playlists.
+    stopped: AtomicBool,
 }
 
 /// Imports of this server in flight. Bounded by [`RUNNING_TOTAL`].
@@ -66,6 +69,8 @@ pub(crate) struct Run {
 pub(crate) struct Imports {
     running: std::sync::Mutex<HashMap<i64, Arc<Run>>>,
     pub(crate) spotify: std::sync::OnceLock<source::Spotify>,
+    /// Held while a batch's queue is read and written (0.X's batch lock).
+    batches: tokio::sync::Mutex<()>,
 }
 impl Imports {
     fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<i64, Arc<Run>>> {
@@ -96,6 +101,7 @@ impl Imports {
             turn: tokio::sync::Mutex::new(()),
             gate: tokio::sync::Mutex::new(false),
             answered: tokio::sync::Notify::new(),
+            stopped: AtomicBool::new(false),
         });
         running.insert(job, run.clone());
         Ok(run)
@@ -115,6 +121,7 @@ impl Imports {
                 turn: tokio::sync::Mutex::new(()),
                 gate: tokio::sync::Mutex::new(false),
                 answered: tokio::sync::Notify::new(),
+                stopped: AtomicBool::new(false),
             }),
         );
         Some(Hold { imports: self, job })
@@ -160,6 +167,7 @@ pub(crate) fn routes() -> Router<App> {
         .route("/api/manual-inbox/{ident}", delete(inbox_remove))
         // A 4 Mi-character export, escaped as JSON text.
         .layer(axum::extract::DefaultBodyLimit::max(24 << 20))
+        .merge(batch::routes())
 }
 
 /// A position as 0.X kept it.
@@ -249,11 +257,13 @@ pub(crate) struct Job {
     pub(crate) playlist: Option<String>,
     pub(crate) playlist_base: Vec<String>,
     pub(crate) create_intent: bool,
+    /// The batch it belongs to.
+    pub(crate) batch: Option<i64>,
 }
 
 const JOB: &str = "SELECT j.id,j.public_id,j.account_id,j.state,j.error,j.revision,i.source_name,
-    i.source_ref,i.source_info,i.phase,i.timings,i.playlist_ref,i.playlist_base,i.create_intent
-    FROM jobs j JOIN imports i ON i.job_id=j.id";
+    i.source_ref,i.source_info,i.phase,i.timings,i.playlist_ref,i.playlist_base,i.create_intent,
+    i.batch_job_id FROM jobs j JOIN imports i ON i.job_id=j.id";
 
 fn job_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Job> {
     let object = |text: String| -> Map<String, Value> {
@@ -278,6 +288,7 @@ fn job_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Job> {
         playlist: r.get(11)?,
         playlist_base: serde_json::from_str(&r.get::<_, String>(12)?).unwrap_or_default(),
         create_intent: r.get(13)?,
+        batch: r.get(14)?,
     })
 }
 
@@ -1183,6 +1194,7 @@ async fn cancel(
     let mut header = Header::from(&job);
     if let Some(run) = s.library.imports.get(job.id) {
         run.cancelled.store(true, Ordering::SeqCst);
+        run.stopped.store(true, Ordering::SeqCst);
         run.accepting.store(false, Ordering::SeqCst);
         *run.gate.lock().await = true;
         // The worker writes its own state when it stops.

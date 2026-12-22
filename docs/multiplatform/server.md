@@ -643,11 +643,61 @@ answers and recovery: `POST /api/import/spotify`, `POST /api/import/file`, `GET 
   - the `imports` reference scenario, which compares answers, refusals, Navidrome calls in
     order and the final state with 0.X.
 
+## Import batches (#85)
+
+Several playlists imported one after another, with 0.X's routes and answers:
+`GET /api/import-batch` (the person's latest batch), `POST /api/import-batch/zip|spotify`,
+`GET|PUT /api/import-batch/config`, `GET|DELETE /api/import-batch/{id}` and
+`POST /api/import-batch/{id}/start|resume|remove|pause` (`library::imports::batch`).
+
+- **The proposal.** One per person: a new one replaces any proposal not yet started.
+  - **Exportify's «Exportar todo» archive**, at most 8 MiB: one playlist per CSV member in the
+    archive's order, named after the file as Exportify writes it, read with the owner's export
+    reader. Members are named as Python's `zipfile` names them (UTF-8 when flagged, CP437
+    otherwise). At most 200 playlists and 64 MiB unpacked; a member over 4 MiB, or one that
+    cannot be read, is listed with a note instead of tracks.
+  - **The owner's Spotify sign-in.** The browser reads the playlists with the person's own
+    Spotify application and sends them: at most 200 playlists of 10,000 tracks. Fields are
+    read with pydantic's lax rules, as 0.X did.
+  - **The application id** (`config`): 32 lowercase hex digits kept per account
+    (`account_settings`), or fixed for everybody with `MUSIC_SPOTIFY_LOGIN_CLIENT_ID`. It is a
+    public identifier, never a secret.
+- **The queue.** `start` takes the chosen positions, optionally renamed, and imports them in
+  order as ordinary imports (`GET /api/import/{id}` shows each). A playlist whose name the
+  person already has is flagged `existing`. A playlist that cannot start is marked `failed`
+  and the queue goes on. Another import of the person running, a refused session or the
+  global limit pause the queue (`busy` or `session`), and `resume` continues it.
+- **Pausing.** `pause` starts no further playlist; the import running goes on to its end and,
+  if the person pauses that import, the batch stops with it. `resume` continues a paused import
+  unless the person paused it or it stopped on an error a resume cannot fix.
+- **Recovery.** A restart leaves the batch as it was: its paused import reads as `interrupted`
+  and `resume` continues it.
+- **Forgetting** (`DELETE`) removes the queue only; its imports, playlists and music stay.
+- **Differences from 0.X**, intentional:
+  - **Request size.** Imports have their own limits instead of the server's 1 MiB:
+    24 MiB for a single import, as before, 8 MiB for an archive (413 with 0.X's text) and
+    32 MiB for the playlists read from Spotify, where 0.X set none.
+  - **Unreadable members.** An encrypted member, one with an unsupported compression or with a
+    wrong checksum is listed as `unreadable`; 0.X failed the whole request with a 500.
+  - **Numbers past 64 bits.** A track number written as `1e20` is refused by pydantic but
+    read as a very large integer, as the browser's own JSON would send it.
+  - **Renamed duplicates.** When two names in `names` mean the same position (`"1"` and
+    `"01"`), 0.X kept the last in the document; 1.0 reads keys in sorted order.
+- **Covered by:**
+  - `library::imports::batch` against `server/tests/import_batches.json`, what 0.X answered for
+    236 Spotify bodies, starts, removals, configurations, names and archives, and its CP437
+    table (written by `server/tests/import_batches.py`);
+  - `library::imports::tests`: a batch importing its playlists one after another, a pause
+    waiting for «Continuar», a batch waiting for another import and stopping with a paused
+    import, and an archive becoming a proposal;
+  - the `import-batches` reference scenario: the application id, a proposal replaced by an
+    archive, refusals before and after the start, the queue, ownership and forgetting.
+
 ## Resource ownership
 
 On Unix the server locks its data directory for its lifetime. Both files pass the read-only
 preflight before the writer threads start. Unresolved conversions and broken foreign keys
-prevent activation. Running jobs, and queued single downloads, are marked interrupted before serving (a running playlist import is paused instead, to be resumed). Other queued
+prevent activation. Running jobs, and queued single downloads, are marked interrupted before serving (a running playlist import is paused instead, to be resumed, and an import batch keeps its state). Other queued
 work stays queued. Maintenance runs at startup and once per hour, using persisted task deadlines.
 
 The server owns two reusable HTTP pools. OIDC uses the configured identity origin and shares the public request budget. Only the configured library origin may receive a

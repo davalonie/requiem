@@ -67,6 +67,11 @@ PORTED = {
     "DELETE /api/import/{import_id}", "POST /api/import/{import_id}/decision",
     "POST /api/import/{import_id}/cancel", "POST /api/import/{import_id}/attach",
     "GET /api/manual-inbox", "DELETE /api/manual-inbox/{ident}",
+    "GET /api/import-batch", "POST /api/import-batch/zip", "POST /api/import-batch/spotify",
+    "GET /api/import-batch/config", "PUT /api/import-batch/config", "GET /api/import-batch/{ident}",
+    "DELETE /api/import-batch/{ident}", "POST /api/import-batch/{ident}/start",
+    "POST /api/import-batch/{ident}/resume", "POST /api/import-batch/{ident}/remove",
+    "POST /api/import-batch/{ident}/pause",
 }
 
 # 1.0 names jobs with UUIDs, as a real 0.X installation did (uuid4). The reference world's readable
@@ -345,13 +350,23 @@ def run(scenario_path: Path, binary: Path | None = None) -> dict:
         shutil.rmtree(temp_root, ignore_errors=True)
 
 
+# Work still moving: an import running, a batch playlist whose import has not been noted as
+# stopped, or a running batch with a playlist waiting for the next start.
+MOVING = """SELECT (SELECT count(*) FROM jobs WHERE kind='playlist_import' AND state='running')
+  + (SELECT count(*) FROM import_batch_playlists p JOIN jobs b ON b.id=p.job_id
+     JOIN jobs i ON i.public_id=p.import_public
+     WHERE p.state='running' AND b.state='running' AND i.state<>'running')
+  + (SELECT count(*) FROM jobs b WHERE b.kind='import_batch' AND b.state='running'
+     AND EXISTS (SELECT 1 FROM import_batch_playlists p WHERE p.job_id=b.id AND p.state='waiting')) AS n"""
+
+
 def settle(data_dir: Path, limit: float = 120) -> None:
-    """Wait until no import is running. 0.X's test client ran an import before answering; 1.0 runs it
-    after, so its effects are recorded with the step that started it."""
+    """Wait until no import is running and no batch is about to start one. 0.X's test client ran an
+    import before answering (and the capture waits for a batch's chained imports); 1.0 runs them
+    after, so their effects are recorded with the step that started them."""
     deadline = time.monotonic() + limit
     while time.monotonic() < deadline:
-        running = state._rows(data_dir / "requiem.db",
-                              "SELECT count(*) AS n FROM jobs WHERE kind='playlist_import' AND state='running'")
+        running = state._rows(data_dir / "requiem.db", MOVING)
         if not running or running[0]["n"] == 0:
             time.sleep(0.1)  # The worker leaves its reservation right after its last save.
             return

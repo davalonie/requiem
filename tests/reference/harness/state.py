@@ -61,6 +61,13 @@ def logical(data_dir: Path, navidrome) -> dict:
                           "origin_index": r["origin_index"], "status": p["status"], "title": p["track"]["title"]}
                          for r in _rows(requiem, "SELECT owner, origin_import_id, origin_index, payload FROM manual_inbox")
                          for p in [json.loads(r["payload"])]],
+        # A batch of playlists and what became of each (#85).
+        "import_batches": [{"owner": r["owner"], "id": r["id"], "source": b["source"], "status": b["status"],
+                            "reason": b.get("reason"),
+                            "playlists": [{"name": e["name"], "total": e["total"], "state": e["state"],
+                                           "import_id": e.get("importId")} for e in b["playlists"]]}
+                           for r in _rows(requiem, "SELECT id, owner, payload FROM import_batches")
+                           for b in [json.loads(r["payload"])]],
         "navidrome": navidrome.state(),
     }
 
@@ -90,6 +97,12 @@ def logical_v1(data_dir: Path, navidrome) -> dict:
                           "JOIN accounts a ON a.id=r.account_id"):
         preferences.append({"owner": r["owner"], "key": f"recent:{r['kind']}:{r['ref']}",
                             "value": {"kind": r["kind"], "id": r["ref"], "name": r["name"], "coverArt": r["cover_art"]}})
+    # Other preferences are account settings, under 0.X's key and with its value. 0.X kept the batch
+    # import's Spotify application id under the "nd:" owner of its import tables.
+    for r in _rows(facts, "SELECT a.navidrome_user_id AS owner, s.key, s.value FROM account_settings s "
+                          "JOIN accounts a ON a.id=s.account_id"):
+        owner = ("nd:" if r["key"] == "spotify_login_client_id" else "") + r["owner"]
+        preferences.append({"owner": owner, "key": r["key"], "value": json.loads(r["value"])})
     playlists = []
     for r in _rows(facts, "SELECT p.id AS pk, a.navidrome_user_id AS owner, p.public_id, p.name, p.revision FROM playlists p "
                           "JOIN accounts a ON a.id=p.account_id"):
@@ -133,6 +146,17 @@ def logical_v1(data_dir: Path, navidrome) -> dict:
                          for r in _rows(facts, "SELECT a.navidrome_user_id AS uid, i.origin_public, i.origin_position, "
                                                "i.state, i.source_track FROM inbox_items i "
                                                "JOIN accounts a ON a.id=i.account_id WHERE i.state<>'discarded'")],
+        "import_batches": [{"owner": "nd:" + r["uid"], "id": str(uuid.UUID(bytes=r["public_id"])), "source": r["source"],
+                            "status": {"queued": "preview"}.get(r["state"], r["state"]), "reason": r["reason"],
+                            "playlists": [{"name": e["name"], "total": e["total"], "state": e["state"],
+                                           "import_id": None if e["import_public"] is None
+                                           else str(uuid.UUID(bytes=e["import_public"]))}
+                                          for e in _rows(facts, "SELECT name, total, state, import_public FROM "
+                                                                f"import_batch_playlists WHERE job_id={int(r['id'])} "
+                                                                "ORDER BY position")]}
+                           for r in _rows(facts, "SELECT j.id, j.public_id, a.navidrome_user_id AS uid, j.state, "
+                                                 "b.source, b.reason FROM import_batches b JOIN jobs j ON j.id=b.job_id "
+                                                 "JOIN accounts a ON a.id=j.account_id ORDER BY j.id")],
         "navidrome": navidrome.state(),
     }
 

@@ -203,8 +203,10 @@ impl Server {
             .merge(crate::public_routes())
             .fallback_service(ServeDir::new(&self.config.web))
             .layer(limits);
-        // A cover upload reads its body in pieces up to its own 8 MiB limit (413 with 0.X's text).
+        // A cover upload reads its body in pieces up to its own 8 MiB limit (413 with 0.X's text);
+        // imports have their own limits too.
         let routes = crate::playlists::upload_routes()
+            .merge(crate::library::import_routes())
             .with_state(self.clone())
             .merge(limited);
         routes

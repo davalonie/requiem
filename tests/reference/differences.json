@@ -161,10 +161,17 @@
   {
    "id": "import-timings-measured",
    "issue": "#85",
-   "scenario": "imports",
+   "scenario": "import*",
    "where": ["steps.*.body.json.timings*", "steps.*.body.json.items[[]*].timings*",
              "steps.*.body.json.imports[[]*].timings*"],
    "reason": "Stage timings are measured seconds, different on every run of either backend. 1.0 measures the same stages (playlist, library_lookup, search, acoustic, audio_total, indexing, playlist_update, retry_backoff, wall); 0.X also split out search_provider_http inside search, which 1.0's helper does not time separately."
+  },
+  {
+   "id": "import-list-same-instant-order",
+   "issue": "#85",
+   "scenario": "import-batches",
+   "where": ["steps.ana-imports*.body.json.imports[[]*]*"],
+   "reason": "Both backends list imports newest first. A batch starts its two imports within one step of the frozen reference clock, so both were updated at the same instant: 0.X then kept insertion order, 1.0 breaks the tie by the later job first, as a real clock would order them."
   }
  ]
 }

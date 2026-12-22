@@ -90,6 +90,12 @@ def normalize(capture: dict, rules: dict) -> dict:
             # A validation report is not part of the contract, only its status: FastAPI's pydantic locations
             # and messages, or 1.0's bare ContractError. Errors with Requiem's own text keep it.
             step["body"] = {"validation_error": True}
+        # State changes are sets too: once ids are placeholders, their order no longer depends on
+        # random ids (two imports started by the same step).
+        for change in (step.get("state_changes") or {}).values():
+            for side in ("added", "removed"):
+                if isinstance(change.get(side), list):
+                    change[side] = sorted(change[side], key=state._key)
     result["final_state"] = state.canonical(result.get("final_state") or {})
     result.pop("backend", None)
     result.pop("final_state_pending", None)

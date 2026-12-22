@@ -194,8 +194,14 @@ below.
 - **`inbox_items`** and **`publication_intents`.** The manual inbox, and the journal of the
   shared song store (#18). An inbox item keeps the origin's name and id after the import is
   deleted, as 0.X did.
+- **`import_batches`** and **`import_batch_playlists`** (migration 8). A batch is an
+  `import_batch` job: the proposal is `queued`, then `running`, `paused` or `done`. The header
+  keeps the source (`zip`, `spotify`) and why it paused (`user`, `session`, `busy`). Each
+  playlist keeps its name, count, note, whether the person already had one so named, its state
+  (`idle`, `waiting`, `running`, `started`, `skipped`, `failed`) and the public id of the import
+  it became. Its source is stored only until it starts or is left out.
 - **At start**, a running playlist import becomes `paused` in phase `interrupted`, with its
-  revision unchanged, so «Continuar» resumes it. Other jobs left `running` become
+  revision unchanged, so «Continuar» resumes it. A batch keeps its state. Other jobs left `running` become
   `error: interrupted by restart`, as captured from 0.X. Queued jobs resume.
 
 ### Personal derived data

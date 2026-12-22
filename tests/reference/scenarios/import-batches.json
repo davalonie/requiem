@@ -1,0 +1,357 @@
+{
+ "name": "import-batches",
+ "description": "Import batches: the Spotify application id, a proposal from the owner's Spotify sign-in replaced by an Exportify archive, refusals before the start, the queue importing its playlists one after another, refusals after it, ownership and forgetting the queue while its imports stay.",
+ "routes": [
+  "GET /api/import-batch",
+  "POST /api/import-batch/zip",
+  "POST /api/import-batch/spotify",
+  "GET /api/import-batch/config",
+  "PUT /api/import-batch/config",
+  "GET /api/import-batch/{ident}",
+  "DELETE /api/import-batch/{ident}",
+  "POST /api/import-batch/{ident}/start",
+  "POST /api/import-batch/{ident}/resume",
+  "POST /api/import-batch/{ident}/remove",
+  "POST /api/import-batch/{ident}/pause"
+ ],
+ "steps": [
+  {
+   "id": "login-ana",
+   "method": "POST",
+   "path": "/api/login",
+   "json": {
+    "username": "ana",
+    "password": "ana-reference-pass"
+   },
+   "save": {
+    "ana": "$.sessionId"
+   }
+  },
+  {
+   "id": "login-bruno",
+   "method": "POST",
+   "path": "/api/login",
+   "json": {
+    "username": "bruno",
+    "password": "bruno-reference-pass"
+   },
+   "save": {
+    "bruno": "$.sessionId"
+   }
+  },
+  {
+   "id": "ana-no-batch",
+   "as": "ana",
+   "method": "GET",
+   "path": "/api/import-batch"
+  },
+  {
+   "id": "ana-config",
+   "as": "ana",
+   "method": "GET",
+   "path": "/api/import-batch/config"
+  },
+  {
+   "id": "ana-config-invalid",
+   "as": "ana",
+   "method": "PUT",
+   "path": "/api/import-batch/config",
+   "json": {
+    "clientId": "ABC"
+   }
+  },
+  {
+   "id": "ana-config-save",
+   "as": "ana",
+   "method": "PUT",
+   "path": "/api/import-batch/config",
+   "json": {
+    "clientId": "0123456789abcdef0123456789abcdef"
+   }
+  },
+  {
+   "id": "bruno-config",
+   "as": "bruno",
+   "method": "GET",
+   "path": "/api/import-batch/config"
+  },
+  {
+   "id": "ana-spotify-invalid",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/import-batch/spotify",
+   "json": {
+    "playlists": []
+   }
+  },
+  {
+   "id": "ana-spotify",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/import-batch/spotify",
+   "json": {
+    "playlists": [
+     {
+      "name": " Viaje ",
+      "tracks": [
+       {
+        "title": "Brisa",
+        "artist": "Faro Sur",
+        "album": "Costa",
+        "artists": [
+         "Faro Sur"
+        ],
+        "duration": 200,
+        "trackNumber": "1",
+        "releaseDate": "2015",
+        "sourceId": "aaa"
+       }
+      ]
+     },
+     {
+      "name": "Vacía",
+      "tracks": []
+     }
+    ]
+   },
+   "save": {
+    "first": "$.id"
+   }
+  },
+  {
+   "id": "before-zip",
+   "tick": 5
+  },
+  {
+   "id": "ana-zip-invalid",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/import-batch/zip",
+   "headers": {
+    "content-type": "application/zip"
+   },
+   "body_b64": "bm90IGEgemlw"
+  },
+  {
+   "id": "ana-zip",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/import-batch/zip",
+   "headers": {
+    "content-type": "application/zip"
+   },
+   "body_b64": "UEsDBBQAAAAIAAAAIVwcLymxbAAAAJkAAAATAAAARXhwb3J0aWZ5L3ZpYWplLmNzdgspSkzOVvBLzE3VcSwqySwuAbM1ijV1HHOSSnMhMi6lRYklmfl5Chq5QIkQsJbQIE8up6LM4kQdt8SifIXg0iId5/zikkQdIwMQ0CkuyC/JTKu0KgGptkpMTOTyTSxKxVRtYmqKoTopKYkLAFBLAwQUAAAACAAAACFcrhEZi3sAAACaAAAAGAAAAEV4cG9ydGlmeS9vdHJhX2xpc3RhLmNzdmWLQQrCMBBF9zlFlhVmYV1Jd8UiFIqC1gOMkwjBJiOTycLbG+vSv3rw3p8F6WlPGD30oiHryk3eQL/cS/yZoQhq4GSbWMW8Xm6X0Qw+Eyem4BDOC9rJJ0WAdr+tg/xiDY93p9++IyIzJhWGIwrbaxE4cK75rv2PnXPmA1BLAwQUAAAACAAAACFcY/ENCxEAAAAPAAAAEgAAAEV4cG9ydGlmeS9yb3RhLmNzdivOz8lXKM1TKMksKc3J5wIAUEsDBBQAAAAIAAAAIVyDFtyMAwAAAAEAAAATAAAARXhwb3J0aWZ5L25vdGFzLnR4dKsAAFBLAQIUAxQAAAAIAAAAIVwcLymxbAAAAJkAAAATAAAAAAAAAAAAAACAAQAAAABFeHBvcnRpZnkvdmlhamUuY3N2UEsBAhQDFAAAAAgAAAAhXK4RGYt7AAAAmgAAABgAAAAAAAAAAAAAAIABnQAAAEV4cG9ydGlmeS9vdHJhX2xpc3RhLmNzdlBLAQIUAxQAAAAIAAAAIVxj8Q0LEQAAAA8AAAASAAAAAAAAAAAAAACAAU4BAABFeHBvcnRpZnkvcm90YS5jc3ZQSwECFAMUAAAACAAAACFcgxbcjAMAAAABAAAAEwAAAAAAAAAAAAAAgAGPAQAARXhwb3J0aWZ5L25vdGFzLnR4dFBLBQYAAAAABAAEAAgBAADDAQAAAAA=",
+   "save": {
+    "batch": "$.id"
+   }
+  },
+  {
+   "id": "ana-first-replaced",
+   "as": "ana",
+   "method": "GET",
+   "path": "/api/import-batch/{first}"
+  },
+  {
+   "id": "ana-latest",
+   "as": "ana",
+   "method": "GET",
+   "path": "/api/import-batch"
+  },
+  {
+   "id": "bruno-batch-foreign",
+   "as": "bruno",
+   "method": "GET",
+   "path": "/api/import-batch/{batch}"
+  },
+  {
+   "id": "bruno-start-foreign",
+   "as": "bruno",
+   "method": "POST",
+   "path": "/api/import-batch/{batch}/start",
+   "json": {
+    "selected": [
+     0
+    ]
+   }
+  },
+  {
+   "id": "ana-remove-preview",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/import-batch/{batch}/remove",
+   "json": {
+    "index": 0
+   }
+  },
+  {
+   "id": "ana-pause-preview",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/import-batch/{batch}/pause"
+  },
+  {
+   "id": "ana-resume-preview",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/import-batch/{batch}/resume"
+  },
+  {
+   "id": "ana-start-invalid",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/import-batch/{batch}/start",
+   "json": {
+    "selected": []
+   }
+  },
+  {
+   "id": "ana-start-bad-position",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/import-batch/{batch}/start",
+   "json": {
+    "selected": [
+     0,
+     7
+    ]
+   }
+  },
+  {
+   "id": "ana-start-nothing",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/import-batch/{batch}/start",
+   "json": {
+    "selected": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "ana-start",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/import-batch/{batch}/start",
+   "json": {
+    "selected": [
+     0,
+     "1",
+     2
+    ],
+    "names": {
+     "1": "  Otra  "
+    }
+   }
+  },
+  {
+   "id": "after-start",
+   "tick": 60
+  },
+  {
+   "id": "ana-batch-done",
+   "as": "ana",
+   "method": "GET",
+   "path": "/api/import-batch/{batch}",
+   "save": {
+    "imp": "$.playlists.0.importId"
+   }
+  },
+  {
+   "id": "ana-import-of-batch",
+   "as": "ana",
+   "method": "GET",
+   "path": "/api/import/{imp}"
+  },
+  {
+   "id": "ana-start-again",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/import-batch/{batch}/start",
+   "json": {
+    "selected": [
+     0
+    ]
+   }
+  },
+  {
+   "id": "ana-remove-started",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/import-batch/{batch}/remove",
+   "json": {
+    "index": 0
+   }
+  },
+  {
+   "id": "ana-remove-invalid",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/import-batch/{batch}/remove",
+   "json": {
+    "index": -1
+   }
+  },
+  {
+   "id": "ana-remove-bad-position",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/import-batch/{batch}/remove",
+   "json": {
+    "index": 9
+   }
+  },
+  {
+   "id": "ana-pause-done",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/import-batch/{batch}/pause"
+  },
+  {
+   "id": "ana-resume-done",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/import-batch/{batch}/resume"
+  },
+  {
+   "id": "ana-imports",
+   "as": "ana",
+   "method": "GET",
+   "path": "/api/imports"
+  },
+  {
+   "id": "bruno-forget-foreign",
+   "as": "bruno",
+   "method": "DELETE",
+   "path": "/api/import-batch/{batch}"
+  },
+  {
+   "id": "ana-forget",
+   "as": "ana",
+   "method": "DELETE",
+   "path": "/api/import-batch/{batch}"
+  },
+  {
+   "id": "ana-forgotten",
+   "as": "ana",
+   "method": "GET",
+   "path": "/api/import-batch/{batch}"
+  },
+  {
+   "id": "ana-latest-after",
+   "as": "ana",
+   "method": "GET",
+   "path": "/api/import-batch"
+  },
+  {
+   "id": "ana-imports-kept",
+   "as": "ana",
+   "method": "GET",
+   "path": "/api/imports"
+  },
+  {
+   "id": "anonymous-batch",
+   "method": "GET",
+   "path": "/api/import-batch"
+  }
+ ]
+}

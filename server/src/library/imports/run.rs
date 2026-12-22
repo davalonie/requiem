@@ -98,6 +98,9 @@ impl Drop for Turn<'_> {
 }
 
 struct Worker {
+    /// The import's public id and its batch, for the batch's queue when it stops.
+    public: [u8; 16],
+    batch: Option<i64>,
     s: App,
     p: session::Principal,
     grant: Credential,
@@ -1229,7 +1232,21 @@ impl Worker {
         if saved.is_err() {
             eprintln!("import {}: final state not saved", self.job);
         }
+        let next = match self.batch {
+            Some(batch) => {
+                let stopped = self.run.stopped.load(Ordering::SeqCst);
+                let error = self.header().error.clone();
+                super::batch::finished(&self.s, batch, self.public, stopped, error)
+                    .await
+                    .then_some(batch)
+            }
+            None => None,
+        };
         self.s.library.imports.release(self.job);
+        // The next playlist of the batch, now that this import no longer counts as running.
+        if let Some(batch) = next {
+            super::batch::advance(&self.s, &self.p, &self.grant, batch).await;
+        }
     }
 }
 
@@ -1237,6 +1254,8 @@ impl Worker {
 pub(super) fn spawn(s: App, p: session::Principal, grant: Credential, job: Job, run: Arc<Run>) {
     tokio::spawn(async move {
         let worker = Worker {
+            public: job.public,
+            batch: job.batch,
             header: std::sync::Mutex::new(Header::from(&job)),
             s,
             p,
@@ -1306,7 +1325,7 @@ fn invalid_position() -> ApiError {
 }
 
 /// 0.X `start_worker` after a choice: running again, saved together with the choice.
-async fn restart(
+pub(super) async fn restart(
     s: &App,
     p: session::Principal,
     grant: Credential,

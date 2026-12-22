@@ -374,11 +374,11 @@ const COLUMNS: [(&str, &[&str]); 10] = [
     ),
 ];
 
-fn casefold(text: &str) -> String {
+pub(crate) fn casefold(text: &str) -> String {
     text.to_lowercase().replace('ß', "ss")
 }
 
-fn result(
+pub(crate) fn result(
     name: String,
     tracks: Vec<Map<String, Value>>,
     total: Option<usize>,

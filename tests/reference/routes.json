@@ -1944,7 +1944,9 @@
   }
  ],
  "client_paths_without_route": {
-  "web": [],
+  "web": [
+   "/api/{}/{}"
+  ],
   "android": [
    "/api/manual-inbox/[^/]+/upload",
    "/api/stream"

@@ -41,7 +41,8 @@ pub fn recover_interrupted_jobs(conn: &rusqlite::Connection, now_ms: i64) -> Res
         "UPDATE jobs SET state = 'paused' WHERE state = 'running' AND kind = 'playlist_import'",
         [],
     )?;
-    let interrupted = "(state = 'running' AND kind != 'playlist_import') \
+    // A running batch stays running: it reads as paused (interrupted) until «Continuar», as 0.X.
+    let interrupted = "(state = 'running' AND kind NOT IN ('playlist_import', 'import_batch')) \
                        OR (state = 'queued' AND kind = 'download')";
     conn.execute(
         &format!(
