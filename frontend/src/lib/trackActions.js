@@ -8,7 +8,9 @@ import {saveSheet} from './saveSong.js';
 // On the phone every «Añadir a una playlist» opens the app's one sheet (AddToPlaylistSheet): several playlists and
 // favourites at once, create, and a YouTube song downloaded first. The desktop keeps its picker.
 export const addToPlaylist=(song,track=fromQueueTrack(song))=>mobile?saveSheet.set(song):showPlaylistPicker([track]);
-import {playQueue,playNext,undoPlayNext,addToQueue,isPreview,trackArtUrl,songDownloads} from './stores/playerStore.js';
+import {playQueue,playNext,undoPlayNext,addToQueue,isPreview,trackArtUrl,songDownloads,serverDownloads} from './stores/playerStore.js';
+import {askedDownload} from './stores/downloadDialogStore.js';
+import {downloadRow} from './jobs.js';
 import {get} from 'svelte/store';
 import {showToast} from './stores/toastStore.js';
 import {queuedNotice} from './queueNotice.js';
@@ -59,13 +61,14 @@ export async function songMenu(anchor,song,{extra=[],onChange=null,download=true
         {label:tr('track.addEnd'),micon:'playlist_play',action:()=>queueWithUndo(true)},
         {label:tr('track.addAPlaylist'),micon:'playlist_add',action:()=>addToPlaylist(song,track)},
         ...(known?[{label:tr(saved.favorite?'track.unfavourite':'track.favourite'),micon:saved.favorite?'heart_broken':'favorite',action:favourite}]:[]),
+        ...libraryDownload(song,track),
         ...extra],header);
     }
     return showContextMenu(anchor,[
       {label:tr(saved.favorite?'track.unfavourite':'track.favourite'),icon:saved.favorite?'ph-fill ph-heart':'ph ph-heart',active:saved.favorite,
         action:favourite},
       {type:'rating',value:saved.rating||0,onRate:rating=>update({rating})},
-      ...queue,...extra],header,{sheet:true});
+      ...queue,...libraryDownload(song,track),...extra],header,{sheet:true});
   }
   const starred=!!song.starred;
   const favourite=()=>libApi(starred?'unstar':'star',{id:song.id}).then(()=>{song.starred=starred?undefined:new Date().toISOString();changed();onChange?.();showToast(tr(starred?'track.unfavourited':'track.favourited'));}).catch(say);
@@ -90,6 +93,13 @@ export async function songMenu(anchor,song,{extra=[],onChange=null,download=true
     ...queue,
     ...(download?[{label:tr('track.downloadFile'),icon:'ph ph-download-simple',action:()=>{const a=document.createElement('a');a.href=streamUrl(song.id);a.download=song.title||tr('track.fileName');a.click();}}]:[]),
     ...extra],header);
+}
+
+// «Descargar a la biblioteca» of a song of YouTube Music, or how its download goes. App.svelte holds the dialog.
+function libraryDownload(song,track){
+  if(track.source!=='youtube')return [];
+  const row=downloadRow(get(serverDownloads)[track.source_id]);
+  return [{label:row.state==='idle'?tr('search.download'):row.label,icon:'ph '+row.icon,micon:row.state==='idle'?'download':null,disabled:row.disabled,action:()=>askedDownload.set(song)}];
 }
 
 // «Descargar en el telefono» of the Kotlin menus, worded for the state the song is in on this phone.

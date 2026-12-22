@@ -17,10 +17,7 @@
   import {seekKeydown, seekValueText} from '../lib/seekKeys.js';
   import Marquee from './Marquee.svelte';
   import {openLibraryArtist} from '../lib/stores/viewStore.js';
-  import DownloadDialog from './DownloadDialog.svelte';
-  import {searchSource} from '../lib/searchSource.js';
-  import {trackJob} from '../lib/jobs.js';
-  let downloadTrack=null;
+  import {askedDownload} from '../lib/stores/downloadDialogStore.js';
   import SaveButton from './SaveButton.svelte';
   import {trackSwipe} from '../lib/trackSwipe.js';
   // A sideways swipe on the cover changes song, as in the app: the cover follows the finger (trackSwipe).
@@ -81,7 +78,7 @@
       {label: tr('player.viewQueue'), micon: 'queue_music', action: () => queuePanelOpen.set(true)},
       ...(canSave ? [{label: tr('track.addAPlaylist'), micon: 'playlist_add', action: () => addToPlaylist(selected)}] : []),
       ...(!preview && selected.artistId ? [{label: tr('player.viewArtist'), micon: 'person', action: () => {expandedPlayerOpen.set(false); openLibraryArtist(selected.artistId, selected.artist);}}] : []),
-      ...(download ? [{label: tr('search.download'), micon: 'download', action: () => downloadTrack = selected}] : []),
+      ...(download ? [{label: tr('search.download'), micon: 'download', action: () => askedDownload.set(selected)}] : []),
       ...(!preview ? [phoneDownloadItem(selected, {DOWNLOADING: 'phone.downloadingHere'})] : []),
       {label: timer, micon: 'bedtime', action: () => timerDialog.showModal()},
       ...(!preview ? [{label: tr('player.deleteFile'), micon: 'delete', action: deleteFile}] : []),
@@ -90,9 +87,6 @@
   $: repeatLabels = {off: $t('player.repeatOff'), all: $t('player.repeatAll'), one: $t('player.repeatOne')};
 </script>
 
-{#if downloadTrack}
-  <DownloadDialog open={true} videoId={downloadTrack._musicTrack.source_id} artist={downloadTrack.artist} title={downloadTrack.title} album={downloadTrack.album || ''} source={searchSource()} on:close={()=>downloadTrack=null} on:download={e=>trackJob(e.detail.jobId,e.detail.artist,e.detail.title)} />
-{/if}
 {#if mobile}
   <dialog bind:this={timerDialog} class="bg-requiem-surface text-requiem-text rounded-2xl p-5 w-72 backdrop:bg-black/70" aria-label={$t('player.timer')}>
     <h2 class="font-semibold">{$t('player.timer')}</h2>

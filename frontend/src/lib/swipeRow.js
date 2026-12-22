@@ -9,6 +9,8 @@
 // finger to either side and is removed past 56 dp, or when flung faster than 125 dp/s towards
 // that side. Unlike the app, and as the user asked, the error red of the theme with a bin shows
 // underneath while it slides.
+//
+// `mouse`: the web also takes the drag of a mouse. Without it, only fingers and pens slide a row.
 import {mobile} from './native.js';
 
 const SLOP = 8, THRESHOLD = 72, LIMIT = 132;
@@ -115,7 +117,7 @@ export function swipeRow(node, options) {
     spring = requestAnimationFrame(step);
   }
   function down(e) {
-    if (!options.enabled || e.pointerType === 'mouse' || !e.isPrimary || e.target.closest('button:not([data-swipe-handle]),input,select,a,[data-drag-handle]')) return;
+    if (!options.enabled || (e.pointerType === 'mouse' && (!options.mouse || e.button)) || !e.isPrimary || e.target.closest('button:not([data-swipe-handle]),input,select,a,[data-drag-handle]')) return;
     cancelAnimationFrame(spring); paint(0);
     start = {x: e.clientX, y: e.clientY, id: e.pointerId};
     dragging = false; armed = false;
@@ -159,14 +161,18 @@ export function swipeRow(node, options) {
     springBack();
   }
   function cancel() { start = null; dragging = false; armed = false; if (distance) springBack(); }
+  // The browser's own drag of a cover would take the pointer away.
+  function grab(e) { if (options.mouse) e.preventDefault(); }
   function click(e) {
     if (performance.now() < suppressUntil) { e.preventDefault(); e.stopImmediatePropagation(); }
   }
+  if (options.mouse) node.style.userSelect = 'none';
   node.addEventListener('pointerdown', down);
   node.addEventListener('pointermove', move);
   node.addEventListener('pointerup', up);
   node.addEventListener('pointercancel', cancel);
   node.addEventListener('click', click, true);
+  node.addEventListener('dragstart', grab);
   return {
     update(next) { options = next; },
     destroy() {
@@ -177,6 +183,7 @@ export function swipeRow(node, options) {
       node.removeEventListener('pointerup', up);
       node.removeEventListener('pointercancel', cancel);
       node.removeEventListener('click', click, true);
+      node.removeEventListener('dragstart', grab);
     },
   };
 }

@@ -211,7 +211,7 @@
 .android :is(.phone-playlist,.phone-artist,.search) [role=button].group>.relative>span:first-child{display:none}
 .android .search:not(.subpage){padding:0 16px 24px}
 .android .search .search-bar{display:flex;align-items:center;gap:4px;height:64px;margin:0 -4px 0 -12px;position:sticky;top:0;background:#121015;z-index:6}
-.android .search .field{flex:1;position:static;height:56px;border-radius:28px;background:#242424;color:#eee;box-shadow:none;padding:0 16px;outline:none;gap:14px}
+.android .search .field{flex:1;min-width:0;position:static;height:56px;border-radius:28px;background:#242424;color:#eee;box-shadow:none;padding:0 16px;outline:none;gap:14px}
 .android .search .field input,.android .search .field input::placeholder,.android .search .clear{color:#eee;font-size:16px;font-weight:400;letter-spacing:.5px}
 .android .search section{margin-top:16px}
 .android .search .section-head h2{color:#bbb;font-size:14px;line-height:20px;font-weight:500}

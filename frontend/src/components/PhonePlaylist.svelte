@@ -63,7 +63,7 @@
       <div class="chips" role="group" aria-label={$t('tracks.original')}>
         {#each ORDERS as [key,label]}<button class="chip" class:selected={sort===key} aria-pressed={sort===key} on:click={()=>sort=key}>{$t(label)}</button>{/each}
       </div>
-      {#if query.trim()}<p class="count">{found} de {songs.length}</p>{/if}
+      {#if query.trim()}<p class="count">{$t('phonelist.found',{found,count:songs.length})}</p>{/if}
     </div>
   {/if}
   <slot/>

@@ -21,6 +21,7 @@
   import PlaylistDetail from '../components/PlaylistDetail.svelte';
   import ArtistPage from '../components/ArtistPage.svelte';
   import AlbumPage from '../components/AlbumPage.svelte';
+  import {pageScroll} from '../lib/pageScroll.js';
 
   let phone=null;
   // The phone's «Tus favoritos»: a playlist like the others (swipe to the queue, search and order), as the
@@ -35,6 +36,8 @@
   let libraryList=null;
   let recent=[],generated=[],status={},artists=[],frequent=[],newest=[];
   let loaded=false,homeError='',detail=null,pages=[],busy=false,poll=null,token=0;
+  const scrolled=pageScroll();
+  $: void scrolled(pages.length);
   // «En el telefono» only without a connection (the user's choice, phone only): no network, or a server
   // that answers none of Inicio's requests (the same rule as «Copia guardada en el telefono»).
   let serverDown=false;
@@ -164,13 +167,13 @@
   <PhonePlaylist title={phone.row.title} songs={phone.songs} playlistId={phone.row.key.startsWith('playlist:')?phone.row.id:null} offline={true} on:back={()=>phone=null} />
 {:else if pages.length}
   {@const top=pages[pages.length-1]}
-  <div class="home subpage">
+  <div class={mobile?'':'home subpage'}>{#key top}
     {#if top.type==='artist'}
-      <ArtistPage channelId={top.id} source="youtube_music" on:back={()=>pages=pages.slice(0,-1)} on:album={e=>pages=[...pages,{type:'ytalbum',id:e.detail.browseId}]} />
+      <ArtistPage channelId={top.id} name={top.name||''} on:back={()=>pages=pages.slice(0,-1)} on:album={e=>pages=[...pages,{type:'ytalbum',id:e.detail.browseId,name:e.detail.title}]} />
     {:else}
-      <AlbumPage browseId={top.id} source="youtube_music" on:back={()=>pages=pages.slice(0,-1)} />
+      <AlbumPage browseId={top.id} title={top.name||''} on:back={()=>pages=pages.slice(0,-1)} />
     {/if}
-  </div>
+  {/key}</div>
 {:else if detail}
   <PlaylistDetail title={detail.title} eyebrow={detail.eyebrow} description={detail.description||''} meta={detail.meta||''}
     covers={detail.covers||[]} variant={detail.variant} label={detail.label||''} rows={detail.rows||[]} thumbs={rowThumbs(detail.type)} context={context(detail)}

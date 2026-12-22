@@ -10,7 +10,7 @@
   import {createEventDispatcher} from 'svelte';
   import Cover from './Cover.svelte';
   import NowPlayingBars from './NowPlayingBars.svelte';
-  import {currentTrack,playing,playQueue,playList,playNext,undoPlayNext,addToQueue,togglePlayPause,isPreview,prepareTrack} from '../lib/stores/playerStore.js';
+  import {currentTrack,playing,playQueue,playList,togglePlayPause,isPreview,prepareTrack} from '../lib/stores/playerStore.js';
   import {library as libApi} from '../lib/api.js';
   import {fromQueueTrack} from '../lib/homelab.js';
   import {songMenu} from '../lib/trackActions.js';
@@ -18,7 +18,8 @@
   import {showPlaylistPicker} from '../lib/stores/playlistPickerStore.js';
   import {showToast} from '../lib/stores/toastStore.js';
   import {swipeRow} from '../lib/swipeRow.js';
-  import {queuedNotice} from '../lib/queueNotice.js';
+  import {slideToQueue} from '../lib/queueNotice.js';
+  import {sameSong} from '../lib/externalSongs.js';
 
   export let title='';
   export let eyebrow='';
@@ -39,13 +40,11 @@
   const dispatch=createEventDispatcher();
 
   $: tracks=rows.map(r=>({...r.queue,...(context?{_playlist:context}:{}),_from:title}));
-  $: activeHere=rows.some(r=>r.queue.id===$currentTrack?.id);
+  $: activeHere=rows.some(r=>sameSong(r.queue,$currentTrack));
   // Opening a list makes its first song the likely next press: resolve only that one ahead.
   $: if(rows.length&&!activeHere)prepareTrack(rows[0].queue);
   function playAll(){if(activeHere){togglePlayPause();return;}playList(tracks);}
   function menu(e,row){e.stopPropagation();void songMenu(e.currentTarget,row.queue);}
-  // On the phone a row slides right to queue the song, as in every list of the app.
-  const queueRow=row=>void queuedNotice(addToQueue(row.queue),row.queue);
 </script>
 
 <article class="detail">
@@ -66,6 +65,7 @@
   <div class="controls">
     {#if onSave}<button class="ghost" disabled={busy||!rows.length} on:click={onSave} aria-label={$t('detail.saveCopy')} title={$t('detail.saveCopy')}><i aria-hidden="true" class="ph ph-plus-circle"></i></button>{/if}
     {#if onRefresh}<button class="ghost" class:spinning={busy} disabled={busy} on:click={onRefresh} aria-label={$t('detail.refresh')} title={$t('detail.refresh')}><i aria-hidden="true" class="ph ph-arrows-clockwise"></i></button>{/if}
+    <slot name="actions" />
     <span class="spacer"></span>
     <ShuffleToggle />
     <button class="play" disabled={!rows.length} on:click={playAll} aria-label={$t(activeHere&&$playing?'detail.pause':'home.play',{name:title})}><i aria-hidden="true" class="ph-fill {activeHere&&$playing?'ph-pause':'ph-play'}"></i></button>
@@ -79,8 +79,8 @@
   {:else}
     <ol class="rows">
       {#each rows as row,i (i)}
-        {@const active=row.queue.id===$currentTrack?.id}
-        <li class="row" class:active use:swipeRow={{enabled:!!mobile,commit:()=>queueRow(row)}} style:touch-action={mobile?'pan-y':null}>
+        {@const active=sameSong(row.queue,$currentTrack)}
+        <li class="row" class:active use:swipeRow={{enabled:true,mouse:!mobile,commit:()=>slideToQueue(row.queue)}} style:touch-action='pan-y'>
           <button class="main" data-swipe-handle on:click={()=>playQueue(tracks,i)} aria-label={$t('detail.playRow',{title:row.queue.title,artist:row.queue.artist})}>
             {#if thumbs}
             <span class="art">

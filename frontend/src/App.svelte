@@ -39,6 +39,10 @@
   import PhoneSnackbar from './components/PhoneSnackbar.svelte';
   import PlaylistPicker from './components/PlaylistPicker.svelte';
   import SaveSheet from './components/SaveSheet.svelte';
+  import DownloadDialog from './components/DownloadDialog.svelte';
+  import {askedDownload} from './lib/stores/downloadDialogStore.js';
+  import {searchSource} from './lib/searchSource.js';
+  import {trackJob} from './lib/jobs.js';
 
   import Home from './views/Home.svelte';
   import Collection from './views/Collection.svelte';
@@ -168,6 +172,10 @@
     <ContextMenu />
     <PlaylistPicker />
     <SaveSheet />
+    {#if $askedDownload}{#key $askedDownload}
+      <DownloadDialog open={true} videoId={$askedDownload._musicTrack.source_id} artist={$askedDownload.artist} title={$askedDownload.title} album={$askedDownload.album||''}
+        source={searchSource()} on:close={()=>askedDownload.set(null)} on:download={e=>trackJob(e.detail.jobId,e.detail.artist,e.detail.title)} />
+    {/key}{/if}
 
     {#if mobile}<ApiNotice />{/if}
     {#if mobile}<PhoneSnackbar />{:else}

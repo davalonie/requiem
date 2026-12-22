@@ -54,8 +54,9 @@
 .android .offline-empty b{font-weight:500;color:#eee}
 .android .offline-empty small{max-width:32ch}
 .android .phone-album{padding:0 16px 16px}
-.android .phone-album .phone-toolbar{margin:0 -16px;color:#c4a3ff}
-.android .phone-album .phone-back{color:#eee}
+.android :is(.phone-album,.phone-artist) .phone-toolbar{margin:0 -16px;color:#c4a3ff}
+.android :is(.phone-album,.phone-artist) .phone-back{color:#eee}
+.android .phone-artist{padding:0 16px 24px}
 .android .album-info{text-align:center;margin:16px 0 4px}
 .android .album-info .sleeve{width:min(240px,100%);aspect-ratio:1;margin:0 auto 12px;overflow:hidden;border-radius:8px;background:#1e1e1e}
 .android .album-info h2{font-size:20px;font-weight:700}

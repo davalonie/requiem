@@ -1,6 +1,5 @@
 <script>
   import {t,tr} from '../lib/i18n.js';
-  import NowPlayingMark from '../components/NowPlayingMark.svelte';
   import MaterialIcon from '../components/MaterialIcon.svelte';
   import {pullRefresh} from '../lib/pullRefresh.js';
   import {mobile} from '../lib/native.js';
@@ -11,22 +10,20 @@
   import {currentView} from '../lib/stores/viewStore.js';
   import {librarySongs,recentlyAdded} from '../lib/librarySongs.js';
   import {searchSource} from '../lib/searchSource.js';
-  import {songMenu} from '../lib/trackActions.js';
   import {search as searchApi,library,coverArtUrl,getSession,artSize} from '../lib/api.js';
-  import {playQueue,playNext,addToQueue,undoPlayNext,prepareTrack,currentTrack,playing} from '../lib/stores/playerStore.js';
-  import {queuedNotice} from '../lib/queueNotice.js';
-  import {accountKey,api,toQueueTrack} from '../lib/homelab.js';
-  import {loaders,context,count,albumEntry,playlistEntry} from '../lib/lists.js';
+  import {playQueue,prepareTrack} from '../lib/stores/playerStore.js';
+  import {externalSong} from '../lib/externalSongs.js';
+  import {accountKey,api} from '../lib/homelab.js';
+  import {loaders,context,count,albumEntry,playlistEntry,rowThumbs} from '../lib/lists.js';
   import {showToast} from '../lib/stores/toastStore.js';
-  import {serverDownloads} from '../lib/stores/playerStore.js';
-  import {trackJob,downloadRow} from '../lib/jobs.js';
   import Cover from '../components/Cover.svelte';
   import PlaylistDetail from '../components/PlaylistDetail.svelte';
   import LocalArtist from '../components/LocalArtist.svelte';
   import TrackList from '../components/TrackList.svelte';
-  import {swipeRow} from '../lib/swipeRow.js';
+  import PhoneAlbum from '../components/PhoneAlbum.svelte';
+  import LibraryPlaylist from '../components/LibraryPlaylist.svelte';
   import {artistCards,matchingPlaylists} from '../lib/searchResults.js';
-  import DownloadDialog from '../components/DownloadDialog.svelte';
+  import {pageScroll} from '../lib/pageScroll.js';
   import ArtistPage from '../components/ArtistPage.svelte';
   import AlbumPage from '../components/AlbumPage.svelte';
 
@@ -38,8 +35,9 @@
   let local={songs:[],albums:[],artists:[]},external={songs:[],artists:[]},playlists=[];
   let ownPlaylists=null,ownLoadedAt=0;
   let stack=[];   // drill-down pages; the results stay underneath with their query and scroll
+  const scrolled=pageScroll();
+  $: void scrolled(stack.length);
   let history=readHistory();
-  let dl={open:false,videoId:'',artist:'',title:'',album:''};
 
   function readHistory(){try{return JSON.parse(localStorage.getItem(HISTORY_KEY)||'[]');}catch{return [];}}
   let historyWork=Promise.resolve();
@@ -67,7 +65,6 @@
   function forget(q){if(mobile)return syncHistory('remove',q);history=readHistory().filter(x=>x!==q);localStorage.setItem(HISTORY_KEY,JSON.stringify(history));}
   function clearHistory(){if(mobile)return syncHistory('clear');history=[];localStorage.removeItem(HISTORY_KEY);}
 
-  const externalSong=r=>toQueueTrack({source:'youtube',source_id:r.videoId,title:r.title||tr('search.untitled'),artist:r.channel||tr('search.unknown'),album:r.album||'',duration:r.duration||null},r.thumbnail||null);
   const fold=s=>s.normalize('NFKD').replace(/[̀-ͯ]/g,'').toLowerCase();
 
   async function loadOwnPlaylists(signal){
@@ -131,24 +128,7 @@
   }
   onDestroy(()=>{clearTimeout(timer);cancel();});
   // «Añadidas recientemente»: the 20 newest songs of the library, as in the app. Read again each time Buscar opens.
-  let recent=[],knownSongs=[],savingStar={};
-  function updateStar(song){
-    const update=s=>s.id===song.id?{...s,starred:song.starred}:s;
-    recent=recent.map(update);
-    local={...local,songs:local.songs.map(update)};
-  }
-  async function star(song){
-    if(savingStar[song.id])return;
-    const next=!song.starred;
-    savingStar={...savingStar,[song.id]:true};
-    try{
-      await library(next?'star':'unstar',{id:song.id});
-      song.starred=next?new Date().toISOString():null;
-      updateStar(song);
-      window.dispatchEvent(new Event('music-preferences'));
-    }catch{showToast(tr('search.favouriteError'),'error');}
-    finally{savingStar={...savingStar,[song.id]:false};}
-  }
+  let recent=[],knownSongs=[];
   function localSongs(q,serverSongs=[]) {
     if(!mobile)return serverSongs;
     const term=fold(q);
@@ -162,7 +142,7 @@
     if(searched && mobile)local={...local,songs:localSongs(searched,local.songs)};
   }
   onMount(()=>currentView.subscribe(view=>{if(view==='search')void loadRecent();}));
-  function playRecent(i){playQueue(recent.map(s=>({...s,_from:tr('search.recentlyAdded')})),i);}
+  function playRecent(_,i){playQueue(recent.map(s=>({...s,_from:tr('search.recentlyAdded')})),i);}
 
   $: shown={
     songs:filter==='todo'||filter==='canciones',artists:filter==='todo'||filter==='artistas',
@@ -174,34 +154,22 @@
     (filter==='albumes'&&!local.albums.length)||(filter==='playlists'&&!playlists.length));
 
   // --- actions ---
-  function playLocal(i){playQueue([{...local.songs[i],_from:tr('search.from',{query:searched})}]);}
-  function playExternal(i){playQueue([{...externalSong(external.songs[i]),_from:tr('search.from',{query:searched})}]);}
-  function enqueue(song){if(mobile)return void queuedNotice(addToQueue(song),song);const token=playNext(song);showToast(tr('search.playsNext'),'info',()=>undoPlayNext(token));}
-  function externalActions(r){
-    const row=downloadRow($serverDownloads[r.videoId]);
-    return [{label:mobile&&row.state!=='idle'?row.label:tr('search.download'),icon:'ph '+row.icon,micon:mobile&&row.state==='idle'?'download':null,disabled:mobile&&row.disabled,action:()=>dl={open:true,videoId:r.videoId,artist:r.channel||'',title:r.title||'',album:r.album||'',source:resultSource}}];}
-
-  // Dragging a song row to the right queues it right after the current song, without interrupting it.
-  let drag=null,suppressClickUntil=0;
-  // On the phone the rows use the app's shared gesture (swipeRow), as in every other list.
-  function dragStart(e,key){if(mobile||e.target.closest('button.icon'))return;drag={key,x:e.clientX,y:e.clientY,dx:0};}
-  function dragMove(e){
-    if(!drag)return;
-    const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
-    if(Math.abs(dy)>30&&Math.abs(dy)>Math.abs(dx)){drag=null;return;}
-    drag={...drag,dx:Math.max(0,Math.min(dx,120))};
+  // Pressing a result plays that song alone: the ones around it only share a word with it.
+  function playResult(song){playQueue([{...song,_from:tr('search.from',{query:searched})}]);}
+  // A favourite, a rating or a deleted file changes the songs of the library this page keeps.
+  async function libraryChanged(){
+    await loadRecent(true);
+    if(!knownSongs.length)return;
+    const known=new Map(knownSongs.map(s=>[s.id,s]));
+    local={...local,songs:local.songs.filter(s=>known.has(s.id)).map(s=>known.get(s.id))};
   }
-  function dragEnd(song){
-    if(!drag)return;
-    if(drag.dx>72){enqueue(song);suppressClickUntil=Date.now()+500;}
-    drag=null;
-  }
-  const guarded=fn=>()=>{if(Date.now()>suppressClickUntil)fn();};
 
   // --- drill-down ---
   let token=0;
   async function openList(entry){
     const mine=++token;
+    // The phone opens the page Biblioteca opens, which reads its own songs.
+    if(mobile){stack=[...stack,{kind:'list',entry}];return;}
     stack=[...stack,{kind:'list',entry,rows:[],loading:true,notice:''}];
     try{
       const data=await loaders[entry.type](entry);
@@ -217,16 +185,22 @@
 
 {#if stack.length}
   {@const top=stack[stack.length-1]}
-  {#if top.kind==='list'}
+  {#if top.kind==='list'&&mobile}
+    {#key top.entry.id}{#if top.entry.type==='album'}<PhoneAlbum id={top.entry.id} title={top.entry.title} on:back={back} />
+    {:else}<LibraryPlaylist id={top.entry.id} title={top.entry.title} kind={top.entry.type} on:back={back} />{/if}{/key}
+  {:else if top.kind==='list'}
     <PlaylistDetail title={top.entry.title} eyebrow={top.entry.eyebrow} description={top.entry.description||''} meta={top.meta||''}
-      covers={top.entry.covers||[]} variant="plain" rows={top.rows} context={context(top.entry)} loading={top.loading} notice={top.notice}
+      covers={top.entry.covers||[]} variant="plain" thumbs={rowThumbs(top.entry.type)} rows={top.rows} context={context(top.entry)} loading={top.loading} notice={top.notice}
       on:back={back}><div slot="empty"><p>{$t('home.listEmpty')}</p></div></PlaylistDetail>
-  {:else if top.kind==='artist'}
-    <div class="search subpage">{#key top.artist.id}<LocalArtist id={top.artist.id} name={top.artist.name} external={top.external} on:back={back} on:album={e=>openList(albumEntry(e.detail))} on:external={e=>stack=[...stack,{kind:'ytartist',id:e.detail.channelId}]} />{/key}</div>
-  {:else if top.kind==='ytartist'}
-    <div class="search subpage"><ArtistPage channelId={top.id} source="youtube_music" on:back={back} on:album={e=>stack=[...stack,{kind:'ytalbum',id:e.detail.browseId}]} /></div>
   {:else}
-    <div class="search subpage"><AlbumPage browseId={top.id} source="youtube_music" on:back={back} /></div>
+    <div class={mobile?'':'search subpage'}>{#key top}
+      {#if top.kind==='artist'}
+        <LocalArtist id={top.artist.id} name={top.artist.name} external={top.external} on:back={back} on:album={e=>openList(albumEntry(e.detail))}
+          on:external={e=>stack=[...stack,{kind:'ytartist',id:e.detail.channelId,name:e.detail.name}]} />
+      {:else if top.kind==='ytartist'}
+        <ArtistPage channelId={top.id} name={top.name||''} on:back={back} on:album={e=>stack=[...stack,{kind:'ytalbum',id:e.detail.browseId,title:e.detail.title}]} />
+      {:else}<AlbumPage browseId={top.id} title={top.title} on:back={back} />{/if}
+    {/key}</div>
   {/if}
 {:else}
 <div use:pullRefresh={()=>query.trim()?go(false):loadRecent(true)} class="search">
@@ -265,28 +239,21 @@
     {#if recent.length}
       <section>
         <header class="section-head"><h2>{$t('search.recentlyAdded')}</h2></header>
-        <ul class="rows">{#each recent as s,i (s.id)}
-          {@const active=$currentTrack?.id===s.id}
-          <li class="recent"><button class="row" aria-label={$t('home.play',{name:s.title})} on:click={()=>playRecent(i)}>
-              <span class="art"><Cover covers={s.coverArt?[coverArtUrl(s.coverArt,artSize(48,96,300))]:[]} size={96} />{#if active}{#if mobile}<NowPlayingMark playing={$playing} />{:else}<span class="now" aria-hidden="true"><i class="ph-fill {$playing?'ph-speaker-high':'ph-pause'}"></i></span>{/if}{/if}</span>
-              <span class="text"><b class:playing={active}>{s.title}</b><small>{s.artist}</small></span></button>
-            {#if mobile}<button class="icon" disabled={savingStar[s.id]} aria-pressed={!!s.starred} aria-label={$t(s.starred?'search.unfavourite':'search.favourite',{title:s.title})} on:click={()=>star(s)}><i class={!!s.starred?'ph-fill ph-heart text-requiem-accent':'ph ph-heart'}></i></button>{/if}
-            <button class="icon" aria-label={$t('search.options',{title:s.title})} on:click={e=>songMenu(e.currentTarget,s,{onChange:()=>updateStar(s)})}><MaterialIcon name="more_vert" /></button></li>
-        {/each}</ul>
+        <TrackList songs={recent} tools={false} heart={!mobile} onPlay={playRecent} onRefresh={libraryChanged} />
       </section>
     {/if}
     {:else}
       <div class="state"><i aria-hidden="true" class="ph ph-magnifying-glass"></i><p>{$t('search.hint')}</p></div>
     {/if}
   {:else if empty}
-    <div class="state"><i aria-hidden="true" class="ph ph-magnifying-glass"></i><p>No hay resultados para «{searched}». Revisa la ortografia o prueba con otro titulo o artista.</p></div>
+    <div class="state"><i aria-hidden="true" class="ph ph-magnifying-glass"></i><p>{$t('search.none',{query:searched})}</p></div>
   {:else}
     <div class:stale={loading} aria-busy={loading}>
-    {#if emptyFilter}<div class="state"><p>No hay {FILTERS.find(f=>f[0]===filter)[1].toLowerCase()} para «{searched}».</p></div>{/if}
+    {#if emptyFilter}<div class="state"><p>{$t('search.noneOf',{what:$t(FILTERS.find(f=>f[0]===filter)[1]).toLowerCase(),query:searched})}</p></div>{/if}
 
     {#if shown.songs&&local.songs.length}
       <section><h2>{$t('search.inLibrary')}</h2>
-        <div class="song-rows"><TrackList songs={local.songs.slice(0,limit)} tools={false} heart={!mobile} onPlay={(_,i)=>playLocal(i)} onRefresh={()=>{}} /></div>
+        <TrackList songs={local.songs.slice(0,limit)} tools={false} heart={!mobile} onPlay={playResult} onRefresh={libraryChanged} />
       </section>
     {/if}
 
@@ -295,7 +262,7 @@
         <div class="shelf">
           {#each cards as c (c.key)}
             {@const art=c.local?.coverArt?[coverArtUrl(c.local.coverArt,200)]:c.external?.thumbnail?[c.external.thumbnail]:[]}
-            <button class="artist" aria-label={$t('home.open',{name:c.name})} on:click={()=>c.local?openLocalArtist(c.local,c.external):stack=[...stack,{kind:'ytartist',id:c.external.channelId}]}>
+            <button class="artist" aria-label={$t('home.open',{name:c.name})} on:click={()=>c.local?openLocalArtist(c.local,c.external):stack=[...stack,{kind:'ytartist',id:c.external.channelId,name:c.name}]}>
               <Cover covers={art} variant="artist" size={200} /><b>{c.name}</b><small>{$t(c.local&&c.external?'search.bothSources':c.local?'search.libraryOnly':'search.artist')}</small></button>
           {/each}
         </div>
@@ -325,21 +292,7 @@
 
     {#if shown.songs&&external.songs.length}
       <section><h2>{$t(local.songs.length?'search.moreSongs':'search.songs')}</h2>
-        <ul class="rows">{#each external.songs.slice(0,filter==='todo'?8:50) as r,i (r.videoId)}
-          {@const song=externalSong(r)}
-          {@const downloadState=downloadRow($serverDownloads[r.videoId])}
-          {@const active=$currentTrack?.id===song.id || ($currentTrack?._musicTrack?.source==='youtube' && $currentTrack._musicTrack.source_id===r.videoId)}
-          <li class="swipe" class:dragging={drag?.key==='e'+r.videoId} use:swipeRow={{enabled:!!mobile,commit:()=>enqueue(song)}}>
-            <span class="swipe-hint" aria-hidden="true"><i class="ph ph-queue"></i> {$t(mobile?'queue.add':'queue.next')}</span>
-            <!-- svelte-ignore a11y-no-static-element-interactions -->
-            <div class="row-wrap" style:transform={drag?.key==='e'+r.videoId?`translateX(${drag.dx}px)`:''}
-              on:pointerdown={e=>dragStart(e,'e'+r.videoId)} on:pointermove={dragMove} on:pointerup={()=>dragEnd(song)} on:pointercancel={()=>drag=null} on:dragstart|preventDefault>
-              <button class="row" aria-label={$t('home.play',{name:r.title})} on:click={guarded(()=>playExternal(i))}>
-                <span class="art"><Cover covers={r.thumbnail?[r.thumbnail]:[]} size={96} />{#if active}{#if mobile}<NowPlayingMark playing={$playing} />{:else}<span class="now" aria-hidden="true"><i class="ph-fill {$playing?'ph-speaker-high':'ph-pause'}"></i></span>{/if}{/if}</span>
-                <span class="text"><b class:playing={active}>{r.title||$t('search.untitled')}</b><small>{#if mobile && $serverDownloads[r.videoId]}{downloadState.label} · {/if}{$t('search.song')} · {r.channel||$t('search.unknown')}</small></span></button>
-              <button class="icon" aria-label={$t('search.options',{title:r.title})} on:click={e=>songMenu(e.currentTarget,song,{extra:externalActions(r)})}><MaterialIcon name="more_vert" /></button>
-            </div></li>
-        {/each}</ul>
+        <TrackList songs={external.songs.slice(0,filter==='todo'?8:50).map(row=>externalSong(row))} tools={false} heart={false} onPlay={playResult} />
       </section>
     {:else if shown.songs&&externalError}
       <p class="hint" role="status">{$t('search.externalDown')}</p>
@@ -348,9 +301,6 @@
   {/if}
 </div>
 {/if}
-
-<DownloadDialog bind:open={dl.open} videoId={dl.videoId} bind:artist={dl.artist} bind:title={dl.title} bind:album={dl.album} source={dl.source||resultSource}
-  on:download={e=>trackJob(e.detail.jobId,e.detail.artist,e.detail.title)} />
 
 <style>
   .search-bar{display:contents}
@@ -375,18 +325,12 @@
   .chip.on{background:var(--color-requiem-accent);color:#121015;font-weight:700}
   .rows{list-style:none;margin:0;padding:0}
   .rows li{position:relative;display:flex;align-items:center;border-radius:8px}
-  .row-wrap{position:relative;z-index:1;display:flex;align-items:center;flex:1;min-width:0;background:var(--color-requiem-bg);border-radius:8px;touch-action:pan-y;user-select:none;-webkit-user-select:none;transition:transform .15s}
-  .dragging .row-wrap{transition:none}
-  .swipe-hint{position:absolute;inset:0 auto 0 0;display:flex;align-items:center;gap:8px;padding-left:16px;color:var(--color-requiem-accent);font-size:.85rem;font-weight:600;opacity:0;pointer-events:none;z-index:0}
-  .dragging .swipe-hint{opacity:1}
   .row{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:7px 8px;border-radius:8px;text-align:left}
   .row:hover,.row:focus-visible{background:#ffffff0d}
   .art{position:relative;width:52px;height:52px;flex-shrink:0;display:block}
   .art.round{display:grid;place-items:center;border-radius:50%;background:#ffffff14;font-size:1.3rem;color:var(--color-requiem-muted)}
-  .now{position:absolute;inset:0;display:grid;place-items:center;background:#0009;border-radius:6px;color:var(--color-requiem-accent);font-size:1.3rem}
   .text{flex:1;min-width:0;display:flex;flex-direction:column}
   .text b{font-weight:500;font-size:1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .text b.playing{color:var(--color-requiem-accent)}
   .text small{color:var(--color-requiem-muted);font-size:.85rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .chevron{color:var(--color-requiem-muted)}
   .icon{width:44px;height:44px;flex-shrink:0;display:grid;place-items:center;border-radius:50%;color:var(--color-requiem-muted);font-size:1.3rem}

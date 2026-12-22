@@ -10,15 +10,17 @@
   // What pressing a row plays, when it is not the list from that song (Buscar plays only the song pressed).
   export let onPlay = null;
   import {swipeRow} from '../lib/swipeRow.js';
-  import {addToQueue,undoPlayNext,songDownloads} from '../lib/stores/playerStore.js';
-  import {queuedNotice} from '../lib/queueNotice.js';
+  import {songDownloads,serverDownloads} from '../lib/stores/playerStore.js';
+  import {slideToQueue} from '../lib/queueNotice.js';
+  import {isExternal,sameSong} from '../lib/externalSongs.js';
+  import {downloadRow} from '../lib/jobs.js';
   import {mobile} from '../lib/native.js';
   import FastScroll from './FastScroll.svelte';
   import {songLabels} from '../lib/fastScroll.js';
   import ShuffleToggle from './ShuffleToggle.svelte';
   import {
     currentTrack, currentIndex, queue, playing,
-    playQueue, playNext, togglePlayPause, shuffleOn, firstShuffled,
+    playQueue, togglePlayPause, shuffleOn, firstShuffled,
     trackArtUrl,
   } from '../lib/stores/playerStore.js';
   import { library as libApi, deleteTrack as apiDeleteTrack, coverArtUrl, streamUrl } from '../lib/api.js';
@@ -159,13 +161,9 @@
   async function bulkRemoveFromPlaylist(){await removePositions(selected);}
 
   let downloadOpen=false;
-  // Only the phone swipes rows to the queue.
-  function queueSong(song) {
-    void queuedNotice(addToQueue(song), song);
-  }
   function openDots(e, song, i) {
     e.stopPropagation();
-    if (rowMenu) { void songMenu(e.currentTarget, song, {extra: rowMenu(song, i), onChange: () => onRefresh?.()}); return; }
+    if (rowMenu || isExternal(song)) { void songMenu(e.currentTarget, song, {extra: rowMenu?.(song, i) ?? [], onChange: () => onRefresh?.()}); return; }
     const deleteFile = async () => {
       if (!confirm(tr('player.deleteConfirm', {title: song.title}))) return;
       try { await apiDeleteTrack(song.id); onRefresh?.(); }
@@ -242,12 +240,13 @@
 <FastScroll {labels} list={listEl} reveal={revealRow} />
 <div class="flex flex-col gap-1" bind:this={listEl}>
   {#each drawn as {song,i} (i)}
-    {@const isActive = $currentTrack?.id === song.id}
+    {@const isActive = sameSong($currentTrack, song)}
+    {@const saving = isExternal(song) && $serverDownloads[song._musicTrack.source_id]}
     {@const starred = song.id in starredOverrides ? starredOverrides[song.id] : (allStarred || !!song.starred)}
     <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
     <div
       class="track-row group flex items-center gap-3 p-3 rounded-xl hover:bg-white/5 transition-all cursor-pointer"
-      use:swipeRow={{enabled:mobile && !selectMode,commit:()=>queueSong(song)}} style:touch-action={mobile?'pan-y':null}
+      use:swipeRow={{enabled:!selectMode,mouse:!mobile,commit:()=>slideToQueue(song)}} style:touch-action='pan-y'
       on:click={e => handleRowClick(e, song, i)}
       role="button" tabindex="0" aria-label={$t('home.play',{name:song.title})}
       on:keydown={e=>{if(e.target===e.currentTarget && ['Enter',' '].includes(e.key)){e.preventDefault();handleRowClick(e,song,i);}}}
@@ -298,11 +297,11 @@
       <div class="flex-1 min-w-0 pr-2">
         {#if mobile && $songDownloads[song.id]}<i class="ph ph-download-simple float-right text-requiem-accent" role="img" aria-label={$t($songDownloads[song.id]==='DOWNLOADING'?'tracks.downloadingNow':'tracks.onPhone')}></i>{/if}
         <Marquee text={song.title ?? '—'} cls="font-medium" />
-        <Marquee text={mobile?(song.artist??'—'):(song.artist??'—')+' · '+fmtDuration(song.duration)} cls="text-sm text-requiem-muted" />
+        <Marquee text={(saving?downloadRow(saving).label+' · ':'')+(song.artist??'—')+(mobile?'':' · '+fmtDuration(song.duration))} cls="text-sm text-requiem-muted" />
       </div>
 
       <!-- Star button -->
-      {#if heart}
+      {#if heart && !isExternal(song)}
       <button
         class="w-9 h-9 rounded-full flex items-center justify-center hover:bg-white/10 transition-all opacity-100 md:opacity-0 group-hover:opacity-100 shrink-0"
         title={$t(starred ? 'track.unfavourite' : 'track.favourite')}
