@@ -34,7 +34,7 @@ jobs:
           }
           {
             select_check backend middleware frontend crates Cargo.toml Cargo.lock rust-toolchain.toml tests/contracts tests/reference tools/lab/provider_study.py tools/lab/test_provider_study.py tools/lab/calendar_study.py tools/lab/test_calendar_study.py .github/workflows/middleware-ci.yml
-            select_check android android frontend .github/workflows/android-build.yml
+            select_check android android frontend crates Cargo.lock rust-toolchain.toml tests/contracts tools/android .github/workflows/android-build.yml
             select_check ios ios .github/workflows/ios-ci.yml
             select_check image server/Dockerfile server/src/setup.rs server/helper .dockerignore compose.yaml compose.minimo.yaml compose.dev.yaml compose.authentik.yaml tools/release .github/workflows/docker-publish.yml
             select_check app src-tauri plugins frontend crates rust-toolchain.toml .github/workflows/app-build.yml

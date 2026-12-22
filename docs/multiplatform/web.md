@@ -4,8 +4,8 @@
 
 The browser plays through Requiem Core compiled to WebAssembly. Core decides the queue, its
 order and every change of song, with the same rules as the native tests. JavaScript keeps the
-HTMLAudioElement, Media Session, requests and browser storage. The Android build keeps its
-native player and does not bundle the module.
+HTMLAudioElement, Media Session, requests and browser storage. The Android build does not bundle
+the module: its playback service calls [the same Core](android.md#the-session).
 
 ## Pieces
 
@@ -89,8 +89,8 @@ engines gave the same results:
 - a module that failed to load shows the message, and the next Play loads it and plays;
 - Next at the start of the album's last song:
   - with the suggestions already there, it plays the first at once;
-  - with an answer 4 s late (simulated in the page: `/api/home/continue` is not yet in Rust),
-    the song kept playing, and the first suggestion started once when the answer came.
+  - with an answer 4 s late (simulated in the page), the song kept playing, and the first
+    suggestion started once when the answer came.
 
 Notes from the run:
 
@@ -103,11 +103,3 @@ Notes from the run:
   the Core module.
 - Covers and audio failed with 403 until the server accepted the cookie alone for media reads
   ([accounts](accounts.md)).
-
-## Still open
-
-- `/api/home/*` and `/api/recent-playlists` are not in Rust yet (#88). Until then the web on
-  the Rust server has no suggestions, home lists or setting for similar music.
-- Pending listens and offline inventory by account (#69, #70): IndexedDB for metadata and
-  Cache API for audio, checked after quota pressure.
-- Firefox, a background tab on a phone, and real Media Session hardware buttons.

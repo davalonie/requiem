@@ -69,6 +69,13 @@
             </intent-filter>
         </service>
 
+        <!-- Play on the headphones or the car after Android closed the app (HeadsetReceiver). -->
+        <receiver android:name=".playback.HeadsetReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
+
         <!-- Keeps "Keep offline" downloads running in the background (Media3 DownloadService). -->
         <service
             android:name=".offline.OfflineDownloadService"

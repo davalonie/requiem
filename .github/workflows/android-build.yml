@@ -17,6 +17,19 @@ jobs:
       - name: Install bundled web dependencies
         working-directory: frontend
         run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install the pinned toolchain and the NDK for Requiem Core
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;29.0.14206865"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/29.0.14206865" >> "$GITHUB_ENV"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: android-core-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
       - name: Build debug and run tests without publishing or release secrets
         working-directory: android
         run: |

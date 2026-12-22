@@ -4,7 +4,7 @@
 
 These are destination paths. Consult [the current layout](../development.md) before opening
 a PR. Already in place on the `requiem-1.0` branch: `frontend/`, the Cargo workspace,
-`crates/requiem-{contract,core,wasm}`, the first slice of `server/` and `tests/{contracts,reference}`.
+`crates/requiem-{contract,core,wasm,ffi}`, `server/`, `src-tauri/`, `plugins/` and `tests/{contracts,reference}`.
 
 ```text
 requiem/

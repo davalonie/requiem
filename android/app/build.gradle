@@ -5,8 +5,8 @@ plugins {
 }
 
 // Requiem for Android: the web interface (frontend/, built in `capacitor` mode) bundled in a
-// Capacitor WebView, on top of a Kotlin core (src/main/java) that does playback (Media3), downloads,
-// cache, session and Android Auto.
+// Capacitor WebView, on top of a Kotlin service (src/main/java) that does playback (Media3), downloads,
+// cache, session and Android Auto. What to play is decided by Requiem Core (crates/), called through JNI.
 
 def musicName = providers.gradleProperty('musicAppName').orElse('Requiem').get()
 if (!(musicName ==~ /[\p{L}\p{N} ._-]{1,50}/)) throw new GradleException('Invalid musicAppName')
@@ -82,6 +82,7 @@ android {
     }
     sourceSets {
         main.assets.srcDir layout.buildDirectory.dir('web-assets').get().asFile
+        main.jniLibs.srcDir layout.buildDirectory.dir('core/jniLibs').get().asFile
     }
 }
 
@@ -143,6 +144,36 @@ def bundleWeb = prebuilt.isPresent()
             packaged.get().dir('public').asFile.absolutePath, '--emptyOutDir'
     }
 tasks.named('preBuild') { dependsOn bundleWeb }
+
+// Requiem Core for each kind of phone, and the computer's own for the unit tests. Gradle builds it with cargo and the
+// NDK unless -PmusicPrebuiltCore points to a folder tools/android/build-core.sh already filled.
+def core = layout.buildDirectory.dir('core')
+def prebuiltCore = providers.gradleProperty('musicPrebuiltCore')
+def coreAbis = providers.gradleProperty('musicAbis').orElse('arm64-v8a,armeabi-v7a,x86_64').get().split(',').toList()
+def coreTask = { String name, List<String> wanted, String folder ->
+    prebuiltCore.isPresent()
+        ? tasks.register(name, Copy) {
+            from("${prebuiltCore.get()}/$folder")
+            into core.map { it.dir(folder) }
+        }
+        : tasks.register(name, Exec) {
+            workingDir rootProject.file('..')
+            inputs.files(fileTree(rootProject.file('../crates')), rootProject.file('../Cargo.lock'),
+                rootProject.file('../rust-toolchain.toml'), rootProject.file('../tools/android/build-core.sh'))
+            inputs.property 'abis', wanted
+            outputs.dir core.map { it.dir(folder) }
+            commandLine(['tools/android/build-core.sh', core.get().asFile.absolutePath] + wanted)
+        }
+}
+def bundleCore = coreTask('bundleCore', coreAbis, 'jniLibs')
+def hostCore = coreTask('hostCore', ['host'], 'host')
+tasks.named('preBuild') { dependsOn bundleCore }
+tasks.withType(Test).configureEach {
+    dependsOn hostCore
+    systemProperty 'java.library.path', core.get().dir('host').asFile.absolutePath
+    systemProperty 'requiem.contracts', rootProject.file('../tests/contracts').absolutePath
+    inputs.dir rootProject.file('../tests/contracts')
+}
 
 // Never accidentally distribute an unsigned release. Debug is a separate app.
 tasks.matching { it.name == 'preReleaseBuild' }.configureEach {

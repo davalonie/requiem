@@ -3,24 +3,15 @@ package com.requiem.app.playback
 import com.google.gson.Gson
 import com.requiem.app.data.api.Song
 
-/**
- * The play queue persisted across app runs. Written by [MusicPlayer] whenever the
- * current track changes, read back on the next launch and by
- * [LibrarySessionCallback.onPlaybackResumption] when Android Auto, Bluetooth or the
- * system media-resumption UI asks us to resume without the phone UI being open.
- */
+/** The queue as versions before Requiem Core kept it. Only read, once, after updating (PlaybackSession). */
 data class SavedQueue(
     val songs: List<Song>,
     val currentIndex: Int,
     val positionMs: Long,
-    /** Positions of the songs queued by hand (HandPickedQueue), so they keep their turn. */
+    /** Positions of the songs queued by hand, so they keep their turn. */
     val handPicked: Set<Int> = emptySet(),
 ) {
-    fun toJson(gson: Gson): String =
-        gson.toJson(Payload(songs = songs, currentIndex = currentIndex, positionMs = positionMs,
-            handPicked = handPicked.sorted()))
-
-    // Serialised shape: the queue of this beta. The single `song` of older builds is no longer read.
+    // The single `song` of much older builds is not read.
     private data class Payload(
         val songs: List<Song>? = null,
         val currentIndex: Int = 0,
