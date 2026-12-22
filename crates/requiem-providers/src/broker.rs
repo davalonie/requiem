@@ -77,6 +77,7 @@ impl Settings {
             (C::RecordingDetails, vec![P::ListenBrainz]),
             (C::StoreArtists, vec![P::ItunesSearch]),
             (C::ReleaseCalendar, vec![P::ItunesSearch, P::MusicBrainz]),
+            (C::ReleaseTracks, vec![P::ItunesSearch, P::MusicBrainz]),
             (C::CoverArt, vec![P::CoverArtArchive]),
             (C::ArtistImage, vec![P::Wikidata, P::WikimediaCommons]),
         ]);
@@ -105,6 +106,7 @@ impl Settings {
                     empty_ms: DAY,
                 },
             ),
+            (C::ReleaseTracks, fresh(30, 1)),
             (C::CoverArt, fresh(30, 7)),
             (C::ArtistImage, fresh(30, 7)),
         ]);

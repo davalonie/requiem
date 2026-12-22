@@ -68,6 +68,8 @@ pub enum Capability {
     StoreArtists,
     /// Releases of one artist with their dates: MusicBrainz release groups or a store's collections.
     ReleaseCalendar,
+    /// The songs of one release, in order.
+    ReleaseTracks,
     CoverArt,
     ArtistImage,
 }
@@ -211,6 +213,16 @@ pub enum Query {
         id: u64,
         storefront: Storefront,
     },
+    /// The latest songs of a store's artist profile, each with its release.
+    StoreSongs {
+        id: u64,
+        storefront: Storefront,
+    },
+    /// One release of a store, by its public catalogue number.
+    StoreCollection {
+        id: u64,
+        storefront: Storefront,
+    },
 }
 
 impl Query {
@@ -297,6 +309,9 @@ pub struct ReleaseGroupInfo {
     pub primary_type: Option<String>,
     pub secondary_types: Vec<String>,
     pub first_release_date: Option<String>,
+    /// The credited artists as printed; `None` when the answer did not carry them.
+    #[serde(default)]
+    pub credit: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -348,6 +363,35 @@ pub struct StoreRelease {
     pub credit_id: Option<u64>,
     /// The ℗ or © year of the record, a hint at the original date when the store date is a reissue.
     pub copyright_year: Option<u16>,
+    /// Who holds the ℗, without its year: one signal to tell homonyms apart, never a reason on its own.
+    #[serde(default)]
+    pub copyright_holder: Option<String>,
+}
+
+/// One song of a release, metadata only.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReleaseTrack {
+    pub title: String,
+    pub credit: String,
+    pub disc: u32,
+    pub position: u32,
+    pub length_ms: Option<u64>,
+    /// `YYYY-MM-DD`: when this song came out, which may be before its release.
+    pub date: Option<String>,
+    /// The store release it belongs to; `None` from MusicBrainz, which is asked for one release.
+    pub release: Option<TrackRelease>,
+}
+
+/// The store release a song belongs to, as the song names it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TrackRelease {
+    pub id: u64,
+    pub title: String,
+    pub kind: StoreReleaseKind,
+    pub credit: String,
+    pub track_count: Option<u32>,
 }
 
 /// What a provider found. Lists are never empty: an empty list is [`Outcome::Empty`].
@@ -378,6 +422,7 @@ pub enum Answer {
         /// The store returned as many releases as it allows in one answer: older ones may be missing.
         truncated: bool,
     },
+    Tracks(Vec<ReleaseTrack>),
 }
 
 /// The result of one attempt at one provider.

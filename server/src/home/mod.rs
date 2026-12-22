@@ -9,6 +9,7 @@
 mod build;
 mod continuation;
 mod profile;
+mod releases;
 #[cfg(test)]
 mod tests;
 
@@ -67,6 +68,7 @@ pub(crate) struct Home {
     running: Mutex<HashSet<i64>>,
     manual: Mutex<HashMap<i64, Instant>>,
     runs: Arc<tokio::sync::Semaphore>,
+    pub(crate) calendar: releases::Calendar,
 }
 impl Default for Home {
     fn default() -> Self {
@@ -74,6 +76,7 @@ impl Default for Home {
             running: Mutex::default(),
             manual: Mutex::default(),
             runs: Arc::new(tokio::sync::Semaphore::new(RUNS)),
+            calendar: releases::Calendar::default(),
         }
     }
 }
@@ -101,6 +104,9 @@ pub(crate) fn routes() -> Router<App> {
         .route("/api/home/playlists/{key}/save", post(save))
         .route("/api/home/settings", get(settings).put(write_settings))
         .route("/api/home/continue", post(continuation::continue_similar))
+        .route("/api/home/releases", get(releases::listing))
+        .route("/api/home/releases/{key}/cover", get(releases::cover))
+        .route("/api/home/releases/{key}", get(releases::tracks))
 }
 
 fn key_valid(key: &str) -> bool {

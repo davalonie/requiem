@@ -10,9 +10,11 @@ use requiem_providers::{HttpRequest, HttpResponse};
 const SEED: &str = "11111111-1111-4111-8111-111111111111";
 const SIMILAR: &str = "22222222-2222-4222-8222-222222222222";
 const RADIO: &str = "33333333-3333-4333-8333-333333333333";
-const DAY: i64 = 24 * 3600 * 1000;
+pub(super) const DAY: i64 = 24 * 3600 * 1000;
 
-fn answer(body: Value) -> std::result::Result<HttpResponse, requiem_providers::TransportError> {
+pub(super) fn answer(
+    body: Value,
+) -> std::result::Result<HttpResponse, requiem_providers::TransportError> {
     Ok(HttpResponse {
         status: 200,
         headers: vec![],
@@ -59,7 +61,7 @@ fn providers(lab: &Lab) -> Arc<Mutex<Vec<String>>> {
 }
 
 /// `times` plays of a library song by `artist`, `days_ago` days ago.
-async fn listen(
+pub(super) async fn listen(
     lab: &Lab,
     account: i64,
     id: &str,
@@ -452,6 +454,38 @@ async fn a_cached_answer_is_reused_and_served_stale_when_the_provider_fails() {
         Err(requiem_providers::TransportError::Unreachable)
     }));
     assert_eq!(found(&similar().await), ["Ola Lenta"]);
+}
+
+/// The broker is held while a provider answers. Whatever else the server does meanwhile must not
+/// wait for it: on this single-threaded runtime it would never end.
+#[tokio::test]
+async fn a_slow_provider_does_not_stop_the_server() {
+    let (lab, _dir) = fixture().await;
+    let (asked, was_asked) = std::sync::mpsc::channel();
+    let (reply, wait) = std::sync::mpsc::channel::<()>();
+    let (asked, wait) = (Mutex::new(asked), Mutex::new(wait));
+    *lab.s.providers.fake.lock().unwrap() = Some(Arc::new(move |_: &HttpRequest| {
+        let _ = asked.lock().unwrap().send(());
+        let _ = wait.lock().unwrap().recv_timeout(Duration::from_secs(10));
+        answer(json!([{"artist_mbid": SIMILAR, "name": "Ola Lenta", "score": 500}]))
+    }));
+    let s = lab.s.clone();
+    let slow = tokio::spawn(async move {
+        let query = requiem_providers::Query::Artist(requiem_providers::Mbid::parse(SEED).unwrap());
+        let similar = requiem_providers::Capability::SimilarArtists;
+        providers::ask(&s, 1, similar, query, Duration::from_secs(5)).await
+    });
+    while was_asked.try_recv().is_err() {
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    let begin = Instant::now();
+    assert!(providers::allowed(&lab.s, 1).await);
+    let itunes = requiem_providers::ProviderId::ItunesSearch;
+    assert!(lab.s.providers.enabled(itunes));
+    assert!(begin.elapsed() < Duration::from_secs(5));
+    assert!(!slow.is_finished(), "the request was still in flight");
+    reply.send(()).unwrap();
+    assert!(matches!(slow.await.unwrap(), Lookup::Found(_)));
 }
 
 fn entry(source: &str, id: &str, title: &str, artist: &str) -> Entry {

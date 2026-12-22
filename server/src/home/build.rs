@@ -75,8 +75,13 @@ impl Context<'_> {
         if self.s.config.sources.youtube.is_empty() {
             return Some(Vec::new());
         }
-        let answer = self
-            .s
+        let answer = self.helper(op, args).await?;
+        Some(answer.as_array().cloned().unwrap_or_default())
+    }
+
+    /// One helper operation, behind what the person is waiting for.
+    pub(super) async fn helper(&self, op: &str, args: Value) -> Option<Value> {
+        self.s
             .helper
             .call(
                 self.p.id,
@@ -87,8 +92,7 @@ impl Context<'_> {
                 None,
             )
             .await
-            .ok()?;
-        Some(answer.as_array().cloned().unwrap_or_default())
+            .ok()
     }
 
     pub(super) fn streamable(&self, video: &str) -> bool {
@@ -105,7 +109,7 @@ pub(super) fn library_track(song: &Value) -> Option<catalog::Track> {
     (!track.source_id.is_empty()).then_some(track)
 }
 
-fn youtube_track(found: &Value) -> Option<catalog::Track> {
+pub(super) fn youtube_track(found: &Value) -> Option<catalog::Track> {
     let video = found["videoId"].as_str()?;
     serde_json::from_value(json!({
         "source": "youtube",
@@ -176,6 +180,21 @@ pub(super) async fn resolve(
     cx: &Context<'_>,
     wanted: &Recording,
 ) -> Result<(Option<Entry>, &'static str)> {
+    resolve_among(cx, std::slice::from_ref(wanted), &[]).await
+}
+
+/// [`resolve`] for a song whose credit may be read in several ways (`wanted`, the likeliest
+/// first), trying `known` songs (the release's own page) before searching.
+pub(super) async fn resolve_among(
+    cx: &Context<'_>,
+    readings: &[Recording],
+    known: &[catalog::Track],
+) -> Result<(Option<Entry>, &'static str)> {
+    let Some(wanted) = readings.first() else {
+        return Ok((None, "no_source"));
+    };
+    let acceptable =
+        |candidates: &[catalog::Track]| readings.iter().find_map(|w| acceptable(w, candidates));
     let local: Vec<catalog::Track> = cx
         .library(&wanted.title, 20)
         .await
@@ -184,7 +203,7 @@ pub(super) async fn resolve(
         .filter_map(library_track)
         .collect();
     let key = Some((wanted.artist.clone(), wanted.title.clone()));
-    if let Some(track) = acceptable(wanted, &local) {
+    if let Some(track) = acceptable(&local) {
         return Ok((
             Some(Entry {
                 track,
@@ -192,6 +211,16 @@ pub(super) async fn resolve(
                 wanted: key,
             }),
             "local",
+        ));
+    }
+    if let Some(track) = acceptable(known) {
+        return Ok((
+            Some(Entry {
+                track,
+                cover: None,
+                wanted: key,
+            }),
+            "external",
         ));
     }
     cx.active().await?;
@@ -218,7 +247,7 @@ pub(super) async fn resolve(
             Some(track)
         })
         .collect();
-    Ok(match acceptable(wanted, &external) {
+    Ok(match acceptable(&external) {
         Some(track) => {
             let cover = covers.remove(&track.source_id).flatten();
             (

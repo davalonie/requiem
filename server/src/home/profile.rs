@@ -16,6 +16,14 @@ use requiem_providers::{Answer, Capability, Mbid, Query};
 const SEEDS: usize = 5;
 const SIMILAR: usize = 10;
 const MONTH_MS: i64 = 30 * 24 * 3600 * 1000;
+/// The calendar follows more artists over a longer time (0.X `artist_seeds`).
+const FOLLOWED: usize = 20;
+const QUARTER_MS: i64 = 90 * 24 * 3600 * 1000;
+/// Artists with one name told apart by their recordings: one request each, kept a month. 0.X gave
+/// up at three; Nach has five.
+const HOMONYMS: usize = 8;
+/// Titles heard by an artist kept as evidence of who it is.
+const EVIDENCE: usize = 50;
 /// How long a lookup may wait for a provider's quota.
 pub(super) const PATIENCE: Duration = Duration::from_secs(20);
 
@@ -56,8 +64,8 @@ pub(crate) struct Profile {
 }
 
 /// One seed and what this account heard by it.
-struct Heard {
-    name: String,
+pub(super) struct Heard {
+    pub(super) name: String,
     titles: Vec<String>,
     ids: Vec<String>,
 }
@@ -88,16 +96,21 @@ fn seed_names(name: &str) -> Vec<String> {
     unique.into_iter().map(|(_, part)| part).collect()
 }
 
-/// The month's most listened artists, with the titles heard by each and the MBIDs its own songs
-/// carry. Read in one pass over the account's recent listens.
-fn heard(c: &rusqlite::Connection, account: i64, now: i64) -> rusqlite::Result<Vec<Heard>> {
+/// The `limit` most listened artists since `since`, with the titles heard by each and the MBIDs
+/// its own songs carry. Read in one pass over the account's recent listens.
+fn heard(
+    c: &rusqlite::Connection,
+    account: i64,
+    since: i64,
+    limit: usize,
+) -> rusqlite::Result<Vec<Heard>> {
     let mut q = c.prepare(
         "SELECT r.title,r.artist_credit,r.artist_mbids,l.listened_ms FROM listens l
          JOIN track_reports r ON r.id=coalesce(l.resolved_report_id,l.report_id)
          WHERE l.account_id=? AND l.played_at_ms>=? ORDER BY l.played_at_ms DESC LIMIT 5000",
     )?;
     let rows: Vec<(String, String, Vec<String>, i64)> = q
-        .query_map(params![account, now - MONTH_MS], |r| {
+        .query_map(params![account, since], |r| {
             let mbids: String = r.get(2)?;
             Ok((
                 r.get(0)?,
@@ -125,7 +138,7 @@ fn heard(c: &rusqlite::Connection, account: i64, now: i64) -> rusqlite::Result<V
     let mut ranking: Vec<(String, i64)> = time.into_values().collect();
     ranking.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
     let mut wanted: Vec<String> = Vec::new();
-    for (name, _) in ranking.into_iter().take(SEEDS) {
+    for (name, _) in ranking.into_iter().take(limit) {
         for name in seed_names(&name) {
             if !wanted.iter().any(|w| normalized(w) == normalized(&name)) {
                 wanted.push(name);
@@ -155,7 +168,7 @@ fn heard(c: &rusqlite::Connection, account: i64, now: i64) -> rusqlite::Result<V
             }
             Heard {
                 name,
-                titles: titles.into_iter().take(2).collect(),
+                titles: titles.into_iter().take(EVIDENCE).collect(),
                 ids: ids.into_iter().collect(),
             }
         })
@@ -163,7 +176,7 @@ fn heard(c: &rusqlite::Connection, account: i64, now: i64) -> rusqlite::Result<V
 }
 
 /// 0.X `identify`, with the providers of #86 in place of its own MusicBrainz client.
-async fn identify(s: &App, account: i64, heard: &Heard) -> Seed {
+pub(super) async fn identify(s: &App, account: i64, heard: &Heard) -> Seed {
     let seed = |status: &str, reason: &str, mbid: Option<String>| Seed {
         name: heard.name.clone(),
         mbid,
@@ -196,7 +209,7 @@ async fn identify(s: &App, account: i64, heard: &Heard) -> Seed {
     if candidates.is_empty() {
         return seed("unresolved", "not_found", None);
     }
-    if candidates.len() > 3 {
+    if candidates.len() > HOMONYMS {
         return seed("ambiguous", "multiple_artists", None);
     }
     let titles: BTreeSet<String> = heard.titles.iter().map(|t| normalized(t)).collect();
@@ -227,13 +240,22 @@ async fn identify(s: &App, account: i64, heard: &Heard) -> Seed {
     }
 }
 
+/// 0.X `artist_seeds`: the artists the release calendar follows, most listened first.
+pub(super) async fn followed(s: &App, account: i64) -> Result<Vec<Heard>> {
+    let since = now_ms() - QUARTER_MS;
+    Ok(s.store
+        .facts
+        .read(move |c| Ok(heard(c, account, since, FOLLOWED)?))?
+        .await?)
+}
+
 /// 0.X `recommendations`: the seeds and the artists related to the identified ones.
 pub(super) async fn build(s: &App, account: i64) -> Result<Profile> {
-    let now = now_ms();
+    let since = now_ms() - MONTH_MS;
     let heard = s
         .store
         .facts
-        .read(move |c| Ok(heard(c, account, now)?))?
+        .read(move |c| Ok(heard(c, account, since, SEEDS)?))?
         .await?;
     let mut seeds = Vec::new();
     for h in &heard {

@@ -22,11 +22,12 @@ transport and the study tool a blocking one.
 | Recording details (title, credits, length, release, cover) | ListenBrainz metadata | up to 50 recording MBIDs |
 | Store artist profiles, for the calendar | iTunes Search API | the artist name and the storefront |
 | Release calendar | iTunes Search API lookup, then MusicBrainz release groups | store artist id and storefront; MBID |
+| Songs of a release | iTunes Search API lookup, then MusicBrainz releases | store release id and storefront; release-group MBID |
 | Cover | Cover Art Archive | release-group MBID |
 | Artist photo with licence | Wikidata P18, then Wikimedia Commons | Wikidata item, then file name |
 
 - **What leaves the server.** A `Query` can only hold an artist name, a validated MBID, a Wikidata
-  item, a Commons file name, or a store artist number with its two-letter storefront. Account names, listens, playlists, session or installation
+  item, a Commons file name, or a store artist or release number with its two-letter storefront. Account names, listens, playlists, session or installation
   identifiers have no field. Requests are `https` GETs to the provider's own host, with only
   `User-Agent` and `Accept`. Redirects are followed only to hosts the provider allows. Cover Art
   Archive answers from `archive.org`. A test with a simulated transport checks every outgoing
@@ -348,9 +349,14 @@ at Apple's pace, shared by every account.
 `crates/requiem-providers` has a working adapter (`adapters/itunes.rs`):
 - **Capability `StoreArtists`:** name and storefront → exact-name candidates.
 - **Capability `ReleaseCalendar`:** store artist number and storefront → releases, with
-  `truncated` when the page is full.
+  `truncated` when the page is full. `StoreSongs` asks the same profile for its latest songs, each
+  with its release: the songs of the newest releases, and the releases a full page left out.
+- **Capability `ReleaseTracks`:** store release number → its songs in order.
 - **Fields:** id, title without the store suffix, kind, day, track count, credit, credited
-  artist id and ℗ year.
+  artist id, ℗ year and ℗ holder. Of a song: title, credit, disc, position, length and day.
+- **The day of a release is sometimes one day early.** On 22-12-2026, 6 of the 57 releases of one
+  profile that could be compared with their songs were dated the day before. The songs carry the
+  right day (a Friday or a Tuesday), so the calendar takes theirs when it is exactly one day later.
 
 Broker policy:
 - one request every 3.1 s for the whole installation;
@@ -383,6 +389,17 @@ Decisions of 21-12-2026, after the review of the first results:
 - **Last.fm** is out.
 - **Calendar:** losing most releases, or showing only years, is not accepted.
 
+Decision of 22-12-2026:
+- **iTunes is adopted for the calendar** by the project's owner, knowing the reading of the terms
+  below. Apple's page allows the API "only to promote store content and not for entertainment
+  purposes", and says nothing about plain metadata. Whether a self-hosted calendar fits is not
+  settled by the text: this is a decision to accept that risk, not a claim that the terms allow it.
+  - Only names, dates, kinds, track counts, lengths and ℗ lines are used. No artwork, preview or
+    store link is read, kept or shown.
+  - The request rate stays under the one Apple asks for, and answers are cached for every account.
+  - It can be turned off without losing the calendar: `MUSIC_DISABLED_PROVIDERS=itunesSearch`
+    leaves MusicBrainz alone, with far fewer releases.
+
 | Capability | Decision | Why, and what remains |
 | --- | --- | --- |
 | Artist identity | MusicBrainz, cached persistently | Found 8 of 8, homonyms included, and is the key the library and ListenBrainz share. It is unreliable from one address: nearly half its answers (37 of 77) were 503, and it had an outage. Answers persist and are served stale, marked with their age, while it fails ([Storage](storage.md)). Honour `Retry-After`. The ListenBrainz lookup could identify an artist in one request with the optional installation token, after its terms are checked. |
@@ -390,7 +407,7 @@ Decisions of 21-12-2026, after the review of the first results:
 | Radio candidates | LB Radio, medium mode, a complementary source | Coverage holds for 7 of 8 seeds. Affinity does not: clearly foreign artists appear for most Spanish rap seeds, and hard mode empties small artists. The engine of #54 scores each candidate with its own rules (local listening, labs similarity, availability). It caches the chosen batch, because the radio changes on every call. |
 | Recording details | ListenBrainz metadata | 99 % known, with lengths and covers. |
 | Playability | Helper search (YouTube Music), verified | 109 of 150 match. All 109 were available and served their first bytes. Check before queueing: a recording MBID is not something to play, and a metadata match is not a verified play. |
-| Release calendar | **Planned: iTunes Search API as the main provider, once its terms of use are settled. MusicBrainz as the cross-check, YouTube Music as the fallback** (decision of 21-12-2026). Unconfirmed releases hidden by default. | Coverage: 109 of 110 recent releases with a full date, against 84 for Deezer and 10 for MusicBrainz. It keeps original dates, while Deezer re-dated 45 records. Three conditions remain. **(1) Terms:** the project must record its reading of Apple's "promote store content" clause for metadata. **(2) Identity:** the store profile is confirmed against the MBID, and releases from homonyms mixed into the profile stay unconfirmed. **(3) Gaps:** the 200-collection page is marked truncated, and YouTube Music's publish date covers the gap (110 of 110 together). Deezer is not a fallback: its terms forbid the persistent copy a shared calendar needs, and it shows the wrong Nach in 0.X. |
+| Release calendar | **iTunes Search API as the main provider, MusicBrainz as the cross-check, YouTube Music to corroborate and for covers** (adopted on 22-12-2026, #89). Unconfirmed releases hidden. | Coverage: 109 of 110 recent releases with a full date, against 84 for Deezer and 10 for MusicBrainz. It keeps original dates, while Deezer re-dated 45 records. **Terms:** see the decision above. **Identity:** the store profile is linked to the MBID by shared titles, and releases from homonyms mixed into the profile stay unconfirmed. **Gaps:** a full 200-collection page is completed with the profile's latest songs. What only YouTube Music lists is still missed (1 of 110): it gives no day without one more request per release. Deezer is not a fallback: its terms forbid the persistent copy a shared calendar needs, and it shows the wrong Nach in 0.X. |
 | Covers | Cover Art Archive, then the helper's thumbnails | 33 of 40. Slow tail (p95 9.7 s): a short timeout and the cache matter more than retries. Apple artwork is not a cover source until its Promo Content terms are decided (#51). |
 | Artist photos | Wikidata and Commons, with attribution shown | 116 of 162 unique artists, all freely licensed. Wikidata answered 429 to 11 % of requests at a 100 ms gap: raise the gap before #51 relies on it. No photo, no fallback image. |
 | Last.fm | Out | Decision of 21-12-2026. |

@@ -180,6 +180,13 @@
    "where": ["steps.ana-refresh-nothing.*", "steps.ana-upload-wrong-type.*", "steps.ana-upload-not-mp3.*",
              "steps.ana-upload-empty.*"],
    "reason": "Both refuse with 403 before reading the upload or writing anything. The 0.X world's library path lies outside MUSIC_DIR, so 0.X refuses after asking Navidrome for the person's folders (\"assigned music directory unavailable\"); harness/rust.py runs an external Navidrome (see external-navidrome-grants-no-admin), where nobody has an assigned library and 1.0 refuses before asking (\"assigned library required; sign in again\"). On a managed installation the upload is received, converted, tagged, published and indexed: library::imports::tests::an_owners_mp3_is_saved_and_found_again_by_its_marker covers it."
+  },
+  {
+   "id": "calendar-switched-off-prepares-nothing",
+   "issue": "#89",
+   "scenario": "home-releases",
+   "where": "steps.ana-releases.body.json.preparing",
+   "reason": "The reference runs 1.0 with MUSIC_EXTERNAL_PROVIDERS=off, so nothing may leave it: the calendar is empty and says it is not being prepared. 0.X answered preparing:true and started a pass whose lookups it then refused one by one. With the providers on, 1.0 answers preparing:true on the first load too: home::releases::tests cover it."
   }
  ]
 }

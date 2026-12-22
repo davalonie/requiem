@@ -21,7 +21,7 @@ use requiem_contract::ErrorCode;
 use serde_json::Value;
 use std::sync::Arc;
 
-mod covers;
+pub(crate) mod covers;
 mod membership;
 mod mixed;
 pub(crate) use mixed::save_copy;

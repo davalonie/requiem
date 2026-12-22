@@ -325,8 +325,10 @@ async fn supersession_and_expired_calendar_maintain_references() -> Result<()> {
         Ok(())
     })?.await?;
     s.cache.write(|c|{
-        c.execute_batch("INSERT INTO releases VALUES(1,NULL,'old','ep','2020','confirmed',1,1,1),
-            (2,NULL,'newer','ep','2026','confirmed',1,1,1);
+        c.execute_batch("INSERT INTO releases(id,public_id,title,match_key,kind,credit,date,status,confidence,
+                corroborated,first_seen_at_ms,last_seen_at_ms)
+            VALUES(1,printf('%036d',1),'old','old','ep','artist','2020','confirmed',1,1,1,1),
+            (2,printf('%036d',2),'newer','newer','ep','artist','2026','confirmed',1,1,1,1);
             INSERT INTO release_artists VALUES(1,printf('%036d',1),0,'main');
             INSERT INTO release_sources(provider,external_id,release_id,title,first_seen_at_ms,last_seen_at_ms)
             VALUES('musicBrainz','one',1,'old',1,1);")?;

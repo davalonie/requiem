@@ -30,7 +30,7 @@ fn too_large(detail: &'static str) -> ApiError {
 }
 
 /// 0.X `playlist_covers.jpeg`.
-pub(super) fn jpeg(data: &[u8]) -> Result<Vec<u8>> {
+pub(crate) fn jpeg(data: &[u8]) -> Result<Vec<u8>> {
     let reader = ImageReader::new(std::io::Cursor::new(data))
         .with_guessed_format()
         .map_err(|_| not_an_image())?;

@@ -85,6 +85,11 @@ pub const REQUIEM: Schema = Schema {
             name: "home_lists",
             sql: include_str!("../migrations/requiem/0010_home_lists.sql"),
         },
+        Step {
+            version: 11,
+            name: "release_calendar",
+            sql: include_str!("../migrations/requiem/0011_release_calendar.sql"),
+        },
     ],
 };
 
@@ -94,11 +99,18 @@ pub const CACHE: Schema = Schema {
     name: "cache.db",
     application_id: 0x5251_4348, // "RQCH"
     incremental_vacuum: true,
-    steps: &[Step {
-        version: 1,
-        name: "initial",
-        sql: include_str!("../migrations/cache/0001_initial.sql"),
-    }],
+    steps: &[
+        Step {
+            version: 1,
+            name: "initial",
+            sql: include_str!("../migrations/cache/0001_initial.sql"),
+        },
+        Step {
+            version: 2,
+            name: "release_calendar",
+            sql: include_str!("../migrations/cache/0002_release_calendar.sql"),
+        },
+    ],
 };
 
 #[cfg(test)]

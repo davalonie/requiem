@@ -214,7 +214,8 @@ below.
 | `generated_playlists` and `generated_entries` | one per key | listens and providers |
 | `home_state` | one per account | the last update |
 | `discovery_profiles` | one per account, with the fingerprint of the listens used | listens |
-| `calendar_artists` | the artists an account follows, with a weight | listens |
+| `calendar_artists` | the artists an account follows, with a weight: 1 or more for listened ones, less for similar ones | listens |
+| `calendar_state` | when an account's calendar was prepared, and which releases it already has (migration 11) | listens and library |
 
 - **Inicio's lists (#88).** Migration 10 rebuilt `generated_playlists` and `generated_entries`,
   which no code had written: a list may be `inactive` (the weekly list not yet activated) or
@@ -238,7 +239,7 @@ below.
 | Table | What | Key |
 | --- | --- | --- |
 | `provider_answers` | the broker's answers, by capability and query | the broker's `cache_key` |
-| `releases` | one release, whatever the number of artists | `release_group_mbid` when MusicBrainz has it |
+| `releases` | one release, whatever the number of artists, with its songs and the address of its cover | `public_id`, the id clients use; `release_group_mbid` when MusicBrainz has it |
 | `release_artists` | credited artists of a release, by MBID, with role | many to many: a collaboration appears once |
 | `release_sources` | what each provider says: title, date, kind, credit, ℗ holder and signals | provider, storefront, external id |
 | `artist_links` | which store profile is an artist, with the evidence | MBID, provider, storefront, profile |
@@ -246,8 +247,14 @@ below.
 
 - **Shared updates.** The calendar is refreshed **per artist, once a day**, not per person. Each
   account reads the releases of the artists in its `calendar_artists`.
-- **Provider decision of 21-12-2026.** iTunes is the planned main provider, once its terms of use
-  are settled. MusicBrainz is the cross-check, and YouTube Music the fallback.
+- **Providers.** iTunes is the main one (adopted on 22-12-2026, see
+  [providers.md](providers.md#decision-per-capability)), MusicBrainz the cross-check, and YouTube
+  Music corroborates what only the store knows and gives covers.
+- **Cache step 2 (#89)** created the three release tables again before any code had written them.
+  It adds `public_id`, `match_key` (the title without credits or edition marks, which joins
+  sources), `credit`, `corroborated`, `tracks` and `cover`.
+- **One row per release.** A refresh finds the row by any of its sources, or by the same title and
+  day crediting its artist, and joins the rows two artists' refreshes made apart.
 - **Status of a release.** It is computed from its signals and can be recomputed at any time:
   - **Signals:** confirmed by another source; profile linked to the MBID; credit; ℗ holder seen
     among the artist's corroborated releases; date agreement.
@@ -261,7 +268,8 @@ below.
     (table below).
   - Inicio never waits for a provider.
 - **Metadata only.** No column holds artwork, previews or store links. Their use needs its own
-  authorisation (#51, #89).
+  authorisation (#51, #89). `releases.cover` is the address of a cover in Cover Art Archive or
+  YouTube Music, never in a store.
 
 | Data | Fresh for | Served stale up to |
 | --- | --- | --- |

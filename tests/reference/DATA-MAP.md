@@ -42,9 +42,9 @@ Classes: **fact** (user data to migrate), **job** (recoverable work), **cache** 
 | `discovery_identity` | (`owner`, `name`) | cache | none | #86. Re-resolve against MusicBrainz. |
 | `discovery_personal` | `owner` | cache | none | #87 |
 | `discovery_weekly` | `owner`, Aurral `flow` | aurral | none | #54. Drop. |
-| `release_cache` | `artist` (global) | cache | none | #89 |
-| `release_calendar` | `owner` | cache | none | #89 |
-| `release_resolved` | (`owner`, `id`) | cache | none | #89 |
+| `release_cache` | `artist` (global) | cache | none | #89, done. Not converted: `releases` and its sources in `cache.db`, keyed by MBID. |
+| `release_calendar` | `owner` | cache | none | #89, done. Not converted: `calendar_artists` and `calendar_state`, filled by the first pass. |
+| `release_resolved` | (`owner`, `id`) | cache | none | #89, done. Kept in memory for a day. |
 
 ## Outside the databases
 

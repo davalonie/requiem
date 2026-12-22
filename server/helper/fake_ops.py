@@ -139,9 +139,17 @@ def music(op, Failure):
                 return json.load(f).get("radio:" + args["videoId"], [])
         return []
 
+    def page(key, empty):
+        """The catalogue's own answer for a page ("artist:<channelId>", "album:<browseId>")."""
+        catalogue = os.environ.get("REQUIEM_HELPER_FAKE_SEARCH")
+        if catalogue:
+            with open(catalogue) as f:
+                return json.load(f).get(key, empty)
+        return empty
+
     @op("artist")
     def artist(job, args):
-        return {"channelId": args["channelId"], "call": called()}
+        return page("artist:" + args["channelId"], {"channelId": args["channelId"], "call": called()})
 
     @op("artist_songs")
     def artist_songs(job, args):
@@ -149,7 +157,7 @@ def music(op, Failure):
 
     @op("album")
     def album(job, args):
-        return {"browseId": args["browseId"], "call": called()}
+        return page("album:" + args["browseId"], {"browseId": args["browseId"], "call": called()})
 
 
 def downloads(op, Failure):

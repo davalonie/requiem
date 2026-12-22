@@ -45,6 +45,8 @@ fn stale_window(capability: Capability) -> i64 {
         | Capability::ArtistRecordings
         | Capability::RecordingDetails => 90 * DAY_MS,
         Capability::RadioRecordings => 2 * DAY_MS,
+        // An old calendar misleads.
+        Capability::ReleaseCalendar => 14 * DAY_MS,
         _ => 30 * DAY_MS,
     }
 }
@@ -54,7 +56,12 @@ pub(crate) type Fake =
     std::sync::Arc<dyn Fn(&HttpRequest) -> Result<HttpResponse, TransportError> + Send + Sync>;
 
 pub(crate) struct Providers {
+    /// Held while a provider answers, so only the blocking threads of [`ask_dated`] lock it. An
+    /// async task that did would stop its worker, and with every worker stopped nothing would be
+    /// left to read the answer.
     broker: Mutex<Broker>,
+    /// The broker's settings, fixed at start: read without waiting for a request in flight.
+    settings: Settings,
     /// Tests only: answers in place of the network.
     #[cfg(test)]
     pub(crate) fake: Mutex<Option<Fake>>,
@@ -87,8 +94,20 @@ impl Providers {
     }
 
     pub(crate) fn new(settings: Settings) -> Self {
+        // Nothing to pace without a network; the broker's own tests cover the quotas.
+        #[cfg(test)]
+        let settings = {
+            let mut settings = settings;
+            if std::env::var_os("REQUIEM_LIVE_PROVIDERS").is_none() {
+                for policy in settings.providers.values_mut() {
+                    policy.min_interval_ms = 1;
+                }
+            }
+            settings
+        };
         Self {
-            broker: Mutex::new(Broker::new(settings)),
+            broker: Mutex::new(Broker::new(settings.clone())),
+            settings,
             // Tests never reach the network: a test that needs answers sets its own.
             #[cfg(test)]
             fake: Mutex::new(Some(std::sync::Arc::new(|_: &HttpRequest| {
@@ -98,11 +117,23 @@ impl Providers {
     }
 
     fn external(&self) -> bool {
-        self.broker
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .settings()
-            .external
+        self.settings.external
+    }
+
+    /// Tests only: as after a restart, nothing remembered and no provider waited for.
+    #[cfg(test)]
+    pub(crate) fn restart(&self) {
+        *self.broker.lock().unwrap() = Broker::new(self.settings.clone());
+    }
+
+    /// Whether the installation leaves this provider on.
+    pub(crate) fn enabled(&self, provider: ProviderId) -> bool {
+        self.settings.external
+            && self
+                .settings
+                .providers
+                .get(&provider)
+                .is_some_and(|p| p.enabled)
     }
 }
 
@@ -130,7 +161,7 @@ impl Transport for Network<'_> {
 }
 
 /// Whether this person lets their requests leave the server.
-async fn allowed(s: &Server, account: i64) -> bool {
+pub(crate) async fn allowed(s: &Server, account: i64) -> bool {
     if !s.providers.external() {
         return false;
     }
@@ -204,15 +235,7 @@ async fn remember(
     provider: Option<ProviderId>,
     answer: Option<&Answer>,
 ) {
-    let freshness = s
-        .providers
-        .broker
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .settings()
-        .freshness
-        .get(&capability)
-        .copied();
+    let freshness = s.providers.settings.freshness.get(&capability).copied();
     let Some(freshness) = freshness else {
         return;
     };
@@ -266,13 +289,25 @@ pub(crate) async fn ask(
     query: Query,
     patience: Duration,
 ) -> Lookup {
+    ask_dated(s, account, capability, query, patience).await.0
+}
+
+/// [`ask`], and whether the answer is current: `false` for a failure or for the older answer
+/// served in its place, so a caller that keeps what it learns asks again soon.
+pub(crate) async fn ask_dated(
+    s: &std::sync::Arc<Server>,
+    account: i64,
+    capability: Capability,
+    query: Query,
+    patience: Duration,
+) -> (Lookup, bool) {
     if !allowed(s, account).await {
-        return Lookup::Unavailable;
+        return (Lookup::Unavailable, false);
     }
     let key = query.cache_key(capability);
     let stored = cached(s, &key).await;
     if let Some((answer, true)) = &stored {
-        return answer.clone().map_or(Lookup::Empty, Lookup::Found);
+        return (answer.clone().map_or(Lookup::Empty, Lookup::Found), true);
     }
     let deadline = tokio::time::Instant::now() + patience;
     loop {
@@ -311,13 +346,13 @@ pub(crate) async fn ask(
                 if !resolved.from_cache {
                     remember(s, key, capability, Some(provider), Some(&answer)).await;
                 }
-                return Lookup::Found(answer);
+                return (Lookup::Found(answer), true);
             }
             Resolution::Empty => {
                 if !resolved.from_cache {
                     remember(s, key, capability, None, None).await;
                 }
-                return Lookup::Empty;
+                return (Lookup::Empty, true);
             }
             Resolution::Unavailable(Unavailable::Busy { retry_at_ms }) => {
                 let wait = Duration::from_millis(retry_at_ms.saturating_sub(now_ms() as u64));
@@ -326,14 +361,15 @@ pub(crate) async fn ask(
                 }
                 tokio::time::sleep(wait).await;
             }
-            Resolution::Unavailable(Unavailable::Disabled) => return Lookup::Unavailable,
+            Resolution::Unavailable(Unavailable::Disabled) => return (Lookup::Unavailable, false),
             _ => break,
         }
     }
     // Failed or still busy: an older answer is better than none while the provider is down.
-    match stored {
+    let older = match stored {
         Some((Some(answer), _)) => Lookup::Found(answer),
         Some((None, _)) => Lookup::Empty,
         None => Lookup::Unavailable,
-    }
+    };
+    (older, false)
 }

@@ -143,7 +143,7 @@ them from Aurral; the rules below keep 0.X's behaviour where it had one.
     gives each artist, only when the split reads the credit the same way.
   - **Identity:** the MusicBrainz id the seed's own songs carry, when exactly one. Otherwise a
     MusicBrainz artist with exactly that name whose recordings include a title this account
-    heard. A name alone never identifies: homonyms stay `ambiguous`, more than three
+    heard. A name alone never identifies: homonyms stay `ambiguous`, more than eight
     candidates too.
   - **Similar artists:** ListenBrainz's labs dataset, at most ten per identified seed, scored
     against that seed's best match.

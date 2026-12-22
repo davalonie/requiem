@@ -753,6 +753,60 @@ The lists of Inicio, with 0.X's routes and answers: `GET /api/home/playlists`,
     an account without listens; `home-continue`: refusals, the library follow-up asked of
     Navidrome and the setting turning it off.
 
+## Release calendar (#89)
+
+«Novedades para ti», with 0.X's routes and answers and without Deezer: `GET /api/home/releases`,
+`GET /api/home/releases/{key}` and `GET /api/home/releases/{key}/cover` (`server/src/home/releases`).
+Why these providers is in [providers.md](providers.md#decision-per-capability), the tables in
+[storage.md](storage.md#cachedb).
+
+- **Who is followed.** The twenty artists the account listened to most in 90 days, identified in
+  MusicBrainz as in the generated lists, and up to twenty artists similar to its month's favourites.
+  Without an identified MBID an artist has no calendar: a name alone never chooses one.
+- **One refresh per artist and day, shared by every account** (`refresh.rs`):
+  1. MusicBrainz's release groups and recordings give the reference titles and the original dates.
+  2. The store profile is the exact-name one that shares most titles with them. The link is kept
+     30 days. Tied profiles, or one without a shared title, show nothing and are tried again
+     after a week.
+  3. The profile's releases of the last and next four weeks, and its latest songs, which fix the
+     day and give the tracks.
+  4. The artist's YouTube Music channel, linked in the same way, when a recent release has no
+     MusicBrainz group or no cover.
+- **What each release is** (`rules.rs`, with the study's tests):
+  - `reissue`: MusicBrainz, YouTube Music or an earlier record of the profile has the same title
+    and format more than 28 days before. It keeps its original date and is not news.
+  - `unconfirmed`: only the store knows it, it is credited to the artist alone, and its ℗ holder
+    is in none of the artist's corroborated releases. Never shown.
+  - `confirmed`: the rest.
+- **What an account sees.** Its artists' confirmed releases, minus the ones already in its library.
+  At most twenty: listened artists before similar ones, newest first, upcoming ones last. A
+  collaboration comes once. A single whose song is on a shown album or EP is left out.
+- **When.** `GET /api/home/releases` starts the account's pass once a day, or after its first
+  listen, and says `preparing` meanwhile. Releases appear as each artist is ready. Artists are
+  refreshed one at a time on the whole server, and accounts take turns.
+- **A provider that fails** keeps what was known: an older answer is used, or the stored releases
+  stay. The artist is asked again in an hour, a wait that doubles up to a day.
+- **Songs of a release.** The library first, then the release's own YouTube Music page, then a
+  search. Found in the background and kept in memory for a day (five minutes when a provider
+  failed). A person may have two in preparation (429); a future release answers 409.
+- **Covers** come from Cover Art Archive or YouTube Music, through the server, as a JPEG of at most
+  640 px that the client may keep for a day. A redirect is followed only to their hosts.
+- **Settings.** `MUSIC_STOREFRONT` is the store country (`ES`): catalogues and days differ between
+  countries. `MUSIC_DISABLED_PROVIDERS=itunesSearch` turns the store off. With every provider off,
+  for the installation or the person, nothing is asked and nothing stored is shown.
+- **Differences from 0.X**, intentional:
+  - `artist` is the printed credit («Natos y Waor, Recycled J»), not the followed artist alone.
+  - Homonyms: 0.X took the most-followed Deezer artist with the name.
+  - The answer is chosen when it is read, so a release can appear while others are prepared.
+- **Known limits.** MusicBrainz is read up to 100 release groups per artist, so an old record of a
+  larger catalogue may be missed as original date. Without YouTube, an artist with few releases in
+  MusicBrainz has fewer corroborated holders, and more releases stay unconfirmed.
+- **Covered by:** `home::releases::rules` (the study's and 0.X's cases), `home::releases::tests`
+  (an account's calendar with a homonym, a reissue, a collaboration, an owned release and an
+  upcoming one; sharing between accounts; songs and cover; failures and a withdrawn release; the
+  switch) and the `home-releases` reference scenario. `live_calendar`, run by hand, reads the real
+  providers.
+
 ## Resource ownership
 
 On Unix the server locks its data directory for its lifetime. Both files pass the read-only

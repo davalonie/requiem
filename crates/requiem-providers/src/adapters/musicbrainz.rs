@@ -7,6 +7,7 @@ use serde_json::Value;
 use super::{Adapter, Malformed, mbid, names, text, wikidata_from_links};
 use crate::contract::{
     Answer, ArtistCandidate, ArtistDetails, Capability, ProviderId, Query, ReleaseGroupInfo,
+    ReleaseTrack,
 };
 use crate::http::encode;
 
@@ -51,7 +52,14 @@ impl Adapter for MusicBrainz {
             }
             (Capability::ReleaseCalendar, Query::Artist(id)) => {
                 format!(
-                    "/ws/2/release-group?artist={}&limit=100&fmt=json",
+                    "/ws/2/release-group?artist={}&inc=artist-credits&limit=100&fmt=json",
+                    id.as_str()
+                )
+            }
+            // Its editions with their songs: the first one that lists them is used.
+            (Capability::ReleaseTracks, Query::ReleaseGroup(id)) => {
+                format!(
+                    "/ws/2/release?release-group={}&inc=recordings+artist-credits&limit=5&fmt=json",
                     id.as_str()
                 )
             }
@@ -128,6 +136,7 @@ impl Adapter for MusicBrainz {
                                 .filter_map(text)
                                 .collect(),
                             first_release_date: text(&g["first-release-date"]),
+                            credit: credit(&g["artist-credit"]),
                         })
                     })
                     .collect();
@@ -136,14 +145,116 @@ impl Adapter for MusicBrainz {
                     .unwrap_or(items.len() as u64);
                 Ok((!items.is_empty()).then_some(Answer::ReleaseGroups { items, total }))
             }
+            Capability::ReleaseTracks => {
+                let editions = body["releases"].as_array().ok_or(Malformed)?;
+                let tracks = editions.iter().map(edition_tracks).find(|t| !t.is_empty());
+                Ok(tracks.map(Answer::Tracks))
+            }
             _ => Err(Malformed),
         }
     }
 }
 
+/// `[{"name": "Kensi", "joinphrase": " & "}, {"name": "Nach"}]` → `Kensi & Nach`.
+fn credit(parts: &Value) -> Option<String> {
+    let printed: String = parts
+        .as_array()?
+        .iter()
+        .map(|p| {
+            let name = p["name"].as_str().or(p["artist"]["name"].as_str());
+            format!(
+                "{}{}",
+                name.unwrap_or(""),
+                p["joinphrase"].as_str().unwrap_or("")
+            )
+        })
+        .collect();
+    let printed = printed.trim();
+    (!printed.is_empty()).then(|| printed.to_owned())
+}
+
+fn edition_tracks(edition: &Value) -> Vec<ReleaseTrack> {
+    let whole = credit(&edition["artist-credit"]).unwrap_or_default();
+    let mut found = Vec::new();
+    for (disc, medium) in edition["media"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .enumerate()
+    {
+        for (position, t) in medium["tracks"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .enumerate()
+        {
+            let Some(title) = text(&t["title"]).or_else(|| text(&t["recording"]["title"])) else {
+                continue;
+            };
+            found.push(ReleaseTrack {
+                title,
+                credit: credit(&t["artist-credit"]).unwrap_or_else(|| whole.clone()),
+                disc: disc as u32 + 1,
+                position: position as u32 + 1,
+                length_ms: t["length"].as_u64().or(t["recording"]["length"].as_u64()),
+                date: None,
+                release: None,
+            });
+        }
+    }
+    found
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::contract::Mbid;
+    use serde_json::json;
+
+    #[test]
+    fn a_release_group_gives_the_songs_of_its_first_edition_that_lists_them() {
+        let group = Mbid::parse("11111111-1111-4111-8111-111111111111").unwrap();
+        let query = Query::ReleaseGroup(group);
+        assert_eq!(
+            MusicBrainz.path(Capability::ReleaseTracks, &query).unwrap(),
+            "/ws/2/release?release-group=11111111-1111-4111-8111-111111111111&inc=recordings+artist-credits&limit=5&fmt=json"
+        );
+        let body = json!({"releases": [
+            {"title": "Sin pistas", "media": []},
+            {"artist-credit": [{"name": "Kensi", "joinphrase": " & "}, {"name": "Nach"}], "media": [
+                {"tracks": [{"title": "Uno", "length": 180000}, {"recording": {"title": "Dos", "length": 200000}}]},
+                {"tracks": [{"title": "Tres", "artist-credit": [{"name": "Nach"}]}, {"length": 1}]}]}
+        ]});
+        let Ok(Some(Answer::Tracks(tracks))) =
+            MusicBrainz.parse(Capability::ReleaseTracks, &query, &body)
+        else {
+            panic!("tracks expected")
+        };
+        let seen: Vec<_> = tracks
+            .iter()
+            .map(|t| {
+                (
+                    t.title.as_str(),
+                    t.credit.as_str(),
+                    t.disc,
+                    t.position,
+                    t.length_ms,
+                )
+            })
+            .collect();
+        assert_eq!(
+            seen,
+            [
+                ("Uno", "Kensi & Nach", 1, 1, Some(180000)),
+                ("Dos", "Kensi & Nach", 1, 2, Some(200000)),
+                ("Tres", "Nach", 2, 1, None)
+            ]
+        );
+        assert_eq!(
+            MusicBrainz.parse(Capability::ReleaseTracks, &query, &json!({"releases": []})),
+            Ok(None)
+        );
+    }
 
     #[test]
     fn identity_query_quotes_the_name() {
