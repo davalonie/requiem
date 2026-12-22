@@ -1,0 +1,23 @@
+[package]
+name = "tauri-plugin-playback"
+description = "Requiem's playback session for the installed app: the contract of docs/multiplatform/platform-contract.md"
+workspace = "../../src-tauri"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+links = "tauri-plugin-playback"
+
+[build-dependencies]
+tauri-plugin = { workspace = true, features = ["build"] }
+
+[dependencies]
+requiem-contract.workspace = true
+requiem-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tauri.workspace = true
+
+[lints]
+workspace = true

@@ -12,6 +12,7 @@ jobs:
       ios: ${{ steps.paths.outputs.ios }}
       rust: ${{ steps.paths.outputs.rust }}
       image: ${{ steps.paths.outputs.image }}
+      app: ${{ steps.paths.outputs.app }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with: {persist-credentials: false, fetch-depth: 2}
@@ -36,6 +37,7 @@ jobs:
             select_check android android frontend .github/workflows/android-build.yml
             select_check ios ios .github/workflows/ios-ci.yml
             select_check image server/Dockerfile server/src/setup.rs server/helper .dockerignore compose.yaml compose.minimo.yaml compose.dev.yaml compose.authentik.yaml tools/release .github/workflows/docker-publish.yml
+            select_check app src-tauri plugins frontend crates rust-toolchain.toml .github/workflows/app-build.yml
             select_check rust Cargo.toml Cargo.lock rust-toolchain.toml crates server tests/contracts tests/reference/captures .github/workflows/rust-ci.yml
           } >> "$GITHUB_OUTPUT"
 
@@ -64,10 +66,15 @@ jobs:
     if: needs.changes.outputs.image == 'true'
     uses: ./.github/workflows/docker-publish.yml
 
+  app:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    uses: ./.github/workflows/app-build.yml
+
   # Branch protection requires this single check, including on docs-only PRs.
   validate:
     if: always()
-    needs: [changes, backend, android, ios, rust, image]
+    needs: [changes, backend, android, ios, rust, image, app]
     runs-on: ubuntu-24.04
     steps:
       - name: Require every selected check to pass
@@ -78,3 +85,4 @@ jobs:
           test "${{ needs.ios.result }}" = "${{ needs.changes.outputs.ios == 'true' && 'success' || 'skipped' }}"
           test "${{ needs.rust.result }}" = "${{ needs.changes.outputs.rust == 'true' && 'success' || 'skipped' }}"
           test "${{ needs.image.result }}" = "${{ needs.changes.outputs.image == 'true' && 'success' || 'skipped' }}"
+          test "${{ needs.app.result }}" = "${{ needs.changes.outputs.app == 'true' && 'success' || 'skipped' }}"

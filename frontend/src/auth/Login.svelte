@@ -156,5 +156,12 @@
       {/if}
     </div>
     <p class="text-center text-sm text-requiem-muted mt-6">{$t(setup ? 'login.setupHint' : 'login.hint')}</p>
+    {#if mobileLogin?.player}
+      {#await mobileLogin.player() then {snapshot, simulated}}
+        <p class="text-center text-xs text-requiem-muted mt-3" data-session={snapshot.sessionId}>{$t(simulated ? 'login.playerSimulated' : 'login.player', {version: snapshot.version})}</p>
+      {:catch}
+        <p class="text-center text-xs text-red-400 mt-3" role="alert">{$t('login.playerMissing')}</p>
+      {/await}
+    {/if}
   </div>
 </div>

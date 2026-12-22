@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 // Requiem Core (#68) is built with every browser build and dev server start; the Android
 // assets use the native player instead and need no Rust. The image builds the module in its
 // Rust stage and sets REQUIEM_CORE_PREBUILT: its web stage has neither Rust nor bash.
+// `capacitor` is today's Android app and `tauri` the installed app of 1.0 (src-tauri).
 const core = () => ({
   name: 'requiem-core',
   buildStart() {
@@ -19,10 +20,12 @@ const core = () => ({
   },
 });
 
+const NATIVE = ['capacitor', 'tauri'];
+
 export default defineConfig(({ mode }) => ({
-  plugins: [svelte(), mode === 'capacitor' ? null : core()],
+  plugins: [svelte(), NATIVE.includes(mode) ? null : core()],
   resolve: {
-    alias: mode === 'capacitor'
+    alias: NATIVE.includes(mode)
       ? [{find: /^\.\/pkg\/requiem_wasm\.js$/, replacement: fileURLToPath(new URL('./src/lib/playback/unavailable.js', import.meta.url))}]
       : [],
   },

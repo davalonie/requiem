@@ -11,6 +11,8 @@ members = [
     "crates/requiem-wasm",
     "server",
 ]
+# The installed app has its own workspace: its interface libraries stay out of the server's lock file and checks.
+exclude = ["src-tauri", "plugins"]
 
 [workspace.package]
 version = "1.0.0-dev"
