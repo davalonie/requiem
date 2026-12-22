@@ -122,26 +122,6 @@ class MusicPlayer @Inject constructor(
 
     fun dismissPlaybackError() { _playbackError.value = null }
 
-    init {
-        session.songEnded = ::songEnded
-        session.engineReady = { pendingPlay?.let { pendingPlay = null; it() } }
-        connection.addListener({ runCatching { connection.get() } }, MoreExecutors.directExecutor())
-        scope.launch { session.view.collect(::show) }
-        scope.launch { session.sound.collect(::show) }
-        scope.launch {
-            var previous = prefs.accountNamespace
-            prefs.authState.collect { auth ->
-                if (auth.sessionId.isBlank() || auth.namespace != previous) {
-                    cancelSleepTimer()
-                    from(null, null, null)
-                    pendingPlay = null
-                    routeGuard.disconnect()
-                }
-                previous = auth.namespace
-            }
-        }
-    }
-
     private fun show(view: PlaybackView) {
         // The car or the watch started another list: it no longer comes from the one chosen here.
         if (view.generation != ownGeneration && playlistContext != null) from(null, null, null)
@@ -259,6 +239,27 @@ class MusicPlayer @Inject constructor(
 
     /** Changes with each list started here, so one started anywhere else is told apart. */
     private var ownGeneration = 0L
+
+    // After every field: what these flows already hold is shown at once, before the constructor ends.
+    init {
+        session.songEnded = ::songEnded
+        session.engineReady = { pendingPlay?.let { pendingPlay = null; it() } }
+        connection.addListener({ runCatching { connection.get() } }, MoreExecutors.directExecutor())
+        scope.launch { session.view.collect(::show) }
+        scope.launch { session.sound.collect(::show) }
+        scope.launch {
+            var previous = prefs.accountNamespace
+            prefs.authState.collect { auth ->
+                if (auth.sessionId.isBlank() || auth.namespace != previous) {
+                    cancelSleepTimer()
+                    from(null, null, null)
+                    pendingPlay = null
+                    routeGuard.disconnect()
+                }
+                previous = auth.namespace
+            }
+        }
+    }
 
     private fun from(context: PlaylistContext?, id: String?, label: String?) {
         playlistContext = context

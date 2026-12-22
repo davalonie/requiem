@@ -43,6 +43,10 @@ windows, shell or network. `src-tauri/capabilities/` has one file for computers,
 Add a permission there only for the platform that needs it. The content policy admits only what is
 inside the app.
 
+The window never shows another page. On Android, a link out of the app that the person touches opens
+in their browser. On computers such a link does nothing yet: opening it is part of
+[#66](https://github.com/davalonie/requiem/issues/66).
+
 ## Commands
 
 ```bash

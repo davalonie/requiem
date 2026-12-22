@@ -3,10 +3,28 @@
 
 /// Plugins and configuration, the same in the real app and in the tests.
 pub fn with_plugins<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
+    let builder = builder.plugin(
+        tauri::plugin::Builder::<R>::new("own-page")
+            .on_navigation(|_, url| own_page(url))
+            .build(),
+    );
     #[cfg(target_os = "android")]
     return builder.plugin(tauri_plugin_device::init());
     #[cfg(not(target_os = "android"))]
     builder.plugin(tauri_plugin_playback::init())
+}
+
+/// The window shows the interface and nothing else: a link out of it never takes its place. Android opens those in
+/// the browser before they come here.
+fn own_page(url: &tauri::Url) -> bool {
+    let host = url.host_str();
+    match url.scheme() {
+        "tauri" => host == Some("localhost"),
+        "http" | "https" => {
+            host == Some("tauri.localhost") || (cfg!(dev) && host == Some("localhost"))
+        }
+        _ => url.as_str() == "about:blank",
+    }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -39,5 +57,31 @@ fn screen(app: &tauri::AppHandle, event: tauri::RunEvent) {
             }
         }
         _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn only_the_interface_is_shown_in_the_window() {
+        let own = |url: &str| super::own_page(&url.parse().unwrap());
+        for page in [
+            "tauri://localhost/",
+            "https://tauri.localhost/",
+            "http://tauri.localhost/index.html?abrir=importar-todo",
+        ] {
+            assert!(own(page), "{page}");
+        }
+        for page in [
+            "https://commons.wikimedia.org/wiki/File:X.jpg",
+            "https://tauri.localhost.example/",
+            "https://example/tauri.localhost",
+            "tauri://example/",
+            "file:///etc/passwd",
+            "data:text/html,x",
+            "javascript:alert(1)",
+        ] {
+            assert!(!own(page), "{page}");
+        }
     }
 }

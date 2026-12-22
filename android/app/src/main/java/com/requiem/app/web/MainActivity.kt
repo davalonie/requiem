@@ -1,6 +1,7 @@
 package com.requiem.app.web
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
@@ -210,8 +211,14 @@ class MainActivity : TauriActivity() {
     private inner class PageClient(private val tauri: WebViewClient) : WebViewClient() {
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
             fromThePhone(request) ?: tauri.shouldInterceptRequest(view, request)
-        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
-            tauri.shouldOverrideUrlLoading(view, request)
+        /** The page never becomes another one. A link out of it that the person touched opens in their browser. */
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+            val uri = request.url
+            if (uri.scheme == "https" && uri.host == PAGE_HOST) return tauri.shouldOverrideUrlLoading(view, request)
+            if (request.hasGesture() && uri.scheme in setOf("http", "https"))
+                runCatching { startActivity(Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)) }
+            return true
+        }
         override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) = tauri.onPageStarted(view, url, favicon)
         override fun onPageCommitVisible(view: WebView, url: String) {
             tauri.onPageCommitVisible(view, url)

@@ -105,8 +105,10 @@ for this.
 | Sign out, sign in with another account and come back | Nothing of the first account is left for the second: neither queue nor what the page keeps |
 | Sign in with the browser | The phone comes back to the app, on the one screen it had |
 | Pick a playlist cover, and cancel | The cover changes. Cancelling changes nothing |
+| Signed out, end the process and open the app, ten times | It shows the sign-in page each time |
+| Touch a link out of the app, such as a photo's author | The browser opens it. The app is still on its page |
 | `CarLibraryTest` with `-e playlist "'NAME'"` | The car lists, plays and advances |
 
-All of it was tried on 22 December 2026 with debug builds on an Android 15 emulator, over the last
+All of it was tried on 22 and 23 December 2026 with debug builds on an Android 15 emulator, over the last
 build with Capacitor. A signed build on a real phone has not been tried. In that emulator the first
 paint after a cold start came after 4.7 s, and after 5.8 s with Capacitor (medians of four starts).
