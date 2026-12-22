@@ -367,6 +367,29 @@ def artist_songs(job, args):
     return [{**_track(s), "videoId": s["videoId"]} for s in results if s.get("videoId")]
 
 
+@op("radio")
+def radio(job, args):
+    """A recording's radio (0.X `continuation.radio`): the songs YouTube Music plays after it, as
+    the provider lists them. The server keeps the ones it may stream."""
+    video_id = args["videoId"]
+    ytm = _client(job)
+    response = _provider(lambda: ytm.get_watch_playlist(videoId=video_id, radio=True, limit=12))
+    rows = response.get("tracks") if isinstance(response, dict) else None
+    out = []
+    for row in rows if isinstance(rows, list) else []:
+        if not isinstance(row, dict) or not isinstance(row.get("videoId"), str):
+            continue
+        album = row.get("album")
+        out.append({
+            "videoId": row["videoId"],
+            "title": row.get("title") if isinstance(row.get("title"), str) else None,
+            "artist": ", ".join(a["name"] for a in row.get("artists") or []
+                                if isinstance(a, dict) and isinstance(a.get("name"), str)),
+            "album": album.get("name") if isinstance(album, dict) and isinstance(album.get("name"), str) else None,
+        })
+    return out
+
+
 @op("album")
 def album(job, args):
     browse_id = args["browseId"]

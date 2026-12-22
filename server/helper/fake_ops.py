@@ -129,6 +129,16 @@ def music(op, Failure):
         return [{"channelId": f"UC{i}", "name": args["query"], "thumbnail": None, "subscribers": "",
                  "call": n} for i in range(args["limit"])]
 
+    @op("radio")
+    def radio(job, args):
+        called()
+        # The catalogue's "radio:<videoId>" entry, or no radio.
+        catalogue = os.environ.get("REQUIEM_HELPER_FAKE_SEARCH")
+        if catalogue:
+            with open(catalogue) as f:
+                return json.load(f).get("radio:" + args["videoId"], [])
+        return []
+
     @op("artist")
     def artist(job, args):
         return {"channelId": args["channelId"], "call": called()}

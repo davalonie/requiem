@@ -76,6 +76,7 @@ PORTED = {
     "POST /api/home/playlists/{key}/save",
     "GET /api/home/settings",
     "PUT /api/home/settings",
+    "POST /api/home/continue",
     "GET /api/import-batch", "POST /api/import-batch/zip", "POST /api/import-batch/spotify",
     "GET /api/import-batch/config", "PUT /api/import-batch/config", "GET /api/import-batch/{ident}",
     "DELETE /api/import-batch/{ident}", "POST /api/import-batch/{ident}/start",

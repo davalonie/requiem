@@ -65,6 +65,14 @@ class FakeYTMusic:
     def get_playlist(self, browse_id, limit=None):
         return {"tracks": [song(7), song(8, album=None), {"title": "sin id"}]}
 
+    def get_watch_playlist(self, videoId=None, radio=False, limit=None):
+        FakeYTMusic.calls.append(("watch", videoId, radio, limit))
+        if videoId == "UCbroken000":
+            raise RuntimeError("HTTP Error 503: temporarily unavailable")
+        return {"tracks": [song(1), {"videoId": 7, "title": "id raro"}, "no es un dict",
+                           {"videoId": "vid00000009", "title": "Sin album", "artists": [{"name": "Mar"}, {"x": 1}],
+                            "album": "plano"}]}
+
     def get_album(self, browse_id):
         return {"title": "Costa", "artists": [{"name": "Ola Lenta"}], "year": "2023", "type": "EP",
                 "thumbnails": THUMBS,
@@ -118,3 +126,14 @@ def test_provider_failures_are_short_and_typed():
         run("artist", {"channelId": "UCbroken"})
     assert (failure.value.kind, failure.value.message, failure.value.retryable) == \
         ("transient", "provider unreachable", True)
+
+
+def test_radio_lists_the_provider_rows_the_server_may_keep():
+    assert run("radio", {"videoId": "vid00000001"}) == [
+        {"videoId": "vid00000001", "title": "Canción 1", "artist": "Ola Lenta, Mar", "album": "Costa"},
+        {"videoId": "vid00000009", "title": "Sin album", "artist": "Mar", "album": None},
+    ]
+    # 0.X asked for the same radio: twelve songs after this recording.
+    assert FakeYTMusic.calls == [("watch", "vid00000001", True, 12)]
+    with pytest.raises(helper.Failure):
+        run("radio", {"videoId": "UCbroken000"})

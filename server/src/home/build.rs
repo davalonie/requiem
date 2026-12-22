@@ -50,7 +50,7 @@ impl Context<'_> {
     }
 
     /// Library songs for a query, as Navidrome lists them to this person.
-    async fn library(&self, query: &str, count: usize) -> Result<Vec<Value>> {
+    pub(super) async fn library(&self, query: &str, count: usize) -> Result<Vec<Value>> {
         let count = count.to_string();
         let answer = crate::library::subsonic(
             self.s,
@@ -71,7 +71,7 @@ impl Context<'_> {
     }
 
     /// YouTube Music through the helper; `None` when it failed.
-    async fn external(&self, op: &str, args: Value) -> Option<Vec<Value>> {
+    pub(super) async fn external(&self, op: &str, args: Value) -> Option<Vec<Value>> {
         if self.s.config.sources.youtube.is_empty() {
             return Some(Vec::new());
         }
@@ -91,7 +91,7 @@ impl Context<'_> {
         Some(answer.as_array().cloned().unwrap_or_default())
     }
 
-    fn streamable(&self, video: &str) -> bool {
+    pub(super) fn streamable(&self, video: &str) -> bool {
         self.s
             .library
             .catalogue
@@ -100,7 +100,7 @@ impl Context<'_> {
     }
 }
 
-fn library_track(song: &Value) -> Option<catalog::Track> {
+pub(super) fn library_track(song: &Value) -> Option<catalog::Track> {
     let track = crate::library::imports::song_track(song);
     (!track.source_id.is_empty()).then_some(track)
 }

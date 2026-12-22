@@ -176,7 +176,8 @@ them from Aurral; the rules below keep 0.X's behaviour where it had one.
 
 ## Not yet
 
-- The end of a queue (#63) does not call the engine yet.
+- The end of a queue (#63) takes songs from the generated lists, as 0.X did, not from the
+  engine.
 - Navidrome's own favourites and ratings are not yet added to the taste of the weekly list.
 - Inicio's daily mix, radar, genre mixes, favourites list, the choice of visible lists and the
   first-run guide of #88 are not built yet.

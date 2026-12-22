@@ -729,6 +729,15 @@ The lists of Inicio, with 0.X's routes and answers: `GET /api/home/playlists`,
   day its songs last changed). A list without songs answers 409.
 - **Settings.** `continue_similar` (on by default) is the account setting of 0.X, with the same
   strict body: one boolean read with pydantic's lax rules.
+- **Continuing a finished queue** (`POST /api/home/continue`, the server's part of #63). Up to
+  five songs, read-only, with 0.X's strict body (`artists` ≤ 10, `exclude` ≤ 600, `videoId`):
+  - songs of the ready generated lists, those about the artists just heard first, shuffled,
+    at most two by one artist;
+  - without them, the radio of the YouTube recording that ended (the helper's `radio`), only
+    what may stream;
+  - without a recording, other songs by the first artist in the person's library, when the
+    queue played from it;
+  - `{"enabled": false}` when the person turned it off.
 - **Differences from 0.X**, intentional:
   - **No Aurral.** Activating the weekly list needs no flow and cannot fail for it: 0.X answered
     409 or 502 when Aurral refused, and 424 asked to link an Aurral account.
@@ -741,7 +750,8 @@ The lists of Inicio, with 0.X's routes and answers: `GET /api/home/playlists`,
     a failing provider keeps the history list; the personal switch sends nothing; refusals
     and settings;
   - the `home-lists` reference scenario: refusals, settings and the first load and refresh of
-    an account without listens.
+    an account without listens; `home-continue`: refusals, the library follow-up asked of
+    Navidrome and the setting turning it off.
 
 ## Resource ownership
 

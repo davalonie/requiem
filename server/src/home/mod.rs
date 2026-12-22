@@ -7,6 +7,7 @@
 //! asks for the lists, or when the person asks for it (once a minute). The lists are stored, so
 //! they survive reloads and devices; saving one makes an independent mixed playlist.
 mod build;
+mod continuation;
 mod profile;
 #[cfg(test)]
 mod tests;
@@ -99,6 +100,7 @@ pub(crate) fn routes() -> Router<App> {
         .route("/api/home/playlists/{key}", get(playlist))
         .route("/api/home/playlists/{key}/save", post(save))
         .route("/api/home/settings", get(settings).put(write_settings))
+        .route("/api/home/continue", post(continuation::continue_similar))
 }
 
 fn key_valid(key: &str) -> bool {
