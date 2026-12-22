@@ -22,6 +22,8 @@ export default {
   'artist.topSongs': ['Canciones principales', 'Top songs'],
   'artist.singles': ['Sencillos y EP', 'Singles and EPs'],
   'artists.none': ['Todavía no hay artistas en tu biblioteca.', 'There are no artists in your library yet.'],
+  'artists.count': [{one: '{count} artista', other: '{count} artistas'}, {one: '{count} artist', other: '{count} artists'}],
+  'artists.noMatch': ['Ningún artista coincide con «{text}».', 'No artist matches «{text}».'],
   'artists.filter': ['Buscar en tus artistas', 'Search your artists'],
   'artists.mostAlbums': ['Más álbumes', 'Most albums'],
   'artists.albumEmpty': ['Este álbum no tiene canciones.', 'This album has no songs.'],

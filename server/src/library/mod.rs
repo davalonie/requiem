@@ -10,6 +10,9 @@ mod downloads;
 mod downloads_tests;
 mod files;
 pub(crate) mod imports;
+mod photos;
+#[cfg(test)]
+mod photos_tests;
 mod preferences;
 mod proxy;
 mod scan;
@@ -136,6 +139,7 @@ impl<K: Hash + Eq> KeyedLocks<K> {
 /// Library state of one server. Every structure is bounded by work in flight or a fixed size.
 pub(crate) struct Library {
     pub(crate) artists: artists::Cache,
+    pub(crate) photos: photos::Photos,
     /// Playlist writes of one account and playlist run one at a time (shared with #79).
     pub(crate) playlists: KeyedLocks<(i64, String)>,
     pub(crate) saves: sources::Saves,
@@ -147,6 +151,7 @@ impl Library {
     pub(crate) fn new(config: &crate::Config) -> Self {
         Self {
             artists: artists::Cache::default(),
+            photos: photos::Photos::default(),
             playlists: KeyedLocks::default(),
             saves: sources::Saves::default(),
             catalogue: Catalogue::new(config.sources.clone()),

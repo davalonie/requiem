@@ -310,6 +310,64 @@ async fn cache_removes_expired_then_lru_and_returns_pages() -> Result<()> {
     Ok(())
 }
 
+/// Artist photos (#51) outlive their date by two months, leave before anything else when the file is
+/// too large, the least used first, and take nobody's identity with them.
+#[tokio::test]
+async fn artist_photos_expire_and_leave_first() -> Result<()> {
+    let dir = tempdir()?;
+    let s = Store::open(
+        dir.path(),
+        Config {
+            cache_bytes: 330_000,
+            ..config()
+        },
+    )?;
+    let day: i64 = 24 * 3600 * 1000;
+    let now = 100 * day;
+    s.cache
+        .write(move |c| {
+            for (n, expires, used) in [
+                (1, now - 61 * day, now),
+                (2, now - 59 * day, now),
+                (3, now + day, now - 3 * day),
+                (4, now + day, now - 2 * day),
+                (5, now + day, now - day),
+            ] {
+                let mbid = format!("{n:08}-0000-4000-8000-000000000000");
+                let (key, size) = (vec![n as u8; 16], 60_000);
+                c.execute(
+                    "INSERT INTO artist_portraits VALUES(?,?,?)",
+                    rusqlite::params![key, mbid, expires],
+                )?;
+                c.execute(
+                    "INSERT INTO artist_photos(artist_mbid,token,image,small,expires_at_ms,used_at_ms)
+                     VALUES(?1,?2,zeroblob(?3),X'00',?4,?5)",
+                    rusqlite::params![mbid, key, size, expires, used],
+                )?;
+            }
+            c.execute(
+                "INSERT INTO provider_answers VALUES('kept','p','cap',X'00',1,?1,?1,1,1)",
+                [now + day],
+            )?;
+            Ok(())
+        })?
+        .await?;
+    s.maintain(now).await?;
+    s.cache
+        .read(|c| {
+            let mut q = c.prepare(
+                "SELECT CAST(substr(artist_mbid,1,8) AS INTEGER) FROM artist_photos ORDER BY 1",
+            )?;
+            let left = q.query_map([], |r| r.get(0))?;
+            let left = left.collect::<rusqlite::Result<Vec<i64>>>()?;
+            assert_eq!(left, [2, 4, 5], "expired and least used are gone");
+            assert_eq!(count(c, "SELECT count(*) FROM artist_portraits")?, 4);
+            assert_eq!(count(c, "SELECT count(*) FROM provider_answers")?, 1);
+            Ok(())
+        })?
+        .await
+}
+
 #[tokio::test]
 async fn supersession_and_expired_calendar_maintain_references() -> Result<()> {
     let dir = tempdir()?;

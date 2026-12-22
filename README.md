@@ -34,7 +34,7 @@ The interface is in English and Spanish: it follows the browser or the phone, or
 ```text
  Web browser ─┐                            ┌─ Navidrome   accounts, libraries, playlists (Subsonic API)
               ├─ HTTPS ─ Requiem ──────────┤
- Android app ─┘   (Rust server + web UI,   ├─ MusicBrainz, ListenBrainz, iTunes…   optional, names and ids only
+ Android app ─┘   (Rust server + web UI,   ├─ MusicBrainz, Wikimedia, iTunes…      optional, names and ids only
                    history, suggestions)   └─ YouTube, Spotify   optional, yt-dlp in a helper that sleeps
 ```
 

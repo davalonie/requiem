@@ -7,10 +7,12 @@
 //! 60 s, for at most four accounts, and never for a library above 10,000 songs. Concurrent
 //! requests of one account build it once.
 use super::*;
+use crate::home::Heard;
 use serde_json::value::RawValue;
 use sha2::{Digest, Sha256};
 use std::{
-    collections::{HashMap, HashSet},
+    borrow::Cow,
+    collections::{BTreeSet, HashMap, HashSet},
     time::{Duration, Instant},
 };
 
@@ -62,6 +64,8 @@ struct Fields {
     #[serde(default)]
     id: Option<String>,
     #[serde(default)]
+    title: Option<String>,
+    #[serde(default)]
     artist: Option<String>,
     #[serde(default)]
     album_artist: Option<String>,
@@ -80,6 +84,30 @@ pub(crate) struct Index {
     order: Vec<String>,
     entries: HashMap<String, (Value, Vec<usize>)>,
     songs: Vec<Box<RawValue>>,
+    /// The artists without a picture in the library, and what says who each one is (#51).
+    pub(super) faceless: Vec<(String, photos::Evidence)>,
+}
+impl Index {
+    /// An artist and up to `titles` of its songs, to find out who it is.
+    pub(super) fn heard(&self, id: &str, titles: usize) -> Option<Heard> {
+        let (entry, positions) = self.entries.get(id)?;
+        let songs = positions.iter().filter_map(|&i| {
+            serde_json::from_str::<Fields>(self.songs[i].get())
+                .ok()?
+                .title
+        });
+        let known: BTreeSet<String> = songs.collect();
+        Some(Heard::new(
+            entry["name"].as_str()?.to_owned(),
+            known.into_iter().take(titles).collect(),
+            mbid(entry).map(str::to_owned).into_iter().collect(),
+        ))
+    }
+}
+
+/// The MusicBrainz id the files of the library carry.
+fn mbid(entry: &Value) -> Option<&str> {
+    entry["musicBrainzId"].as_str().filter(|id| id.len() == 36)
 }
 
 /// 0.X `_key`: no case or extra spaces («EAZYBOI, Toteking» = «EAZYBOI ,  ToteKing»).
@@ -185,7 +213,9 @@ pub(crate) fn artist_index(
         order: Vec::new(),
         entries: HashMap::new(),
         songs: Vec::with_capacity(songs.len()),
+        faceless: Vec::new(),
     };
+    let mut titles: Vec<String> = Vec::with_capacity(songs.len());
     let mut seen_song: HashMap<String, HashSet<String>> = HashMap::new();
     for song in songs {
         let artist = song.f.artist.as_deref().unwrap_or("").trim().to_owned();
@@ -233,6 +263,7 @@ pub(crate) fn artist_index(
         let song_id = song.f.id.clone().unwrap_or_default();
         let position = index.songs.len();
         index.songs.push(song.raw);
+        titles.push(song.f.title.unwrap_or_default());
         let mut done: HashSet<String> = HashSet::new();
         for n in chosen.iter().filter(|n| !n.is_empty()) {
             let name = key(n);
@@ -289,6 +320,15 @@ pub(crate) fn artist_index(
         {
             index.order.push(id.clone());
             index.entries.insert(id, (entry, Vec::new()));
+        }
+    }
+    for id in &index.order {
+        let (entry, positions) = &index.entries[id];
+        if entry["coverArt"].as_str().is_none_or(str::is_empty) {
+            let titles = positions.iter().map(|&i| titles[i].as_str());
+            let name = key(entry["name"].as_str().unwrap_or(""));
+            let evidence = photos::evidence(&name, mbid(entry), &titles.collect());
+            index.faceless.push((id.clone(), evidence));
         }
     }
     index
@@ -410,14 +450,25 @@ async fn index(s: &Server, p: &session::Principal, grant: &Credential) -> Result
 }
 
 pub(super) async fn browse(
-    s: &Server,
+    s: &App,
     p: &session::Principal,
     grant: &Credential,
     id: Option<String>,
 ) -> Result<Value> {
     let data = index(s, p, grant).await?;
     let Some(id) = id else {
-        let artists: Vec<&Value> = data.order.iter().map(|i| &data.entries[i].0).collect();
+        let faces = photos::find(s, p.id, &data, None).await;
+        let artists: Vec<Cow<Value>> = data
+            .order
+            .iter()
+            .map(|id| {
+                let mut entry = Cow::Borrowed(&data.entries[id].0);
+                if let Some(photo) = faces.get(id).and_then(|f| f.photo.as_ref()) {
+                    entry.to_mut()["coverArt"] = json!(photo.cover);
+                }
+                entry
+            })
+            .collect();
         return Ok(
             json!({"subsonic-response":{"status":"ok","artists":{"index":[{"name":"","artist":artists}]}}}),
         );
@@ -436,6 +487,14 @@ pub(super) async fn browse(
     }
     let songs: Vec<&RawValue> = positions.iter().map(|&i| &*data.songs[i]).collect();
     let mut artist = entry.clone();
+    if let Some(face) = photos::find(s, p.id, &data, Some(&id)).await.remove(&id) {
+        if let Some(photo) = face.photo {
+            artist["coverArt"] = json!(photo.cover);
+            artist["photoCredit"] = photo.credit;
+        } else if let Some(key) = face.key {
+            artist["photoKey"] = json!(key);
+        }
+    }
     if let Some(map) = artist.as_object_mut() {
         map.insert("album".into(), albums);
         map.insert(

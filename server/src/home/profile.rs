@@ -145,10 +145,15 @@ pub(crate) struct Profile {
 }
 
 /// One seed and what this account heard by it.
-pub(super) struct Heard {
+pub(crate) struct Heard {
     pub(super) name: String,
     titles: Vec<String>,
     ids: Vec<String>,
+}
+impl Heard {
+    pub(crate) fn new(name: String, titles: Vec<String>, ids: Vec<String>) -> Self {
+        Self { name, titles, ids }
+    }
 }
 
 /// 0.X `seed_names`: the artists of one ranking entry, split only when the split reads the
@@ -281,7 +286,7 @@ fn with_chosen(
 }
 
 /// 0.X `identify`, with the providers of #86 in place of its own MusicBrainz client.
-pub(super) async fn identify(s: &App, account: i64, heard: &Heard) -> Seed {
+pub(crate) async fn identify(s: &App, account: i64, heard: &Heard) -> Seed {
     let seed = |status: &str, reason: &str, mbid: Option<String>| Seed {
         name: heard.name.clone(),
         mbid,

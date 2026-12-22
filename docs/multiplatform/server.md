@@ -96,6 +96,21 @@ route forwards a credential sent by the client.
 - `requiemArtists` and `requiemArtist` list each performer of a collaboration on their own page.
   The index is built once per account, kept 60 s for at most four accounts and never above
   10,000 songs.
+- **Artist photos** (#51, `library::photos`). An artist with a picture in Navidrome keeps it. For
+  the rest, the two verbs give in `coverArt` the free photo known for the artist
+  (`requiem-photo-<hex>`), and the page adds `photoCredit` (author, licence and page), which the
+  clients show.
+  - **Who it is:** the MusicBrainz id the files carry, or a MusicBrainz artist with that name and
+    one of the titles this person has. A name alone gives no photo, so homonyms that cannot be
+    told apart keep the default picture.
+  - **Which photo:** the one of the artist's Wikidata item, from Wikimedia Commons, only with a
+    free licence. Requiem keeps it as two JPEGs, of 500 and 256 pixels, in `cache.db`.
+  - **When:** behind, one artist at a time (about 10 s each), up to 200 for each visit to the
+    list. Nothing waits for it. An open page asks again with `requiemArtistPhoto?key=…` for a
+    while.
+  - **Failures:** two in a row stop the search for 15 minutes and teach nothing.
+  - **Switches:** without MusicBrainz, Wikidata or Wikimedia Commons, or with a person's
+    providers switched off, no photo is asked for or served. Only the server contacts them.
 - `getAlbumList2` with `X-Requiem-Albums: 1` names the album of singles (`defaultAlbum`).
 - Requests to one playlist from one account are serialised, so two edits cannot interleave.
 - `GET|PUT /api/track-preferences`: favourites and ratings of tracks outside Navidrome. Each

@@ -733,7 +733,7 @@ pub(super) async fn cover(
     let url = lookup(&s, p.id, &key).await?.cover.ok_or_else(unknown)?;
     let bytes = {
         let _slot = s.home.calendar.covers.acquire().await;
-        picture(&s, &url).await?
+        picture(&s, &url, image_host, &[]).await?
     };
     let jpeg = tokio::task::spawn_blocking(move || crate::playlists::covers::jpeg(&bytes))
         .await
@@ -754,8 +754,14 @@ pub(super) async fn cover(
     Ok(response)
 }
 
-/// A cover's bytes, following redirects only to hosts a cover may come from.
-async fn picture(s: &App, url: &str) -> Result<Vec<u8>> {
+/// A picture's bytes, following redirects only to the hosts it may come from. 404 when there is no
+/// such picture, another status when it could not be fetched.
+pub(crate) async fn picture(
+    s: &App,
+    url: &str,
+    from: fn(&str) -> bool,
+    headers: &[(String, String)],
+) -> Result<Vec<u8>> {
     let failed = || {
         ApiError::new(StatusCode::BAD_GATEWAY, ErrorCode::NetworkUnavailable)
             .detail("cover unavailable")
@@ -766,12 +772,12 @@ async fn picture(s: &App, url: &str) -> Result<Vec<u8>> {
     }
     let mut url = reqwest::Url::parse(url).map_err(|_| unknown())?;
     for _ in 0..5 {
-        if !image_host(url.as_str()) {
+        if !from(url.as_str()) {
             return Err(unknown());
         }
         let mut response = s
             .clients
-            .media_get(url.clone(), &[], None)
+            .media_get(url.clone(), headers, None)
             .await
             .map_err(|_| failed())?;
         if response.status().is_redirection() {
@@ -787,8 +793,10 @@ async fn picture(s: &App, url: &str) -> Result<Vec<u8>> {
             }
             continue;
         }
-        if response.status() != reqwest::StatusCode::OK {
-            return Err(unknown());
+        match response.status().as_u16() {
+            200 => {}
+            401 | 403 | 408 | 429 | 500..=599 => return Err(failed()),
+            _ => return Err(unknown()),
         }
         let mut bytes = Vec::new();
         while let Some(chunk) = response.chunk().await.map_err(|_| failed())? {

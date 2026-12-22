@@ -47,7 +47,7 @@ transport and the study tool a blocking one.
   an update by hand, the provider gets one request more. 451 and any refusal of Cover Art Archive
   may be about one item, so they stop nothing else.
 - **Quotas, shared by every account.** There is a minimum gap per provider: MusicBrainz 1.1 s,
-  ListenBrainz 250 ms, iTunes 3.1 s (Apple asks for about 20 calls a minute). `Retry-After` and an exhausted `X-RateLimit-*` window pause the provider.
+  ListenBrainz 250 ms, Wikidata and Commons 1 s, iTunes 3.1 s (Apple asks for about 20 calls a minute). `Retry-After` and an exhausted `X-RateLimit-*` window pause the provider.
   While paused, no request is sent and the answer is `busy` with `retryAtMs`.
 - **Cache, shared by every account.** It is keyed by capability and query. Answers last 30 days
   for identity, details, recordings, covers and photos; 7 days for similar artists; 6 hours for
@@ -415,5 +415,5 @@ Decision of 22-12-2026:
 | Playability | Helper search (YouTube Music), verified | 109 of 150 match. All 109 were available and served their first bytes. Check before queueing: a recording MBID is not something to play, and a metadata match is not a verified play. |
 | Release calendar | **iTunes Search API as the main provider, MusicBrainz as the cross-check, YouTube Music to corroborate and for covers** (adopted on 22-12-2026, #89). Unconfirmed releases hidden. | Coverage: 109 of 110 recent releases with a full date, against 84 for Deezer and 10 for MusicBrainz. It keeps original dates, while Deezer re-dated 45 records. **Terms:** see the decision above. **Identity:** the store profile is linked to the MBID by shared titles, and releases from homonyms mixed into the profile stay unconfirmed. **Gaps:** a full 200-collection page is completed with the profile's latest songs. What only YouTube Music lists is still missed (1 of 110): it gives no day without one more request per release. Deezer is not a fallback: its terms forbid the persistent copy a shared calendar needs, and it shows the wrong Nach in 0.X. |
 | Covers | Cover Art Archive, then the helper's thumbnails | 33 of 40. Slow tail (p95 9.7 s): a short timeout and the cache matter more than retries. Apple artwork is not a cover source until its Promo Content terms are decided (#51). |
-| Artist photos | Wikidata and Commons, with attribution shown | 116 of 162 unique artists, all freely licensed. Wikidata answered 429 to 11 % of requests at a 100 ms gap: raise the gap before #51 relies on it. No photo, no fallback image. |
+| Artist photos | Wikidata and Commons, with attribution shown | 116 of 162 unique artists, all freely licensed. Wikidata answered 429 to 11 % of requests at a 100 ms gap, so the gap is one second. No photo, no fallback image. Used by the library's artists since #51 ([Server](server.md)). |
 | Last.fm | Out | Decision of 21-12-2026. |

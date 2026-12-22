@@ -4,10 +4,13 @@
   import {pullRefresh} from '../lib/pullRefresh.js';
   import {mobile} from '../lib/native.js';
   import {artistInitial, artistColor} from '../lib/artistPage.js';
+  import {photoCredit} from '../lib/artistPhoto.js';
   import PhoneToolbar from './PhoneToolbar.svelte';
 
   // The page of an artist, of the library or of YouTube Music: portrait and name, then what each one has.
   export let name = '', picture = '', about = '', meta = '', loading = false, error = '';
+  // Whose the picture is, when its licence asks to say so: {author, license, licenseUrl, page}.
+  export let credit = null;
   export let load = () => {};
   const dispatch = createEventDispatcher();
   let missing = '';   // a picture that did not load
@@ -28,6 +31,9 @@
         <svelte:element this={mobile ? 'h2' : 'h1'} class="name">{name}</svelte:element>
         {#if about}<p class="about">{about}</p>{/if}
         {#if meta}<p class="meta">{meta}</p>{/if}
+        {#if photoCredit(credit) && picture && picture !== missing}
+          <p class="credit"><a href={credit.page} target="_blank" rel="noopener noreferrer">{$t('artist.photo', {credit: photoCredit(credit)})}</a></p>
+        {/if}
         <slot name="head" />
       </div>
     </div>
@@ -51,6 +57,8 @@
   .names .name{margin:0;font-size:clamp(1.5rem,6vw,2.6rem);font-weight:800;line-height:1.15;overflow-wrap:anywhere}
   .about{color:#ffffffb8;font-size:.9rem;margin-top:.25rem;max-width:60ch;display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .meta{color:#ffffff99;font-size:.85rem;margin-top:.25rem}
+  .credit{color:#ffffff80;font-size:.75rem;margin-top:.25rem;overflow-wrap:anywhere}
+  .credit a:hover{text-decoration:underline}
   .names :global(.catalogue){margin-top:8px;padding:6px 14px;border-radius:16px;border:1px solid #ffffff33;font-size:.85rem;font-weight:500}
   .local-artist :global(h2){font-size:1.1rem;font-weight:700;margin:20px 0 8px}
   .local-artist :global(.hint){color:#b3b3b3;padding:24px 0;text-align:center}

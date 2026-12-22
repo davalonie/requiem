@@ -34,6 +34,8 @@ use axum::{
 use build::{Context, Entry, Report, Weekly};
 use jiff::{civil::Date, tz::TimeZone};
 use profile::Profile;
+pub(crate) use profile::{Heard, identify};
+pub(crate) use releases::picture;
 use requiem_contract::ErrorCode;
 use requiem_store::now_ms;
 use rusqlite::{Connection, OptionalExtension, params};

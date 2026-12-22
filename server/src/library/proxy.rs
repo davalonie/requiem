@@ -108,7 +108,10 @@ pub(super) async fn proxy(
             "use the dedicated authenticated audio endpoint",
         ));
     }
-    let custom = matches!(verb, "requiemArtists" | "requiemArtist");
+    let custom = matches!(
+        verb,
+        "requiemArtists" | "requiemArtist" | "requiemArtistPhoto"
+    );
     if !custom && !ALLOWED.contains(&verb) {
         return Err(bad_request("library verb not available"));
     }
@@ -126,6 +129,11 @@ pub(super) async fn proxy(
             .find(|(k, _)| k == key)
             .map(|(_, v)| v.as_str())
     };
+    if verb == "requiemArtistPhoto" {
+        let answer = photos::look_again(&s, p.id, param("key").unwrap_or("")).await?;
+        still_valid(&s, &p).await?;
+        return Ok(Json(answer).into_response());
+    }
     if custom {
         let id = (verb == "requiemArtist").then(|| param("id").unwrap_or("").to_owned());
         let result = artists::browse(&s, &p, &grant, id).await?;
@@ -136,6 +144,10 @@ pub(super) async fn proxy(
     let cover_id = param("id").unwrap_or("").to_owned();
     if cover && let Some(token) = cover_id.strip_prefix("requiem-art-") {
         return playlist_cover(&s, &p, &grant, token).await;
+    }
+    let size = param("size").and_then(|n| n.parse().ok());
+    if cover && let Some(photo) = photos::serve(&s, &p, &cover_id, size).await {
+        return photo;
     }
     let playlist_id = param("playlistId")
         .or_else(|| param("id"))

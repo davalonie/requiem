@@ -64,8 +64,9 @@ impl Settings {
             (P::ListenBrainz, policy(15_000, 250)),
             (P::ListenBrainzLabs, policy(15_000, 250)),
             (P::CoverArtArchive, policy(10_000, 0)),
-            (P::Wikidata, policy(10_000, 100)),
-            (P::WikimediaCommons, policy(10_000, 100)),
+            // At 100 ms, 11 % of the answers were 429 (22-12-2026).
+            (P::Wikidata, policy(10_000, 1_000)),
+            (P::WikimediaCommons, policy(10_000, 1_000)),
             (P::ItunesSearch, policy(10_000, 3_100)),
         ]);
         let priority = BTreeMap::from([

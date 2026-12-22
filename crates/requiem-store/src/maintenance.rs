@@ -99,6 +99,9 @@ fn live_bytes(c: &Connection) -> Result<u64> {
     )?)
 }
 
+/// Artist photos kept, the last used ones: about 55 KB each.
+const PHOTOS: i64 = 1500;
+
 fn prune_cache(c: &mut Connection, now: i64, budget: u64) -> Result<()> {
     let tx = c.transaction_with_behavior(TransactionBehavior::Immediate)?;
     if due(&tx, "expiry", now, DAY)? {
@@ -112,12 +115,24 @@ fn prune_cache(c: &mut Connection, now: i64, budget: u64) -> Result<()> {
                 < date(?2/1000,'unixepoch','-2 years')
             AND NOT EXISTS (SELECT 1 FROM release_sources WHERE release_id=releases.id AND last_seen_at_ms>?1)",
             params![now.saturating_sub(365*DAY),now])?;
+        // A photo is shown for two months after it should have been looked at again, then forgotten.
+        n += tx.execute(
+            "DELETE FROM artist_portraits WHERE expires_at_ms<=?",
+            [now.saturating_sub(60 * DAY)],
+        )?;
+        n += tx.execute(
+            "DELETE FROM artist_photos WHERE expires_at_ms<=?1 OR artist_mbid IN
+                (SELECT artist_mbid FROM artist_photos WHERE image IS NOT NULL
+                 ORDER BY used_at_ms DESC LIMIT -1 OFFSET ?2)",
+            params![now.saturating_sub(60 * DAY), PHOTOS],
+        )?;
         record(&tx, "expiry", now, n)?;
     }
     // Count actual pages, including indexes, rather than trusting a provider's length field.
     // The remaining catalogue can also be rebuilt if it alone exceeds the disk budget.
     let mut removed = 0;
     for sql in [
+        "DELETE FROM artist_photos WHERE artist_mbid IN (SELECT artist_mbid FROM artist_photos ORDER BY used_at_ms LIMIT ?)",
         "DELETE FROM provider_answers WHERE key IN (SELECT key FROM provider_answers ORDER BY used_at_ms,key LIMIT ?)",
         "DELETE FROM releases WHERE id IN (SELECT id FROM releases ORDER BY last_seen_at_ms,id LIMIT ?)",
         "DELETE FROM artist_links WHERE (artist_mbid,provider,storefront,external_id) IN

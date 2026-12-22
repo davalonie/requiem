@@ -43,7 +43,6 @@
     .sort((a, b) => artistSort === 'albums'
       ? (b.albumCount || 0) - (a.albumCount || 0) || a.name.localeCompare(b.name, locale())
       : a.name.localeCompare(b.name, locale()));
-  const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
   $: top, loadCurrent();
 
@@ -122,14 +121,14 @@
           class="w-full bg-requiem-surface text-requiem-text placeholder-requiem-muted rounded-xl py-2.5 pl-11 pr-4 focus:outline-hidden focus:ring-2 focus:ring-requiem-accent/50 border border-white/10 text-sm">
       </div>
       <div class="artist-filters flex items-center gap-2 mb-3 text-sm flex-wrap">
-        <span class="text-requiem-muted mr-auto" role="status">{count(filteredArtists.length, 'artista', 'artistas')}</span>
+        <span class="text-requiem-muted mr-auto" role="status">{$t('artists.count', {count: filteredArtists.length})}</span>
         {#each [['name', $t('playlists.byName')], ['albums', $t('artists.mostAlbums')]] as [id, label]}
           <button type="button" aria-pressed={artistSort === id} on:click={() => artistSort = id}
             class="px-3 py-1.5 rounded-lg border border-white/10 {artistSort === id ? 'bg-white/10 text-requiem-text' : 'text-requiem-muted'}">{label}</button>
         {/each}
       </div>
       {#if !filteredArtists.length}
-        <p class="text-center py-10 text-requiem-muted text-sm">Ningun artista coincide con «{artistFilter}».</p>
+        <p class="text-center py-10 text-requiem-muted text-sm">{$t('artists.noMatch',{text:artistFilter})}</p>
       {:else}
         <FastScroll labels={artistLabels} list={artistList} />
         <div class="flex flex-col gap-1" bind:this={artistList}>
@@ -149,7 +148,7 @@
               {/if}
               <div class="flex-1 min-w-0">
                 <p class="font-medium truncate">{artist.name}</p>
-                <p class="text-sm text-requiem-muted">{count(artist.albumCount || 0, 'album', 'albumes')}</p>
+                <p class="text-sm text-requiem-muted">{$t('common.albums', {count: artist.albumCount || 0})}</p>
               </div>
               <i class="ph ph-caret-right text-requiem-muted opacity-0 group-hover:opacity-100 transition-opacity"></i>
             </div>

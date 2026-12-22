@@ -244,6 +244,8 @@ below.
 | `release_sources` | what each provider says: title, date, kind, credit, ℗ holder and signals | provider, storefront, external id |
 | `artist_links` | which store profile is an artist, with the evidence | MBID, provider, storefront, profile |
 | `calendar_refresh` | when each artist is refreshed next | MBID |
+| `artist_portraits` | who the artist of some songs is, or that it is unknown | a digest of the name and some titles: no library or account is named |
+| `artist_photos` | an artist's free photo in two sizes, with author, licence and page, or that there is none | MBID |
 
 - **Shared updates.** The calendar is refreshed **per artist, once a day**, not per person. Each
   account reads the releases of the artists in its `calendar_artists`.
@@ -267,9 +269,10 @@ below.
     `stale_until_ms`. The window depends on the provider and the kind of data, up to 90 days
     (table below).
   - Inicio never waits for a provider.
-- **Metadata only.** No column holds artwork, previews or store links. Their use needs its own
-  authorisation (#51, #89). `releases.cover` is the address of a cover in Cover Art Archive or
-  YouTube Music, never in a store.
+- **No store material.** No column holds a store's artwork, previews or links (#89).
+  `releases.cover` is the address of a cover in Cover Art Archive or YouTube Music. The only images
+  are the photos of `artist_photos`, from Wikimedia Commons and with a free licence (#51). The 1,500
+  used last are kept, about 55 KB each, and they are the first to go when the file is too large.
 
 | Data | Fresh for | Served stale up to |
 | --- | --- | --- |
@@ -279,6 +282,7 @@ below.
 | Radio candidates | 6 hours | 1 day |
 | Release calendar | 1 day | 14 days: an old calendar misleads |
 | Covers, photos | 30 days | 90 days |
+| No free photo, or artist not identified | 14 days | not served stale |
 | "Nothing found" | 1 to 7 days | not served stale |
 
 ## Limits and maintenance

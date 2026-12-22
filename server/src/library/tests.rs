@@ -370,7 +370,11 @@ async fn handle(
                 let name = s["artist"].as_str().unwrap_or("");
                 let id = format!("ar-{}", loose(name));
                 if !name.contains(',') && !artists.iter().any(|a| a["id"] == json!(id)) {
-                    artists.push(json!({"id":id,"name":name,"albumCount":1}));
+                    let mut artist = json!({"id":id,"name":name,"albumCount":1});
+                    if let Some(cover) = s["_portrait"].as_str() {
+                        artist["coverArt"] = json!(cover);
+                    }
+                    artists.push(artist);
                 }
             }
             ok(json!({"artists":{"index":[{"name":"#","artist":artists}]}}))

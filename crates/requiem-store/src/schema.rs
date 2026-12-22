@@ -110,6 +110,11 @@ pub const CACHE: Schema = Schema {
             name: "release_calendar",
             sql: include_str!("../migrations/cache/0002_release_calendar.sql"),
         },
+        Step {
+            version: 3,
+            name: "artist_photos",
+            sql: include_str!("../migrations/cache/0003_artist_photos.sql"),
+        },
     ],
 };
 

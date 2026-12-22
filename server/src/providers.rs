@@ -34,6 +34,11 @@ const DAY_MS: i64 = 24 * 3600 * 1000;
 /// The account setting a person turns their outgoing requests off with.
 pub(crate) const PERSONAL_SWITCH: &str = "external_providers";
 
+/// Who asks, for the files of a provider that wants to know (Wikimedia).
+pub(crate) fn agent() -> (String, String) {
+    ("User-Agent".into(), USER_AGENT.into())
+}
+
 /// What a lookup gives the caller.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Lookup {
@@ -148,6 +153,14 @@ impl Providers {
 
     pub(crate) fn external(&self) -> bool {
         self.settings.external
+    }
+
+    /// Whether every provider an artist's photo needs is on (#51).
+    pub(crate) fn photos(&self) -> bool {
+        use ProviderId as P;
+        let on = |p: P| self.settings.providers.get(&p).is_some_and(|p| p.enabled);
+        self.settings.external
+            && [P::MusicBrainz, P::Wikidata, P::WikimediaCommons].map(on) == [true; 3]
     }
 
     /// A person asks again by hand: a provider that refused this server gets one more request.

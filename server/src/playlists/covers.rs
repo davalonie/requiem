@@ -31,6 +31,11 @@ fn too_large(detail: &'static str) -> ApiError {
 
 /// 0.X `playlist_covers.jpeg`.
 pub(crate) fn jpeg(data: &[u8]) -> Result<Vec<u8>> {
+    fit(data, SIDE)
+}
+
+/// An image as a JPEG of at most `side` pixels each way, never enlarged.
+pub(crate) fn fit(data: &[u8], side: u32) -> Result<Vec<u8>> {
     let reader = ImageReader::new(std::io::Cursor::new(data))
         .with_guessed_format()
         .map_err(|_| not_an_image())?;
@@ -48,7 +53,7 @@ pub(crate) fn jpeg(data: &[u8]) -> Result<Vec<u8>> {
     }
     let orientation = decoder.orientation().ok();
     let reduced = match format {
-        Some(ImageFormat::Jpeg) => reduced_jpeg(data),
+        Some(ImageFormat::Jpeg) => reduced_jpeg(data, side),
         _ => None,
     };
     let mut image = match reduced {
@@ -56,8 +61,8 @@ pub(crate) fn jpeg(data: &[u8]) -> Result<Vec<u8>> {
         None => image::DynamicImage::from_decoder(decoder).map_err(|_| not_an_image())?,
     };
     // Like PIL's thumbnail: shrink to fit, never enlarge.
-    if image.width() > SIDE || image.height() > SIDE {
-        image = image.thumbnail(SIDE, SIDE);
+    if image.width() > side || image.height() > side {
+        image = image.thumbnail(side, side);
     }
     if let Some(orientation) = orientation {
         image.apply_orientation(orientation);
@@ -73,9 +78,9 @@ pub(crate) fn jpeg(data: &[u8]) -> Result<Vec<u8>> {
 /// A JPEG decoded straight at the smallest scale (1/2, 1/4 or 1/8) still covering the cover's
 /// size, as PIL's `draft` did for 0.X: a 24-megapixel photo never exists at full size in memory.
 /// `None` for the rare forms it does not handle (CMYK, 16-bit), which are decoded in full.
-fn reduced_jpeg(data: &[u8]) -> Option<image::DynamicImage> {
+fn reduced_jpeg(data: &[u8], side: u32) -> Option<image::DynamicImage> {
     let mut decoder = jpeg_decoder::Decoder::new(std::io::Cursor::new(data));
-    let side = SIDE as u16;
+    let side = side as u16;
     let (width, height) = decoder.scale(side, side).ok()?;
     let format = decoder.info()?.pixel_format;
     let pixels = decoder.decode().ok()?;
