@@ -60,6 +60,21 @@ final snapshot. A step with `"restart": true` instead round-trips the saved JSON
 | `smart-manual-restore` | Start in the middle, keep hand-picked priority, undo Play next, restart at 4500 ms and advance to X. |
 | `preview-shuffle-move` | Shuffle during a preview, resume, move a song and recover list order. |
 | `append-and-exclude` | Start with an empty queue, append before suggestions, remove a suggestion, refill and disable continuation. |
+| `hand-picked-any-moment` | Songs queued while a hand-picked one plays, after the run ends and while shuffled. The pending ones follow the first song of a new list. |
+| `quick-skips-account-change` | Five quick skips give one report. A change of account empties the queue, drops the pending report and discards the late batch. |
+| `long-session-refills` | Four refills of a one-song queue with a restart in between. Old played suggestions leave and the person's song stays. |
+
+### Where each Android rule went
+
+The Kotlin tests stay until Android uses Core (#67). Each one already has its shared example or
+native test (`crates/requiem-core/tests/session.rs`):
+
+| Kotlin test | In Core |
+| --- | --- |
+| `HandPickedQueueTest` | `hand-picked-any-moment`, `manual-shuffle-headset-next`, `smart-manual-restore`; `append-and-exclude` for the end of the list; `preview-shuffle-move` for moving while shuffled |
+| `ShuffleOrdersTest` | `smart-manual-restore` (start in the middle, every other entry once) and `preview-shuffle-move` (shuffle during a preview). Core refuses a starting index outside the list, where Kotlin clamped it |
+| `PlayNextOrderTest` | `smart-manual-restore`; `append-and-exclude` for the empty queue |
+| `SavedQueueTest` | `smart-manual-restore` and `long-session-refills` for the restart; `a_corrupt_saved_state_is_refused` and `restore_rejects_inconsistent_priority_identity_and_counter_data` for bad data. The adapter converts the queue saved by 0.X |
 
 ## Run in WebAssembly
 

@@ -37,6 +37,10 @@ struct Recorder {
 
 impl Recorder {
     fn new(gapless: bool) -> Self {
+        Self::with_rules(gapless, Rules::default())
+    }
+
+    fn with_rules(gapless: bool, rules: Rules) -> Self {
         let config = Config {
             session_id: SessionId::new("s1"),
             account: AccountKey::new("acct-7f3a"),
@@ -47,7 +51,7 @@ impl Recorder {
                 media_controls: true,
                 ..Capabilities::default()
             },
-            rules: Rules::default(),
+            rules,
         };
         Self {
             core: Session::new(config.clone()),
@@ -126,6 +130,31 @@ impl Recorder {
         };
         let at_ms = self.player.now_ms;
         self.feed(note, Input::Suggestions { batch, at_ms });
+    }
+
+    /// The current song and what follows it, by track.
+    fn upcoming(&self) -> Vec<String> {
+        let s = self.core.snapshot();
+        s.order
+            .iter()
+            .skip_while(|id| Some(*id) != s.current.as_ref())
+            .map(|id| {
+                let entry = s.entries.iter().find(|e| e.entry_id == *id).unwrap();
+                entry.track.id.clone()
+            })
+            .collect()
+    }
+
+    fn enqueue(&mut self, note: &str, id: &str) {
+        let tracks = vec![track(id, "Mano", 180)];
+        self.command(note, Origin::Ui, Command::Enqueue { tracks });
+    }
+
+    fn skip(&mut self, note: &str) {
+        let next = Command::Next {
+            expected_current: None,
+        };
+        self.command(note, Origin::MediaButton, next);
     }
 
     fn last_request(&self) -> SuggestionRequest {
@@ -504,4 +533,136 @@ fn append_undo_and_edit_suggestions() {
     );
     assert_eq!(r.core.snapshot().entries.len(), 2);
     r.finish("append-and-exclude","Append precedes pending suggestions. A removed suggestion stays excluded during a refill and turning continuation off leaves the manual list.");
+}
+
+/// The cases of Android's `HandPickedQueueTest` that the other examples leave out.
+#[test]
+fn hand_picked_songs_queued_at_any_moment() {
+    let mut r = Recorder::new(false);
+    r.command("play a list", Origin::Ui, album(&["1", "2", "3", "4", "5"]));
+    r.enqueue("queue A", "A");
+    r.enqueue("queue B: behind A", "B");
+    r.skip("A plays");
+    r.enqueue("queue C while a hand-picked song plays: behind B", "C");
+    assert_eq!(r.upcoming(), ["A", "B", "C", "2", "3", "4", "5"]);
+    for note in ["B plays", "C plays", "2 plays: no hand-picked song is left"] {
+        r.skip(note);
+    }
+    r.enqueue("queue D: right after the current song", "D");
+    assert_eq!(r.upcoming(), ["2", "D", "3", "4", "5"]);
+    r.command(
+        "shuffle",
+        Origin::Ui,
+        Command::SetShuffle {
+            mode: ShuffleMode::Classic,
+        },
+    );
+    let rest = r.upcoming().split_off(2);
+    r.enqueue("queue E while shuffled: the rest keeps its turn", "E");
+    assert_eq!(r.upcoming()[..3], ["2", "D", "E"]);
+    assert_eq!(r.upcoming()[3..], rest);
+    r.skip("D plays");
+    r.enqueue("queue F", "F");
+    assert_eq!(r.upcoming()[..3], ["D", "E", "F"]);
+    assert_eq!(r.upcoming()[3..], rest);
+    let mut list = album(&["x", "y", "z"]);
+    if let Command::ReplaceQueue { start_index, .. } = &mut list {
+        *start_index = 1;
+    }
+    r.command(
+        "turn shuffle off",
+        Origin::Ui,
+        Command::SetShuffle {
+            mode: ShuffleMode::Off,
+        },
+    );
+    r.command("another list from y: E and F are carried", Origin::Ui, list);
+    assert_eq!(r.upcoming(), ["y", "E", "F", "z"]);
+    r.finish(
+        "hand-picked-any-moment",
+        "Songs queued by hand play in the order they were queued, also while one of them plays or shuffle is on, and the pending ones follow the first song of a new list.",
+    );
+}
+
+#[test]
+fn quick_skips_and_an_account_change() {
+    let mut r = Recorder::new(false);
+    r.command(
+        "play a list",
+        Origin::Ui,
+        album(&["a", "b", "c", "d", "e", "f", "g"]),
+    );
+    for _ in 0..5 {
+        r.player.now_ms += 200;
+        r.skip("a quick skip");
+    }
+    assert_eq!(r.upcoming(), ["f", "g"]);
+    r.player.now_ms += 2_000;
+    let at_ms = r.player.now_ms;
+    let settled = r.feed("one report for the five skips", Input::Tick { at_ms });
+    assert!(
+        matches!(&settled.actions[..], [Action::ReportSkips { skipped, .. }] if skipped.len() == 5)
+    );
+    let old = r.last_request();
+    r.skip("another skip, not reported yet");
+    let at_ms = r.player.now_ms;
+    r.feed(
+        "another account signs in",
+        Input::AccountChanged {
+            account: AccountKey::new("acct-9c21"),
+            at_ms,
+        },
+    );
+    r.answer("the first account's batch arrives late", &old, &["s1"]);
+    r.player.now_ms += 2_000;
+    let at_ms = r.player.now_ms;
+    let after = r.feed(
+        "nothing of the first account is reported",
+        Input::Tick { at_ms },
+    );
+    assert!(after.actions.is_empty());
+    assert!(r.core.snapshot().entries.is_empty());
+    r.finish(
+        "quick-skips-account-change",
+        "Five quick skips land on the last target with one report. A change of account empties the queue, drops the pending report and discards the late batch.",
+    );
+}
+
+#[test]
+fn a_long_session_with_refills() {
+    let rules = Rules {
+        batch_size: 3,
+        played_suggestions_kept: 4,
+        ..Rules::default()
+    };
+    let mut r = Recorder::with_rules(false, rules);
+    r.command("play one song", Origin::Ui, album(&["solo"]));
+    for round in 0..4 {
+        let ids: Vec<String> = (1..=3).map(|n| format!("r{round}-{n}")).collect();
+        let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
+        let request = r.last_request();
+        r.answer("a refill before the queue runs out", &request, &ids);
+        for _ in 0..3 {
+            r.skip("next suggestion");
+        }
+        if round == 1 {
+            r.restart();
+            r.command("play after reopening", Origin::Ui, Command::Play);
+        }
+        assert!(r.core.snapshot().current.is_some());
+    }
+    // The person's own song stays; only the last played suggestions do.
+    let s = r.core.snapshot();
+    assert_eq!(s.entries[0].track.id, "solo");
+    assert!(s.entries.len() <= 1 + 4 + 1 + 3, "{}", s.entries.len());
+    r.command(
+        "turn continuation off: the current song stays",
+        Origin::Ui,
+        Command::SetContinuation { enabled: false },
+    );
+    assert_eq!(r.upcoming().len(), 1);
+    r.finish(
+        "long-session-refills",
+        "Four refills of a one-song queue, with a restart in between. Old played suggestions leave the queue and the person's song does not. Continuation can be turned off.",
+    );
 }
