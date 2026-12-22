@@ -36,8 +36,13 @@ when they pass 500 MB in total (`REQUIEM_LOW_MAX_DAYS`, `REQUIEM_LOW_MAX_MB`). N
 | Cache | Contents | Limits |
 | --- | --- | --- |
 | `runtime/cache/requiem-ahorro/` | Data-saving copies | 4 days unused / 500 MB |
-| `runtime/cache/` (audio cache) | Audio from administrator-authorized HTTP sources (`config/sources.json`) | 256 MB, one day (`MUSIC_CACHE_MAX_BYTES`, `MUSIC_CACHE_TTL_SECONDS`) |
+| `runtime/cache/audio/` | Songs from YouTube or your own HTTP sources, for the person who played them, only when the source has the `cache` permission | 2 GiB in total and 512 MiB per account / 7 days unused |
+| The server's memory | Songs from outside being played, when they cannot be on disk | 32 MiB in total and 8 MiB per account / 20 minutes unused |
 | In the browser / app | Covers, sent with long-lived cache headers (versioned covers: one year) | — |
+
+An account may use more than its share while nobody else needs the room. Songs of your own library are not copied:
+they are already on this server. The administrator sees how much there is, and can empty it, in **Ajustes**. The
+variables are in [Memory and disk](installation.md#memory-and-disk).
 
 ## Phone: cache, prefill and downloads
 

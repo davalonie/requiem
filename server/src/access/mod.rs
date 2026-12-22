@@ -87,26 +87,27 @@ impl Default for AccessConfig {
 }
 impl AccessConfig {
     pub(crate) fn from_env() -> io::Result<Self> {
-        use std::env::{var, var_os};
+        use crate::env::{invalid, path, text};
         let default = Self::default();
         Ok(Self {
-            keys_dir: var_os("MUSIC_KEYS_DIR").map(Into::into),
-            secret_key_file: var_os("MUSIC_SECRET_KEY_FILE").map(Into::into),
-            technical_admin: var("MUSIC_NAVIDROME_ADMIN").unwrap_or(default.technical_admin),
-            secure_cookie: match var("MUSIC_COOKIE_SECURE")
-                .unwrap_or_else(|_| "true".into())
+            keys_dir: path("MUSIC_KEYS_DIR").map(Into::into),
+            secret_key_file: path("MUSIC_SECRET_KEY_FILE").map(Into::into),
+            technical_admin: text("MUSIC_NAVIDROME_ADMIN").unwrap_or(default.technical_admin),
+            secure_cookie: match text("MUSIC_COOKIE_SECURE")
+                .unwrap_or_else(|| "true".into())
                 .to_lowercase()
                 .as_str()
             {
                 "true" => true,
                 "false" => false,
-                _ => return Err(io::Error::other("invalid MUSIC_COOKIE_SECURE")),
+                _ => return Err(invalid("MUSIC_COOKIE_SECURE")),
             },
-            oidc_issuer: var("MUSIC_OIDC_ISSUER").ok().filter(|s| !s.is_empty()),
-            client_id: var("MUSIC_OIDC_CLIENT_ID").unwrap_or_default(),
-            client_secret_file: var_os("MUSIC_OIDC_SECRET_FILE").map(Into::into),
-            group: var("MUSIC_OIDC_GROUP").unwrap_or_default(),
-            android_package: var("MUSIC_ANDROID_APPLICATION_ID").unwrap_or(default.android_package),
+            oidc_issuer: text("MUSIC_OIDC_ISSUER"),
+            client_id: text("MUSIC_OIDC_CLIENT_ID").unwrap_or_default(),
+            client_secret_file: path("MUSIC_OIDC_SECRET_FILE").map(Into::into),
+            group: text("MUSIC_OIDC_GROUP").unwrap_or_default(),
+            android_package: text("MUSIC_ANDROID_APPLICATION_ID")
+                .unwrap_or(default.android_package),
         })
     }
 }
@@ -528,16 +529,11 @@ async fn logout(State(s): State<App>, headers: HeaderMap) -> Result<Response> {
 impl Server {
     /// Operator-only, offline. The server lock prevents a second writer.
     pub async fn account_command(&self, args: &[String]) -> io::Result<()> {
-        let refused = || {
-            io::Error::other(
-                "account operation refused; check the identity, credentials and configuration",
-            )
-        };
         let result = match args {
             [command, name] if command == "reset-password" => {
                 let password = rpassword::prompt_password("New password: ")?;
                 if password != rpassword::prompt_password("Repeat password: ")? {
-                    return Err(refused());
+                    return Err(io::Error::other("the two passwords are different"));
                 }
                 admin::set_password(self, name.clone(), password, None).await
             }
@@ -560,6 +556,19 @@ impl Server {
                 ));
             }
         };
-        result.map_err(|_| refused())
+        result.map_err(|e| {
+            io::Error::other(match e.status() {
+                StatusCode::NOT_FOUND => "there is no such account here",
+                StatusCode::UNPROCESSABLE_ENTITY => "a password has 8 to 256 characters",
+                StatusCode::TOO_MANY_REQUESTS => {
+                    "Navidrome refuses more sign-ins for now: wait half a minute and try again"
+                }
+                StatusCode::UNAUTHORIZED => "Navidrome refused that password",
+                StatusCode::BAD_GATEWAY | StatusCode::SERVICE_UNAVAILABLE => {
+                    "Navidrome does not answer: it must be running"
+                }
+                _ => "account operation refused; check the identity, credentials and configuration",
+            })
+        })
     }
 }

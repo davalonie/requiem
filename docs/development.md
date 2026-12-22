@@ -4,8 +4,8 @@
 
 | Path | Contents |
 | --- | --- |
-| `middleware/` | The 0.X server (FastAPI, Python 3.12): `main.py`, `routes/`, `services/`, `homelab/` (integrations), `tests/`, and the `Dockerfile` of the image |
-| `server/` | The 1.0 server in Rust (Axum, Tokio), replacing `middleware/` route by route ([#59](https://github.com/davalonie/requiem/issues/59)) |
+| `server/` | The server in Rust (Axum, Tokio), the converter from 0.X, the Python helper and the `Dockerfile` of the image |
+| `middleware/` | The 0.X server (FastAPI, Python 3.12). It is not in the image: it stays as the reference the Rust server is compared with ([`tests/reference`](../tests/reference/README.md)) |
 | `crates/` | Rust workspace members: the playback contract, Requiem Core and its WASM binding |
 | `frontend/` | The Svelte web app, also bundled into the Android app (`--mode capacitor`) |
 | `android/` | The Android app: Capacitor bridge and Kotlin core (one Gradle project, module `app`) |
@@ -91,15 +91,15 @@ All changes to `main` go through a pull request. Checks run on the pull request 
 | Workflow | Runs on | What it does |
 | --- | --- | --- |
 | [Pull request validation](../.github/workflows/pull-request.yml) | Every pull request | Selects the checks below by path and reports their combined result as the required `validate` check |
-| [Backend and web validation](../.github/workflows/middleware-ci.yml) | Pull requests that touch `middleware/`, `frontend/` or `tests/reference/` | Ruff, pytest, web tests and build, reference captures |
+| [Backend and web validation](../.github/workflows/middleware-ci.yml) | Pull requests that touch `middleware/`, `frontend/` or `tests/reference/` | Ruff, pytest, web tests and build, reference captures, Python helper |
 | [Rust validation](../.github/workflows/rust-ci.yml) | Pull requests that touch the Cargo workspace, `crates/`, `server/`, `tests/contracts/` or the 0.X captures | rustfmt, clippy, tests, and a WASM build that must not depend on the server |
 | [Android validation](../.github/workflows/android-build.yml) | Pull requests that touch `android/` or `frontend/` | Debug APK, JVM tests and the instrumentation APK, without signing secrets |
 | [iOS validation](../.github/workflows/ios-ci.yml) | Pull requests that touch `ios/` | Checks the package manifest and Swift syntax on Linux |
 | [Build iOS for simulator](../.github/workflows/ios-build.yml) | Manual | Builds the Swift package with Xcode on macOS without signing |
-| [Validate Docker image](../.github/workflows/docker-publish.yml) | Manual | Builds the image without pushing |
+| [Validate Docker image](../.github/workflows/docker-publish.yml) | Pull requests that touch the image, the Compose files or `tools/release/`, and manual | Builds the image without pushing, checks it alone and walks through a clean installation |
 
-Changes to a validation workflow also trigger its checks. Changes to the pull request workflow run all four
-checks. For a docs-only pull request, `validate` passes once path selection succeeds. You can also run each
+Changes to a validation workflow also trigger its checks. Changes to the pull request workflow run all of
+them. For a docs-only pull request, `validate` passes once path selection succeeds. You can also run each
 component workflow manually for diagnostics. The iOS syntax check does not type-check Apple APIs.
 To compile for the simulator, select **Actions → Build iOS for simulator → Run workflow**.
 

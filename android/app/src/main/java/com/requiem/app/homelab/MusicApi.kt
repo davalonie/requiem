@@ -39,28 +39,8 @@ data class PlaylistBody(val name:String,val revision:Int,val items:List<MixedIte
 data class MixedSummary(val id:String, val name:String, val revision:Int, @SerializedName("item_count") val itemCount:Int, val coverArt:String? = null)
 data class MixedLists(val playlists:List<MixedSummary>)
 data class SourceList(val tracks:List<MusicTrack>)
-data class DiscoverySeed(val name:String,val mbid:String?,val status:String?,val reason:String?) {
-    fun explanation():String = when(reason) {
-        "recording_metadata" -> "Identificado por los metadatos de tus grabaciones"
-        "name_and_recording" -> "Nombre y cancion contrastados en MusicBrainz"
-        "multiple_artists" -> "Hay varios artistas con ese nombre"
-        "conflicting_ids" -> "Identificadores contradictorios"
-        "metadata_unavailable" -> "Proveedor de metadatos no disponible"
-        "not_found" -> "Sin coincidencia de nombre en MusicBrainz"
-        else -> "Falta evidencia para verificar la identidad"
-    }
-}
-data class ArtistRecommendation(val name:String,val sourceArtist:String?,val provenance:String?,val seeds:List<DiscoverySeed>?)
-data class DiscoverResult(val artists:List<ArtistRecommendation>,val version:Int?,val state:String?,val seeds:List<DiscoverySeed>?,val partial:Boolean?) {
-    fun personalArtists() = if(version==1) artists.filter { it.provenance=="similar_to_identified_seed" && !it.seeds.isNullOrEmpty() } else emptyList()
-}
-data class MusicFlow(val id:String,val name:String,val autoDownload:Boolean)
-data class FlowList(val flows:List<MusicFlow>)
 data class Recording(val title:String,val artist:String,val album:String?=null,val duration:Double?=null,val isrc:String?=null)
-data class FlowTracks(val tracks:List<Recording>)
 data class Candidate(val track:MusicTrack,val score:Double,val reasons:List<String>)
-data class MatchResult(val selected:MusicTrack?,val candidates:List<Candidate>)
-data class AccountLink(val username:String,val password:String)
 data class PlayEvent(val id:String,val track:MusicTrack,
     @SerializedName("started_at") val startedAt:Long,
     @SerializedName("listened_seconds") val listenedSeconds:Double)
@@ -134,16 +114,6 @@ interface MusicApi {
     @POST("/api/preview/{id}/prepare") suspend fun prepare(@Path("id") id:String,@Header("X-Music-Owner") owner:String,
         @Tag auth:com.requiem.app.data.repository.AuthSnapshot?=null):Response<JsonObject>
     @GET("/api/sources") suspend fun sources(): Response<SourceList>
-    @GET("/api/discover") suspend fun discover(): Response<DiscoverResult>
-    @GET("/api/discover/flows") suspend fun flows(): Response<FlowList>
-    @GET("/api/discover/flows/{id}") suspend fun flow(@Path("id") id:String): Response<FlowTracks>
-    @POST("/api/discover/weekly") suspend fun weekly(@Header("X-Music-Owner") owner:String): Response<JsonObject>
-    @POST("/api/discover/flows/{id}/refresh") suspend fun refreshFlow(@Path("id") id:String,@Header("X-Music-Owner") owner:String): Response<JsonObject>
-    @GET("/api/discover/history") suspend fun history(): Response<JsonObject>
-    @POST("/api/discover/match") suspend fun match(@Body track:Recording): Response<MatchResult>
-    @GET("/api/integrations/aurral") suspend fun linkStatus(): Response<Map<String, Boolean>>
-    @POST("/api/integrations/aurral") suspend fun link(@Header("X-Music-Owner") owner:String,@Body body:AccountLink): Response<JsonObject>
-    @DELETE("/api/integrations/aurral") suspend fun unlink(@Header("X-Music-Owner") owner:String): Response<JsonObject>
     @GET("/api/mixed-playlists") suspend fun playlists(): Response<MixedLists>
     @GET("/api/mixed-playlists/{id}") suspend fun playlist(@Path("id") id:String): Response<MixedPlaylist>
     @POST("/api/mixed-playlists") suspend fun create(@Header("X-Music-Owner") owner:String,@Body body:PlaylistBody): Response<MixedPlaylist>

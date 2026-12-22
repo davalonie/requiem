@@ -8,7 +8,7 @@
   "keep": 72,
   "change": 19,
   "retire": 11,
-  "without_consumer": 0
+  "without_consumer": 11
  },
  "operations": [
   {
@@ -375,14 +375,7 @@
    "decision": "retire",
    "issue": "#54",
    "note": "Aurral is removed in 1.0.",
-   "consumers": {
-    "web": [
-     "frontend/src/lib/homelab.js"
-    ],
-    "android": [
-     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
-    ]
-   }
+   "consumers": {}
   },
   {
    "method": "POST",
@@ -393,14 +386,7 @@
    "decision": "retire",
    "issue": "#54",
    "note": "Aurral is removed in 1.0.",
-   "consumers": {
-    "web": [
-     "frontend/src/lib/homelab.js"
-    ],
-    "android": [
-     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
-    ]
-   }
+   "consumers": {}
   },
   {
    "method": "DELETE",
@@ -411,14 +397,7 @@
    "decision": "retire",
    "issue": "#54",
    "note": "Aurral is removed in 1.0.",
-   "consumers": {
-    "web": [
-     "frontend/src/lib/homelab.js"
-    ],
-    "android": [
-     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
-    ]
-   }
+   "consumers": {}
   },
   {
    "method": "GET",
@@ -429,14 +408,7 @@
    "decision": "retire",
    "issue": "#54",
    "note": "Aurral flows and profile; replaced by the Rust engine (#87, #88).",
-   "consumers": {
-    "web": [
-     "frontend/src/lib/homelab.js"
-    ],
-    "android": [
-     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
-    ]
-   }
+   "consumers": {}
   },
   {
    "method": "POST",
@@ -447,11 +419,7 @@
    "decision": "retire",
    "issue": "#54",
    "note": "Aurral flows and profile; replaced by the Rust engine (#87, #88).",
-   "consumers": {
-    "web": [
-     "frontend/src/lib/homelab.js"
-    ]
-   }
+   "consumers": {}
   },
   {
    "method": "GET",
@@ -462,14 +430,7 @@
    "decision": "retire",
    "issue": "#54",
    "note": "Aurral flows and profile; replaced by the Rust engine (#87, #88).",
-   "consumers": {
-    "web": [
-     "frontend/src/lib/homelab.js"
-    ],
-    "android": [
-     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
-    ]
-   }
+   "consumers": {}
   },
   {
    "method": "GET",
@@ -480,14 +441,7 @@
    "decision": "retire",
    "issue": "#54",
    "note": "Aurral flows and profile; replaced by the Rust engine (#87, #88).",
-   "consumers": {
-    "web": [
-     "frontend/src/lib/homelab.js"
-    ],
-    "android": [
-     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
-    ]
-   }
+   "consumers": {}
   },
   {
    "method": "POST",
@@ -498,14 +452,7 @@
    "decision": "retire",
    "issue": "#54",
    "note": "Aurral flows and profile; replaced by the Rust engine (#87, #88).",
-   "consumers": {
-    "web": [
-     "frontend/src/lib/homelab.js"
-    ],
-    "android": [
-     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
-    ]
-   }
+   "consumers": {}
   },
   {
    "method": "POST",
@@ -516,14 +463,7 @@
    "decision": "retire",
    "issue": "#54",
    "note": "Aurral flows and profile; replaced by the Rust engine (#87, #88).",
-   "consumers": {
-    "web": [
-     "frontend/src/lib/homelab.js"
-    ],
-    "android": [
-     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
-    ]
-   }
+   "consumers": {}
   },
   {
    "method": "GET",
@@ -534,14 +474,7 @@
    "decision": "retire",
    "issue": "#54",
    "note": "Aurral flows and profile; replaced by the Rust engine (#87, #88).",
-   "consumers": {
-    "web": [
-     "frontend/src/lib/homelab.js"
-    ],
-    "android": [
-     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
-    ]
-   }
+   "consumers": {}
   },
   {
    "method": "POST",
@@ -552,14 +485,7 @@
    "decision": "retire",
    "issue": "#54",
    "note": "Aurral flows and profile; replaced by the Rust engine (#87, #88).",
-   "consumers": {
-    "web": [
-     "frontend/src/lib/homelab.js"
-    ],
-    "android": [
-     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
-    ]
-   }
+   "consumers": {}
   },
   {
    "method": "GET",
@@ -1767,7 +1693,7 @@
      "android/app/src/main/java/com/requiem/app/playback/ConnectionWarmer.kt"
     ],
     "infrastructure": [
-     "compose.yaml (healthcheck)",
+     "server/Dockerfile (healthcheck)",
      "tools/release/smoke.py"
     ]
    }

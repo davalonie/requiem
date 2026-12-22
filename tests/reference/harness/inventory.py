@@ -81,7 +81,7 @@ OTHER_SURFACES = [
 
 # Callers outside the three clients: the container healthcheck, release tools and the identity provider.
 EXTRA_CONSUMERS = {
-    ("GET", "/health"): {"infrastructure": ["compose.yaml (healthcheck)", "tools/release/smoke.py"]},
+    ("GET", "/health"): {"infrastructure": ["server/Dockerfile (healthcheck)", "tools/release/smoke.py"]},
     ("GET", "/api/oidc/callback"): {"infrastructure": ["identity provider redirect (services/oidc.py)"]},
 }
 

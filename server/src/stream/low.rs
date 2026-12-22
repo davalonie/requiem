@@ -53,20 +53,15 @@ impl LowConfig {
     /// REQUIEM_LOW_DIR, REQUIEM_LOW_MAX_MB, REQUIEM_LOW_MAX_DAYS and REQUIEM_LOW_MIN_FREE_MB, as
     /// in 0.X.
     pub(crate) fn from_env() -> std::io::Result<Self> {
+        use crate::env;
         let mut cfg = Self::default();
-        let invalid = |key: &str| std::io::Error::other(format!("invalid {key}"));
         let number = |key: &str| -> std::io::Result<Option<f64>> {
-            match std::env::var(key) {
-                Ok(text) => text
-                    .parse::<f64>()
-                    .ok()
-                    .filter(|n| n.is_finite() && *n >= 0.0)
-                    .map(Some)
-                    .ok_or_else(|| invalid(key)),
-                Err(_) => Ok(None),
+            match env::number::<f64>(key)? {
+                Some(n) if !n.is_finite() || n < 0.0 => Err(env::invalid(key)),
+                n => Ok(n),
             }
         };
-        if let Some(dir) = std::env::var_os("REQUIEM_LOW_DIR") {
+        if let Some(dir) = env::path("REQUIEM_LOW_DIR") {
             cfg.dir = dir.into();
         }
         if let Some(mb) = number("REQUIEM_LOW_MAX_MB")? {

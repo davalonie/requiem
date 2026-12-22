@@ -9,6 +9,9 @@ It copies the 0.X folder and never opens or changes it, so going back to 0.X onl
 starting 0.X again. No music file, link, Navidrome playlist, star or rating is touched:
 both versions use the same music folder and the same Navidrome.
 
+In a Compose installation the stack runs it by itself the first time 1.0 starts. Follow
+[From 0.X to 1.0](../installation.md#from-0x-to-10) there. This page is the detail.
+
 ## Steps
 
 1. **Update to the last 0.X** and start it once, so its two databases are at their last version
@@ -74,7 +77,8 @@ activated and the program lists them:
 What is left out this way is not lost. The whole row stays in `migration_issues` for 90 days, and
 the copy of the 0.X databases stays in `<to>/from-0.x`.
 
-Other options: `--leave TABLE` goes on although 0.X has a table this program does not know,
+Other options: `--if-present` ends well, without doing anything, when there is no 0.X data or it is
+already converted; `--leave TABLE` goes on although 0.X has a table this program does not know,
 `--key FILE` names a key kept outside the folder, and `--forget-oidc` drops the OIDC links when
 their key is lost.
 

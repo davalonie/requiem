@@ -813,3 +813,43 @@ fn the_command_reads_its_arguments() {
     assert_eq!(command(&args("--help")), 0);
     assert_eq!(command(&args("--nonsense")), 2);
 }
+
+#[test]
+fn every_start_may_ask_for_it() {
+    let old = Old::new(true);
+    let ask = |from: &Path| {
+        let text = |p: &Path| p.to_str().unwrap().to_owned();
+        let args = [
+            "--from",
+            &text(from),
+            "--to",
+            &text(&old.to()),
+            "--if-present",
+        ];
+        command(&args.map(str::to_owned))
+    };
+    // A new installation: no folder, or an empty one.
+    let empty = tempfile::tempdir().unwrap();
+    assert_eq!(ask(&empty.path().join("music-app")), 0);
+    assert_eq!(ask(empty.path()), 0);
+    assert!(!old.to().join(FACTS).exists());
+    // The first start converts, and the next ones leave it alone.
+    assert_eq!(ask(&old.from()), 0);
+    let done = fs::read(old.to().join(FACTS)).unwrap();
+    let options = Options {
+        if_present: true,
+        ..old.options()
+    };
+    assert!(nothing_to_do(&options).unwrap().starts_with("the 1.0 data"));
+    assert_eq!(ask(&old.from()), 0);
+    assert_eq!(fs::read(old.to().join(FACTS)).unwrap(), done);
+    // Somebody went back to 0.X for a while: it says so.
+    let later = std::time::SystemTime::now() + std::time::Duration::from_secs(60);
+    fs::File::options()
+        .append(true)
+        .open(old.from().join("music.db"))
+        .unwrap()
+        .set_modified(later)
+        .unwrap();
+    assert!(nothing_to_do(&options).unwrap().contains("used afterwards"));
+}

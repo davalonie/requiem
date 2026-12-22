@@ -59,23 +59,20 @@ impl Default for SourcesConfig {
 }
 impl SourcesConfig {
     pub fn from_env() -> std::io::Result<Self> {
+        use crate::env;
         let mut cfg = Self {
-            file: std::env::var_os("MUSIC_SOURCES_FILE")
-                .filter(|v| !v.is_empty())
-                .map(Into::into),
-            youtube: std::env::var("MUSIC_YOUTUBE_CAPABILITIES")
+            file: env::path("MUSIC_SOURCES_FILE").map(Into::into),
+            youtube: env::text("MUSIC_YOUTUBE_CAPABILITIES")
                 .unwrap_or_default()
                 .split(',')
                 .map(|c| c.trim().to_owned())
                 .filter(|c| !c.is_empty())
                 .collect(),
-            allow_http: std::env::var("MUSIC_ALLOW_HTTP_SOURCES").is_ok_and(|v| v == "true"),
+            allow_http: env::text("MUSIC_ALLOW_HTTP_SOURCES").is_some_and(|v| v == "true"),
             ..Self::default()
         };
-        if let Ok(text) = std::env::var("MUSIC_FREE_SPACE_RESERVE_BYTES") {
-            cfg.free_reserve = text
-                .parse()
-                .map_err(|_| std::io::Error::other("invalid MUSIC_FREE_SPACE_RESERVE_BYTES"))?;
+        if let Some(bytes) = env::number("MUSIC_FREE_SPACE_RESERVE_BYTES")? {
+            cfg.free_reserve = bytes;
         }
         Ok(cfg)
     }

@@ -23,8 +23,7 @@ const DAY_MS: i64 = 24 * 3600 * 1000;
 
 /// Songs per generated list; `MUSIC_GENERATED_PLAYLIST_SIZE`, from 10 to 50 (30).
 pub(super) fn size() -> usize {
-    std::env::var("MUSIC_GENERATED_PLAYLIST_SIZE")
-        .ok()
+    crate::env::text("MUSIC_GENERATED_PLAYLIST_SIZE")
         .and_then(|v| v.trim().parse::<usize>().ok())
         .map_or(30, |n| n.clamp(10, 50))
 }

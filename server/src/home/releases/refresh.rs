@@ -29,8 +29,7 @@ const YOUTUBE: &str = "youtubeMusic";
 
 /// The store country: catalogues and days differ between them. `MUSIC_STOREFRONT`, two letters (ES).
 pub(super) fn storefront() -> Storefront {
-    std::env::var("MUSIC_STOREFRONT")
-        .ok()
+    crate::env::text("MUSIC_STOREFRONT")
         .and_then(|v| Storefront::parse(&v))
         .or_else(|| Storefront::parse("es"))
         .expect("a two-letter default")

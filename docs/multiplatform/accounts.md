@@ -2,8 +2,7 @@
 
 [Plan](README.md) · [Server lifecycle](server.md) · [Account issue](https://github.com/davalonie/requiem/issues/77)
 
-Use a separate 1.0 data directory for testing. The 0.X stack still runs its own account
-service. [The conversion](conversion.md) keeps its accounts and OIDC links. The new server has no Aurral account,
+Use a separate 1.0 data directory for testing. [The conversion](conversion.md) keeps its accounts and OIDC links. The new server has no Aurral account,
 key, endpoint or background login.
 
 ## Two installation modes
@@ -82,6 +81,9 @@ server, with the listener stopped. Each command prompts privately for the passwo
 requiem-server bind-oidc USERNAME NAVIDROME_ID SUBJECT
 requiem-server reset-password USERNAME
 ```
+
+In the Compose stack: `docker compose stop music`, `docker compose run --rm music reset-password USERNAME`
+and `docker compose start music`.
 
 Repeat binding after a password change. Reset is limited to managed accounts.
 

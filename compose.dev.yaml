@@ -1,14 +1,18 @@
 # Build Requiem from this checkout instead of pulling the published image (#24):
 #   docker compose -f compose.yaml -f compose.dev.yaml up --build -d --wait
-# or keep COMPOSE_FILE=compose.yaml:compose.dev.yaml in .env.
+# or keep COMPOSE_FILE=compose.yaml:compose.dev.yaml in .env. It also works on top of compose.minimo.yaml.
 services:
   init:
+    image: ${MUSIC_IMAGE:-requiem:local}
+  convert:
     image: ${MUSIC_IMAGE:-requiem:local}
   music:
     image: ${MUSIC_IMAGE:-requiem:local}
     build:
       context: .
-      dockerfile: middleware/Dockerfile
+      dockerfile: server/Dockerfile
       args:
+        # Compiler jobs: 2 on a machine with less than 8 GB.
+        CARGO_BUILD_JOBS: ${CARGO_BUILD_JOBS:-4}
         REQUIEM_COMMIT: ${REQUIEM_COMMIT:-}
         MUSIC_APP_NAME: ${MUSIC_APP_NAME:-Requiem}

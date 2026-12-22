@@ -70,9 +70,9 @@ pub(crate) struct Providers {
 impl Providers {
     pub(crate) fn from_env() -> std::io::Result<Self> {
         let mut settings = Settings::new(USER_AGENT);
-        if let Ok(value) = std::env::var("MUSIC_EXTERNAL_PROVIDERS") {
+        if let Some(value) = crate::env::text("MUSIC_EXTERNAL_PROVIDERS") {
             settings.external = match value.trim() {
-                "" | "on" => true,
+                "on" => true,
                 "off" => false,
                 _ => {
                     return Err(std::io::Error::other(
@@ -81,7 +81,7 @@ impl Providers {
                 }
             };
         }
-        if let Ok(list) = std::env::var("MUSIC_DISABLED_PROVIDERS") {
+        if let Some(list) = crate::env::text("MUSIC_DISABLED_PROVIDERS") {
             for name in list.split(',').map(str::trim).filter(|n| !n.is_empty()) {
                 let id: ProviderId = serde_json::from_value(serde_json::json!(name))
                     .map_err(|_| std::io::Error::other(format!("unknown provider {name}")))?;

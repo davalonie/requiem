@@ -37,10 +37,6 @@ export default {
   'accounts.wasReset': ['Acceso de {name} restablecido. Sus sesiones abiertas se han cerrado.', 'Access for {name} reset. Their open sessions have been closed.'],
   'accounts.libraryReady': ['Biblioteca lista', 'Library ready'],
   'accounts.retryLibrary': ['Falta asignar la biblioteca privada', 'Private library assignment pending'],
-  'accounts.libraryPending': ['Biblioteca pendiente: repite el alta con el mismo usuario y contraseña', 'Library pending: add them again with the same user name and password'],
-  'accounts.recommendationsPending': ['Biblioteca lista · Recomendaciones pendientes', 'Library ready · Recommendations pending'],
-  'accounts.recommendationsOff': ['Biblioteca lista · Recomendaciones no configuradas', 'Library ready · Recommendations not set up'],
-  'accounts.ready': ['Biblioteca y recomendaciones listas', 'Library and recommendations ready'],
   // The server's copies of audio (#84), for administrators.
   'audioCache.title': ['Copias de audio en el servidor', 'Audio copies on the server'],
   'audioCache.hint': ['Canciones externas y versiones de ahorro que el servidor guarda un tiempo para no pedirlas dos veces. Se borran solas; tu biblioteca y las descargas del teléfono no están aquí.',

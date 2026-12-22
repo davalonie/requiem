@@ -747,11 +747,7 @@ pub(crate) struct Spotify {
 
 impl Spotify {
     pub(crate) fn new() -> Self {
-        let file = |k: &str| {
-            std::env::var_os(k)
-                .filter(|v| !v.is_empty())
-                .map(std::path::PathBuf::from)
-        };
+        let file = |k: &str| crate::env::path(k).map(std::path::PathBuf::from);
         Self {
             http: reqwest::Client::builder()
                 .no_proxy()

@@ -1,9 +1,8 @@
-# The image is built from the repository root: docker build -f middleware/Dockerfile .
-# Only the server and the web enter the build context (classic builder and BuildKit alike).
+# The image is built from the repository root: docker build -f server/Dockerfile .
+# Only the server, Requiem Core and the web enter the build context (classic builder and BuildKit alike).
 *
-!middleware/
 !frontend/
-# Requiem Core is built into the web as WebAssembly (#68): the workspace and its members.
+# The workspace and its members.
 !Cargo.toml
 !Cargo.lock
 !rust-toolchain.toml
@@ -19,9 +18,3 @@
 frontend/dist
 frontend/src/lib/playback/pkg
 **/target
-middleware/.venv
-middleware/venv
-middleware/data
-middleware/static
-middleware/secrets
-middleware/.env

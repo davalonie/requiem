@@ -62,28 +62,24 @@ impl Default for Config {
 
 impl Config {
     pub fn from_env() -> io::Result<Self> {
+        use crate::env;
         let mut cfg = Self::default();
         for (key, path) in [
             ("REQUIEM_DATA_DIR", &mut cfg.data),
             ("REQUIEM_WEB_DIR", &mut cfg.web),
             ("MUSIC_DIR", &mut cfg.music),
         ] {
-            if let Some(value) = std::env::var_os(key) {
-                if value.is_empty() {
-                    return Err(io::Error::other(format!("empty {key}")));
-                }
+            if let Some(value) = env::path(key) {
                 *path = PathBuf::from(value);
             }
         }
-        cfg.public_origin = std::env::var("MUSIC_PUBLIC_ORIGIN").ok();
-        if let Ok(url) = std::env::var("NAVIDROME_URL") {
+        cfg.public_origin = env::text("MUSIC_PUBLIC_ORIGIN");
+        if let Some(url) = env::text("NAVIDROME_URL") {
             cfg.navidrome_url = url
         }
         fn number<T: std::str::FromStr>(key: &str, target: &mut T) -> io::Result<()> {
-            if let Ok(text) = std::env::var(key) {
-                *target = text
-                    .parse()
-                    .map_err(|_| io::Error::other(format!("invalid {key}")))?;
+            if let Some(value) = env::number(key)? {
+                *target = value;
             }
             Ok(())
         }

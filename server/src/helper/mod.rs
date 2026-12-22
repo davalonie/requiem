@@ -143,34 +143,28 @@ impl Config {
     /// persistent), REQUIEM_HELPER_IDLE_SECONDS, REQUIEM_HELPER_WORKERS and 0.X's
     /// YTDLP_COOKIES_FILE.
     pub(crate) fn from_env() -> std::io::Result<Self> {
+        use crate::env::{invalid, number, path, text};
         let mut cfg = Self::default();
-        let invalid = |key: &str| std::io::Error::other(format!("invalid {key}"));
-        if let Some(v) = std::env::var_os("REQUIEM_HELPER_PYTHON") {
+        if let Some(v) = path("REQUIEM_HELPER_PYTHON") {
             cfg.python = v.into();
         }
-        if let Some(v) = std::env::var_os("REQUIEM_HELPER_SCRIPT") {
+        if let Some(v) = path("REQUIEM_HELPER_SCRIPT") {
             cfg.script = v.into();
         }
-        if let Ok(v) = std::env::var("REQUIEM_HELPER_MODE") {
+        if let Some(v) = text("REQUIEM_HELPER_MODE") {
             cfg.mode = Mode::parse(&v).ok_or_else(|| invalid("REQUIEM_HELPER_MODE"))?;
         }
-        if let Ok(v) = std::env::var("REQUIEM_HELPER_IDLE_SECONDS") {
-            let seconds: u64 = v
-                .parse()
-                .map_err(|_| invalid("REQUIEM_HELPER_IDLE_SECONDS"))?;
+        if let Some(seconds) = number("REQUIEM_HELPER_IDLE_SECONDS")? {
             cfg.idle = Duration::from_secs(seconds);
         }
-        if let Ok(v) = std::env::var("REQUIEM_HELPER_WORKERS") {
-            cfg.workers = v
-                .parse()
-                .ok()
-                .filter(|n| (1..=16).contains(n))
-                .ok_or_else(|| invalid("REQUIEM_HELPER_WORKERS"))?;
+        if let Some(n) = number("REQUIEM_HELPER_WORKERS")? {
+            if !(1..=16).contains(&n) {
+                return Err(invalid("REQUIEM_HELPER_WORKERS"));
+            }
+            cfg.workers = n;
         }
-        if let Ok(v) = std::env::var("YTDLP_COOKIES_FILE")
-            && !v.is_empty()
-        {
-            cfg.env.push(("REQUIEM_HELPER_COOKIES".into(), v));
+        if let Some(file) = text("YTDLP_COOKIES_FILE") {
+            cfg.env.push(("REQUIEM_HELPER_COOKIES".into(), file));
         }
         Ok(cfg)
     }

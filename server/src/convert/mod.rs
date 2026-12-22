@@ -39,6 +39,7 @@ const USAGE: &str = "usage: requiem-convert --from DIR --to DIR [options]
   --discard-invalid   leave out the rows that cannot be read; they are kept in migration_issues
   --leave TABLE       go on although this unknown table is not converted
   --forget-oidc       drop the single sign-on links when their key is lost
+  --if-present        do nothing, successfully, without 0.X data or once converted
 
 exit code: 0 done, 1 stopped, 2 wrong arguments, 3 waiting for a decision about some rows";
 
@@ -53,6 +54,7 @@ pub struct Options {
     pub discard_invalid: bool,
     pub leave: BTreeSet<String>,
     pub forget_oidc: bool,
+    pub if_present: bool,
 }
 
 impl Options {
@@ -70,6 +72,7 @@ impl Options {
                 "--to" => o.to = value()?.into(),
                 "--key" => o.key = Some(value()?.into()),
                 "--check" => o.check = true,
+                "--if-present" => o.if_present = true,
                 "--attach" => o.attach.push(pair(value()?)?),
                 "--discard" => {
                     o.discard.insert(value()?);
@@ -169,7 +172,13 @@ pub fn command(args: &[String]) -> i32 {
         return 2;
     };
     if options.key.is_none() {
-        options.key = std::env::var_os("MUSIC_SECRET_KEY_FILE").map(Into::into);
+        options.key = crate::env::path("MUSIC_SECRET_KEY_FILE").map(Into::into);
+    }
+    if options.if_present
+        && let Some(why) = nothing_to_do(&options)
+    {
+        println!("{why}");
+        return 0;
     }
     match run(&options) {
         Ok(report) => {
@@ -206,6 +215,27 @@ pub fn command(args: &[String]) -> i32 {
             3
         }
     }
+}
+
+/// For `--if-present`: an installation without 0.X data, or already converted.
+fn nothing_to_do(options: &Options) -> Option<&'static str> {
+    let changed = |path: PathBuf| fs::metadata(path).and_then(|m| m.modified()).ok();
+    let old = ["requiem.db", "music.db", "requiem.db-wal", "music.db-wal"]
+        .into_iter()
+        .filter_map(|name| changed(options.from.join(name)))
+        .max();
+    if options.to.join(FACTS).exists() {
+        let converted = changed(options.to.join(REPORT));
+        return Some(match (old, converted) {
+            (Some(old), Some(converted)) if old > converted => {
+                "already converted. 0.X was used afterwards, and what was done there is not here: \
+                 to convert it again, use an empty 1.0 folder"
+            }
+            _ => "the 1.0 data is there: nothing to convert",
+        });
+    }
+    old.is_none()
+        .then_some("there is no 0.X data: nothing to convert")
 }
 
 /// Whether a conversion stopped in this folder. The server must not start there: it would create an

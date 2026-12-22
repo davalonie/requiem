@@ -17,6 +17,9 @@ symlinks to private files. WASM modules placed under this directory are served a
 ([web plan](web.md)), so 0.X's policy without it cannot serve this web. Existing Svelte
 features that require other API routes still need those routes to be ported.
 
+An empty variable counts as not set. The image sets the folders and the listener; the variables a
+person may want are in the [installation guide](../installation.md#2-choose-the-options), with units.
+
 | Environment variable | Default | Scope |
 | --- | --- | --- |
 | REQUIEM_LISTEN | 127.0.0.1:8080 | HTTP listener |
@@ -34,6 +37,22 @@ features that require other API routes still need those routes to be ported.
 | REQUIEM_SQLITE_CACHE_KIB | 8192 | SQLite page cache per connection |
 | REQUIEM_SQLITE_HEAP_BYTES | 100663296 | SQLite heap for the process |
 | REQUIEM_CACHE_BYTES | 256000000 | Maintenance target for cache.db |
+
+## The image (#91)
+
+`server/Dockerfile` builds one image with `requiem-server`, `requiem-convert`, the web with Requiem
+Core, and Python only for the helper: yt-dlp, ytmusicapi and their dependencies, with FFmpeg and Deno.
+
+- **Two commands without opening the server** (`server/src/setup.rs`). `requiem-server health`
+  asks `/health` and is the image's health check. `requiem-server setup [ROOT] [--external]` makes
+  the folders of an installation with their owner and Navidrome's technical key. It never replaces a
+  key nor touches a folder with content, and says which folders belong to somebody else.
+- **`requiem-convert --if-present`** ends well without 0.X data or once converted, so Compose runs it
+  on every start. If 0.X was used after the conversion, it says so.
+- **At rest** there is one process. Everything the server writes is only for its own user (`umask 077`).
+- **Checked by** `tools/release/smoke.py` (the image alone, without network) and
+  `tools/release/stack_smoke.py` (the Compose files: a clean installation, an update from a published
+  0.X, and going back). See [Tools](../tools.md#release).
 
 ## Contract
 
@@ -268,10 +287,6 @@ server (`server/src/helper`) starts it, queues work for it, cancels it and stops
   | Resolution from the kept location | 24 µs |
   | Stop | 249 ms |
   | Python processes and temporary folders left | none |
-- **Not yet.**
-  - Search, artists and albums are #82; streaming is #83; downloads and imports are #85.
-    Each adds its operations to the helper (`download` since #85).
-  - The image (#91) must ship the script with yt-dlp and ytmusicapi.
 
 ## Search, artists and albums (#82)
 

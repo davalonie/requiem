@@ -1,41 +1,88 @@
+# Requiem alone, with the Navidrome you already have (#91). People sign in with their Navidrome user; playback, search,
+# lists, history and recommendations work, and Navidrome keeps managing its accounts and its files. Creating accounts,
+# downloading and saving songs need the full stack (compose.yaml).
+#
+# It needs NAVIDROME_URL in .env: the address as Requiem reaches it, for example http://host.docker.internal:4533 for a
+# Navidrome that listens on this machine. Options: docs/installation.md.
+name: requiem-minimo
+x-restricted: &restricted
+  user: "${MUSIC_UID:-1000}:${MUSIC_GID:-1000}"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  restart: unless-stopped
+  pids_limit: 192
+  cpus: 1.0
+  mem_limit: 768m
+  tmpfs: ["/tmp:rw,noexec,nosuid,size=128m,mode=1777"]
+  logging:
+    driver: json-file
+    options: {max-size: 5m, max-file: "2"}
 services:
-  navidrome:
-    profiles: [full]
-    image: deluan/navidrome:0.64.2
-    container_name: requiem-navidrome
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:${NAVIDROME_PORT:-4533}:4533"
-    volumes:
-      - ${MUSIC_DIR:-./runtime/music}:/music:ro
-      - ./runtime/navidrome:/data
+  # Creates runtime/data and runtime/cache with the configured owner. It runs on every `up` and ends at once.
+  init:
+    image: ${MUSIC_IMAGE:-ghcr.io/davalonie/requiem:latest}
+    command: [setup, /srv, --external]
+    user: "0:0"
     environment:
-      ND_LOGLEVEL: info
-      ND_SESSIONTIMEOUT: 24h
-      ND_SCANSCHEDULE: "0"
-      ND_ENABLEINSIGHTSCOLLECTOR: "false"
-    networks:
-      - requiem
-
-  middleware:
-    build: {context: ., dockerfile: middleware/Dockerfile}
-    image: requiem:local
-    container_name: requiem-middleware
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:${REQUIEM_PORT:-8000}:8000"
+      MUSIC_UID: ${MUSIC_UID:-1000}
+      MUSIC_GID: ${MUSIC_GID:-1000}
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE]
+    security_opt: [no-new-privileges:true]
+    network_mode: none
+    healthcheck: {disable: true}
+    restart: "no"
     volumes:
-      - ${MUSIC_DIR:-./runtime/music}:/music
-      # Not read-only: yt-dlp rewrites the cookies file to persist refreshed cookies.
-      - ./secrets:/app/secrets
-      - ./runtime/requiem:/app/data
+      - ${MUSIC_RUNTIME_DIR:-./runtime}:/srv
+  # After updating from a 0.X that used this file (#90): turns runtime/requiem into runtime/data, once, and only reads
+  # the old folder.
+  convert:
+    <<: *restricted
+    depends_on:
+      init: {condition: service_completed_successfully}
+    image: ${MUSIC_IMAGE:-ghcr.io/davalonie/requiem:latest}
+    entrypoint: [requiem-convert]
+    command: [--from, /srv/requiem, --to, /srv/data, --if-present]
+    network_mode: none
+    healthcheck: {disable: true}
+    restart: "no"
+    volumes:
+      - ${MUSIC_RUNTIME_DIR:-./runtime}:/srv
+  music:
+    <<: *restricted
+    depends_on:
+      convert: {condition: service_completed_successfully}
+    image: ${MUSIC_IMAGE:-ghcr.io/davalonie/requiem:latest}
+    init: true
+    ports: ["${MUSIC_BIND:-127.0.0.1}:${MUSIC_PORT:-8000}:8000"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
     environment:
-      NAVIDROME_URL: ${NAVIDROME_URL:-http://navidrome:4533}
-      MUSIC_DIR: /music
-      YTDLP_COOKIES_FILE: ${YTDLP_COOKIES_FILE:-}
-    networks:
-      - requiem
-
-networks:
-  requiem:
-    driver: bridge
+      NAVIDROME_URL: ${NAVIDROME_URL:?Indica en .env la direccion de tu Navidrome}
+      MUSIC_SOURCES_FILE: /app/config/sources.json
+      MUSIC_PUBLIC_ORIGIN: ${MUSIC_PUBLIC_ORIGIN:-}
+      MUSIC_COOKIE_SECURE: ${MUSIC_COOKIE_SECURE:-true}
+      # Only from .env when they are there; the values the server uses otherwise are in docs/installation.md.
+      MUSIC_YOUTUBE_CAPABILITIES:
+      MUSIC_EXTERNAL_PROVIDERS:
+      MUSIC_DISABLED_PROVIDERS:
+      MUSIC_STOREFRONT:
+      MUSIC_GENERATED_PLAYLIST_SIZE:
+      MUSIC_STREAM_BUFFER_MAX_BYTES:
+      MUSIC_STREAM_BUFFER_ACCOUNT_BYTES:
+      MUSIC_CACHE_MAX_BYTES:
+      MUSIC_CACHE_ACCOUNT_BYTES:
+      MUSIC_CACHE_TTL_SECONDS:
+      MUSIC_CACHE_MIN_FREE_BYTES:
+      MUSIC_SPOTIFY_LOGIN_CLIENT_ID:
+      REQUIEM_LOW_MAX_MB:
+      REQUIEM_LOW_MAX_DAYS:
+      REQUIEM_LOW_MIN_FREE_MB:
+      REQUIEM_HELPER_MODE:
+      REQUIEM_HELPER_IDLE_SECONDS:
+      REQUIEM_HELPER_WORKERS:
+    volumes:
+      - ${MUSIC_RUNTIME_DIR:-./runtime}/data:/app/data
+      - ${MUSIC_RUNTIME_DIR:-./runtime}/cache:/app/cache
+      - ./config:/app/config:ro

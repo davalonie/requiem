@@ -102,11 +102,8 @@ impl CacheConfig {
     /// `MUSIC_STREAM_BUFFER_*` for memory and `MUSIC_CACHE_*` for disk, in bytes and seconds. The
     /// names of 0.X keep their meaning.
     pub(crate) fn from_env() -> std::io::Result<Self> {
-        let number = |key: &str, default: u64| match std::env::var(key) {
-            Ok(text) => text
-                .parse::<u64>()
-                .map_err(|_| std::io::Error::other(format!("invalid {key}"))),
-            Err(_) => Ok(default),
+        let number = |key: &str, default: u64| {
+            crate::env::number(key).map(|n: Option<u64>| n.unwrap_or(default))
         };
         let mut cfg = Self::with(
             number("MUSIC_STREAM_BUFFER_MAX_BYTES", 32 * MIB)?,
@@ -116,7 +113,7 @@ impl CacheConfig {
         );
         cfg.max_age = Duration::from_secs(number("MUSIC_CACHE_TTL_SECONDS", 7 * 86400)?);
         cfg.min_free = number("MUSIC_CACHE_MIN_FREE_BYTES", 2048 * MIB)?;
-        if let Some(dir) = std::env::var_os("MUSIC_CACHE_DIR").filter(|d| !d.is_empty()) {
+        if let Some(dir) = crate::env::path("MUSIC_CACHE_DIR") {
             cfg.dir = dir.into();
         }
         Ok(cfg)

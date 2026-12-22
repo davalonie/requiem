@@ -8,7 +8,6 @@
   import {onMount} from 'svelte';
   import {getSession,setSession,logout,me,rescan as requestRescan,library as libApi,getStats} from '../lib/api.js';
   import {rescanResult,rescanFailure} from '../lib/libraryStatus.js';
-  import {api} from '../lib/homelab.js';
   import {closePlayer,continueSimilar,saveContinueSimilar} from '../lib/stores/playerStore.js';
   import {SEARCH_SOURCE_KEY,searchSource as readSource} from '../lib/searchSource.js';
   import {APP_NAME} from '../lib/brand.js';
@@ -50,16 +49,6 @@
     finally{rescanLoading=false;}
   }
 
-  // Recomendaciones (Aurral): a status line when linked, the form only when not (moved here from «Mas»).
-  let linked=null,linkError=false,linking=false,aurralUser='',aurralPassword='';
-  async function refreshLink(){linkError=false;try{linked=(await api.aurralStatus()).linked;}catch{linked=null;linkError=true;}}
-  async function link(){
-    if(linking)return;linking=true;linkError=false;
-    try{await api.link(aurralUser,aurralPassword);linked=true;}
-    catch{linkError=true;}
-    finally{aurralPassword='';linking=false;}
-  }
-
   let logoutError='';
   async function doLogout(){
     if(!confirm(tr('settings.logoutConfirm',{app:APP_NAME})))return;
@@ -78,7 +67,7 @@
   $: bars=stats?[bar($t('settings.disk'),stats.disk.used,stats.disk.total),bar($t('settings.ram'),stats.ram.used,stats.ram.total)]:[];
   // Requiem's administrator role (#21) shows «Cuentas»; the server checks it again on every operation.
   let admin=false,myName='';
-  onMount(()=>{void refreshAll();void refreshLink();me().then(r=>{admin=r.admin===true;myName=r.username;}).catch(()=>{});});
+  onMount(()=>{void refreshAll();me().then(r=>{admin=r.admin===true;myName=r.username;}).catch(()=>{});});
 </script>
 
 <section class="settings">
@@ -145,17 +134,6 @@
   <h2>{$t('settings.account')}</h2>
   <div class="card pad">
     <p class="status"><i aria-hidden="true" class="ph-fill ph-user-circle user"></i><span><b>{session?.username??'—'}</b><small>{$t('settings.navidromeAccount')}</small></span></p>
-    {#if linked===true}<p>{$t('settings.linked')}</p>
-    {:else if linked===false}
-      <form on:submit|preventDefault={link}>
-        <p class="muted">{$t('settings.linkHint')}</p>
-        <label>{$t('settings.aurralUser')}<input bind:value={aurralUser} autocomplete="username" required></label>
-        <label>{$t('settings.aurralPassword')}<input type="password" bind:value={aurralPassword} autocomplete="current-password" required></label>
-        <button class="primary" disabled={linking||!aurralUser.trim()||!aurralPassword}>{$t('settings.link')}</button>
-        {#if linkError}<p class="error" role="alert">{$t('settings.linkError')}</p>{/if}
-      </form>
-    {:else if linkError}<button class="link" on:click={refreshLink}>{$t('settings.linkRetry')}</button>
-    {:else}<p class="muted" role="status">{$t('settings.linkChecking')}</p>{/if}
     <button class="danger" on:click={doLogout}>{$t('settings.logout')}</button>
     {#if logoutError}<p class="error" role="alert">{logoutError}</p>{/if}
   </div>

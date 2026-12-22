@@ -1,0 +1,8 @@
+# What the helper needs, at the versions of middleware/requirements.lock (server/helper/test_requirements.py).
+certifi==2026.10.23
+charset-normalizer==3.5.2
+idna==3.20
+requests==2.34.2
+urllib3==2.8.0
+yt-dlp==2026.10.26
+ytmusicapi==1.12.3

@@ -3,17 +3,6 @@ import { timeZone } from './home.js';
 
 export const api = {
   sources: () => call('/api/sources'),
-  discover: () => call('/api/discover'),
-  refreshDiscover: (name=null) => call('/api/discover/refresh',{method:'POST',body:JSON.stringify({name})}),
-  flows: () => call('/api/discover/flows'),
-  flow: id => call(`/api/discover/flows/${encodeURIComponent(id)}`),
-  weekly: () => call('/api/discover/weekly', {method:'POST'}),
-  refreshFlow: id => call(`/api/discover/flows/${encodeURIComponent(id)}/refresh`, {method:'POST'}),
-  history: () => call('/api/discover/history'),
-  match: track => call('/api/discover/match', {method:'POST', body:JSON.stringify(track)}),
-  link: (username,password) => call('/api/integrations/aurral', {method:'POST',body:JSON.stringify({username,password})}),
-  unlink: () => call('/api/integrations/aurral', {method:'DELETE'}),
-  aurralStatus: () => call('/api/integrations/aurral'),
   playlists: () => call('/api/mixed-playlists'),
   playlist: id => call(`/api/mixed-playlists/${encodeURIComponent(id)}`),
   save: p => call('/api/mixed-playlists' + (p.id ? `/${p.id}` : ''), {

@@ -152,9 +152,7 @@ impl Library {
             catalogue: Catalogue::new(config.sources.clone()),
             // 0.X MUSIC_DOWNLOAD_MAX_BYTES, never above 64 MiB.
             downloads: downloads::Downloads::new(
-                std::env::var("MUSIC_DOWNLOAD_MAX_BYTES")
-                    .ok()
-                    .and_then(|v| v.parse().ok()),
+                crate::env::text("MUSIC_DOWNLOAD_MAX_BYTES").and_then(|v| v.parse().ok()),
             ),
             imports: imports::Imports::default(),
         }

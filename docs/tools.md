@@ -4,12 +4,12 @@ Every script in the repository, what it is for and how to run it. Paths are rela
 
 ## Server maintenance (`middleware/tools/`)
 
-Run them inside the `music` container (`docker compose exec music python -m tools.NAME …`) or from `middleware/` with
-the Python environment active.
+They repair music files and are not in the image: run them from `middleware/` in a clone, with the Python environment
+active. Accounts are managed with the server itself: `requiem-server reset-password` and `bind-oidc`
+([access.md](access.md#if-the-only-administrator-forgets-the-password)).
 
 | Tool | Purpose |
 | --- | --- |
-| `tools.bind_oidc` | Links an Authentik identity to an existing music account ([authentik.md](authentik.md#linking-an-existing-music-account)) |
 | `tools.review_recording_album` | Proposes, and then applies exactly, an album edition for a saved song ([library.md](library.md#reviewing-a-saved-songs-album)) |
 | `tools.repair_album_artists` | Repairs albums split by collaborators in files imported before that fix; simulate, apply with a backup, restore |
 
@@ -18,7 +18,7 @@ the Python environment active.
 | Tool | Purpose |
 | --- | --- |
 | `tools/preparar-entorno.sh` | Prepares a workstation: Android SDK, Gradle distribution (checksum verified), Python and web dependencies, lab tracks ([development.md](development.md)) |
-| `tools/lock_python.py` | Run in the reviewed development venv to record the resolved production dependency graph in `middleware/requirements.lock` |
+| `tools/lock_python.py` | Run in the reviewed development venv to record the resolved dependency graph of 0.X in `middleware/requirements.lock`. The image installs the part the helper needs, `server/helper/requirements.lock`, and a test keeps both equal |
 
 ## Android build (`tools/android/`)
 
@@ -64,10 +64,10 @@ top of the file; they only use the lab and fictitious data.
 
 | Tool | Purpose |
 | --- | --- |
-| `tools/release/smoke.py IMAGE` | Starts a built image in a throwaway container without network and checks health, the web app, SQLite and FFmpeg |
-| `tools/release/deploy.py` | Updates only the `music` service of a running stack |
-| `tools/release/assets.py VERSION` | Writes the files to attach to a release: `compose.yaml` with the image pinned to `ghcr.io/davalonie/requiem:VERSION`, plus `compose.metadata.yaml` and `compose.authentik.yaml`, and validates every combination |
-| `tools/release/stack_smoke.py --image IMAGE [--compose FILE]` | The install walk before publishing a beta: in a throwaway project, from an empty folder, creates the administrator, adds a second person from the panel, checks their library and Aurral account, records a listen of theirs, restarts and checks identity, library and history again |
+| `tools/release/smoke.py IMAGE` | Starts a built image in a throwaway container without network and checks health, the web app with Requiem Core, SQLite, the converter, FFmpeg, Deno and the helper; that at rest only the server runs; and that it stops cleanly |
+| `tools/release/deploy.py` | Updates only the `music` service of a running 1.0 stack |
+| `tools/release/assets.py VERSION` | Writes the files to attach to a release: `compose.yaml` with the image pinned to `ghcr.io/davalonie/requiem:VERSION`, plus `compose.minimo.yaml` and `compose.authentik.yaml`, and validates every combination |
+| `tools/release/stack_smoke.py --image IMAGE [--compose FILE]` | The install walk before publishing a beta: in a throwaway project, from an empty folder, creates the administrator, adds a second person from the panel, checks their library, records a listen of theirs, restarts and checks identity, library and history again. With `--update-from 0.9.1` it starts from that published version, updates it, and goes back |
 
 `deploy.py` takes the stack directory (`--stack`), every active Compose file in order (`-f`), the new local image tag
 (`--image`), the sha256 ID of the image in use (`--expected`) and the exact commit of the new image (`--commit`). The
@@ -85,10 +85,12 @@ Build the image from a clean checkout of the commit you deploy:
 
 ```sh
 REVISION=$(git rev-parse HEAD)
-docker build --build-arg REQUIEM_COMMIT=$REVISION --build-arg REQUIEM_VERSION=0.9.0 \
-  -f middleware/Dockerfile -t requiem:local-${REVISION:0:12} .
+docker build --build-arg REQUIEM_COMMIT=$REVISION --build-arg REQUIEM_VERSION=1.0.0 \
+  -f server/Dockerfile -t requiem:local-${REVISION:0:12} .
 python tools/release/smoke.py requiem:local-${REVISION:0:12}
 ```
+
+It compiles Rust in release mode: on a machine with less than 8 GB of memory add `--build-arg CARGO_BUILD_JOBS=2`.
 
 Published images are on the GitHub Container Registry as `ghcr.io/davalonie/requiem:<version>`, and signed APKs are
 attached to the [GitHub releases](https://github.com/davalonie/requiem/releases).
@@ -97,7 +99,9 @@ Before publishing a beta, once its image is pushed, prepare the Compose files, w
 and attach them to the release:
 
 ```sh
-python3 tools/release/assets.py 0.9.0
-python3 tools/release/stack_smoke.py --image ghcr.io/davalonie/requiem:0.9.0 --compose runtime/release/0.9.0/compose.yaml
-gh release upload v0.9.0 runtime/release/0.9.0/*.yaml
+python3 tools/release/assets.py 1.0.0
+NEW="--image ghcr.io/davalonie/requiem:1.0.0 --compose runtime/release/1.0.0/compose.yaml"
+python3 tools/release/stack_smoke.py $NEW
+python3 tools/release/stack_smoke.py $NEW --update-from 0.9.1
+gh release upload v1.0.0 runtime/release/1.0.0/*.yaml
 ```

@@ -40,16 +40,18 @@ YouTube is off until the administrator sets `MUSIC_YOUTUBE_CAPABILITIES` in `.en
 | `stream` | Playing YouTube songs without saving them |
 | `offline` | Offline copies of YouTube songs on the phone |
 | `persist` | Saving YouTube recordings into the library (imports, *Descargar y guardar*) |
+| `cache` | The server keeps on its disk, for a week without use, the YouTube songs each person plays ([limits](playback-and-cache.md#server-caches)). Without it they stay in memory for a few minutes |
 
 Download only content whose download the service allows and for which you hold the rights or permission.
 
 ## Reviewing a saved song's album
 
-Inside the `music` container (or from `middleware/` with the Python environment active):
+These two tools are not in the image. Run them from `middleware/` in a clone, with its Python environment active and
+the music folder at hand:
 
 ```sh
-python -m tools.review_recording_album "/music/path/song.m4a" > plan.json
-python -m tools.review_recording_album "/music/path/song.m4a" --aplicar plan.json --copia "/backup/song.m4a"
+python -m tools.review_recording_album "/mnt/musica/path/song.m4a" > plan.json
+python -m tools.review_recording_album "/mnt/musica/path/song.m4a" --aplicar plan.json --copia "/backup/song.m4a"
 ```
 
 The first command proposes an album edition with its evidence link; check it before applying. The second applies

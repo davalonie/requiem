@@ -39,7 +39,7 @@ jobs:
       # The audio tests use the same static FFmpeg as the image, cached by its pinned reference.
       - name: Find the image's FFmpeg
         id: ffmpeg
-        run: echo "ref=$(grep -m1 -oE 'mwader/static-ffmpeg:[^ ]+' middleware/Dockerfile)" >> "$GITHUB_OUTPUT"
+        run: echo "ref=$(grep -m1 -oE 'mwader/static-ffmpeg:[^ ]+' server/Dockerfile)" >> "$GITHUB_OUTPUT"
       - name: Restore FFmpeg from the cache
         id: ffmpeg-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
@@ -80,8 +80,8 @@ jobs:
           ruff check --config middleware/pyproject.toml tools/lab/provider_study.py tools/lab/calendar_study.py tools/lab/test_provider_study.py tools/lab/test_calendar_study.py
           (cd tools/lab && pytest -q -p no:cacheprovider test_provider_study.py test_calendar_study.py)
       # The 1.0 Python helper (#81, #82, #85): its YouTube Music answers equal 0.X's for the same
-      # data, and its download reports limits, cancellations and refusals.
+      # data, its download reports limits, cancellations and refusals, and the image installs what it needs.
       - name: Python helper parity
         run: |
           ruff check --config middleware/pyproject.toml server/helper
-          pytest -q -p no:cacheprovider server/helper/test_helper_parity.py server/helper/test_helper_download.py
+          pytest -q -p no:cacheprovider server/helper

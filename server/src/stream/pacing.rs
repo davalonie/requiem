@@ -66,10 +66,7 @@ impl Pacing {
             ("REQUIEM_STREAM_RATE_MAX_KBPS", &mut p.rate_max_kbps, 1),
             ("REQUIEM_STREAM_DATA_AHEAD_S", &mut p.ahead_s, 1),
         ] {
-            if let Ok(text) = std::env::var(key) {
-                let value: u64 = text
-                    .parse()
-                    .map_err(|_| std::io::Error::other(format!("invalid {key}")))?;
+            if let Some(value) = crate::env::number::<u64>(key)? {
                 *target = value * scale;
             }
         }

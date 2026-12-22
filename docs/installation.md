@@ -1,11 +1,17 @@
 # Installation
 
-Requiem runs as a Compose stack: Requiem (web app and API), Navidrome (the music library) and Aurral
-(recommendations). Only Requiem's port is published; the other two live on private Docker networks. You need
-Linux with Docker Engine and Compose v2. You do not need to clone this repository, build images or install Python.
+Requiem runs as a Compose stack: Requiem (web app and API) and Navidrome (the music library). Only Requiem's port is
+published; Navidrome lives on a private Docker network. You need Linux with Docker Engine and Compose v2. You do not
+need to clone this repository, build images or install Python.
 
 **Tested architecture:** `linux/amd64`. `linux/arm64` (Raspberry Pi, ARM NAS) has not been validated yet; it will
 be announced here once the whole stack has been checked on it.
+
+| What you want | Go to |
+| --- | --- |
+| A new installation | [Install](#1-install) |
+| You already have a 0.X | [Updating from 0.X](#from-0x-to-10) |
+| You already have a Navidrome and only want Requiem in front of it | [Your own Navidrome](#your-own-navidrome) |
 
 ## 1. Install
 
@@ -13,16 +19,14 @@ Download the files of the version you install into an empty folder and start it:
 
 ```sh
 mkdir requiem && cd requiem
-V=0.9.1   # the version you install
-for f in compose.yaml compose.metadata.yaml compose.authentik.yaml; do
-  curl -fLO "https://github.com/davalonie/requiem/releases/download/v$V/$f"
-done
+V=1.0.0   # the version you install
+curl -fLO "https://github.com/davalonie/requiem/releases/download/v$V/compose.yaml"
 docker compose up -d --wait
 ```
 
 Open `http://localhost:8000`. A new install shows **Crear cuenta de administrador**: choose a user name and a
-password and press **Crear cuenta**. That account gets its own private library and recommendations, and it may add
-other people from **Más → Ajustes y cuenta → Cuentas** (see [access.md](access.md#accounts)).
+password and press **Crear cuenta**. That account gets its own private library, and it may add other people from
+**Más → Ajustes y cuenta → Cuentas** (see [access.md](access.md#accounts)).
 
 **Create the administrator before publishing the server.** Until it exists, the first person who reaches the
 install can create it. Once it exists every other browser or phone sees the usual sign-in, also after a restart. If
@@ -35,7 +39,8 @@ the default `runtime/`; with `MUSIC_RUNTIME_DIR` they are under that folder.
 
 ## 2. Choose the options
 
-All options go in a `.env` file next to `compose.yaml` and are optional:
+All options go in a `.env` file next to `compose.yaml` and are optional. Run `docker compose up -d --wait` after
+changing it. An empty value counts as not set.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
@@ -44,8 +49,7 @@ All options go in a `.env` file next to `compose.yaml` and are optional:
 | `MUSIC_RUNTIME_DIR` | `./runtime` | Folder for the data, keys, databases and cache, for example on another disk. Set it before the first start |
 | `MUSIC_DIR` | `$MUSIC_RUNTIME_DIR/music` | Folder with the music on the host: each song once in `.store/`, and a subfolder per account linking its songs. Keep it on one filesystem (hard links) |
 | `MUSIC_UID`, `MUSIC_GID` | `1000` | Owner of the files the containers write (`id -u`, `id -g`) |
-| `COMPOSE_FILE` | `compose.yaml` | Add-ons to enable, separated by `:` (see below) |
-| `MUSIC_YOUTUBE_CAPABILITIES` | empty (YouTube off) | Any of `stream,offline,persist`; see [library.md](library.md#youtube-permissions) |
+| `COMPOSE_FILE` | `compose.yaml` | Files to use, separated by `:` (see [Variants](#3-variants)) |
 | `MUSIC_COOKIE_SECURE` | `true` | Set `false` only to try it over plain HTTP from another machine |
 | `MUSIC_IMAGE` | the published image of the version | Another Requiem image (`compose.dev.yaml` uses `requiem:local`) |
 
@@ -58,126 +62,234 @@ MUSIC_UID=1000
 MUSIC_GID=1000
 ```
 
-Two server settings are not read from `.env`; set them for the `music` service in a local Compose file of your
-own (for example `compose.local.yaml`, added to `COMPOSE_FILE`):
+### Music from outside your library
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `MUSIC_GENERATED_PLAYLIST_SIZE` | `30` | Songs per generated list (10–50); see [recommendations.md](recommendations.md) |
+| `MUSIC_YOUTUBE_CAPABILITIES` | empty (YouTube off) | Any of `stream,offline,persist,cache`; see [library.md](library.md#youtube-permissions). `cache` lets the server keep the songs people play on its disk |
+| `MUSIC_EXTERNAL_PROVIDERS` | `on` | `off` sends nothing to the metadata providers: recommendations come only from your library and history, and there is no release calendar |
+| `MUSIC_DISABLED_PROVIDERS` | empty | Providers to leave out, separated by commas: `musicBrainz`, `listenBrainz`, `listenBrainzLabs`, `coverArtArchive`, `wikidata`, `wikimediaCommons`, `itunesSearch` |
+| `MUSIC_STOREFRONT` | `ES` | Two letters: the store country of the release calendar |
+| `MUSIC_GENERATED_PLAYLIST_SIZE` | `30` | Songs per generated list, 10–50; see [recommendations.md](recommendations.md) |
+| `MUSIC_SPOTIFY_LOGIN_CLIENT_ID` | empty | One Spotify application for everybody who imports playlists; without it each person uses their own |
+
+No provider needs a key. What they receive is an artist's name or a catalogue identifier, never who asks, what they
+listen to or their lists; the full table is in [providers.md](multiplatform/providers.md#contract). Each person can
+also turn them off for themselves in **Personalizar Inicio**.
+
+Recordings from your own HTTP sources are authorised in `config/sources.json`, next to `compose.yaml`
+([example](../config/sources.example.json)).
+
+### Memory and disk
+
+The defaults suit a small server. The two copies of songs from outside are described in
+[playback-and-cache.md](playback-and-cache.md#server-caches).
+
+| Variable | Default | Unit | Meaning |
+| --- | --- | --- | --- |
+| `MUSIC_STREAM_BUFFER_MAX_BYTES` | `33554432` (32 MiB) | bytes | Memory for the songs from outside being played, all accounts together |
+| `MUSIC_STREAM_BUFFER_ACCOUNT_BYTES` | `8388608` (8 MiB) | bytes | Each account's share of it when there is not enough for everybody |
+| `MUSIC_CACHE_MAX_BYTES` | `2147483648` (2 GiB) | bytes | Disk for songs from sources with the `cache` permission. `0` keeps none |
+| `MUSIC_CACHE_ACCOUNT_BYTES` | `536870912` (512 MiB) | bytes | Each account's share of it |
+| `MUSIC_CACHE_TTL_SECONDS` | `604800` (7 days) | seconds | How long a song nobody plays stays on disk |
+| `MUSIC_CACHE_MIN_FREE_BYTES` | `2147483648` (2 GiB) | bytes | Free disk below which no song is kept |
+| `REQUIEM_LOW_MAX_MB`, `REQUIEM_LOW_MAX_DAYS` | `500`, `4` | MB, days | Data-saving copies of library songs |
+| `REQUIEM_LOW_MIN_FREE_MB` | `2048` | MB | Free disk below which no data-saving copy is made |
+| `MUSIC_FREE_SPACE_RESERVE_BYTES` | `1073741824` (1 GiB) | bytes | Free space that saving a song must leave in the music folder |
+
+### The Python helper
+
+The server is one Rust process. Python runs apart, only for what yt-dlp and YouTube Music need, and only while it
+is needed. The library, playback of your own songs and the health check never start it.
+
+| `REQUIEM_HELPER_MODE` | When Python runs | For |
+| --- | --- | --- |
+| `idle` (default) | From the first search or song from outside until `REQUIEM_HELPER_IDLE_SECONDS` (`60`) without work | Almost everybody |
+| `ondemand` | Only during each piece of work | Very little memory; each search waits for it to start again (0.3–0.7 s measured) |
+| `persistent` | Always | Constant use from outside, to save that wait |
+
+`REQUIEM_HELPER_WORKERS` (`3`, from 1 to 16) is how many short tasks run at once.
 
 ### HTTPS and the Android app
 
 The Android app only talks to an HTTPS origin. Put an HTTPS reverse proxy (Caddy, nginx, Traefik or
 `tailscale serve`) in front of `127.0.0.1:8000`, set `MUSIC_PUBLIC_ORIGIN` to that origin and keep
-`MUSIC_COOKIE_SECURE=true`. Run `docker compose up -d --wait` after changing `.env`.
+`MUSIC_COOKIE_SECURE=true`.
 
 ## 3. Variants
 
-| Scenario | Files | Status |
-| --- | --- | --- |
-| Usual install | `compose.yaml`: published, pinned images of Requiem, Navidrome and Aurral; the `init` service prepares the data | Available |
-| External metadata | `compose.yaml` + `compose.metadata.yaml` | Available |
-| Sign-in with Authentik | `compose.yaml` + `compose.authentik.yaml` | Available |
-| Development from the code | `compose.yaml` + `compose.dev.yaml` in a clone | Available |
-| Light install (Requiem and Navidrome, without Aurral) | — | Under study: account setup, library, playback and statistics without Aurral still have to be verified |
-| External Navidrome | — | Under study: who manages its accounts and libraries has to be decided |
-| Older installs | `compose.minimo.yaml` | Kept only for installs that already use it (see the end of this guide) |
+| Scenario | Files |
+| --- | --- |
+| Usual install | `compose.yaml`: published, pinned images of Requiem and Navidrome |
+| Your own Navidrome | `compose.minimo.yaml` |
+| Sign-in with Authentik | `compose.yaml` + `compose.authentik.yaml` |
+| Development from the code | any of the above + `compose.dev.yaml`, in a clone |
 
-### External metadata (Last.fm, Deezer, MusicBrainz)
+In all of them two short tasks run before the server on each `up` and end at once: `init` creates the folders and
+Navidrome's technical key, and `convert` turns the data of a 0.X into 1.0's, once. Neither changes anything that
+is already there.
 
-An example: if you often listen to an artist, Aurral asks Last.fm for similar artists to prepare your mixes, and
-Requiem's release calendar looks up that artist's new releases in MusicBrainz and Deezer. Aurral stays on a
-private network: its HTTPS requests go through a gateway inside Requiem that only allows `ws.audioscrobbler.com`,
-`api.deezer.com`, `musicbrainz.org` and `lidarrapi.brainzmash.cc` (see
-[architecture.md](architecture.md#networks)).
+### Your own Navidrome
 
-With metadata off, the library, playback and your listening history work the same. Recommendations lose the
-information those lookups give, and the calendar stops looking for new releases.
-
-To enable it, register an application at [Last.fm](https://www.last.fm/api/account/create) and save its **API key**
-in `secrets/lastfm-api.key`. This command asks for the key without showing it:
+`compose.minimo.yaml` starts Requiem alone and asks the Navidrome you already have. People sign in with their
+Navidrome user. Playing, searching, lists, favourites, history and recommendations work. Creating accounts and
+downloading, saving or removing songs do not: there Navidrome keeps managing its people and its files.
 
 ```sh
-mkdir -p secrets
-(umask 077; read -rsp 'Last.fm API key: ' k; echo; printf '%s\n' "$k" > secrets/lastfm-api.key)
-echo 'COMPOSE_FILE=compose.yaml:compose.metadata.yaml' >> .env
+curl -fLO "https://github.com/davalonie/requiem/releases/download/v$V/compose.minimo.yaml"
+cat > .env <<'FIN'
+COMPOSE_FILE=compose.minimo.yaml
+NAVIDROME_URL=http://host.docker.internal:4533
+FIN
 docker compose up -d --wait
 ```
 
-The gateway's own key is generated on the first start (`runtime/keys/metadata-proxy.key`). To go back to the base
-install, remove the `COMPOSE_FILE` line from `.env` and run `docker compose up -d --wait` again.
+`NAVIDROME_URL` is Navidrome's address **as Requiem's container reaches it**. `host.docker.internal` is this
+machine; it needs Navidrome to listen on Docker's bridge and not only on `127.0.0.1`. For one in another Compose
+project, join its network in a Compose file of your own.
 
 ### Sign-in with Authentik
 
 `compose.authentik.yaml` adds OIDC sign-in. It needs, in `.env`: `MUSIC_PUBLIC_ORIGIN` (the HTTPS origin),
 `MUSIC_OIDC_ISSUER` (the issuer URL Authentik shows for the provider), `MUSIC_OIDC_CLIENT_ID` and, optionally,
 `MUSIC_OIDC_GROUP` (only members of that group may enter). The client secret Authentik gives you goes in
-`secrets/oidc-client-secret`. The full setup is in [authentik.md](authentik.md).
-
-To combine both add-ons: `COMPOSE_FILE=compose.yaml:compose.metadata.yaml:compose.authentik.yaml`.
+`secrets/oidc-client-secret`. Set `COMPOSE_FILE=compose.yaml:compose.authentik.yaml`. The full setup is in
+[authentik.md](authentik.md).
 
 ### Development from the code
 
-In a clone of this repository, `compose.dev.yaml` builds Requiem from `./middleware` instead of pulling it:
+In a clone of this repository, `compose.dev.yaml` builds the image from the code instead of pulling it:
 
 ```sh
 docker compose -f compose.yaml -f compose.dev.yaml up --build -d --wait
 ```
 
-or keep `COMPOSE_FILE=compose.yaml:compose.dev.yaml` in `.env`. The development environment is in
+or keep `COMPOSE_FILE=compose.yaml:compose.dev.yaml` in `.env`. It compiles the Rust server: on a machine with
+less than 8 GB of memory add `CARGO_BUILD_JOBS=2`. The development environment is in
 [development.md](development.md).
 
 ## 4. What the stack generates and what to keep
 
-You choose your own password in the interface. Everything else Requiem and its services need is generated and
-never replaced once it exists:
+You choose your own password in the interface. Everything else Requiem and Navidrome need is generated and never
+replaced once it exists:
 
 | File | Created by, when | Used by |
 | --- | --- | --- |
 | `runtime/keys/navidrome-admin.password` | `init`, first start | Requiem, to create accounts and libraries and to start scans in Navidrome |
-| `runtime/keys/aurral-admin.password`, `runtime/keys/aurral.key` | `init`, first start | Aurral, and Requiem to create each person's Aurral account |
-| `runtime/keys/metadata-proxy.key` | `init`, first start | Aurral and Requiem's gateway, only with the metadata add-on |
-| `runtime/music-app/credential.key` | Requiem, the first time it encrypts something | Requiem, to encrypt sessions and linked accounts |
+| `runtime/keys/managed` | `init`, first start of a new installation | Marks that Requiem manages the accounts. Do not delete it |
+| `runtime/data/credential.key` | Requiem, first start | Requiem, to encrypt sessions and OIDC links |
 
-Each person's Aurral account and the private link to their history are created and kept inside Requiem's database.
-The credentials a provider gives you are yours to bring: `secrets/lastfm-api.key` (Last.fm) and
-`secrets/oidc-client-secret` (Authentik). `secrets/backup.key` is only needed by `tools/release/deploy.py` for its
-encrypted backups; see [tools.md](tools.md#release).
+`secrets/oidc-client-secret` (Authentik) is yours to bring. `secrets/backup.key` is only needed by
+`tools/release/deploy.py` for its encrypted backups; see [tools.md](tools.md#release).
 
-**Back up** `runtime/` (music, databases and keys), `secrets/` and `.env`. If the encryption key is missing while
-there is encrypted data, Requiem refuses to start and says which file to restore.
+| Folder | Contents | Back it up |
+| --- | --- | --- |
+| `runtime/data/` | Requiem's database, its key, and `cache.db`, which is made again if missing | Yes, with Requiem stopped |
+| `runtime/navidrome/` | Navidrome's accounts, playlists, favourites and ratings | Yes, with Navidrome stopped |
+| `runtime/keys/`, `secrets/`, `.env`, `config/` | Keys and configuration | Yes, apart from the music |
+| `runtime/music/` | The songs | Yes, with a tool that keeps hard links (`rsync -aH`, `tar`) |
+| `runtime/cache/` | Copies the server makes again | No |
+
+```sh
+docker compose stop
+tar -czf ~/requiem-$(date +%F).tar.gz --exclude=runtime/music --exclude=runtime/cache runtime secrets config .env compose*.yaml
+docker compose start
+```
+
+(leave out of the command what you do not have). To restore, unpack it into an empty folder with the music next to it
+and run `docker compose up -d --wait`. If the encryption key is missing while there is encrypted data, Requiem refuses
+to start and says which file to restore.
 
 ## 5. Updating
 
-Download the `compose.yaml` (and the add-ons you use) of the new version into the same folder, replacing the old
-ones, and run:
+### Between 1.0 versions
+
+Download the Compose files you use of the new version into the same folder, replacing the old ones, and run:
 
 ```sh
 docker compose pull
 docker compose up -d --wait
 ```
 
-Data and keys in `runtime/` stay. During the beta a new version may change the database schema: copy
-`runtime/music-app/` before updating, because an older version will not open it again. For a running install,
-`tools/release/deploy.py` updates only the `music` service with an encrypted backup first; see
+A new version may change the database, and an older one will not open it again: copy `runtime/data/` before. For a
+running install, `tools/release/deploy.py` updates only the `music` service with an encrypted backup first; see
 [tools.md](tools.md#release).
 
-### Installs older than 0.9.0
+### From 0.X to 1.0
 
-0.9.0 starts a new data layout: each song stored once for every library, accounts managed by Requiem and a new
-database. It does not carry over the data of an earlier install (Armonia, or Requiem before 0.9.0). Install it from
-scratch in a new folder, or with a new `MUSIC_RUNTIME_DIR`, and keep the old folder as a copy until you no longer
-need it. Stop the old stack first (`docker compose down` in its folder), because it uses the same port.
+1.0 is another server with another database. The first start converts yours and **only reads the 0.X folder**, so you
+can go back. People, passwords, libraries, history, lists, favourites, imports and settings stay. Everybody signs in
+again, and Aurral disappears: Requiem makes the recommendations itself, without keys or accounts.
 
-## Older installs and an external Navidrome
+1. **Be on 0.9.1**, the last 0.X, and check that no download or import is running.
+2. **Stop it with its own files**, before replacing them. This also removes Aurral's container:
 
-The [minimal Compose file](../compose.minimo.yaml) keeps the earlier layout (Requiem alone, or with its own
-Navidrome) and builds from a clone. If you already have data with it, keep using it in the same directory and with
-the same project name. To try the full stack side by side, use another folder and another `MUSIC_PORT`, so data
-and keys stay apart. If Docker says `all predefined address pools have been fully subnetted`, give the test
-project free subnets through an extra local Compose file.
+   ```sh
+   docker compose down
+   ```
 
-- With the Navidrome of the old `full` profile: `docker compose -f compose.minimo.yaml --profile full up --build -d`.
-  Navidrome listens on `localhost:4533` and Requiem on `localhost:8000`.
-- With an external Navidrome: set `NAVIDROME_URL` and the shared folder `MUSIC_DIR` in `.env` and run
-  `docker compose -f compose.minimo.yaml up --build -d`.
+3. **Copy** `runtime/music-app/`, `runtime/navidrome/`, `runtime/keys/`, `secrets/`, `.env` and the Compose files
+   somewhere else.
+4. **Download the new `compose.yaml`** (and `compose.authentik.yaml` if you use it) as in [Install](#1-install). In
+   `.env`, take `compose.metadata.yaml` out of `COMPOSE_FILE`: it no longer exists, and neither does the Last.fm key.
+5. **Try the conversion.** It says what it would do and leaves nothing behind:
+
+   ```sh
+   docker compose run --rm convert --from /srv/music-app --to /srv/data --check
+   ```
+
+6. **Start it.**
+
+   ```sh
+   docker compose up -d --wait
+   docker compose logs convert   # what was converted
+   ```
+
+If the conversion needs a decision, for example about the history of somebody who was deleted, `up` stops there, the
+log lists the rows, and 0.X's data is as it was. Run the command of step 5 without `--check` and with the option the
+log names, and then `up` again. The options and everything that is converted are in
+[conversion.md](multiplatform/conversion.md#rows-that-need-a-decision).
+
+**Update the Android app** to the same version. An older app was made for 0.X: its Settings page, for example, still
+asks about Aurral.
+
+**Going back.** `docker compose down`, put the old Compose files and `.env` back, and `docker compose up -d --wait`:
+0.X finds its data as you left it. What people did in 1.0 meanwhile (listens, lists) stays in 1.0; the songs they
+saved and Navidrome's own playlists and favourites are in both. If you return to 1.0 later, its data is from the first conversion;
+`docker compose logs convert` warns you when 0.X was used afterwards. To convert again, move `runtime/data/` away
+first.
+
+**When you trust 1.0**, and with a backup, you can delete what only 0.X used: `runtime/music-app/`,
+`runtime/aurral/`, `runtime/keys/aurral*`, `runtime/keys/metadata-proxy.key`, `secrets/lastfm-api.key`,
+`runtime/data/from-0.x/` and the files directly inside `runtime/cache/`.
+
+### What changed in the options
+
+| In 0.X | In 1.0 |
+| --- | --- |
+| `compose.metadata.yaml`, `secrets/lastfm-api.key` | Gone. Metadata is on without keys; `MUSIC_EXTERNAL_PROVIDERS=off` turns it off |
+| `MUSIC_GENERATED_PLAYLIST_SIZE` in a Compose file of your own | In `.env`, like the rest |
+| `MUSIC_CACHE_MAX_BYTES` (256 MiB) and `MUSIC_CACHE_TTL_SECONDS` (one day), fixed in `compose.yaml` | The same names in `.env`, now 2 GiB and 7 days, with a share for each account |
+| `runtime/music-app/` | `runtime/data/` |
+| `python -m homelab.accounts reset-password`, `python -m tools.bind_oidc` | `requiem-server reset-password` and `bind-oidc`; see [access.md](access.md#if-the-only-administrator-forgets-the-password) |
+| Port 8001 (Aurral) and 8002 (metadata proxy), inside Docker | Gone |
+| `compose.minimo.yaml` with `REQUIEM_PORT`, `NAVIDROME_PORT` and the profile `full` | `MUSIC_PORT`; Requiem alone with your Navidrome. For both together use `compose.yaml` |
+| `YTDLP_COOKIES_FILE` | The same, in a Compose file of your own that also mounts the file. It is copied before use, so it can be read-only |
+
+### Older installs
+
+- **0.X with `compose.minimo.yaml`.** The new file converts `runtime/requiem/`. If you used the profile `full`, its
+  Navidrome is not in the new file: keep it in a Compose file of your own and point `NAVIDROME_URL` to it.
+- **Before 0.9.0** (Armonia, or Requiem 0.8 and earlier). Its data is not converted. Install 1.0 from scratch in a new
+  folder, or with a new `MUSIC_RUNTIME_DIR`, and keep the old folder as a copy until you no longer need it. Stop the
+  old stack first (`docker compose down` in its folder), because it uses the same port.
+
+## Limitations
+
+- Only `linux/amd64` has been tested.
+- A song that two people have cannot be removed from one library yet ([access.md](access.md#writing-and-removing-songs)).
+- Two copies of the server cannot use the same data folder: the second one refuses to start.
+- Docker's private `library` network has no way out to the internet; `entry` does, and it is not a list of allowed
+  domains.
+- If Docker says `all predefined address pools have been fully subnetted`, give the project free subnets through an
+  extra Compose file of your own.
