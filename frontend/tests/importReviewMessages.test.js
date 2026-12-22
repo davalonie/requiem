@@ -25,3 +25,10 @@ test('file validation errors explain the failure without leaking arbitrary provi
   assert.equal(importActionError({...generic,detail:{unexpected:'private'}}),generic.message);
   assert.match(importActionError({status:401,message:'Inicia sesion de nuevo.'}),/Inicia sesion/);
 });
+
+test('a full import queue says what it waits for, and other limits keep their own message', () => {
+  const error = detail => importActionError({status: 429, detail, message: 'general'});
+  assert.match(error('an import is already running for this user'), /otra importación tuya/);
+  assert.match(error('import queue is full'), /servidor está ocupado/);
+  assert.equal(error('slow down'), 'general');
+});

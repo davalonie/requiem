@@ -73,3 +73,8 @@ test('a stopped stale active detail cannot override a newer completed summary fr
   assert.deepEqual(importHistoryGroups([fresh],polled).pending,[polled]);
   assert.deepEqual(importHistoryGroups([fresh],{...active,revision:undefined}).completed,[fresh]);
 });
+
+test('an import waiting for its turn is neither finished nor in need of recovery',()=>{
+  const work=importWorkState({status:'queued',error:null,hasPendingWork:true,total:2,needsReview:1});
+  assert.deepEqual([work.pending,work.label],[true,'Esperando su turno']);
+});

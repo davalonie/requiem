@@ -19,6 +19,7 @@ export function importWorkState(job) {
   const terminal = states ? count(states.ready)+count(states.skipped) : count(job.ready)+count(job.skipped);
   const accountedFor = Number.isInteger(job.total) && terminal+indexing===job.total && (!items||items.length===job.total);
   if (job.status==='running') return {pending:true,label:tr('history.running')};
+  if (job.status==='queued') return {pending:true,label:tr('history.waiting')};
   if (job.error || job.status==='error' || job.status==='paused' || job.resumeAvailable) return {pending:true,label:tr('history.recovery')};
   if (review) return {pending:true,label:tr('history.review',{count:review})};
   if (errors) return {pending:true,label:tr('history.errors',{count:errors})};

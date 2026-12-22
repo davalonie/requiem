@@ -107,6 +107,8 @@ struct Worker {
     job: i64,
     name: String,
     run: Arc<Run>,
+    /// It waited for its turn: the access its request checked is checked again.
+    waited: bool,
     header: std::sync::Mutex<Header>,
     /// Library lookups one at a time, in position order.
     turns: Turns,
@@ -1144,6 +1146,14 @@ impl Worker {
         }
     }
 
+    /// An import that waited checks again what its request checked when it was allowed to write.
+    async fn work(&self) -> Step<tokio::sync::MutexGuard<'_, ()>> {
+        if self.waited {
+            library_access(&self.s, &self.p, &self.grant).await?;
+        }
+        self.rounds().await
+    }
+
     /// 0.X's `except` and `finally`: the job's final state, saved once.
     async fn finish(&self, outcome: Step<tokio::sync::MutexGuard<'_, ()>>, started: Instant) {
         let (outcome, _turn) = match outcome {
@@ -1243,15 +1253,28 @@ impl Worker {
             None => None,
         };
         self.s.library.imports.release(self.job);
-        // The next playlist of the batch, now that this import no longer counts as running.
+        // The next playlist of the batch, now that this import no longer counts as running. After
+        // the imports that already waited: a long batch does not hold a choice back for hours.
         if let Some(batch) = next {
-            super::batch::advance(&self.s, &self.p, &self.grant, batch).await;
+            if self.s.library.imports.waiting.any() {
+                super::wait::batch(&self.s, &self.p, &self.grant, batch);
+            } else {
+                super::batch::advance(&self.s, &self.p, &self.grant, batch, true).await;
+            }
         }
     }
 }
 
-/// Start the worker of a reserved import whose header says `running`.
-pub(super) fn spawn(s: App, p: session::Principal, grant: Credential, job: Job, run: Arc<Run>) {
+/// Start the worker of a reserved import whose header says `running`. `waited`: its request was
+/// allowed some time ago.
+pub(super) fn spawn(
+    s: App,
+    p: session::Principal,
+    grant: Credential,
+    job: Job,
+    run: Arc<Run>,
+    waited: bool,
+) {
     tokio::spawn(async move {
         let worker = Worker {
             public: job.public,
@@ -1263,6 +1286,7 @@ pub(super) fn spawn(s: App, p: session::Principal, grant: Credential, job: Job, 
             job: job.id,
             name: job.name,
             run,
+            waited,
             turns: Turns::default(),
             index_turns: Turns::default(),
             targets: std::sync::Mutex::new(std::collections::BTreeSet::new()),
@@ -1272,7 +1296,7 @@ pub(super) fn spawn(s: App, p: session::Principal, grant: Credential, job: Job, 
             downloads: tokio::sync::Semaphore::new(SLOTS),
         };
         let started = Instant::now();
-        let outcome = worker.rounds().await;
+        let outcome = worker.work().await;
         worker.finish(outcome, started).await;
     });
 }
@@ -1362,7 +1386,7 @@ pub(super) async fn restart(
     });
     match fresh {
         Ok(read) => match read.await {
-            Ok(Some(fresh)) => spawn(s.clone(), p, grant, fresh, run),
+            Ok(Some(fresh)) => spawn(s.clone(), p, grant, fresh, run, false),
             _ => s.library.imports.release(job.id),
         },
         Err(_) => s.library.imports.release(job.id),
@@ -1382,6 +1406,7 @@ pub(super) async fn decide(
     if !body.valid() {
         return Err(invalid());
     }
+    let choosing = s.library.imports.choosing.lock().await;
     let (job, items) = owned(&s, p.id, &id).await?;
     let was_running = job.state == "running";
     let running = s.library.imports.get(job.id);
@@ -1405,6 +1430,15 @@ pub(super) async fn decide(
             .and_then(|i| items.get(i as usize))
             .ok_or_else(invalid_position)?;
         if expected != item.revision {
+            // The same choice again, because its answer never arrived: it is already saved.
+            if body.action == "confirm"
+                && item.revision == expected + 1
+                && item.decision() == Some("confirmed")
+                && item.selected().and_then(|t| t.get("source_id")?.as_str())
+                    == body.source_id.as_deref()
+            {
+                return answer(&s, job.id).await;
+            }
             return Err(conflict("track choice changed; reload before choosing"));
         }
         let accepting = running.as_ref().is_some_and(|r| {
@@ -1424,12 +1458,28 @@ pub(super) async fn decide(
     } else if body.revision != job.revision || was_running {
         return Err(conflict("import changed; reload before choosing"));
     }
-    // A stopped import is reserved now; it is released if the choice is refused.
-    let run = if !was_running && body.action != "skip" {
-        Some(s.library.imports.reserve(p.id, job.id)?)
-    } else {
+    // A stopped import is reserved now; it is released if the choice is refused. With no room, or
+    // already waiting, the choice is saved and the import takes its turn. The two actions that ask
+    // the network at once need the room now.
+    let asks_now = matches!(body.action.as_str(), "create_new" | "refresh_source");
+    let mut waits = job.state == "queued";
+    if waits && asks_now {
+        return Err(conflict("import changed; reload before choosing"));
+    }
+    let run = if was_running || waits || body.action == "skip" {
         None
+    } else {
+        match s.library.imports.reserve(p.id, job.id) {
+            Ok(run) => Some(run),
+            Err(e) if e.status() == StatusCode::TOO_MANY_REQUESTS && !asks_now => {
+                waits = true;
+                None
+            }
+            Err(e) => return Err(e),
+        }
     };
+    // Reserved: nobody else takes it while the network answers.
+    let choosing = (!asks_now).then_some(choosing);
     let release = |s: &App| {
         if run.is_some() {
             s.library.imports.release(job.id);
@@ -1475,10 +1525,31 @@ pub(super) async fn decide(
         }
         return answer(&s, job.id).await;
     }
+    if waits {
+        let mut header = Header::from(&job);
+        header.state = "queued".into();
+        header.phase = "waiting".into();
+        header.error = None;
+        save(
+            &s,
+            job.id,
+            Save {
+                items: changed,
+                header: Some(header),
+                bump: true,
+                ..Save::default()
+            },
+        )
+        .await?;
+        super::wait::import(&s, &p, &grant, job.id);
+        return answer(&s, job.id).await;
+    }
     let Some(run) = run else {
         return Err(conflict("import changed; reload before choosing"));
     };
-    restart(&s, p, grant, job, changed, run, Save::default()).await
+    let reply = restart(&s, p, grant, job, changed, run, Save::default()).await;
+    drop(choosing);
+    reply
 }
 
 /// What a choice changed.

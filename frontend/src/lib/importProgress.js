@@ -24,15 +24,17 @@ export function canSearchImportAlternatives(item) {
 }
 
 export function showImportItem(item, status, manualInboxAvailable = false) {
+  // Waiting for its turn, its queued positions are already decided, as while it runs.
+  const working = status === 'running' || status === 'queued';
   // Hide only positions actually saved to the inbox. Historical omissions on
   // an upgraded server never had a ticket and must retain their recovery card.
   if (item.state === 'skipped' && manualInboxAvailable === true && item.manualPending === true) return false;
   if (needsImportChoice(item) || ['download_failed', 'source_unavailable'].includes(item.state)) return true;
-  if (item.state === 'indexing' && item.reviewOrder > 0 && item.reason === 'index_pending') return status !== 'running';
+  if (item.state === 'indexing' && item.reviewOrder > 0 && item.reason === 'index_pending') return !working;
   // Queued/active items do not need a manual choice, and indexing is summarized
   // separately. Avoid hundreds of misleading review cards during a large import.
   // Legacy skipped choices remain reversible once mutations are allowed again.
-  return status !== 'running' && ['pending', 'searching', 'downloading', 'skipped'].includes(item.state);
+  return !working && ['pending', 'searching', 'downloading', 'skipped'].includes(item.state);
 }
 
 export function importItemTitle(item) {

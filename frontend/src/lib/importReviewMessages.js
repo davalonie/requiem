@@ -15,5 +15,7 @@ export function importActionError(error) {
     const line = /^L[ií]nea (\d{1,6}): se esperaba "Artista - T[ií]tulo" o un CSV con cabecera$/.exec(error.detail);
     if (line) return tr('importError.line', {line: line[1]});
   }
+  if (error?.status === 429 && error.detail === 'an import is already running for this user') return tr('importError.busyAccount');
+  if (error?.status === 429 && error.detail === 'import queue is full') return tr('importError.busyServer');
   return error?.message || tr('importError.tryAgain');
 }

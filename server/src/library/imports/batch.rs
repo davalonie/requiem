@@ -961,7 +961,7 @@ async fn start(
         save(&s, &batch).await?;
         batch.id
     };
-    advance(&s, &p, &grant, id).await;
+    advance(&s, &p, &grant, id, false).await;
     let batch = load(&s, p.id, &ident).await?;
     public(&s, p.id, &batch).await.map(Json)
 }
@@ -1030,7 +1030,7 @@ async fn resume(
         }
         batch.id
     };
-    advance(&s, &p, &grant, id).await;
+    advance(&s, &p, &grant, id, false).await;
     let batch = load(&s, p.id, &ident).await?;
     public(&s, p.id, &batch).await.map(Json)
 }
@@ -1135,7 +1135,16 @@ async fn start_one(
 
 /// 0.X `_advance`: start the next waiting playlist. One that cannot start is noted and the queue
 /// goes on; a refused session or another import running pauses the queue.
-pub(super) async fn advance(s: &App, p: &session::Principal, grant: &Credential, id: i64) {
+///
+/// `wait`: with no room, the batch takes its turn by itself. Otherwise it pauses as `busy`, as when
+/// the person presses «Continuar».
+pub(super) async fn advance(
+    s: &App,
+    p: &session::Principal,
+    grant: &Credential,
+    id: i64,
+    wait: bool,
+) {
     loop {
         let (batch, entry) = {
             let _queue = s.library.imports.batches.lock().await;
@@ -1176,6 +1185,10 @@ pub(super) async fn advance(s: &App, p: &session::Principal, grant: &Credential,
                 current.import = Some(import);
                 current.error = None;
                 true
+            }
+            Err(e) if wait && e.status() == StatusCode::TOO_MANY_REQUESTS => {
+                super::wait::batch(s, p, grant, id);
+                return;
             }
             Err(e) if matches!(e.status().as_u16(), 401 | 403 | 409 | 429) => {
                 // Nothing was started. 429: another import of this person is running.

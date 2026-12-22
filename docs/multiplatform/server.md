@@ -694,11 +694,25 @@ answers and recovery: `POST /api/import/spotify`, `POST /api/import/file`, `GET 
     artist: the song is the reference's `songId`, otherwise it stays `index_pending` and
     `refresh` looks again. A file already published is never received again, and a published
     file removed by hand asks for review instead of a new upload.
-- **Limits.** One running import per person and three in all (429 beyond).
-- **Recovery.** Pausing waits for a song being linked. A restart pauses a running import in
-  phase `interrupted`. An unanswered creation is never repeated: `attach` names the playlist,
+- **Limits.** One running import per person and three in all. A new import beyond them is refused
+  (429). They bound the work and not the decisions (#49, `library::imports::wait`):
+  - `confirm`, `retry`, `search` and `resume` on a stopped import with no room are saved, in one
+    transaction, with the import in `status: "queued"`. `waitingFor` says why: `account`, another
+    import of the person, or `server`. The client is told only once it is saved.
+  - Imports start in order of arrival when there is room. One whose person still has another
+    running does not hold back the rest. A batch waits in the same list before each playlist when
+    anything else waits.
+  - The session and the access to the library are checked again when the turn comes. If they no
+    longer stand, the import stops with its choices and offers «Continuar».
+  - Pausing or deleting an import takes it out of the list. The list is in memory: after a restart
+    those imports read as `interrupted`, with their choices.
+  - The same choice sent twice, because the answer was lost, is answered as saved. A different one
+    on an old revision gets 409.
+- **Recovery.** Pausing waits for a song being linked. A restart pauses a running or waiting import
+  in phase `interrupted`. An unanswered creation is never repeated: `attach` names the playlist,
   which must hold exactly the imported songs.
 - **Differences from 0.X**, intentional:
+  - **A choice with no room** (#49). 0.X answered 429 and lost it.
   - **Acoustic comparison.** 0.X could compare audio against an operator manifest
     (`MUSIC_ACOUSTIC_MANIFEST`). No installation configured one, and 1.0 has none: every
     position reports `no_reference`, as 0.X did without a manifest.
@@ -723,7 +737,9 @@ answers and recovery: `POST /api/import/spotify`, `POST /api/import/file`, `GET 
   - `library::imports::tests` with the helper's fake search and download and the fixture
     Navidrome: a full import and its completion into the same playlist, a question answered by
     a choice, an omission in the manual inbox, one import per person, a pause and «Continuar»,
-    `attach`, `refresh_source`, the global limit, the playlist growing during the import, the
+    `attach`, `refresh_source`, the global limit, choices that wait for the person's other import
+    and for a busy server (repeated, stale, paused, deleted, signed out, continued, and between two
+    playlists of a batch), the playlist growing during the import, the
     later retry of a failed download, a remembered choice, a choice downloaded during the
     import, and an owner's MP3 saved, found by its marker, refreshed and refused once removed;
   - `helper::tests` (the download lane) and `server/helper/test_helper_download.py` (a refused
@@ -754,13 +770,14 @@ Several playlists imported one after another, with 0.X's routes and answers:
 - **The queue.** `start` takes the chosen positions, optionally renamed, and imports them in
   order as ordinary imports (`GET /api/import/{id}` shows each). A playlist whose name the
   person already has is flagged `existing`. A playlist that cannot start is marked `failed`
-  and the queue goes on. Another import of the person running, a refused session or the
-  global limit pause the queue (`busy` or `session`), and `resume` continues it.
+  and the queue goes on. With another import of the person running, a refused session or the
+  global limit, `start` and `resume` leave the queue paused (`busy` or `session`). Between two
+  playlists it takes its turn by itself, after the choices that already waited (#49).
 - **Pausing.** `pause` starts no further playlist; the import running goes on to its end and,
   if the person pauses that import, the batch stops with it. `resume` continues a paused import
   unless the person paused it or it stopped on an error a resume cannot fix.
 - **Recovery.** A restart leaves the batch as it was: its paused import reads as `interrupted`
-  and `resume` continues it.
+  and `resume` continues it. A batch between two playlists is paused as `interrupted`.
 - **Forgetting** (`DELETE`) removes the queue only; its imports, playlists and music stay.
 - **Differences from 0.X**, intentional:
   - **Request size.** Imports have their own limits instead of the server's 1 MiB:

@@ -6,7 +6,9 @@
 //!   shared track rows of its library song, its chosen recording and its candidates.
 //! - **Revisions** count saves as 0.X did: the web compares them, so a choice made on stale data
 //!   is refused, and a choice on one position only compares that position (`itemRevision`).
-//! - **Limits.** One import running per person and three in all (429 beyond). Searches and
+//! - **Limits.** One import running per person and three in all (429 beyond). They bound the
+//!   work, not the decisions: a choice is always saved, and its import waits its turn (`wait`).
+//!   Searches and
 //!   lookups go one at a time per import, and songs download in the three slots shared with
 //!   single downloads.
 //! - **The destination** is a Navidrome playlist. The import never overwrites a playlist someone
@@ -20,6 +22,7 @@ mod run;
 pub(crate) mod source;
 #[cfg(test)]
 mod tests;
+mod wait;
 
 use super::*;
 use crate::catalog;
@@ -72,6 +75,10 @@ pub(crate) struct Imports {
     pub(crate) spotify: std::sync::OnceLock<source::Spotify>,
     /// Held while a batch's queue is read and written (0.X's batch lock).
     batches: tokio::sync::Mutex<()>,
+    /// Held while a choice is read, checked and written, and while a waiting import becomes a
+    /// running one: what a choice was checked against is what it is saved on.
+    choosing: tokio::sync::Mutex<()>,
+    pub(super) waiting: wait::Waiting,
     /// Owners' MP3s being converted.
     uploads: manual::Uploads,
 }
@@ -88,14 +95,15 @@ impl Imports {
     /// 0.X `ensure_capacity`, then the reservation itself.
     fn reserve(&self, account: i64, job: i64) -> Result<Arc<Run>> {
         let mut running = self.lock();
-        if running
-            .iter()
-            .any(|(j, r)| r.account == account && *j != job)
-        {
-            return Err(busy("an import is already running for this user"));
+        if running.contains_key(&job) {
+            return Err(conflict("import changed; reload before choosing"));
         }
-        if running.len() >= RUNNING_TOTAL && !running.contains_key(&job) {
-            return Err(busy("import queue is full"));
+        match full(&running, account, job) {
+            Some(Full::Account) => {
+                return Err(busy("an import is already running for this user"));
+            }
+            Some(Full::Server) => return Err(busy("import queue is full")),
+            None => {}
         }
         let run = Arc::new(Run {
             account,
@@ -131,9 +139,33 @@ impl Imports {
     }
     fn release(&self, job: i64) {
         self.lock().remove(&job);
+        self.waiting.freed();
+    }
+    /// What this import, or a new one of this person (`job` 0), would wait for now.
+    fn full(&self, account: i64, job: i64) -> Option<Full> {
+        full(&self.lock(), account, job)
     }
     fn account_running(&self, account: i64) -> bool {
         self.lock().values().any(|r| r.account == account)
+    }
+}
+
+/// Why an import cannot start now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Full {
+    /// The person has another one running.
+    Account,
+    /// The server runs as many as it may.
+    Server,
+}
+fn full(running: &HashMap<i64, Arc<Run>>, account: i64, job: i64) -> Option<Full> {
+    let others = || running.iter().filter(|(j, _)| **j != job);
+    if others().any(|(_, r)| r.account == account) {
+        Some(Full::Account)
+    } else if others().count() >= RUNNING_TOTAL {
+        Some(Full::Server)
+    } else {
+        None
     }
 }
 
@@ -610,7 +642,8 @@ pub(crate) fn finished_phase(items: &[Item], info: &Map<String, Value>) -> &'sta
 }
 
 /// 0.X `_result`: what the web shows for one import.
-fn view(job: &Job, items: &[Item], run: Option<&Run>, with_items: bool) -> Value {
+fn view(imports: &Imports, job: &Job, items: &[Item], with_items: bool) -> Value {
+    let run = imports.get(job.id);
     let progress = progress(items);
     let total = items.len();
     let complete = job.source_info.get("source_complete") == Some(&json!(true));
@@ -631,7 +664,7 @@ fn view(job: &Job, items: &[Item], run: Option<&Run>, with_items: bool) -> Value
     };
     let running = job.state == "running";
     let accepting = !running
-        || run.is_some_and(|r| {
+        || run.as_ref().is_some_and(|r| {
             r.accepting.load(Ordering::SeqCst) && !r.cancelled.load(Ordering::SeqCst)
         });
     let failures: Vec<Value> = items
@@ -661,6 +694,14 @@ fn view(job: &Job, items: &[Item], run: Option<&Run>, with_items: bool) -> Value
         }),
     );
     out.insert("resumeAvailable".into(), json!(job.state == "paused"));
+    // Only for a saved choice that waits its turn: for this person's other import or the server.
+    if job.state == "queued" {
+        let what = match imports.full(job.account, job.id) {
+            Some(Full::Account) => "account",
+            _ => "server",
+        };
+        out.insert("waitingFor".into(), json!(what));
+    }
     out.insert("hasPendingWork".into(), json!(pending));
     out.insert("total".into(), json!(total));
     out.insert("sourceInfo".into(), Value::Object(job.source_info.clone()));
@@ -726,8 +767,7 @@ async fn answer(s: &Server, job: i64) -> Result<Json<Value>> {
         })?
         .await?
         .ok_or_else(import_not_found)?;
-    let run = s.library.imports.get(job.id);
-    Ok(Json(view(&job, &items, run.as_deref(), true)))
+    Ok(Json(view(&s.library.imports, &job, &items, true)))
 }
 
 /// The person may still write to a library of theirs (0.X `require_library_access`). Without a
@@ -1085,14 +1125,19 @@ pub(crate) async fn begin(
         Ok(w) => w.await.map_err(ApiError::from),
         Err(e) => Err(e),
     };
-    let job = {
-        let mut running = s.library.imports.lock();
-        running.remove(&placeholder);
-        let job = job?.ok_or_else(import_not_found)?;
-        running.insert(job.id, run.clone());
-        job
+    let job = match job.and_then(|j| j.ok_or_else(import_not_found)) {
+        Ok(job) => {
+            let mut running = s.library.imports.lock();
+            running.remove(&placeholder);
+            running.insert(job.id, run.clone());
+            job
+        }
+        Err(e) => {
+            s.library.imports.release(placeholder);
+            return Err(e);
+        }
     };
-    run::spawn(s.clone(), p, grant, job, run);
+    run::spawn(s.clone(), p, grant, job, run, false);
     Ok(json!({
         "importId": downloads::public_text(&public),
         "name": playlist.name,
@@ -1125,10 +1170,7 @@ async fn list(State(s): State<App>, headers: HeaderMap) -> Result<Json<Value>> {
         .await?;
     let imports: Vec<Value> = jobs
         .iter()
-        .map(|(job, items)| {
-            let run = s.library.imports.get(job.id);
-            view(job, items, run.as_deref(), false)
-        })
+        .map(|(job, items)| view(&s.library.imports, job, items, false))
         .collect();
     Ok(Json(json!({ "imports": imports })))
 }
@@ -1141,8 +1183,7 @@ async fn status(
 ) -> Result<Json<Value>> {
     let p = session::current(&s, &headers).await?;
     let (job, items) = owned(&s, p.id, &id).await?;
-    let run = s.library.imports.get(job.id);
-    Ok(Json(view(&job, &items, run.as_deref(), true)))
+    Ok(Json(view(&s.library.imports, &job, &items, true)))
 }
 
 #[derive(Deserialize)]
@@ -1187,6 +1228,7 @@ async fn remove(
             "import changed or is running; reload before deleting",
         ));
     }
+    s.library.imports.waiting.withdraw(row);
     Ok(Json(json!({ "deleted": true })))
 }
 
@@ -1200,6 +1242,8 @@ async fn cancel(
     let p = session::current(&s, &headers).await?;
     let (job, _) = owned(&s, p.id, &id).await?;
     let mut header = Header::from(&job);
+    // One that waits stops waiting and keeps its choices. If its turn came just now, it is running.
+    s.library.imports.waiting.withdraw(job.id);
     if let Some(run) = s.library.imports.get(job.id) {
         run.cancelled.store(true, Ordering::SeqCst);
         run.stopped.store(true, Ordering::SeqCst);
@@ -1217,6 +1261,9 @@ async fn cancel(
         .await?;
     } else {
         header.state = "paused".into();
+        if job.state == "queued" {
+            header.phase = "paused".into();
+        }
         save(
             &s,
             job.id,

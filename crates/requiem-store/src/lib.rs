@@ -33,15 +33,29 @@ pub fn now_ms() -> i64 {
 pub fn recover_interrupted_jobs(conn: &rusqlite::Connection, now_ms: i64) -> Result<usize> {
     let imports = conn.execute(
         "UPDATE imports SET phase = 'interrupted' WHERE job_id IN \
-         (SELECT id FROM jobs WHERE state = 'running' AND kind = 'playlist_import')",
+         (SELECT id FROM jobs WHERE state IN ('running', 'queued') AND kind = 'playlist_import')",
         [],
     )?;
     // updated_at_ms stays: 0.X lists imports by their last saved change, and loading one is not.
     conn.execute(
-        "UPDATE jobs SET state = 'paused' WHERE state = 'running' AND kind = 'playlist_import'",
+        "UPDATE jobs SET state = 'paused' \
+         WHERE state IN ('running', 'queued') AND kind = 'playlist_import'",
         [],
     )?;
     // A running batch stays running: it reads as paused (interrupted) until «Continuar», as 0.X.
+    // One between two playlists has no import to tell it by, so it is paused here.
+    conn.execute(
+        "UPDATE import_batches SET reason = 'interrupted' WHERE job_id IN \
+         (SELECT id FROM jobs WHERE state = 'running' AND kind = 'import_batch') AND NOT EXISTS \
+         (SELECT 1 FROM import_batch_playlists p \
+          WHERE p.job_id = import_batches.job_id AND p.state = 'running')",
+        [],
+    )?;
+    conn.execute(
+        "UPDATE jobs SET state = 'paused' WHERE state = 'running' AND kind = 'import_batch' AND id IN \
+         (SELECT job_id FROM import_batches WHERE reason = 'interrupted')",
+        [],
+    )?;
     let interrupted = "(state = 'running' AND kind NOT IN ('playlist_import', 'import_batch')) \
                        OR (state = 'queued' AND kind = 'download')";
     conn.execute(

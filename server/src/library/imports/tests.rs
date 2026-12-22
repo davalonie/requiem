@@ -1313,3 +1313,220 @@ async fn an_owners_mp3_is_saved_and_found_again_by_its_marker() {
         (409, json!("no verified uploaded file is available"))
     );
 }
+
+/// An import of `person` that stops asking which of two recordings is «title».
+async fn asking(lab: &Lab, token: &str, title: &str) -> Value {
+    let id = start(
+        lab,
+        token,
+        &format!("{HEADER}{title},Faro Sur,Costa,1000\n"),
+        None,
+    )
+    .await;
+    let begin = Instant::now();
+    loop {
+        let (_, v) = lab
+            .json(Method::GET, &format!("/api/import/{id}"), token, None)
+            .await;
+        if v["status"] == "done" {
+            assert_eq!(v["needsReview"], 1, "{v}");
+            return v;
+        }
+        assert!(begin.elapsed() < Duration::from_secs(30), "{v}");
+        tokio::time::sleep(Duration::from_millis(30)).await;
+    }
+}
+fn two(title: &str, stem: &str) -> Value {
+    json!([
+        found(&format!("{stem}000001"), title, "Faro Sur"),
+        found(&format!("{stem}000002"), title, "Faro Sur")
+    ])
+}
+fn chosen(v: &Value, n: usize) -> Value {
+    json!({
+        "revision": v["revision"], "itemRevision": v["items"][0]["choiceRevision"],
+        "action": "confirm", "index": 0,
+        "source_id": v["items"][0]["candidates"][n]["track"]["source_id"],
+    })
+}
+async fn import(lab: &Lab, token: &str, id: &Value) -> Value {
+    let id = id.as_str().unwrap();
+    lab.json(Method::GET, &format!("/api/import/{id}"), token, None)
+        .await
+        .1
+}
+async fn cancelled(lab: &Lab, token: &str, id: &str) {
+    let path = format!("/api/import/{id}/cancel");
+    assert_eq!(lab.json(Method::POST, &path, token, None).await.0, 200);
+}
+
+#[tokio::test]
+async fn a_choice_with_another_import_running_is_saved_and_takes_its_turn() {
+    let f = fixture(json!({
+        "Faro Sur Duda": two("Duda", "vidda"),
+        "Faro Sur Lento": {"sleep": 2, "results": [found("vidlento001", "Lento", "Faro Sur")]},
+    }))
+    .await;
+    let lab = &f.lab;
+    let ana = lab.login("ana").await;
+    let v = asking(lab, &ana, "Duda").await;
+    let id = v["importId"].as_str().unwrap().to_owned();
+    let slow = format!("{HEADER}Lento,Faro Sur,Costa,1000\n");
+    let other = start(lab, &ana, &slow, None).await;
+
+    let choice = chosen(&v, 1);
+    let (status, saved) = decide(lab, &ana, &id, choice.clone()).await;
+    assert_eq!(status, 200, "{saved}");
+    assert_eq!(
+        (saved["status"].clone(), saved["waitingFor"].clone()),
+        (json!("queued"), json!("account")),
+        "{saved}"
+    );
+    assert_eq!(saved["items"][0]["decision"], "confirmed");
+    // Read again, as after a reload.
+    let read = import(lab, &ana, &v["importId"]).await;
+    assert_eq!(
+        (read["waitingFor"].clone(), read["revision"].clone()),
+        (json!("account"), saved["revision"].clone())
+    );
+    // The answer was lost and the same choice comes again; another one, made on the old data, does
+    // not replace it.
+    let (status, again) = decide(lab, &ana, &id, choice).await;
+    assert_eq!(
+        (status, again["revision"].clone()),
+        (200, saved["revision"].clone()),
+        "{again}"
+    );
+    let (status, _) = decide(lab, &ana, &id, chosen(&v, 0)).await;
+    assert_eq!(status, 409);
+
+    let done = stopped(lab, &ana, &id).await;
+    assert_eq!(
+        (done["status"].clone(), done["ready"].clone()),
+        (json!("done"), json!(1)),
+        "{done}"
+    );
+    assert_eq!(import(lab, &ana, &json!(other)).await["ready"], 1);
+    let songs = fetched(&f.log);
+    assert_eq!(
+        songs.iter().filter(|v| v.starts_with("vidda")).count(),
+        1,
+        "{songs:?}"
+    );
+    assert_eq!(songs.last().map(String::as_str), Some("vidda000002"));
+}
+
+#[tokio::test]
+async fn a_choice_waits_for_a_busy_server_and_a_pause_or_a_lost_session_keeps_it() {
+    let f = fixture(json!({
+        "Faro Sur Duda": two("Duda", "vidda"),
+        "Faro Sur Otra": two("Otra", "vidot"),
+        "Faro Sur Tercera": two("Tercera", "vidte"),
+    }))
+    .await;
+    let lab = &f.lab;
+    let ana = lab.login("ana").await;
+    let first = asking(lab, &ana, "Duda").await;
+    let second = asking(lab, &ana, "Otra").await;
+    let third = asking(lab, &ana, "Tercera").await;
+    let imports = &lab.s.library.imports;
+    for (account, job) in [(901, 9_001), (902, 9_002), (903, 9_003)] {
+        imports.reserve(account, job).unwrap();
+    }
+    for v in [&first, &second, &third] {
+        let id = v["importId"].as_str().unwrap();
+        let (status, saved) = decide(lab, &ana, id, chosen(v, 0)).await;
+        assert_eq!(
+            (status, saved["waitingFor"].clone()),
+            (200, json!("server")),
+            "{saved}"
+        );
+    }
+    // Paused while it waits: it does not start, and its choice stays.
+    cancelled(lab, &ana, first["importId"].as_str().unwrap()).await;
+    // Deleted while it waits.
+    let v = import(lab, &ana, &third["importId"]).await;
+    let (status, _) = lab
+        .json(
+            Method::DELETE,
+            &format!("/api/import/{}", third["importId"].as_str().unwrap()),
+            &ana,
+            Some(json!({"revision": v["revision"]})),
+        )
+        .await;
+    assert_eq!(status, 200);
+    // Signed out before its turn.
+    let (status, _) = lab.json(Method::POST, "/api/logout", &ana, None).await;
+    assert!(status < 300, "{status}");
+    for job in [9_001, 9_002, 9_003] {
+        imports.release(job);
+    }
+    let ana = lab.login("ana").await;
+    let begin = Instant::now();
+    let v = loop {
+        let v = import(lab, &ana, &second["importId"]).await;
+        if v["resumeAvailable"] == true {
+            break v;
+        }
+        assert!(begin.elapsed() < Duration::from_secs(20), "{v}");
+        tokio::time::sleep(Duration::from_millis(30)).await;
+    };
+    assert_eq!(v["error"], "session_expired", "{v}");
+    let paused = import(lab, &ana, &first["importId"]).await;
+    assert_eq!(
+        (paused["resumeAvailable"].clone(), paused["error"].clone()),
+        (json!(true), json!(null)),
+        "{paused}"
+    );
+    for v in [&v, &paused] {
+        assert_eq!(v["items"][0]["decision"], "confirmed");
+    }
+    assert!(
+        fetched(&f.log).is_empty(),
+        "nothing ran without room or session"
+    );
+    // «Continuar» on both: one runs, the other takes its turn.
+    for v in [&v, &paused] {
+        let id = v["importId"].as_str().unwrap();
+        let resume = json!({"revision": v["revision"], "action": "resume"});
+        let (status, v) = decide(lab, &ana, id, resume).await;
+        assert_eq!(status, 200, "{v}");
+    }
+    stopped(lab, &ana, second["importId"].as_str().unwrap()).await;
+    for v in [&first, &second] {
+        let v = stopped(lab, &ana, v["importId"].as_str().unwrap()).await;
+        assert_eq!(v["ready"], 1, "{v}");
+    }
+}
+
+#[tokio::test]
+async fn a_batch_lets_a_waiting_choice_go_first_and_then_goes_on() {
+    let f = fixture(json!({
+        "Faro Sur Duda": two("Duda", "vidda"),
+        "Ola Lenta Marea": {"sleep": 1, "results": [found("vidmarea001", "Marea", "Ola Lenta")]},
+        "Ola Lenta Brisa": [found("vidbrisa001", "Brisa", "Ola Lenta")],
+    }))
+    .await;
+    let lab = &f.lab;
+    let ana = lab.login("ana").await;
+    let v = asking(lab, &ana, "Duda").await;
+    let body = json!({"playlists": [
+        {"name": "Dos", "tracks": [spotify_track("Marea", "Ola Lenta")]},
+        {"name": "Tres", "tracks": [spotify_track("Brisa", "Ola Lenta")]},
+    ]});
+    let (_, proposal) = lab
+        .json(Method::POST, "/api/import-batch/spotify", &ana, Some(body))
+        .await;
+    let batch = proposal["id"].as_str().unwrap().to_owned();
+    batch_post(lab, &ana, &batch, "start", json!({"selected": [0, 1]})).await;
+    let id = v["importId"].as_str().unwrap();
+    let (status, saved) = decide(lab, &ana, id, chosen(&v, 0)).await;
+    assert_eq!((status, saved["status"].clone()), (200, json!("queued")));
+    let b = batch_settled(lab, &ana, &batch).await;
+    assert_eq!(b["status"], "done", "{b}");
+    assert_eq!(stopped(lab, &ana, id).await["ready"], 1);
+    assert_eq!(
+        fetched(&f.log),
+        ["vidmarea001", "vidda000001", "vidbrisa001"]
+    );
+}

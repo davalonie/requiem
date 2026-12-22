@@ -139,7 +139,8 @@ async fn account_isolation_progress_cascades_and_recovery() -> Result<()> {
         c.execute("insert into downloads(account_id,job_id,video_id,stage) values(2,90,'abcdefghijk',NULL)",[])?;
         assert_eq!(recover_interrupted_jobs(c,200)?,2);
         assert_eq!(recover_interrupted_jobs(c,300)?,0);
-        assert_eq!(count(c,"select count(*) from jobs where state='queued'")?,1);
+        // An import waiting for its turn is paused too: what waits lives in memory.
+        assert_eq!(count(c,"select count(*) from jobs where state='queued'")?,0);
         assert_eq!(count(c,"select count(*) from jobs where id=90 and state='error'")?,1);
         // An import is paused to be resumed, with its revision and last change untouched.
         assert_eq!(count(c,"select count(*) from jobs where id=1 and state='paused' and revision=0 and updated_at_ms=1")?,1);

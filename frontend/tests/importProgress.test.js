@@ -127,3 +127,9 @@ test('import counts follow the app: processed is everything not waiting or worki
   assert.equal(summary.processed, 5); assert.equal(summary.ready, 3); assert.equal(summary.queued, 3);
   assert.equal(importCounts(null).processed, 0);
 });
+
+test('a saved choice that waits for its turn leaves the others open and asks nothing again', () => {
+  const job = {status: 'queued', waitingFor: 'account', acceptingDecisions: true, items: [{...item('pending'), decision: 'confirmed'}, item('review')]};
+  assert.deepEqual(reviewImportItems(job).map(row => row.index), [1]);
+  assert.equal(canDecideImportItem(job, job.items[1]), true);
+});

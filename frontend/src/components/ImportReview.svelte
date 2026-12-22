@@ -26,13 +26,14 @@
   $: groups=importHistoryGroups(history,$activeImport);
   $: selectedPending=groups.pending.some(job=>job.importId===$activeImport?.importId)?$activeImport.importId:'';
   $: activePending=importWorkState($activeImport).pending;
+  $: working=['running','queued'].includes($activeImport?.status);
   $: onlyIndexing=importWorkState($activeImport).onlyIndexing===true;
   $: if(visible&&mounted)void act(load);
   $: currentFailures=localFailures[$activeImport?.importId]||{};
   $: reviewItems=reviewImportItems($activeImport,currentFailures);
   const labels=(tt,prefix,keys)=>Object.fromEntries(keys.map(k=>[k,tt(`${prefix}.${k}`)]));
   $: states=labels($t,'review.state',['source_unavailable','pending','searching','downloading','indexing','ready','review','not_found','search_failed','download_failed','skipped']);
-  $: stages=labels($t,'review.stage',['source_partial','acoustic','playlist','library_lookup','search','comparison','audio_total','audio_resolution','download','processing','publication','indexing','playlist_update','review','complete','paused','interrupted','recovery']);
+  $: stages=labels($t,'review.stage',['source_partial','acoustic','playlist','library_lookup','search','comparison','audio_total','audio_resolution','download','processing','publication','indexing','playlist_update','review','complete','waiting','paused','interrupted','recovery']);
   $: acousticStates=labels($t,'review.acoustic',['identity_conflict','candidate_audio_unavailable','not_exact_uncalibrated','ambiguous','budget_exhausted','reference_unavailable']);
   const REASONS={'different recording version':'version','duration differs':'duration','duration unverified':'durationUnverified','title or artist is not exact enough':'credits','version detail differs':'versionDetail','conflicting isrc':'isrc','conflicting recording_mbid':'mbid'};
   $: reasons=Object.fromEntries(Object.entries(REASONS).map(([k,v])=>[k,$t(`review.reason.${v}`)]));
@@ -107,7 +108,8 @@
       startImport(next.importId,next.name,next.total,next);onRefresh();
       if(action==='confirm'||action==='skip'){
         pendingNotice=action==='skip'&&next.manualInboxAvailable===true&&next.items[index]?.manualPending===true;
-        notice=tr(action==='confirm'?'review.confirmed':pendingNotice?'review.toPending':'review.skipped');
+        // While it waits, its own line below says so, and goes away by itself.
+        notice=action==='confirm'&&next.status==='queued'?'':tr(action==='confirm'?'review.confirmed':pendingNotice?'review.toPending':'review.skipped');
         await tick();
         const nextRow=after.map(i=>scroller.querySelector(`[data-review-index="${i}"]`)).find(Boolean)
           ||scroller.querySelector('[data-review-index]');
@@ -125,6 +127,8 @@
       throw e;
     }
   }
+  // The choice is saved and its import waits: for the person's other import or for a busy server.
+  const waitingText=job=>job.waitingFor==='account'?'review.waitingAccount':'review.waitingServer';
   function showFailedDecision(current,id,index){return current?.importId===id && reviewImportItems(current).some(row=>row.index===index);}
   async function removeHistory(){
     const job=$activeImport;
@@ -196,7 +200,8 @@
     </div>
   {:else if $activeImport}
     <section class="card job">
-    <div class="job-head"><h4>{$activeImport.name}</h4><span class="state" class:running={$activeImport.status==='running'}>{$t($activeImport.status==='running'?'review.running':'review.paused')}</span></div>
+    <div class="job-head"><h4>{$activeImport.name}</h4><span class="state" class:running={working}>{$t($activeImport.status==='running'?'review.running':working?'review.waiting':'review.paused')}</span></div>
+    {#if $activeImport.status==='queued'}<p role="status" class="notice">{$t(waitingText($activeImport))}</p>{/if}
     <div class="bar" aria-hidden="true"><span style:width="{$activeImport.total?counts.processed/$activeImport.total*100:0}%"></span></div>
     <p aria-live="polite" tabindex="-1" bind:this={reviewSummary}>{$t('review.processed',{done:counts.processed,total:$activeImport.total})} · {importPhaseLabel($activeImport,{...stages,indexing_pending:$t('review.stage.indexing_pending')})}</p>
     <div class="pills">
@@ -217,8 +222,8 @@
           <p>{$t('review.partialCapped',{got})}</p>
         {/if}
         <div class="actions">
-          {#if info.metadata_source!=='file'}<button disabled={busy||$activeImport.status==='running'} on:click={()=>act(()=>decide('refresh_source'))}>{$t('review.refreshSource')}</button>{/if}
-          <button disabled={busy||$activeImport.status==='running'} on:click={()=>completeInput.click()}>{$t('review.complete')}</button>
+          {#if info.metadata_source!=='file'}<button disabled={busy||working} on:click={()=>act(()=>decide('refresh_source'))}>{$t('review.refreshSource')}</button>{/if}
+          <button disabled={busy||working} on:click={()=>completeInput.click()}>{$t('review.complete')}</button>
           <input type="file" hidden aria-label={$t('review.completeField')} accept=".csv,.txt,text/csv,text/plain" bind:this={completeInput} on:change={complete}>
         </div>
         <p class="muted">{$t('review.completeHint')}</p>
@@ -234,7 +239,7 @@
     {#if $activeImport.connectionError}<p role="status">{$t('review.connection')}</p>{/if}
     {#if $activeImport.error}<p role="alert">{importErrorMessage($activeImport.error)}</p>{/if}
     {#if $activeImport.error==='playlist_missing'}
-      <button disabled={busy||$activeImport.status==='running'} on:click={()=>act(()=>decide('create_new'))}>{$t('review.createFromProgress')}</button>
+      <button disabled={busy||working} on:click={()=>act(()=>decide('create_new'))}>{$t('review.createFromProgress')}</button>
     {/if}
     {#if $activeImport.error && (!$activeImport.playlistId || $activeImport.error==='playlist_missing')}
       <label>{$t('review.attachLabel')}<select bind:value={recoveryTarget}><option value="">{$t('review.pickPlaylist')}</option>{#each playlists as p}<option value={p.id}>{p.name}</option>{/each}</select></label>
@@ -243,7 +248,7 @@
     <div class="actions">
       <button disabled={busy} on:click={()=>act(()=>select($activeImport.importId))}>{$t('review.refresh')}</button>
       <button disabled={busy||$activeImport.status==='running'} on:click={()=>act(removeHistory)}>{$t('review.remove')}</button>
-      {#if $activeImport.status==='running'}
+      {#if working}
         <button disabled={busy} on:click={()=>act(async()=>{await call(`/api/import/${$activeImport.importId}/cancel`,{method:'POST'});await select($activeImport.importId);})}>{$t('review.pause')}</button>
       {:else}<button disabled={busy} on:click={()=>act(()=>decide('resume'))} title={$t(onlyIndexing?'review.checkLibraryHint':'review.reevaluateHint')}>{$t(onlyIndexing?'review.checkLibrary':'review.reevaluate')}</button>{/if}
     </div>
@@ -259,7 +264,7 @@
           {#if item.selected}<p>{$t('review.chosen',{artist:item.selected.artist,title:item.selected.title})}</p>{/if}
           {#if canSearchImportAlternatives(item)}
           {#if !needsImportChoice(item)}<p class="muted">{$t('review.retryOrSearch')}</p>{/if}
-          {#if item.acoustic && !item.acoustic.selected}<p class="muted">{item.acoustic.status==='no_reference'?$t('review.noReference'):$t('review.acousticResult',{result:acousticStates[item.acoustic.status]||$t('review.acoustic.weak')})}</p>{/if}
+          {#if item.acoustic && !item.acoustic.selected && item.acoustic.status!=='no_reference'}<p class="muted">{$t('review.acousticResult',{result:acousticStates[item.acoustic.status]||$t('review.acoustic.weak')})}</p>{/if}
           {#if item.comparison_reason==='multiple_compatible_sources'}<p class="muted">{$t('review.multipleSources')}</p>{/if}
           {#each item.candidates as c (c.track.source_id)}
             <div class="candidate">
