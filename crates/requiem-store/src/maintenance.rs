@@ -56,7 +56,8 @@ fn prune_facts(c: &Connection, now: i64) -> Result<()> {
             AND NOT EXISTS (SELECT 1 FROM inbox_items WHERE report_id=track_reports.id)
             AND NOT EXISTS (SELECT 1 FROM track_preferences WHERE report_id=track_reports.id)
             AND NOT EXISTS (SELECT 1 FROM playlist_entries WHERE report_id=track_reports.id)
-            AND NOT EXISTS (SELECT 1 FROM downloads WHERE report_id=track_reports.id)",
+            AND NOT EXISTS (SELECT 1 FROM downloads WHERE report_id=track_reports.id)
+            AND NOT EXISTS (SELECT 1 FROM generated_entries WHERE report_id=track_reports.id)",
             [],
         )?;
         n += c.execute(

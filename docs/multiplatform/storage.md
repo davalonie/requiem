@@ -211,9 +211,20 @@ below.
 | Table | Bound | Rebuilt from |
 | --- | --- | --- |
 | `recommendations` | last 30 per account | listens and providers |
-| `generated_playlists` and `generated_entries` | one per key | listens |
+| `generated_playlists` and `generated_entries` | one per key | listens and providers |
+| `home_state` | one per account | the last update |
 | `discovery_profiles` | one per account, with the fingerprint of the listens used | listens |
 | `calendar_artists` | the artists an account follows, with a weight | listens |
+
+- **Inicio's lists (#88).** Migration 10 rebuilt `generated_playlists` and `generated_entries`,
+  which no code had written: a list may be `inactive` (the weekly list not yet activated) or
+  `empty`, and has its place on Inicio (`shelf`). An entry keeps its id, the report it is
+  shown with, the provider's cover of an external song and the proposal it answers, so the
+  next update reuses it. `home_state` keeps each account's last update: when, its error, the
+  profile's state, the weekly list's counts, whether a listen existed and the artists row.
+  The migration stops if either old table holds a row.
+- **`discovery_profiles`** is not written yet: the profile is rebuilt on each update from the
+  listens and the cached provider answers.
 
 ### Housekeeping
 

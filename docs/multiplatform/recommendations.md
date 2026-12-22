@@ -133,10 +133,53 @@ candidates with 800 related artists (`recommend::tests::taste_at_scale`).
   with LTO was not measured.
 - Indexing the artists once per request took selection from 1 s to these 7.8 ms.
 
+## Generated lists (#88)
+
+Inicio's lists, built by `server/src/home` with the providers of #86 and this engine. 0.X took
+them from Aurral; the rules below keep 0.X's behaviour where it had one.
+
+- **The profile** (`home::profile`).
+  - **Seeds:** the month's five most listened artists. A shared credit («A, B», «A feat. B»)
+    gives each artist, only when the split reads the credit the same way.
+  - **Identity:** the MusicBrainz id the seed's own songs carry, when exactly one. Otherwise a
+    MusicBrainz artist with exactly that name whose recordings include a title this account
+    heard. A name alone never identifies: homonyms stay `ambiguous`, more than three
+    candidates too.
+  - **Similar artists:** ListenBrainz's labs dataset, at most ten per identified seed, scored
+    against that seed's best match.
+  - **State:** `ready`, `no_similar_results`, `insufficient_profile` or `unavailable` (a
+    provider failed, or the person or the installation turned providers off).
+  - It is rebuilt on each update; the provider answers it uses are cached (`cache.db`).
+- **«Requiem semanal».** Offered (`inactive`) once a seed is identified, built once the person
+  activates it.
+  - LB Radio (`medium`) gives up to 50 recordings per seed; their titles, credits and lengths
+    come from ListenBrainz's metadata, 50 at a time.
+  - The engine picks up to 100 with the Discovery profile and a seed that changes weekly.
+  - The picks are located in order until the list is full. A proposal already located last
+    time is reused.
+  - Its report counts every proposal: `proposed`, `eligible`, `reused`, `local`, `external`,
+    `no_source`, `provider_error`, `duplicate`, `over_limit` and `listed`.
+  - A pass without songs never replaces a playable list.
+- **«Mix *artist*».** One per identified seed with similar artists, rebuilt weekly: up to three
+  songs by each of its first ten similar artists, taken in turns. A song is credited to the
+  artist, found in the library first, then on YouTube Music. A mix whose seed left the
+  ranking is removed.
+- **The artists row:** up to twelve similar artists, each with the YouTube Music channel of
+  exactly that name.
+- **From the history**, without providers: «En bucle» (played at least three times in the last
+  30 days) and «Vuelve a escuchar» (played at least three times, not in the last 60 days).
+  Each needs five songs; an external song stays only while its source may stream.
+- **Locating a proposal** (0.X `_acceptable`). The matcher's recommended candidate, or
+  nothing. A candidate with the exact title and version whose credit only adds guests is the
+  same proposal, unless several such candidates differ in length by more than three seconds.
+- **Size:** `MUSIC_GENERATED_PLAYLIST_SIZE`, 10 to 50 songs (30).
+
 ## Not yet
 
-- No route calls the engine yet. Generated lists and their settings are #88, and the end of
-  a queue is #63.
+- The end of a queue (#63) does not call the engine yet.
+- Navidrome's own favourites and ratings are not yet added to the taste of the weekly list.
+- Inicio's daily mix, radar, genre mixes, favourites list, the choice of visible lists and the
+  first-run guide of #88 are not built yet.
 - There is no storage for blocks.
 - Reading the taste is not cached. If those routes ask for it often, they should keep a
   bounded per-account cache, invalidated by a new listen.

@@ -330,13 +330,12 @@ async fn handle(
             let list: Vec<Value> = songs
                 .iter()
                 .filter(|s| visible(s))
+                // Navidrome matches a song by its title or its artist.
                 .filter(|s| {
                     q.is_empty()
-                        || s["title"]
-                            .as_str()
-                            .unwrap_or("")
-                            .to_lowercase()
-                            .contains(&q)
+                        || ["title", "artist"].iter().any(|field| {
+                            s[*field].as_str().unwrap_or("").to_lowercase().contains(&q)
+                        })
                 })
                 .map(public)
                 .collect();

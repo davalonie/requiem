@@ -24,6 +24,7 @@ use std::sync::Arc;
 mod covers;
 mod membership;
 mod mixed;
+pub(crate) use mixed::save_copy;
 mod navidrome;
 pub(crate) use navidrome::Writing;
 mod recent;
@@ -175,7 +176,7 @@ fn uuid_bytes(id: &str) -> [u8; 16] {
     out
 }
 
-fn uuid_text(bytes: &[u8]) -> String {
+pub(crate) fn uuid_text(bytes: &[u8]) -> String {
     let hex: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
     format!(
         "{}-{}-{}-{}-{}",

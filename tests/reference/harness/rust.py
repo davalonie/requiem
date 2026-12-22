@@ -68,6 +68,14 @@ PORTED = {
     "POST /api/import/{import_id}/cancel", "POST /api/import/{import_id}/attach",
     "GET /api/manual-inbox", "DELETE /api/manual-inbox/{ident}", "POST /api/manual-inbox/{ident}/refresh",
     "POST /api/manual-inbox/{ident}/upload",
+    "GET /api/home/playlists",
+    "POST /api/home/playlists/refresh",
+    "POST /api/home/weekly",
+    "GET /api/home/artists",
+    "GET /api/home/playlists/{key}",
+    "POST /api/home/playlists/{key}/save",
+    "GET /api/home/settings",
+    "PUT /api/home/settings",
     "GET /api/import-batch", "POST /api/import-batch/zip", "POST /api/import-batch/spotify",
     "GET /api/import-batch/config", "PUT /api/import-batch/config", "GET /api/import-batch/{ident}",
     "DELETE /api/import-batch/{ident}", "POST /api/import-batch/{ident}/start",
@@ -282,7 +290,9 @@ class Server:
         guard.check_http_target(self.base, True, self.data, temp_root)
         self.env = {"PATH": os.environ.get("PATH", ""), "REQUIEM_LISTEN": f"127.0.0.1:{self.port}",
                     "REQUIEM_DATA_DIR": str(self.data), "REQUIEM_WEB_DIR": str(web), "MUSIC_DIR": str(music),
-                    "NAVIDROME_URL": navidrome_url, "MUSIC_PUBLIC_ORIGIN": "http://testserver"}
+                    "NAVIDROME_URL": navidrome_url, "MUSIC_PUBLIC_ORIGIN": "http://testserver",
+                    # The recommendation providers stay at home: no request leaves a reference run.
+                    "MUSIC_EXTERNAL_PROVIDERS": "off"}
         clock = faketime()
         if clock is None:
             raise RuntimeError("libfaketime is needed (apt install faketime, or set REQUIEM_FAKETIME_LIB)")

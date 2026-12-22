@@ -108,6 +108,9 @@ pub struct Server {
     /// Stream locations the helper resolved (#81, #83).
     pub(crate) streams: crate::helper::streams::Streams,
     pub(crate) searches: crate::search::Searches,
+    /// The catalogue providers of #86, shared by every account (#88, #89).
+    pub(crate) providers: crate::providers::Providers,
+    pub(crate) home: crate::home::Home,
     pub(crate) audio: crate::stream::Audio,
     stop: CancellationToken,
     #[cfg(unix)]
@@ -154,6 +157,8 @@ impl Server {
                     Arc::new(crate::helper::RealClock),
                 ),
                 searches: crate::search::Searches::default(),
+                providers: crate::providers::Providers::from_env()?,
+                home: crate::home::Home::default(),
                 streams: crate::helper::streams::Streams::new(500),
                 audio: crate::stream::Audio::new(config.low.placed(&config.data)),
                 access,
@@ -195,6 +200,7 @@ impl Server {
             .merge(crate::access::routes())
             .merge(crate::library::routes())
             .merge(crate::listening::routes())
+            .merge(crate::home::routes())
             .merge(crate::playlists::routes())
             .merge(crate::search::routes())
             .merge(crate::stream::routes())

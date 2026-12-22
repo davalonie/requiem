@@ -1,0 +1,339 @@
+//! The providers of #86 as the server asks them (#88, #89): one broker for every account, its
+//! answers kept in `cache.db` and served stale while a provider fails.
+//!
+//! - **What leaves the server** is a `requiem_providers::Query`: catalogue names and identifiers
+//!   only. Requests go through [`crate::http::Clients::catalogue_get`] (the provider's own HTTPS
+//!   host, `User-Agent` and `Accept` only, no redirects elsewhere).
+//! - **Switches.** `MUSIC_EXTERNAL_PROVIDERS=off` keeps every request inside;
+//!   `MUSIC_DISABLED_PROVIDERS` names providers the installation turns off (e.g.
+//!   `listenBrainz,musicBrainz`). A person turns theirs off with the account setting
+//!   `external_providers` = `false`. Switched off means no request and no cached answer.
+//! - **Quotas** are the broker's, shared by every account: a provider that must wait answers
+//!   `busy`, and a caller with patience waits for it.
+//! - **Cache.** A found or empty answer is written to `provider_answers` with the broker's
+//!   freshness and a stale window per kind of data; a failure serves the stale copy.
+use crate::Server;
+use requiem_providers::{
+    Answer, Broker, Capability, HttpRequest, HttpResponse, ProviderId, Query, Resolution, Settings,
+    Transport, TransportError, Unavailable, UserChoice,
+};
+use requiem_store::now_ms;
+use rusqlite::{OptionalExtension, params};
+use std::{collections::BTreeSet, sync::Mutex, time::Duration};
+
+const USER_AGENT: &str = "Requiem/1.0 (+https://github.com/davalonie/requiem)";
+const DAY_MS: i64 = 24 * 3600 * 1000;
+/// The account setting a person turns their outgoing requests off with.
+pub(crate) const PERSONAL_SWITCH: &str = "external_providers";
+
+/// What a lookup gives the caller.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Lookup {
+    Found(Answer),
+    /// The provider answered and knows nothing.
+    Empty,
+    /// Switched off, every provider failed or stayed busy past the caller's patience, and no
+    /// stale copy is kept.
+    Unavailable,
+}
+
+/// How long an answer may be served once its freshness is over, while its provider fails.
+fn stale_window(capability: Capability) -> i64 {
+    match capability {
+        Capability::ArtistIdentity
+        | Capability::ArtistDetails
+        | Capability::ArtistRecordings
+        | Capability::RecordingDetails => 90 * DAY_MS,
+        Capability::RadioRecordings => 2 * DAY_MS,
+        _ => 30 * DAY_MS,
+    }
+}
+
+#[cfg(test)]
+pub(crate) type Fake =
+    std::sync::Arc<dyn Fn(&HttpRequest) -> Result<HttpResponse, TransportError> + Send + Sync>;
+
+pub(crate) struct Providers {
+    broker: Mutex<Broker>,
+    /// Tests only: answers in place of the network.
+    #[cfg(test)]
+    pub(crate) fake: Mutex<Option<Fake>>,
+}
+
+impl Providers {
+    pub(crate) fn from_env() -> std::io::Result<Self> {
+        let mut settings = Settings::new(USER_AGENT);
+        if let Ok(value) = std::env::var("MUSIC_EXTERNAL_PROVIDERS") {
+            settings.external = match value.trim() {
+                "" | "on" => true,
+                "off" => false,
+                _ => {
+                    return Err(std::io::Error::other(
+                        "MUSIC_EXTERNAL_PROVIDERS must be on or off",
+                    ));
+                }
+            };
+        }
+        if let Ok(list) = std::env::var("MUSIC_DISABLED_PROVIDERS") {
+            for name in list.split(',').map(str::trim).filter(|n| !n.is_empty()) {
+                let id: ProviderId = serde_json::from_value(serde_json::json!(name))
+                    .map_err(|_| std::io::Error::other(format!("unknown provider {name}")))?;
+                if let Some(policy) = settings.providers.get_mut(&id) {
+                    policy.enabled = false;
+                }
+            }
+        }
+        Ok(Self::new(settings))
+    }
+
+    pub(crate) fn new(settings: Settings) -> Self {
+        Self {
+            broker: Mutex::new(Broker::new(settings)),
+            // Tests never reach the network: a test that needs answers sets its own.
+            #[cfg(test)]
+            fake: Mutex::new(Some(std::sync::Arc::new(|_: &HttpRequest| {
+                Err(TransportError::Unreachable)
+            }))),
+        }
+    }
+
+    fn external(&self) -> bool {
+        self.broker
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .settings()
+            .external
+    }
+}
+
+/// The network as the broker sees it: blocking, on a thread of its own.
+struct Network<'a> {
+    server: &'a Server,
+    runtime: tokio::runtime::Handle,
+}
+impl Transport for Network<'_> {
+    fn send(
+        &mut self,
+        request: &HttpRequest,
+        timeout_ms: u64,
+    ) -> Result<HttpResponse, TransportError> {
+        #[cfg(test)]
+        if let Some(fake) = self.server.providers.fake.lock().unwrap().clone() {
+            return fake(request);
+        }
+        self.runtime.block_on(
+            self.server
+                .clients
+                .catalogue_get(request, Duration::from_millis(timeout_ms)),
+        )
+    }
+}
+
+/// Whether this person lets their requests leave the server.
+async fn allowed(s: &Server, account: i64) -> bool {
+    if !s.providers.external() {
+        return false;
+    }
+    let read = s.store.facts.read(move |c| {
+        Ok(c.query_row(
+            "SELECT value FROM account_settings WHERE account_id=? AND key=?",
+            params![account, PERSONAL_SWITCH],
+            |r| r.get::<_, String>(0),
+        )
+        .optional()?)
+    });
+    match read {
+        Ok(read) => match read.await {
+            Ok(value) => value.as_deref() != Some("false"),
+            Err(_) => false,
+        },
+        Err(_) => false,
+    }
+}
+
+/// A row of `provider_answers`: the answer (`None` for "nothing found") and whether it is still
+/// fresh.
+async fn cached(s: &Server, key: &str) -> Option<(Option<Answer>, bool)> {
+    let key = key.to_owned();
+    let now = now_ms();
+    let row = s
+        .store
+        .cache
+        .write(move |c| {
+            let row = c
+                .query_row(
+                    "SELECT value,expires_at_ms,stale_until_ms FROM provider_answers WHERE key=?",
+                    [&key],
+                    |r| {
+                        Ok((
+                            r.get::<_, Option<Vec<u8>>>(0)?,
+                            r.get::<_, i64>(1)?,
+                            r.get::<_, i64>(2)?,
+                        ))
+                    },
+                )
+                .optional()?;
+            if let Some((_, _, stale)) = &row
+                && *stale > now
+            {
+                c.execute(
+                    "UPDATE provider_answers SET used_at_ms=? WHERE key=?",
+                    params![now, key],
+                )?;
+            }
+            Ok(row)
+        })
+        .ok()?
+        .await
+        .ok()??;
+    let (value, expires, stale) = row;
+    if stale <= now {
+        return None;
+    }
+    let answer = match value {
+        Some(bytes) => Some(serde_json::from_slice::<Answer>(&bytes).ok()?),
+        None => None,
+    };
+    Some((answer, expires > now))
+}
+
+async fn remember(
+    s: &Server,
+    key: String,
+    capability: Capability,
+    provider: Option<ProviderId>,
+    answer: Option<&Answer>,
+) {
+    let freshness = s
+        .providers
+        .broker
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .settings()
+        .freshness
+        .get(&capability)
+        .copied();
+    let Some(freshness) = freshness else {
+        return;
+    };
+    let now = now_ms();
+    let lasts = if answer.is_some() {
+        freshness.found_ms
+    } else {
+        freshness.empty_ms
+    } as i64;
+    let value = answer.and_then(|a| serde_json::to_vec(a).ok());
+    let provider = provider
+        .and_then(|p| serde_json::to_value(p).ok())
+        .and_then(|v| v.as_str().map(str::to_owned))
+        .unwrap_or_default();
+    let capability_name = format!("{capability:?}");
+    let window = stale_window(capability);
+    let write = s.store.cache.write(move |c| {
+        let bytes = value.as_ref().map_or(0, Vec::len) as i64;
+        c.execute(
+            "INSERT INTO provider_answers(key,provider,capability,value,fetched_at_ms,expires_at_ms,
+             stale_until_ms,used_at_ms,bytes) VALUES(?,?,?,?,?,?,?,?,?)
+             ON CONFLICT(key) DO UPDATE SET provider=excluded.provider,capability=excluded.capability,
+             value=excluded.value,fetched_at_ms=excluded.fetched_at_ms,
+             expires_at_ms=excluded.expires_at_ms,stale_until_ms=excluded.stale_until_ms,
+             used_at_ms=excluded.used_at_ms,bytes=excluded.bytes",
+            params![
+                key,
+                provider,
+                capability_name,
+                value,
+                now,
+                now + lasts,
+                now + lasts.max(window),
+                now,
+                bytes
+            ],
+        )?;
+        Ok(())
+    });
+    if let Ok(write) = write {
+        let _ = write.await;
+    }
+}
+
+/// Ask for `query`, waiting at most `patience` for a busy provider. A person's own switch, the
+/// installation's and the provider's are honoured before anything is read or sent.
+pub(crate) async fn ask(
+    s: &std::sync::Arc<Server>,
+    account: i64,
+    capability: Capability,
+    query: Query,
+    patience: Duration,
+) -> Lookup {
+    if !allowed(s, account).await {
+        return Lookup::Unavailable;
+    }
+    let key = query.cache_key(capability);
+    let stored = cached(s, &key).await;
+    if let Some((answer, true)) = &stored {
+        return answer.clone().map_or(Lookup::Empty, Lookup::Found);
+    }
+    let deadline = tokio::time::Instant::now() + patience;
+    loop {
+        let resolved = {
+            let server = s.clone();
+            let query = query.clone();
+            let runtime = tokio::runtime::Handle::current();
+            tokio::task::spawn_blocking(move || {
+                let mut network = Network {
+                    server: &server,
+                    runtime,
+                };
+                server
+                    .providers
+                    .broker
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .resolve(
+                        capability,
+                        &query,
+                        &UserChoice {
+                            external: true,
+                            disabled: BTreeSet::new(),
+                        },
+                        now_ms() as u64,
+                        &mut network,
+                    )
+            })
+            .await
+        };
+        let Ok(resolved) = resolved else {
+            break;
+        };
+        match resolved.resolution {
+            Resolution::Found { answer, provider } => {
+                if !resolved.from_cache {
+                    remember(s, key, capability, Some(provider), Some(&answer)).await;
+                }
+                return Lookup::Found(answer);
+            }
+            Resolution::Empty => {
+                if !resolved.from_cache {
+                    remember(s, key, capability, None, None).await;
+                }
+                return Lookup::Empty;
+            }
+            Resolution::Unavailable(Unavailable::Busy { retry_at_ms }) => {
+                let wait = Duration::from_millis(retry_at_ms.saturating_sub(now_ms() as u64));
+                if tokio::time::Instant::now() + wait > deadline {
+                    break;
+                }
+                tokio::time::sleep(wait).await;
+            }
+            Resolution::Unavailable(Unavailable::Disabled) => return Lookup::Unavailable,
+            _ => break,
+        }
+    }
+    // Failed or still busy: an older answer is better than none while the provider is down.
+    match stored {
+        Some((Some(answer), _)) => Lookup::Found(answer),
+        Some((None, _)) => Lookup::Empty,
+        None => Lookup::Unavailable,
+    }
+}

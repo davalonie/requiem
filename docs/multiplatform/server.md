@@ -707,6 +707,42 @@ Several playlists imported one after another, with 0.X's routes and answers:
   - the `import-batches` reference scenario: the application id, a proposal replaced by an
     archive, refusals before and after the start, the queue, ownership and forgetting.
 
+## Inicio's generated lists (#88)
+
+The lists of Inicio, with 0.X's routes and answers: `GET /api/home/playlists`,
+`POST /api/home/playlists/refresh`, `POST /api/home/weekly`, `GET /api/home/artists`,
+`GET /api/home/playlists/{key}`, `POST /api/home/playlists/{key}/save` and
+`GET|PUT /api/home/settings` (`server/src/home`). How they are chosen is in
+[recommendations.md](recommendations.md#generated-lists-88).
+
+- **Updates.** One per account at a time, at most two on the server. `GET /api/home/playlists`
+  starts one when it is due: once a day, or five minutes after a failure, while the weekly list
+  waits for songs, or after a first listen. `refresh` starts one at once, at most once a minute
+  (429 «Espera un minuto antes de volver a actualizar.»). The answer is the stored lists and
+  `status` (`updating`, `checked`, `profile`, the weekly list's counts, `error`).
+- **Every step checks the session.** An update stops when the session ends, and lists are
+  written only while it is valid. A failure keeps the previous lists and says so in `error`.
+- **Playable only.** A proposal becomes the account's library song first (Navidrome `search3`
+  with the person's own credential), then a YouTube Music result the administrator allows to
+  stream. Nothing is downloaded or written to Navidrome.
+- **Saving** (`save`) writes an independent mixed playlist named «*list* · *dd/mm/yyyy*» (the
+  day its songs last changed). A list without songs answers 409.
+- **Settings.** `continue_similar` (on by default) is the account setting of 0.X, with the same
+  strict body: one boolean read with pydantic's lax rules.
+- **Differences from 0.X**, intentional:
+  - **No Aurral.** Activating the weekly list needs no flow and cannot fail for it: 0.X answered
+    409 or 502 when Aurral refused, and 424 asked to link an Aurral account.
+  - **Two lists from the history**: «En bucle» and «Vuelve a escuchar» (`kind` `history`).
+  - **Provider failures** read as the profile `unavailable`, never as a request to link an
+    account.
+- **Covered by:**
+  - `home::tests`: an account with listens gets its mix, its artists row, its history lists
+    and, once activated, its weekly list from the fake providers, the library and YouTube;
+    a failing provider keeps the history list; the personal switch sends nothing; refusals
+    and settings;
+  - the `home-lists` reference scenario: refusals, settings and the first load and refresh of
+    an account without listens.
+
 ## Resource ownership
 
 On Unix the server locks its data directory for its lifetime. Both files pass the read-only

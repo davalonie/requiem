@@ -405,3 +405,29 @@ pub(super) async fn export(
         "omitted": saved.items.len() - ids.len(),
     })))
 }
+
+/// A new playlist holding `tracks`, as a person creating it would (#88 saves a generated list as
+/// an independent copy): same limits, same transaction. Returns its id, name and length.
+pub(crate) async fn save_copy(
+    s: &Server,
+    p: session::Principal,
+    name: String,
+    tracks: Vec<catalog::Track>,
+) -> Result<(String, String, usize)> {
+    let mut items = Vec::with_capacity(tracks.len());
+    for track in tracks.into_iter().take(MAX_ITEMS) {
+        items.push(Item {
+            id: new_uuid()?,
+            track,
+        });
+    }
+    let body = Write {
+        name,
+        revision: 0,
+        items,
+    }
+    .checked()?;
+    let saved = save(s, p, None, body).await?;
+    let count = saved.items.len();
+    Ok((saved.id, saved.name, count))
+}

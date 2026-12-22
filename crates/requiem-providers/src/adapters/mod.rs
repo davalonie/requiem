@@ -21,7 +21,7 @@ use crate::contract::{Answer, Capability, Mbid, ProviderId, Query, WikidataId};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Malformed;
 
-pub trait Adapter {
+pub trait Adapter: Send + Sync {
     fn id(&self) -> ProviderId;
     /// Path and query after `https://<host>`, or `None` when this provider does not serve the query.
     fn path(&self, capability: Capability, query: &Query) -> Option<String>;

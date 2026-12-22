@@ -8,8 +8,6 @@ use requiem_engine::{Mark, Reported, Taste};
 use rusqlite::Connection;
 use std::collections::HashMap;
 
-// Called by the routes of #88 and #63, which are not ported yet.
-#[cfg_attr(not(test), expect(dead_code))]
 pub(crate) fn taste(c: &Connection, account: i64, now_ms: i64) -> rusqlite::Result<Taste> {
     // Plays as (report, time); each report's text is read once. The report is the one resolved
     // when the listen arrived, as the summaries read it (#80).
