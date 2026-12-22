@@ -25,7 +25,7 @@ active. Accounts are managed with the server itself: `requiem-server reset-passw
 | Tool | Purpose |
 | --- | --- |
 | `tools/android/build_android.py [GRADLE_TASKS…]` | Builds the web, then runs Gradle inside Bubblewrap with the signing key mounted read-only. Default tasks: `:app:testDebugUnitTest :app:assembleRelease`. Outputs go to new folders under `runtime/android/` ([android.md](android.md#building)) |
-| `tools/android/build-core.sh OUT [ABI…]` | Requiem Core as a native library for each kind of phone (`arm64-v8a`, `armeabi-v7a`, `x86_64`) and for the computer's unit tests (`host`). Gradle runs it; needs the NDK r29 |
+| `tools/android/build-rust.sh OUT [ABI…]` | The Rust half of the app: the web inside Tauri's library and Requiem Core, for each kind of phone (`arm64-v8a`, `armeabi-v7a`, `x86_64`), Tauri's Kotlin classes, and Core for the computer's unit tests (`host`). Gradle runs it; needs Node and the NDK r29 |
 | `tools/android/proxy.py` | Used by the build: the only network inside the sandbox, an HTTPS CONNECT proxy limited to the Google, Maven and Gradle repositories |
 
 ## Lab (`tools/lab/`)

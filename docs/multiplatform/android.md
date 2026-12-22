@@ -2,9 +2,9 @@
 
 [Plan index](README.md) · [#67](https://github.com/davalonie/requiem/issues/67) · Lead: davalonie
 
-The [current app](../android.md) keeps Media3, the cache, the downloads, Android Auto and its
-Capacitor interface. Since #67 its playback service asks [Requiem Core](core.md) what to play. The
-second step puts the same service under the [Tauri app](app.md).
+The [app](../android.md) is Requiem's interface inside [Tauri](app.md), over a Kotlin service with
+Media3, the cache, the downloads and Android Auto. The service asks [Requiem Core](core.md) what to
+play.
 
 ## The session
 
@@ -58,23 +58,55 @@ A long queue does not travel with every report. `view` answers the queue only wh
 - Repeat one starts the song again with a short gap instead of joining its end and its start.
 - A song that fails is skipped. After five failures in a row playback stops.
 - Play on the headphones works after Android closes the app. 0.9.1 lost that key.
+- The first start after the update opens Inicio in its default state: the last tab and the search
+  source, which the page keeps by itself, were stored under Capacitor's address.
 - In airplane mode the app always notices that there is no network. 0.9.1 could keep retrying as if
   there were one, because it asked Android too early.
 
-## Second step: the Tauri app
+## The screen
 
-| Current behavior | Migration check |
+`android/` is Tauri's Android project. There is no generated one: signing, application ID, version
+code, services, data and tests stayed where they were, so an update keeps the session, the queue
+and the downloads.
+
+| Piece | Role |
 | --- | --- |
-| Requiem, RequiemLogin and RequiemImport plugins | Map commands, session expiry, browser sign-in callback and file selection |
-| StreamCache and OfflineManager | Preserve variant keys, account scope, LRU and the separate pinned download store |
-| PlaybackSession and Android Auto | Read the saved session, browse from the car and resume without opening the phone screen |
+| `tools/android/build-rust.sh` | Builds `librequiem_app.so` (Tauri with the interface inside) and `librequiem_ffi.so` (Core for the service). Leaves beside them the Kotlin classes Tauri brings, which Gradle compiles with the app's |
+| `web/MainActivity.kt` | The only screen. Serves the page its covers and fonts, tells it about the keyboard, the bars and Back |
+| `web/DevicePlugin.kt` | Every order the page may give, one function for each. `plugins/tauri-plugin-device` has the same list and lets nothing else through |
+| `web/{SignIn,Music,File}Commands.kt` | What each order does |
+| `frontend/src/platform/android/` | The page's side of those orders |
+
+### Rules of the screen
+
+- **One page, one account.** The page asks who is signed in before its first line. An order is
+  refused when the session is no longer that page's. Signing in or out, or changing account, loads
+  the page again.
+- **What the page keeps by itself** (last tab, search source) is of one account. Another account
+  finds it empty.
+- **The music does not depend on the screen.** Tauri would end the process when its last screen
+  closes. The app refuses that, and gives a new page to the screen that opens later. The screen
+  that closes also closes its page: Tauri lets go of it, but it would go on working unseen.
+- **Android takes the page's memory.** The screen makes its page again and the music goes on.
 
 ## Upgrade rehearsal
 
-Install a signed build with test data, then update in place using the same application ID, signing
-identity and a higher version code. Check login, pinned tracks and manual priorities before
-enabling the new path.
+Install a build with test data, then install the new one over it with the same application ID and
+signing key and a higher version code. `tools/lab/lab.py` gives a Navidrome with a library made up
+for this.
 
-Turn off connectivity and start from Android Auto. Advance by Bluetooth, then open Svelte
-and check that only one entry advanced. Repeat after process recreation. Compare [#69](https://github.com/davalonie/requiem/issues/69)
-and [#70](https://github.com/davalonie/requiem/issues/70) against existing listening and cache tests before removing the old bridge.
+| Step | It must hold |
+| --- | --- |
+| Update with a queue half played | Same account, songs, order, songs added by hand and second. Pinned music still on the phone |
+| Close the screen with music playing, by Back and from the recent apps | The music goes on. The screen that opens later controls the same session, and there is one page only |
+| End the process with the phone locked, then press Play on the headset | The same song goes on from its second, with no screen. Next advances one entry |
+| Take the page's memory | The music goes on and the page comes back by itself |
+| Airplane mode with a queue of songs that are and are not on the phone | It plays those that are, and says that it skips the rest |
+| Sign out, sign in with another account and come back | Nothing of the first account is left for the second: neither queue nor what the page keeps |
+| Sign in with the browser | The phone comes back to the app, on the one screen it had |
+| Pick a playlist cover, and cancel | The cover changes. Cancelling changes nothing |
+| `CarLibraryTest` with `-e playlist "'NAME'"` | The car lists, plays and advances |
+
+All of it was tried on 22 December 2026 with debug builds on an Android 15 emulator, over the last
+build with Capacitor. A signed build on a real phone has not been tried. In that emulator the first
+paint after a cold start came after 4.7 s, and after 5.8 s with Capacitor (medians of four starts).

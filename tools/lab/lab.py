@@ -125,11 +125,15 @@ def scan(full=False):
 def up():
     MUSIC.mkdir(exist_ok=True)
     ND_DATA.mkdir(exist_ok=True)
+    # El acceso con Authentik pide el usuario con esta cabecera. Aqui solo la puede mandar este equipo.
+    gateway = subprocess.run([*DOCKER, "network", "inspect", "bridge", "--format", "{{(index .IPAM.Config 0).Gateway}}"],
+                             check=True, capture_output=True, text=True).stdout.strip()
     subprocess.run([*DOCKER, "run", "-d", "--name", CONTAINER, "--label", "io.github.davalonie.requiem.lab=true", "--log-driver", "none", "--user", f"{os.getuid()}:{os.getgid()}",
                     "-p", f"127.0.0.1:{ND_PORT}:4533", "-v", f"{MUSIC}:{MUSIC}:ro", "-v", f"{ND_DATA}:/data",
                     "-e", f"ND_MUSICFOLDER={MUSIC}", "-e", "ND_DATAFOLDER=/data", "-e", "ND_LOGLEVEL=warn",
                     "-e", "ND_LASTFM_ENABLED=false", "-e", "ND_LISTENBRAINZ_ENABLED=false", "-e", "ND_ENABLEEXTERNALSERVICES=false",
                     "-e", "ND_ENABLESHARING=false", "-e", "ND_SEARCH_BACKEND=legacy", "-e", "ND_ENABLEINSIGHTSCOLLECTOR=false",
+                    "-e", "ND_EXTAUTH_USERHEADER=X-Requiem-User", "-e", f"ND_EXTAUTH_TRUSTEDSOURCES={gateway}/32",
                     "--memory", "384m", "deluan/navidrome:0.64.2"], check=True, stdout=subprocess.DEVNULL)
     for _ in range(60):
         try:

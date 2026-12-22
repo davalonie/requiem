@@ -5,50 +5,44 @@ import androidx.lifecycle.lifecycleScope
 import com.requiem.app.security.BrowserLogin
 import com.requiem.app.data.api.ApiCompat
 import com.requiem.app.security.PasswordLogin
-import com.getcapacitor.JSObject
-import com.getcapacitor.Plugin
-import com.getcapacitor.PluginCall
-import com.getcapacitor.PluginMethod
-import com.getcapacitor.annotation.CapacitorPlugin
+import app.tauri.plugin.JSObject
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** What the sign-in page needs from the phone: the last server and user, and the two ways in. */
-@CapacitorPlugin(name = "RequiemLogin")
-class LoginPlugin : Plugin() {
-    private val screen get() = activity as LoginActivity
+class SignInCommands(private val screen: MainActivity) {
 
-    @PluginMethod fun defaults(call: PluginCall) {
+    fun defaults(call: Call) {
         screen.lifecycleScope.launch {
             call.resolve(JSObject().put("server", screen.prefs.serverUrl.first().orEmpty())
                 .put("username", screen.prefs.lastUsername.first().orEmpty()))
         }
     }
 
-    @PluginMethod fun authentik(call: PluginCall) {
+    fun authentik(call: Call) {
         screen.lifecycleScope.launch {
             call.resolve(JSObject().put("enabled", BrowserLogin.available(call.getString("server").orEmpty())))
         }
     }
 
     /** Whether the typed server is a new install still waiting for its first administrator (#20). */
-    @PluginMethod fun setup(call: PluginCall) {
+    fun setup(call: Call) {
         screen.lifecycleScope.launch {
             call.resolve(JSObject().put("needsAdmin", PasswordLogin.needsAdmin(call.getString("server").orEmpty())))
         }
     }
 
-    @PluginMethod fun signIn(call: PluginCall) {
+    fun signIn(call: Call) {
         screen.lifecycleScope.launch {
             val error = PasswordLogin.signIn(screen.api, screen.prefs, call.getString("server").orEmpty(),
                 call.getString("username").orEmpty(), call.getString("password").orEmpty(),
                 firstAdmin = call.getBoolean("setup", false) == true)
             if (error != null) call.reject(error)
-            else { call.resolve(); screen.openLibrary() }
+            else call.resolve() // The page loads again by itself, now with an account (MainActivity).
         }
     }
 
-    @PluginMethod fun browserSignIn(call: PluginCall) {
+    fun browserSignIn(call: Call) {
         screen.lifecycleScope.launch {
             val server = call.getString("server").orEmpty()
             when (val compat = ApiCompat.check(server)) {

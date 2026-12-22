@@ -28,14 +28,13 @@
         "style-src": "'self' 'unsafe-inline'",
         "object-src": "'none'"
       },
-      "capabilities": ["desktop", "mobile"]
+      "capabilities": ["desktop", "ios"]
     }
   },
   "bundle": {
     "active": true,
     "category": "Music",
     "license": "GPL-3.0-only",
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
-    "android": { "minSdkVersion": 26, "debugApplicationIdSuffix": ".tauri" }
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"]
   }
 }

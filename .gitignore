@@ -39,6 +39,7 @@ CLAUDE.md
 node_modules/
 dist/
 /frontend/dist-tauri/
+/frontend/dist-android/
 /src-tauri/gen/
 /src-tauri/target/
 /plugins/*/permissions/schemas/

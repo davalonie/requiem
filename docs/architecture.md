@@ -56,8 +56,7 @@ lists. `MUSIC_EXTERNAL_PROVIDERS=off` sends nothing.
 
 ## The Android app
 
-The app is the same web interface, built in `capacitor` mode and bundled into the APK, running in a Capacitor
-WebView. A Kotlin core under it does what a web page cannot: Media3 playback with a notification and lock-screen
+The app is the same web interface, built in `android` mode and carried inside [Tauri](multiplatform/app.md). A Kotlin core under it does what a web page cannot: Media3 playback with a notification and lock-screen
 controls, the song cache and offline downloads, the session in Android Keystore, and Android Auto. See
 [android.md](android.md).
 

@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-downloads"
+description = "Enables the downloads command without any pre-configured scope."
+commands.allow = ["downloads"]
+
+[[permission]]
+identifier = "deny-downloads"
+description = "Denies the downloads command without any pre-configured scope."
+commands.deny = ["downloads"]

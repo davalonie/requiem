@@ -46,7 +46,7 @@
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt",
-     "android/app/src/main/java/com/requiem/app/web/MusicPlugin.kt"
+     "android/app/src/main/java/com/requiem/app/web/MusicCommands.kt"
     ]
    }
   },
@@ -700,8 +700,8 @@
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/RequiemApplication.kt",
-     "android/app/src/main/java/com/requiem/app/web/LibraryActivity.kt",
-     "android/app/src/main/java/com/requiem/app/web/MusicPlugin.kt"
+     "android/app/src/main/java/com/requiem/app/web/MainActivity.kt",
+     "android/app/src/main/java/com/requiem/app/web/MusicCommands.kt"
     ]
    }
   },
@@ -1025,7 +1025,7 @@
      "android/app/src/main/java/com/requiem/app/RequiemApplication.kt",
      "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt",
      "android/app/src/main/java/com/requiem/app/data/repository/PreferencesRepository.kt",
-     "android/app/src/main/java/com/requiem/app/web/LibraryActivity.kt"
+     "android/app/src/main/java/com/requiem/app/web/MainActivity.kt"
     ]
    }
   },
@@ -1820,38 +1820,15 @@
  },
  "bridge_commands": [
   {
-   "plugin": "RequiemImport",
-   "file": "android/app/src/main/java/com/requiem/app/web/ImportPlugin.kt",
-   "methods": [
-    "openBulkImport",
-    "pickCover",
-    "pickManualAudio"
-   ],
-   "decision": "change",
-   "issue": "#61 #64 #67",
-   "note": "Becomes Tauri commands and events under the playback contract."
-  },
-  {
-   "plugin": "RequiemLogin",
-   "file": "android/app/src/main/java/com/requiem/app/web/LoginPlugin.kt",
+   "plugin": "DevicePlugin",
+   "file": "android/app/src/main/java/com/requiem/app/web/DevicePlugin.kt",
    "methods": [
     "authentik",
     "browserSignIn",
-    "defaults",
-    "setup",
-    "signIn"
-   ],
-   "decision": "change",
-   "issue": "#61 #64 #67",
-   "note": "Becomes Tauri commands and events under the playback contract."
-  },
-  {
-   "plugin": "Requiem",
-   "file": "android/app/src/main/java/com/requiem/app/web/MusicPlugin.kt",
-   "methods": [
     "changeDeviceSetting",
     "command",
     "compat",
+    "defaults",
     "deviceSettings",
     "downloads",
     "identity",
@@ -1859,10 +1836,15 @@
     "librarySongs",
     "logout",
     "offlineTracks",
+    "openBulkImport",
+    "pickCover",
+    "pickManualAudio",
     "pin",
     "playlists",
     "request",
     "searchHistory",
+    "setup",
+    "signIn",
     "snapshot",
     "songDownload",
     "trackDownload",
@@ -1870,7 +1852,7 @@
    ],
    "decision": "change",
    "issue": "#61 #64 #67",
-   "note": "Becomes Tauri commands and events under the playback contract."
+   "note": "Three Capacitor plugins in 0.X (Requiem, RequiemLogin and RequiemImport), one Tauri plugin in 1.0."
   }
  ],
  "client_paths_without_route": {

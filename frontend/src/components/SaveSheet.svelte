@@ -109,7 +109,7 @@
 <style>
   .scrim{position:fixed;inset:0;background:#000a;z-index:190}
   /* On the phone the sheet stays above the keyboard (--ime), as ModalBottomSheet does. */
-  :global(.capacitor) .sheet{bottom:var(--ime,0px);max-height:calc(88vh - var(--ime,0px))}
+  :global(.android) .sheet{bottom:var(--ime,0px);max-height:calc(88vh - var(--ime,0px))}
   .sheet{position:fixed;z-index:200;left:0;right:0;bottom:0;max-height:min(640px,88vh);display:flex;flex-direction:column;
     background:#1f1b26;border-radius:22px 22px 0 0;padding:8px 16px calc(12px + env(safe-area-inset-bottom,0px));box-shadow:0 -10px 40px #0009}
   @media(min-width:768px){.sheet{left:50%;right:auto;bottom:auto;top:50%;transform:translate(-50%,-50%);width:min(520px,92vw);border-radius:22px;padding:20px}}

@@ -2,14 +2,13 @@
 
 ## How it is built
 
-The app is the same Svelte interface as the web (`frontend/`), built in `capacitor` mode and bundled
-into the APK, inside a [Capacitor](https://capacitorjs.com/) WebView. Under it, Kotlin does what a web page
-cannot do well:
+The app is the same Svelte interface as the web (`frontend/`), built in `android` mode and carried inside
+[Tauri](multiplatform/app.md) (`src-tauri/`). Under it, Kotlin does what a web page cannot do well:
 
 | Part | Where | What it does |
 | --- | --- | --- |
-| Interface | `frontend/src` (shared with the web; phone-only bits behind `mobile` / `.capacitor`) | Every screen, including sign-in |
-| Bridge | `android/app/src/main/java/com/requiem/app/web/` | The activities (`LaunchActivity`, `LoginActivity`, `LibraryActivity`) and the Capacitor plugins the page calls (`Requiem`, `RequiemLogin`, `RequiemImport`) |
+| Interface | `frontend/src` (shared with the web; phone-only bits behind `mobile` / `.android`) | Every screen, including sign-in |
+| Bridge | `android/app/src/main/java/com/requiem/app/web/` | The only screen (`MainActivity`) and the orders the page may give (`DevicePlugin`), in three groups: signing in, music and files ([how](multiplatform/android.md#the-screen)) |
 | Playback | `…/playback/` | Media3 player and `MediaLibraryService`: sound, notification and lock-screen controls, data saving |
 | Session | `…/core/`, `crates/requiem-ffi` | [Requiem Core](multiplatform/core.md) through JNI: queue, shuffle, listens and what to do without a connection, the same rules as the web ([how](multiplatform/android.md#the-session)) |
 | Offline | `…/offline/` | Song cache, Wi-Fi prefill, downloads (Media3 `DownloadService`) |
@@ -51,7 +50,7 @@ If the key entry has its own password, set `MUSIC_KEY_PASSWORD`. Release builds 
 python3 tools/android/build_android.py :app:assembleRelease :app:testDebugUnitTest
 ```
 
-The script builds the web and Requiem Core first (with the system's Node, Rust and NDK), then runs the project's Gradle wrapper inside
+The script builds the web, Tauri and Requiem Core first (with the system's Node, Rust and NDK), then runs the project's Gradle wrapper inside
 Bubblewrap with no network except a proxy limited to the dependency repositories, and the key mounted read-only.
 The APK and test reports are copied to new folders under `runtime/android/` (it prints their paths).
 
@@ -62,17 +61,14 @@ On a machine with little memory (7 GiB), add:
   '-Dorg.gradle.jvmargs=-Xmx1280m -XX:MaxMetaspaceSize=512m -XX:ActiveProcessorCount=2 -Dfile.encoding=UTF-8'
 ```
 
-To run Gradle directly (Android Studio, CI): `cd android && ./gradlew :app:assembleDebug`. Gradle then builds the web
-itself with `npm run build -- --mode capacitor` (run `npm ci` in `frontend/` first). With
-`-PmusicPrebuiltWeb=<dir>` it takes an already built web from `<dir>/public` instead.
-
-Gradle also builds Requiem Core, with `tools/android/build-core.sh`: one library for each kind of phone and the
-computer's own for the unit tests. On a small computer build it before, so that the Rust compiler and Gradle do not
-run at once:
+To run Gradle directly (Android Studio, CI): `cd android && ./gradlew :app:assembleDebug` (run `npm ci` in `frontend/`
+first). Gradle then runs `tools/android/build-rust.sh`, which builds the web, puts it inside Tauri's library and
+builds Requiem Core: both libraries for each kind of phone, and Core for the computer's unit tests. On a small
+computer build them before, so that the Rust compiler and Gradle do not run at once:
 
 ```sh
-tools/android/build-core.sh runtime/android/core
-cd android && ./gradlew :app:testDebugUnitTest -PmusicPrebuiltCore="$PWD/../runtime/android/core"
+CARGO_BUILD_JOBS=1 tools/android/build-rust.sh runtime/android/rust
+cd android && ./gradlew :app:testDebugUnitTest -PmusicPrebuiltRust="$PWD/../runtime/android/rust"
 ```
 
 | Gradle property | Default | Meaning |
@@ -80,9 +76,8 @@ cd android && ./gradlew :app:testDebugUnitTest -PmusicPrebuiltCore="$PWD/../runt
 | `musicApplicationId` | `io.github.davalonie.requiem` | Application ID (debug adds `.debug`) |
 | `musicAppName` | `Requiem` | Name under the icon |
 | `musicVersionCode` | `10091` (0.9.1) | Version code |
-| `musicPrebuiltWeb` | — | Folder with an already built web |
-| `musicPrebuiltCore` | — | Folder `tools/android/build-core.sh` already filled |
-| `musicAbis` | `arm64-v8a,armeabi-v7a,x86_64` | Kinds of phone to build Requiem Core for |
+| `musicPrebuiltRust` | — | Folder `tools/android/build-rust.sh` already filled |
+| `musicAbis` | `arm64-v8a,armeabi-v7a,x86_64` | Kinds of phone to build the Rust libraries for |
 
 ## Installing and updating
 

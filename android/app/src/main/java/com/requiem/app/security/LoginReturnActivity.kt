@@ -21,7 +21,7 @@ class LoginReturnActivity : ComponentActivity() {
         lifecycleScope.launch {
             try {
                 BrowserLogin.finish(requireNotNull(intent.data), prefs)
-                AppEntry.restart(this@LoginReturnActivity)
+                AppEntry.open(this@LoginReturnActivity)
             } catch (_: Exception) {
                 Toast.makeText(this@LoginReturnActivity, t("No se pudo completar el acceso con Authentik", "Could not complete the Authentik sign-in"), Toast.LENGTH_LONG).show()
             } finally {

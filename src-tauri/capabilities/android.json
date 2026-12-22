@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "android",
+  "description": "What the interface may ask for on Android: the phone's own orders, and nothing of Tauri's",
+  "platforms": ["android"],
+  "windows": ["main"],
+  "permissions": ["device:default"]
+}

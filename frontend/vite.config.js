@@ -4,10 +4,10 @@ import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-// Requiem Core (#68) is built with every browser build and dev server start; the Android
-// assets use the native player instead and need no Rust. The image builds the module in its
+// Requiem Core (#68) is built with every browser build and dev server start; the installed
+// apps have their own player and need no Rust here. The image builds the module in its
 // Rust stage and sets REQUIEM_CORE_PREBUILT: its web stage has neither Rust nor bash.
-// `capacitor` is today's Android app and `tauri` the installed app of 1.0 (src-tauri).
+// `android` is the Android app and `tauri` the other systems' (both are src-tauri).
 const core = () => ({
   name: 'requiem-core',
   buildStart() {
@@ -20,7 +20,7 @@ const core = () => ({
   },
 });
 
-const NATIVE = ['capacitor', 'tauri'];
+const NATIVE = ['android', 'tauri'];
 
 export default defineConfig(({ mode }) => ({
   plugins: [svelte(), NATIVE.includes(mode) ? null : core()],

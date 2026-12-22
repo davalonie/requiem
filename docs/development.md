@@ -7,8 +7,8 @@
 | `server/` | The server in Rust (Axum, Tokio), the converter from 0.X, the Python helper and the `Dockerfile` of the image |
 | `middleware/` | The 0.X server (FastAPI, Python 3.12). It is not in the image: it stays as the reference the Rust server is compared with ([`tests/reference`](../tests/reference/README.md)) |
 | `crates/` | Rust workspace members: the playback contract, Requiem Core and its WASM binding |
-| `frontend/` | The Svelte web app, also bundled into the Android app (`--mode capacitor`) |
-| `android/` | The Android app: Capacitor bridge and Kotlin core (one Gradle project, module `app`) |
+| `frontend/` | The Svelte web app, also carried inside the Android app (`--mode android`) |
+| `android/` | The Android app: the bridge to Tauri and the Kotlin core (one Gradle project, module `app`) |
 | `tools/` | Development, lab, build and release tools ([tools.md](tools.md)) |
 | `tests/` | `reference/`: frozen 0.X captures and the differential comparator; `contracts/`: shared playback examples |
 | `config/` | Example of administrator-authorized sources |
@@ -93,7 +93,7 @@ All changes to `main` go through a pull request. Checks run on the pull request 
 | [Pull request validation](../.github/workflows/pull-request.yml) | Every pull request | Selects the checks below by path and reports their combined result as the required `validate` check |
 | [Backend and web validation](../.github/workflows/middleware-ci.yml) | Pull requests that touch `middleware/`, `frontend/` or `tests/reference/` | Ruff, pytest, web tests and build, reference captures, Python helper |
 | [Rust validation](../.github/workflows/rust-ci.yml) | Pull requests that touch the Cargo workspace, `crates/`, `server/`, `tests/contracts/` or the 0.X captures | rustfmt, clippy, tests, and a WASM build that must not depend on the server |
-| [Android validation](../.github/workflows/android-build.yml) | Pull requests that touch `android/`, `frontend/`, `crates/` or `tests/contracts/` | Requiem Core for Android, debug APK, JVM tests and the instrumentation APK, without signing secrets |
+| [Android validation](../.github/workflows/android-build.yml) | Pull requests that touch `android/`, `src-tauri/`, `plugins/`, `frontend/`, `crates/` or `tests/contracts/` | Requiem Core for Android, debug APK, JVM tests and the instrumentation APK, without signing secrets |
 | [iOS validation](../.github/workflows/ios-ci.yml) | Pull requests that touch `ios/` | Checks the package manifest and Swift syntax on Linux |
 | [Build iOS for simulator](../.github/workflows/ios-build.yml) | Manual | Builds the Swift package with Xcode on macOS without signing |
 | [Validate Docker image](../.github/workflows/docker-publish.yml) | Pull requests that touch the image, the Compose files or `tools/release/`, and manual | Builds the image without pushing, checks it alone and walks through a clean installation |

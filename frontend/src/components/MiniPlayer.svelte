@@ -146,8 +146,8 @@
   .peek-text b, .peek-text small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .peek-text b { font-size: .875rem; font-weight: 600; color: #fff; }
   .peek-text small { font-size: .75rem; color: var(--color-requiem-muted); }
-  :global(.capacitor) #mini-player > .mini-peek { padding: 0 8px 2px 12px; gap: 12px; }
-  :global(.capacitor) .peek-art { width: 44px; height: 44px; border-radius: 8px; background: #2e2e2e; }
+  :global(.android) #mini-player > .mini-peek { padding: 0 8px 2px 12px; gap: 12px; }
+  :global(.android) .peek-art { width: 44px; height: 44px; border-radius: 8px; background: #2e2e2e; }
   /* ── Vinyl wrap ───────────────────────────────── */
   .vinyl-wrap {
     width: 80px;

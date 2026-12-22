@@ -80,7 +80,7 @@ flowchart TD
 | Client | Current status | Planned playback integration |
 | --- | --- | --- |
 | Browser | Available, with Requiem Core | Rust via WebAssembly |
-| Android | Available with Capacitor | Tauri 2 with Media3 and Android Auto |
+| Android | Available, with Requiem Core, Tauri 2, Media3 and Android Auto | Done |
 | iOS | Swift prototype | Tauri 2 with AVPlayer |
 | Linux, Windows and macOS | Planned | Tauri 2 with libmpv |
 

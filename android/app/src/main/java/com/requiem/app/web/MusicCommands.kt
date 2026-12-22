@@ -23,11 +23,8 @@ import com.requiem.app.homelab.asMusicTrack
 import com.requiem.app.homelab.canKeepOffline
 import com.requiem.app.offline.OfflineSongState
 import com.requiem.app.offline.OfflineCollection
-import com.getcapacitor.JSObject
-import com.getcapacitor.Plugin
-import com.getcapacitor.PluginCall
-import com.getcapacitor.PluginMethod
-import com.getcapacitor.annotation.CapacitorPlugin
+import app.tauri.plugin.JSObject
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -38,9 +35,8 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 
-@CapacitorPlugin(name = "Requiem")
-class MusicPlugin : Plugin() {
-    private val screen get() = activity as LibraryActivity
+/** The orders of the library page. Each one is refused when the session is no longer that page's (perform). */
+class MusicCommands(private val screen: MainActivity) {
     private var lastQueue: List<Song>? = null
     private var previousDownloads: Map<String, OfflineSongState>? = null
     private var downloadsRevision = 0
@@ -52,8 +48,9 @@ class MusicPlugin : Plugin() {
     private var serverDownloadRevision = 0
     private var revision = 0
 
-    override fun load() {
-        screen.lifecycleScope.launch {
+    /** What the page hears without asking, while it is open. */
+    fun tellPage(scope: CoroutineScope) {
+        scope.launch {
             screen.downloadTracker.events.collect { event ->
                 if (screen.prefs.accountNamespace == screen.account) {
                     val message = when(event) {
@@ -61,32 +58,32 @@ class MusicPlugin : Plugin() {
                         is DownloadEvent.Failed -> t("No se pudo descargar «${event.title}»: ${event.reason}", "Could not download «${event.title}»: ${event.reason}")
                     }
                     // As MainScreen: a finished download for a moment (Short), a failed one for longer (Long).
-                    notifyListeners("notice", JSObject().put("message", message).put("libraryChanged", event is DownloadEvent.Added)
+                    screen.tell("notice", JSObject().put("message", message).put("libraryChanged", event is DownloadEvent.Added)
                         .put("long", event !is DownloadEvent.Added))
                 }
             }
         }
-        screen.lifecycleScope.launch {
+        scope.launch {
             merge(screen.notices.messages, screen.library.messages).collect { message ->
                 if (screen.prefs.accountNamespace == screen.account)
-                    notifyListeners("notice", JSObject().put("message", message).put("long", true))
+                    screen.tell("notice", JSObject().put("message", message).put("long", true))
             }
         }
         // Whether the phone has a network at all (Inicio shows «En el telefono» only without one).
-        screen.lifecycleScope.launch {
-            screen.network.onlineFlow.collect { notifyListeners("network", JSObject().put("online", it)) }
+        scope.launch {
+            screen.network.onlineFlow.collect { screen.tell("network", JSObject().put("online", it)) }
         }
         // The page asks for the state every 650 ms; a change the person makes (play, pause, another
         // song) is announced at once so the screen follows as quickly as the Kotlin one did.
-        screen.lifecycleScope.launch {
+        scope.launch {
             val player = screen.player
             merge(player.isPlaying, player.currentIndex, player.queue, player.shuffleOn, player.repeatMode,
                 player.buffering, player.auditionId, player.playbackError, player.playOrder)
-                .conflate().collect { notifyListeners("changed", JSObject()) }
+                .conflate().collect { screen.tell("changed") }
         }
     }
 
-    private fun perform(call: PluginCall, checkAfter: Boolean = true, action: suspend () -> JSObject) {
+    private fun perform(call: Call, checkAfter: Boolean = true, action: suspend () -> JSObject) {
         screen.lifecycleScope.launch {
             try {
                 screen.auth()
@@ -100,7 +97,7 @@ class MusicPlugin : Plugin() {
     }
 
     /** Whether this app and the signed-in server speak the same API; when not, which one to update. */
-    @PluginMethod fun compat(call: PluginCall) = perform(call, checkAfter = false) {
+    fun compat(call: Call) = perform(call, checkAfter = false) {
         when (val result = ApiCompat.check(screen.auth().serverUrl)) {
             ApiCompat.Check.Ok -> JSObject().put("ok", true)
             is ApiCompat.Check.Outdated -> JSObject().put("ok", false).put("message", result.message)
@@ -109,13 +106,13 @@ class MusicPlugin : Plugin() {
         }
     }
 
-    @PluginMethod fun identity(call: PluginCall) = perform(call) {
+    fun identity(call: Call) = perform(call) {
         val session = screen.auth()
         JSObject().put("username", session.username).put("userId", session.userId)
             .put("searchSource", screen.prefs.searchSource.first())
     }
 
-    @PluginMethod fun request(call: PluginCall) = perform(call) {
+    fun request(call: Call) = perform(call) {
         val session = screen.auth()
         val method = call.getString("method", "GET")!!
         val base = session.serverUrl.toHttpUrl()
@@ -160,7 +157,7 @@ class MusicPlugin : Plugin() {
         }
     }
 
-    @PluginMethod fun logout(call: PluginCall) = perform(call, checkAfter = false) {
+    fun logout(call: Call) = perform(call, checkAfter = false) {
         val session = screen.auth()
         withContext(Dispatchers.IO) {
             val req = Request.Builder().url(session.serverUrl.trimEnd('/') + "/api/logout")
@@ -189,7 +186,7 @@ class MusicPlugin : Plugin() {
         }
     }
 
-    @PluginMethod fun command(call: PluginCall) = perform(call) {
+    fun command(call: Call) = perform(call) {
         val player = screen.player
         val index = call.getInt("index", 0)!!
         fun track() = song(requireNotNull(call.getObject("track")))
@@ -246,7 +243,7 @@ class MusicPlugin : Plugin() {
         return JSObject().put("endsAt", timer.endsAtMs).put("atEnd", timer.atTrackEnd)
     }
 
-    @PluginMethod fun snapshot(call: PluginCall) = perform(call) {
+    fun snapshot(call: Call) = perform(call) {
         val player = screen.player
         val queue = player.queue.value
         val order = player.playOrder.value
@@ -297,7 +294,7 @@ class MusicPlugin : Plugin() {
             .put("error", player.playbackError.value)
     }
 
-    @PluginMethod fun deviceSettings(call: PluginCall) = perform(call) {
+    fun deviceSettings(call: Call) = perform(call) {
         val host = screen
         val account = host.auth().namespace
         val prefs = host.prefs
@@ -320,11 +317,11 @@ class MusicPlugin : Plugin() {
 
     /** The interface language as Android keeps it, which the page adopts on start (#17): it may have been changed
      *  in the phone's own settings for the app. */
-    @PluginMethod fun language(call: PluginCall) = perform(call) {
+    fun language(call: Call) = perform(call) {
         JSObject().put("choice", Texts.choice()).put("system", Texts.system())
     }
 
-    @PluginMethod fun changeDeviceSetting(call: PluginCall) = perform(call) {
+    fun changeDeviceSetting(call: Call) = perform(call) {
         val host = screen
         val result = JSObject()
         when (call.getString("setting")) {
@@ -357,7 +354,7 @@ class MusicPlugin : Plugin() {
         result
     }
 
-    @PluginMethod fun downloads(call: PluginCall) = perform(call) {
+    fun downloads(call: Call) = perform(call) {
         val offline = screen.offline
         val rows = JSONArray()
         offline.collectionsFor(screen.account).sortedByDescending { it.pinnedAt }.forEach { item ->
@@ -369,7 +366,7 @@ class MusicPlugin : Plugin() {
         JSObject().put("rows", rows)
     }
 
-    @PluginMethod fun offlineTracks(call: PluginCall) = perform(call) {
+    fun offlineTracks(call: Call) = perform(call) {
         val key = call.getString("key")
         val account = screen.account
         val collections = screen.offline.collectionsFor(account)
@@ -383,7 +380,7 @@ class MusicPlugin : Plugin() {
         JSObject().put("songs", JSONArray(screen.gson.toJson(songs)))
     }
 
-    @PluginMethod fun playlists(call: PluginCall) = perform(call) {
+    fun playlists(call: Call) = perform(call) {
         val library = screen.library
         val id = call.getString("id")
         val cached = call.getBoolean("cached") == true
@@ -398,7 +395,7 @@ class MusicPlugin : Plugin() {
         result
     }
 
-    @PluginMethod fun searchHistory(call: PluginCall) = perform(call) {
+    fun searchHistory(call: Call) = perform(call) {
         val prefs = screen.prefs
         when (call.getString("action", "read")) {
             "record" -> prefs.recordSearch(requireNotNull(call.getString("query")))
@@ -410,19 +407,19 @@ class MusicPlugin : Plugin() {
         JSObject().put("history", JSONArray(prefs.searchHistory.first()))
     }
 
-    @PluginMethod fun trackDownload(call: PluginCall) = perform(call) {
+    fun trackDownload(call: Call) = perform(call) {
         screen.downloadTracker.track(requireNotNull(call.getString("videoId")), requireNotNull(call.getString("jobId")),
             requireNotNull(call.getString("title")), screen.auth())
         JSObject()
     }
 
-    @PluginMethod fun librarySongs(call: PluginCall) = perform(call) {
+    fun librarySongs(call: Call) = perform(call) {
         val songs = if (call.getBoolean("cached") == true) screen.library.savedSongMetadata(screen.account)
             else screen.library.getSongs(forceRefresh = call.getBoolean("refresh") == true).getOrThrow()
         JSObject().put("songs", JSONArray(screen.gson.toJson(songs)))
     }
 
-    @PluginMethod fun songDownload(call: PluginCall) = perform(call) {
+    fun songDownload(call: Call) = perform(call) {
         val id = requireNotNull(call.getString("id"))
         val offline = screen.offline
         val state = offline.songStatesFor(screen.account)[id] ?: OfflineSongState.NONE
@@ -439,13 +436,13 @@ class MusicPlugin : Plugin() {
         JSObject().put("state", (offline.songStatesFor(screen.account)[id] ?: OfflineSongState.NONE).name)
     }
 
-    @PluginMethod fun unpin(call: PluginCall) = perform(call) {
+    fun unpin(call: Call) = perform(call) {
         val key = requireNotNull(call.getString("key"))
         if (screen.offline.collectionsFor(screen.account).any { it.key == key }) screen.offline.unpin(key)
         JSObject()
     }
 
-    @PluginMethod fun pin(call: PluginCall) = perform(call) {
+    fun pin(call: Call) = perform(call) {
         val tracks = requireNotNull(call.getArray("tracks"))
         val songs = (0 until tracks.length()).map { song(tracks.getJSONObject(it)) }
         require(songs.isNotEmpty())

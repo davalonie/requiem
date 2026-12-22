@@ -5,7 +5,7 @@ compared against it for the whole migration, and every deliberate change is reco
 
 | File | Content |
 | --- | --- |
-| `routes.json`, `ROUTES.md` | Generated inventory: 102 operations on 90 paths, plus static files, FastAPI's own pages, the private 8001 listener, the 8002 gateway, Subsonic verbs and Capacitor bridge commands. Each entry has a keep, change or retire decision, the owning issue and its consumers. |
+| `routes.json`, `ROUTES.md` | Generated inventory: 102 operations on 90 paths, plus static files, FastAPI's own pages, the private 8001 listener, the 8002 gateway, Subsonic verbs and Android bridge commands. Each entry has a keep, change or retire decision, the owning issue and its consumers. |
 | `DATA-MAP.md` | The 27 tables, their owner keys and class (fact, job, cache, secret, Aurral) and what 1.0 does with each one. |
 | `scenarios/*.json` | Requests replayed against a fictitious installation. |
 | `captures/0.x/*.json` | What 0.X answered: status, contract headers, body, calls to Navidrome and providers, and logical state changes. |
@@ -77,7 +77,7 @@ REQUIEM_SERVER_BINARY=../../target/debug/requiem-server ../../.venv/bin/python -
 - **State.** `state.logical_v1` reads the same logical collections from the 1.0 schema.
 
 `ROUTES.md` counts a route as used by Android when the path appears in the Kotlin sources. Most
-are paths the Capacitor `request` bridge forwards for Svelte. Ten of the 27 Retrofit methods
+are paths the `request` order of the bridge forwards for Svelte. Ten of the 27 Retrofit methods
 left from the Compose UI are no longer called.
 
 ## Rules

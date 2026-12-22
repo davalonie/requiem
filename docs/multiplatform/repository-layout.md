@@ -32,12 +32,12 @@ requiem/
 │   │   ├── android/                Kotlin and Media3
 │   │   └── ios/                    Swift and AVPlayer
 │   ├── tauri-plugin-downloads/     Platform transfers and storage access
-│   └── tauri-plugin-device/        Platform capabilities and OS integrations
+│   └── tauri-plugin-device/        The orders of the Android app, answered by Kotlin in android/
 ├── src-tauri/
 │   ├── src/                        Startup, plugin registration and wiring
 │   ├── capabilities/               Permissions for each window and target
 │   ├── icons/
-│   ├── gen/{android,apple}/        Tauri-generated platform projects
+│   ├── gen/apple/                  Tauri-generated project. Android's is android/
 │   ├── tauri.conf.json
 │   └── Cargo.toml
 ├── tests/
@@ -53,7 +53,7 @@ requiem/
 | --- | --- |
 | `middleware/frontend/` | Done: `frontend/`, with the image built from the repository root |
 | Remaining `middleware/` | Not moved. Each route is rewritten in `server/` (Rust) once its reference scenario passes, then retired; the Python that survives goes to the helper |
-| `android/` | Extract reusable Kotlin into plugins. Keep the existing app buildable through the upgrade rehearsal |
+| `android/` | Done: it stays the app's Android project, with Tauri's library inside. Signing, services and data did not move |
 | `ios/` | Preserve the Swift prototype until the Tauri app passes the physical device checks |
 | Browser player store | Move browser effects into `platform/web/` and shared decisions into `requiem-core` |
 

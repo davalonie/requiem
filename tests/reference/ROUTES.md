@@ -144,11 +144,9 @@ The 1.0 proxy must allow at least these verbs (`stream` and `download` stay refu
 | `unstar` | android, web |
 | `updatePlaylist` | android |
 
-## Capacitor bridge commands
+## Android bridge commands
 
-- **RequiemImport** (#61 #64 #67): `openBulkImport`, `pickCover`, `pickManualAudio`
-- **RequiemLogin** (#61 #64 #67): `authentik`, `browserSignIn`, `defaults`, `setup`, `signIn`
-- **Requiem** (#61 #64 #67): `changeDeviceSetting`, `command`, `compat`, `deviceSettings`, `downloads`, `identity`, `language`, `librarySongs`, `logout`, `offlineTracks`, `pin`, `playlists`, `request`, `searchHistory`, `snapshot`, `songDownload`, `trackDownload`, `unpin`
+- **DevicePlugin** (#61 #64 #67): `authentik`, `browserSignIn`, `changeDeviceSetting`, `command`, `compat`, `defaults`, `deviceSettings`, `downloads`, `identity`, `language`, `librarySongs`, `logout`, `offlineTracks`, `openBulkImport`, `pickCover`, `pickManualAudio`, `pin`, `playlists`, `request`, `searchHistory`, `setup`, `signIn`, `snapshot`, `songDownload`, `trackDownload`, `unpin`
 
 ## Client paths with no 0.X route
 

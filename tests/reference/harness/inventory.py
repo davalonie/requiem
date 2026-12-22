@@ -85,7 +85,7 @@ EXTRA_CONSUMERS = {
     ("GET", "/api/oidc/callback"): {"infrastructure": ["identity provider redirect (services/oidc.py)"]},
 }
 
-# Plugins Svelte calls through Capacitor on Android. In 1.0 they become Tauri commands under the #61 contract.
+# The orders Svelte gives the phone on Android, through Tauri since #67.
 BRIDGE_PLUGINS = ROOT / "android" / "app" / "src" / "main" / "java"
 
 
@@ -170,13 +170,13 @@ def _bridge_commands() -> list[dict]:
     commands = []
     for file in sorted(BRIDGE_PLUGINS.rglob("*.kt")):
         text = file.read_text()
-        name = re.search(r'@CapacitorPlugin\(\s*name\s*=\s*"(\w+)"', text)
+        name = re.search(r'@TauriPlugin\s+class\s+(\w+)', text)
         if not name:
             continue
-        methods = re.findall(r"@PluginMethod[^\n]*?\n?\s*(?:override\s+)?fun\s+(\w+)", text)
+        methods = re.findall(r"@Command\s+fun\s+(\w+)", text)
         commands.append({"plugin": name.group(1), "file": str(file.relative_to(ROOT)), "methods": sorted(methods),
                          "decision": "change", "issue": "#61 #64 #67",
-                         "note": "Becomes Tauri commands and events under the playback contract."})
+                         "note": "Three Capacitor plugins in 0.X (Requiem, RequiemLogin and RequiemImport), one Tauri plugin in 1.0."})
     return commands
 
 
@@ -222,7 +222,7 @@ def markdown(data: dict) -> str:
               "The 1.0 proxy must allow at least these verbs (`stream` and `download` stay refused).", "",
               "| Verb | Clients |", "| --- | --- |"]
     lines += [f"| `{verb}` | {', '.join(clients)} |" for verb, clients in data["library_verbs"].items()]
-    lines += ["", "## Capacitor bridge commands", ""]
+    lines += ["", "## Android bridge commands", ""]
     for b in data["bridge_commands"]:
         lines.append(f"- **{b['plugin']}** ({b['issue']}): " + ", ".join(f"`{m}`" for m in b["methods"]))
     stray = {k: v for k, v in data["client_paths_without_route"].items() if v}

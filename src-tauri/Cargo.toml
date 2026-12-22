@@ -2,7 +2,7 @@
 # server's: the interface libraries of each system are needed only here.
 [workspace]
 resolver = "3"
-members = [".", "../plugins/tauri-plugin-playback"]
+members = [".", "../plugins/tauri-plugin-device", "../plugins/tauri-plugin-playback"]
 
 [workspace.package]
 version = "1.0.0-dev"
@@ -51,6 +51,12 @@ tauri-build.workspace = true
 
 [dependencies]
 tauri = { workspace = true, features = ["wry", "compression"] }
+
+# Android has its own session, in the playback service. The rest share the plugin with Core inside.
+[target.'cfg(target_os = "android")'.dependencies]
+tauri-plugin-device = { path = "../plugins/tauri-plugin-device" }
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
 tauri-plugin-playback = { path = "../plugins/tauri-plugin-playback" }
 
 [target.'cfg(target_os = "linux")'.dependencies]

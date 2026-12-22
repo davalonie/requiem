@@ -25,7 +25,7 @@ That was done once the shared examples gave the same results through the browser
 
 - `frontend/scripts/build-core.sh` builds `requiem-wasm` and runs `wasm-bindgen --target web`
   into `playback/pkg`, which is not committed.
-  - Vite runs it at every build and dev start, except in `capacitor` mode.
+  - Vite runs it at every build and dev start, except in the `android` and `tauri` modes.
   - `npm test` runs it first.
   - It refuses a `wasm-bindgen` that differs from Cargo.lock's. `tools/preparar-entorno.sh`
     installs the right one.
