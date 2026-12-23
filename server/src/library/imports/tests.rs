@@ -16,12 +16,17 @@ struct Fixture {
 }
 
 async fn fixture(catalogue: Value) -> Fixture {
+    fixture_with(catalogue, |_| ()).await
+}
+
+async fn fixture_with(catalogue: Value, adjust: impl FnOnce(&mut crate::Config)) -> Fixture {
     let dir = tempfile::tempdir().unwrap();
     let log = dir.path().join("fetched.log");
     let search = dir.path().join("search.json");
     std::fs::write(&search, catalogue.to_string()).unwrap();
     let (fetched, answers) = (log.clone(), search.clone());
     let lab = Lab::new_with(None, move |cfg| {
+        adjust(cfg);
         cfg.sources.youtube = vec!["stream".into(), "persist".into()];
         let env = &mut cfg.helper.env;
         env.push(("REQUIEM_HELPER_FAKE_DOWNLOAD".into(), "1".into()));
@@ -566,6 +571,81 @@ fn three_imports_run_at_once_and_one_per_person() {
     assert!(imports.reserve(4, 14).is_ok());
 }
 
+/// The state of the import when its playlist appears, and the songs in it.
+async fn first_batch(lab: &Lab, token: &str, id: &str) -> (Value, Vec<Value>) {
+    let begin = Instant::now();
+    loop {
+        let (_, v) = lab
+            .json(Method::GET, &format!("/api/import/{id}"), token, None)
+            .await;
+        if let Some(playlist) = v["playlistId"].as_str() {
+            return (v["status"].clone(), playlist_songs(lab, playlist).await);
+        }
+        assert!(
+            begin.elapsed() < Duration::from_secs(30),
+            "no playlist: {v}"
+        );
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+}
+
+#[tokio::test]
+async fn songs_the_library_has_do_not_wait_for_the_downloads() {
+    let f = fixture(json!({
+        "Ola Lenta Marea": [found("slowmarea01", "Marea", "Ola Lenta")],
+    }))
+    .await;
+    let lab = &f.lab;
+    library_song(lab, "nd-lluvia", "Lluvia", "Faro Sur").await;
+    let ana = lab.login("ana").await;
+    let content = format!("{HEADER}Lluvia,Faro Sur,Costa,1000\nMarea,Ola Lenta,Costa,1000\n");
+    let id = start(lab, &ana, &content, None).await;
+    let early = first_batch(lab, &ana, &id).await;
+    assert_eq!(early, (json!("running"), vec![json!("nd-lluvia")]));
+    assert_eq!(stopped(lab, &ana, &id).await["ready"], 2);
+}
+
+/// Each position asked the database at once. Past its queue, a choice made before was asked again,
+/// some songs failed and other requests got 503.
+#[tokio::test]
+async fn a_large_import_does_not_flood_the_database() {
+    let two = [
+        found("vidmarea001", "Marea", "Ola Lenta"),
+        found("vidmarea002", "Marea", "Ola Lenta"),
+    ];
+    let catalogue = json!({"Ola Lenta Marea": two});
+    let f = fixture_with(catalogue, |cfg| cfg.storage.queue_capacity = 24).await;
+    let lab = &f.lab;
+    let ana = lab.login("ana").await;
+    let marea = "Marea,Ola Lenta,Costa,1000\n";
+    let first = start(lab, &ana, &format!("{HEADER}{marea}"), None).await;
+    let v = stopped(lab, &ana, &first).await;
+    let choice = json!({"revision": v["revision"], "action": "confirm", "index": 0,
+        "source_id": "vidmarea002", "itemRevision": v["items"][0]["choiceRevision"]});
+    assert_eq!(decide(lab, &ana, &first, choice).await.0, 200);
+    stopped(lab, &ana, &first).await;
+    lab.nd.songs.lock().await.clear();
+    remove_files(&lab.music());
+
+    let songs = 300;
+    let mut content = HEADER.to_owned();
+    for n in 0..songs {
+        let title = format!("Lluvia {n:04}");
+        library_song(lab, &format!("nd-{n:04}"), &title, "Faro Sur").await;
+        content.push_str(&format!("{title},Faro Sur,Costa,1000\n"));
+    }
+    content.push_str(marea);
+    let id = start(lab, &ana, &content, None).await;
+    let v = stopped(lab, &ana, &id).await;
+    let unlike = |i: &&Value| i["state"] != "ready" || !i["reason"].is_null();
+    let items = v["items"].as_array().unwrap();
+    assert_eq!(items.iter().find(unlike), None);
+    assert_eq!(items[songs]["remembered"], true, "not asked again");
+    let playlist = playlist_songs(lab, v["playlistId"].as_str().unwrap()).await;
+    assert_eq!(playlist.len(), songs + 1);
+    assert_eq!(playlist[songs - 1], json!(format!("nd-{:04}", songs - 1)));
+}
+
 #[tokio::test]
 async fn the_playlist_grows_while_the_import_goes_on() {
     let f = fixture(json!({
@@ -581,20 +661,7 @@ async fn the_playlist_grows_while_the_import_goes_on() {
     );
     let id = start(lab, &ana, &content, None).await;
     // The first song is in the playlist while the two slow ones still download (five seconds).
-    let begin = Instant::now();
-    let early = loop {
-        let (_, v) = lab
-            .json(Method::GET, &format!("/api/import/{id}"), &ana, None)
-            .await;
-        if let Some(playlist) = v["playlistId"].as_str() {
-            break (v["status"].clone(), playlist_songs(lab, playlist).await);
-        }
-        assert!(
-            begin.elapsed() < Duration::from_secs(30),
-            "no playlist: {v}"
-        );
-        tokio::time::sleep(Duration::from_millis(50)).await;
-    };
+    let early = first_batch(lab, &ana, &id).await;
     assert_eq!(early.0, "running");
     assert_eq!(early.1.len(), 1);
     let v = stopped(lab, &ana, &id).await;

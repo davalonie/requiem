@@ -18,6 +18,7 @@
 mod batch;
 mod inbox;
 mod manual;
+mod page;
 mod run;
 pub(crate) mod source;
 #[cfg(test)]
@@ -27,6 +28,7 @@ mod wait;
 use super::*;
 use crate::catalog;
 use axum::extract::Path as UrlPath;
+use page::{Page, Shown, Tally};
 use source::{Playlist, SourceError};
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -251,24 +253,6 @@ impl Item {
             _ => &self.track,
         }
     }
-    fn view(&self) -> Value {
-        let mut out = self.detail.clone();
-        out.entry("selected").or_insert(Value::Null);
-        out.insert("track".into(), Value::Object(self.track.clone()));
-        out.insert("state".into(), json!(self.state));
-        out.insert("candidates".into(), Value::Array(self.candidates.clone()));
-        out.insert("song_id".into(), json!(self.song));
-        out.insert("outcome".into(), json!(self.outcome));
-        out.entry("timings").or_insert_with(|| json!({}));
-        out.insert("reason".into(), json!(self.reason));
-        out.insert("choice_revision".into(), json!(self.revision));
-        out.insert("review_order".into(), json!(self.review_order));
-        out.insert("choiceRevision".into(), json!(self.revision));
-        let pending = self.detail.get("manual_pending").cloned();
-        out.insert("manualPending".into(), pending.unwrap_or(json!(false)));
-        out.insert("reviewOrder".into(), json!(self.review_order));
-        Value::Object(out)
-    }
 }
 
 /// Source text as 0.X used it (a non-text value from Spotify is shown as written).
@@ -337,11 +321,38 @@ pub(crate) fn load_job(c: &rusqlite::Connection, job: i64) -> requiem_store::Res
         .optional()?)
 }
 
-pub(crate) fn load_items(c: &rusqlite::Connection, job: i64) -> requiem_store::Result<Vec<Item>> {
+/// Which positions of an import are wanted: a large one has thousands, each with its evidence.
+#[derive(Clone, Copy)]
+pub(crate) enum Which {
+    All,
+    In(&'static str),
+    /// Not settled: the worker still has something to do.
+    Open,
+    At(i64),
+}
+impl Which {
+    fn sql(self) -> String {
+        match self {
+            Self::All => "1".into(),
+            Self::In(state) => format!("p.state='{state}'"),
+            Self::Open => format!("p.state NOT IN ('{}')", SETTLED.join("','")),
+            Self::At(position) => format!("p.position={position}"),
+        }
+    }
+}
+
+pub(crate) fn load_items(
+    c: &rusqlite::Connection,
+    job: i64,
+    which: Which,
+) -> requiem_store::Result<Vec<Item>> {
     let mut candidates: HashMap<i64, Vec<Value>> = HashMap::new();
-    let mut q = c.prepare(
-        "SELECT position,evidence FROM import_candidates WHERE job_id=? ORDER BY position,rank",
-    )?;
+    let which = which.sql();
+    let mut q = c.prepare(&format!(
+        "SELECT c.position,c.evidence FROM import_candidates c JOIN import_positions p
+         ON p.job_id=c.job_id AND p.position=c.position
+         WHERE c.job_id=? AND {which} ORDER BY c.position,c.rank",
+    ))?;
     let rows = q.query_map([job], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))?;
     for row in rows {
         let (position, evidence) = row?;
@@ -350,11 +361,12 @@ pub(crate) fn load_items(c: &rusqlite::Connection, job: i64) -> requiem_store::R
             .or_default()
             .push(serde_json::from_str(&evidence).unwrap_or(Value::Null));
     }
-    let mut q = c.prepare(
+    let mut q = c.prepare(&format!(
         "SELECT p.position,p.source_track,p.state,p.track_id,t.source_id,p.outcome,p.reason,
          p.review_order,p.revision,p.detail,p.report_id FROM import_positions p
-         LEFT JOIN tracks t ON t.id=p.track_id WHERE p.job_id=? ORDER BY p.position",
-    )?;
+         LEFT JOIN tracks t ON t.id=p.track_id
+         WHERE p.job_id=? AND {which} ORDER BY p.position",
+    ))?;
     let rows = q.query_map([job], |r| {
         let object = |text: String| -> Map<String, Value> {
             serde_json::from_str::<Value>(&text)
@@ -568,206 +580,51 @@ pub(crate) async fn save(s: &Server, job: i64, mut save: Save) -> Result<i64> {
         .await?)
 }
 
-/// Counts of 0.X `_progress`: disjoint processing states. Stored audio waiting for Navidrome is
-/// not a failure.
-fn progress(items: &[Item]) -> Map<String, Value> {
-    let count = |states: &[&str]| {
-        items
-            .iter()
-            .filter(|i| states.contains(&i.state.as_str()))
-            .count()
-    };
-    let errors = count(&["not_found", "download_failed", "search_failed"]);
-    let review = count(&["review"]);
-    let mut out = Map::new();
-    out.insert(
-        "current".into(),
-        json!(count(&[
-            "ready",
-            "indexing",
-            "review",
-            "not_found",
-            "download_failed",
-            "search_failed",
-            "skipped",
-            "source_unavailable"
-        ])),
-    );
-    let outcome = |o: &str| {
-        items
-            .iter()
-            .filter(|i| i.outcome.as_deref() == Some(o))
-            .count()
-    };
-    out.insert("downloaded".into(), json!(outcome("downloaded")));
-    out.insert("existing".into(), json!(outcome("existing")));
-    out.insert("failed".into(), json!(review + errors));
-    out.insert("needsReview".into(), json!(review));
-    out.insert("errors".into(), json!(errors));
-    out.insert("ready".into(), json!(count(&["ready"])));
-    out.insert("indexing".into(), json!(count(&["indexing"])));
-    out.insert("queued".into(), json!(count(&["pending"])));
-    out.insert(
-        "inProgress".into(),
-        json!(count(&["searching", "downloading"])),
-    );
-    out.insert("skipped".into(), json!(count(&["skipped"])));
-    out.insert(
-        "legacySkipped".into(),
-        json!(
-            items
-                .iter()
-                .filter(|i| i.state == "skipped"
-                    && i.detail.get("manual_pending") != Some(&json!(true)))
-                .count()
-        ),
-    );
-    out.insert("unavailable".into(), json!(count(&["source_unavailable"])));
-    out
-}
-
-/// The phase a finished import shows (an older saved phase may say review only because it was
-/// indexing).
-pub(crate) fn finished_phase(items: &[Item], info: &Map<String, Value>) -> &'static str {
-    let p = progress(items);
-    if p["failed"] != json!(0) {
-        "review"
-    } else if p["indexing"] != json!(0) {
-        "indexing_pending"
-    } else if info.get("source_complete") != Some(&json!(true)) {
-        "source_partial"
-    } else {
-        "complete"
-    }
-}
-
-/// 0.X `_result`: what the web shows for one import.
-fn view(imports: &Imports, job: &Job, items: &[Item], with_items: bool) -> Value {
-    let run = imports.get(job.id);
-    let progress = progress(items);
-    let total = items.len();
-    let complete = job.source_info.get("source_complete") == Some(&json!(true));
-    let n = |k: &str| progress[k].as_u64().unwrap_or(0) as usize;
-    let pending = job.state != "done"
-        || job.error.as_deref().is_some_and(|e| !e.is_empty())
-        || !complete
-        || n("ready") + n("skipped") != total
-        || n("legacySkipped") > 0;
-    let phase = if job.state == "done" {
-        finished_phase(items, &job.source_info).to_owned()
-    } else {
-        job.phase.clone()
-    };
-    let not_retrieved = match job.source_info.get("source_total") {
-        Some(Value::Number(t)) => json!((t.as_u64().unwrap_or(0) as usize).saturating_sub(total)),
-        _ => Value::Null,
-    };
-    let running = job.state == "running";
-    let accepting = !running
-        || run.as_ref().is_some_and(|r| {
-            r.accepting.load(Ordering::SeqCst) && !r.cancelled.load(Ordering::SeqCst)
-        });
-    let failures: Vec<Value> = items
-        .iter()
-        .filter(|i| FAILED.contains(&i.state.as_str()))
-        .map(|i| {
-            json!(format!(
-                "{} - {} — {}",
-                i.text("artist"),
-                i.text("title"),
-                i.state
-            ))
-        })
-        .collect();
-    let mut out = Map::new();
-    out.insert(
-        "importId".into(),
-        json!(downloads::public_text(&job.public)),
-    );
-    out.insert("name".into(), json!(job.name));
-    out.insert(
-        "status".into(),
-        json!(if job.state == "paused" {
-            "error"
-        } else {
-            job.state.as_str()
-        }),
-    );
-    out.insert("resumeAvailable".into(), json!(job.state == "paused"));
-    // Only for a saved choice that waits its turn: for this person's other import or the server.
-    if job.state == "queued" {
-        let what = match imports.full(job.account, job.id) {
-            Some(Full::Account) => "account",
-            _ => "server",
-        };
-        out.insert("waitingFor".into(), json!(what));
-    }
-    out.insert("hasPendingWork".into(), json!(pending));
-    out.insert("total".into(), json!(total));
-    out.insert("sourceInfo".into(), Value::Object(job.source_info.clone()));
-    out.insert("notRetrieved".into(), not_retrieved);
-    out.extend(progress);
-    out.insert("playlistId".into(), json!(job.playlist));
-    out.insert("error".into(), json!(job.error));
-    out.insert("acceptingDecisions".into(), json!(accepting));
-    out.insert("manualInboxAvailable".into(), json!(true));
-    out.insert("revision".into(), json!(job.revision));
-    out.insert("phase".into(), json!(phase));
-    out.insert("timings".into(), Value::Object(job.timings.clone()));
-    if with_items {
-        out.insert("failures".into(), Value::Array(failures));
-        out.insert(
-            "items".into(),
-            Value::Array(items.iter().map(Item::view).collect()),
-        );
-    }
-    Value::Object(out)
+fn own_job(c: &rusqlite::Connection, account: i64, public: &[u8]) -> rusqlite::Result<Option<Job>> {
+    let sql = "WHERE j.public_id=? AND j.account_id=? AND j.kind='playlist_import'";
+    c.query_row(&format!("{JOB} {sql}"), params![public, account], job_row)
+        .optional()
 }
 
 /// The person's own import, or 404.
-pub(crate) async fn owned(s: &Server, account: i64, id: &str) -> Result<(Job, Vec<Item>)> {
+pub(crate) async fn owned(
+    s: &Server,
+    account: i64,
+    id: &str,
+    which: Which,
+) -> Result<(Job, Vec<Item>)> {
     let public = downloads::parse_public(id).ok_or_else(import_not_found)?;
     s.store
         .facts
         .read(move |c| {
-            let job = c
-                .query_row(
-                    &format!(
-                        "{JOB} WHERE j.public_id=? AND j.account_id=? AND j.kind='playlist_import'"
-                    ),
-                    params![public.as_slice(), account],
-                    job_row,
-                )
-                .optional()?;
-            Ok(match job {
-                Some(job) => {
-                    let items = load_items(c, job.id)?;
-                    Some((job, items))
-                }
-                None => None,
-            })
+            let Some(job) = own_job(c, account, public.as_slice())? else {
+                return Ok(None);
+            };
+            let items = load_items(c, job.id, which)?;
+            Ok(Some((job, items)))
         })?
         .await?
         .ok_or_else(import_not_found)
 }
 
-async fn answer(s: &Server, job: i64) -> Result<Json<Value>> {
-    let (job, items) = s
+/// The same without its positions.
+async fn owned_job(s: &Server, account: i64, id: &str) -> Result<Job> {
+    let public = downloads::parse_public(id).ok_or_else(import_not_found)?;
+    s.store
+        .facts
+        .read(move |c| Ok(own_job(c, account, public.as_slice())?))?
+        .await?
+        .ok_or_else(import_not_found)
+}
+
+async fn answer(s: &Server, job: i64) -> Result<Page> {
+    let shown = s
         .store
         .facts
-        .read(move |c| {
-            let job = load_job(c, job)?;
-            Ok(match job {
-                Some(job) => {
-                    let items = load_items(c, job.id)?;
-                    Some((job, items))
-                }
-                None => None,
-            })
-        })?
+        .read(move |c| load_job(c, job)?.map(|job| Shown::read(c, job)).transpose())?
         .await?
         .ok_or_else(import_not_found)?;
-    Ok(Json(view(&s.library.imports, &job, &items, true)))
+    Ok(shown.answer(&s.library.imports))
 }
 
 /// The person may still write to a library of theirs (0.X `require_library_access`). Without a
@@ -1162,15 +1019,15 @@ async fn list(State(s): State<App>, headers: HeaderMap) -> Result<Json<Value>> {
                 .collect::<rusqlite::Result<Vec<Job>>>()?;
             let mut out = Vec::new();
             for job in jobs {
-                let items = load_items(c, job.id)?;
-                out.push((job, items));
+                let tally = Tally::read(c, job.id)?;
+                out.push((job, tally));
             }
             Ok(out)
         })?
         .await?;
     let imports: Vec<Value> = jobs
         .iter()
-        .map(|(job, items)| view(&s.library.imports, job, items, false))
+        .map(|(job, tally)| Value::Object(page::summary(&s.library.imports, job, tally)))
         .collect();
     Ok(Json(json!({ "imports": imports })))
 }
@@ -1180,10 +1037,20 @@ async fn status(
     State(s): State<App>,
     headers: HeaderMap,
     UrlPath(id): UrlPath<String>,
-) -> Result<Json<Value>> {
+) -> Result<Page> {
     let p = session::current(&s, &headers).await?;
-    let (job, items) = owned(&s, p.id, &id).await?;
-    Ok(Json(view(&s.library.imports, &job, &items, true)))
+    let public = downloads::parse_public(&id).ok_or_else(import_not_found)?;
+    let shown = s
+        .store
+        .facts
+        .read(move |c| {
+            own_job(c, p.id, public.as_slice())?
+                .map(|job| Shown::read(c, job))
+                .transpose()
+        })?
+        .await?
+        .ok_or_else(import_not_found)?;
+    Ok(shown.answer(&s.library.imports))
 }
 
 #[derive(Deserialize)]
@@ -1203,7 +1070,7 @@ async fn remove(
     if body.revision < 0 {
         return Err(invalid());
     }
-    let (job, _) = owned(&s, p.id, &id).await?;
+    let job = owned_job(&s, p.id, &id).await?;
     if job.state == "running"
         || s.library.imports.get(job.id).is_some()
         || body.revision != job.revision
@@ -1238,9 +1105,9 @@ async fn cancel(
     State(s): State<App>,
     headers: HeaderMap,
     UrlPath(id): UrlPath<String>,
-) -> Result<Json<Value>> {
+) -> Result<Page> {
     let p = session::current(&s, &headers).await?;
-    let (job, _) = owned(&s, p.id, &id).await?;
+    let job = owned_job(&s, p.id, &id).await?;
     let mut header = Header::from(&job);
     // One that waits stops waiting and keeps its choices. If its turn came just now, it is running.
     s.library.imports.waiting.withdraw(job.id);

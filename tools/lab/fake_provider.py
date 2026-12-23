@@ -5,7 +5,8 @@
 - 0.X runs as `uvicorn fake_provider:app`, with its search and download replaced.
 
 Everything follows from a song's number, so nothing has to be shared but the environment:
-REQUIEM_FAKE_AUDIO (folder with the prepared audio) and REQUIEM_FAKE_LOG (one line per call).
+REQUIEM_FAKE_AUDIO (folder with the prepared audio), REQUIEM_FAKE_LOG (one line per call) and, to
+look at something else than time, REQUIEM_FAKE_WAITS (seconds of a search and of a download).
 """
 from __future__ import annotations
 
@@ -16,7 +17,7 @@ import sys
 import time
 from pathlib import Path
 
-SEARCH_S, DOWNLOAD_S = 0.12, 0.40
+SEARCH_S, DOWNLOAD_S = (float(v) for v in os.environ.get("REQUIEM_FAKE_WAITS", "0.12,0.40").split(","))
 SYLLABLES = ["ba", "ce", "di", "fo", "gu", "la", "me", "ni", "po", "ru", "sa", "te", "vi", "zo", "ña", "ke"]
 LENGTHS = [150 + 3 * n for n in range(40)]  # seconds
 OTHER = {"fakA": 9, "fakB": -9, "fakL": 30, "fake": 0}  # how much longer each kind of recording is

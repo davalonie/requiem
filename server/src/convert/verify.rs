@@ -584,22 +584,23 @@ fn imports(dst: &Connection, view: &mut View) -> Result<()> {
         let Some(job) = crate::library::imports::load_job(dst, id)? else {
             continue;
         };
-        let items: Vec<_> = crate::library::imports::load_items(dst, id)?
-            .into_iter()
-            .map(|i| {
-                json!([
-                    i.track,
-                    i.state,
-                    i.song,
-                    i.outcome,
-                    i.reason,
-                    i.revision,
-                    i.review_order,
-                    i.detail,
-                    i.candidates
-                ])
-            })
-            .collect();
+        let items: Vec<_> =
+            crate::library::imports::load_items(dst, id, crate::library::imports::Which::All)?
+                .into_iter()
+                .map(|i| {
+                    json!([
+                        i.track,
+                        i.state,
+                        i.song,
+                        i.outcome,
+                        i.reason,
+                        i.revision,
+                        i.review_order,
+                        i.detail,
+                        i.candidates
+                    ])
+                })
+                .collect();
         let updated: i64 =
             dst.query_row("SELECT updated_at_ms FROM jobs WHERE id=?", [id], |r| {
                 r.get(0)

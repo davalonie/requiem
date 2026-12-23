@@ -701,7 +701,9 @@ answers and recovery: `POST /api/import/spotify`, `POST /api/import/file`, `GET 
     instead, page by page with its snapshot checked at the end.
 - **The worker**, per position, as 0.X's:
   1. The library: a strict `search3` by title, ranked with the import matcher of
-     `requiem-engine`. Lookups go one at a time in position order.
+     `requiem-engine`. Lookups go one at a time in position order, with at most 16 positions
+     open ahead of them. Opening the whole playlist at once filled the database's queue: past
+     some hundreds of positions, a choice made before could be asked again and a song could fail.
   2. YouTube Music: up to three queries through the helper until one gives a recording the
      matcher accepts on its own, or two that both qualify (the person chooses). Two searches
      run at once per import. A recording the person confirmed for the same source item in an
@@ -709,9 +711,10 @@ answers and recovery: `POST /api/import/spotify`, `POST /api/import/file`, `GET 
   3. The audio: `downloads::publish`, the same path as a single download, with one retry after
      a transient provider failure. Two per import, inside the helper's download lane. Inside
      the helper, a media URL YouTube refuses (HTTP 403) is fetched again at once, up to twice.
-  4. Indexing, while the round goes on: the first song downloaded goes into the playlist at
-     once, then at most one batch every 10 s (a scan of the folders written to, the lookups,
-     the playlist rewritten when it gained songs).
+  4. The playlist, while the round goes on: the first song downloaded goes in at once, then at
+     most one batch every 10 s (a scan of the folders written to, the lookups, the playlist
+     rewritten when it gained songs). When nothing needs a download yet, the songs the library
+     already has go in after 3 s.
   5. At the end of the round, a download that still failed is tried once more, without
      searching again. Then the remaining songs are indexed, with rechecks after 3, 6, 12 and
      24 s.
@@ -778,6 +781,39 @@ answers and recovery: `POST /api/import/spotify`, `POST /api/import/file`, `GET 
     - the whole import takes as long: 39 to 71 s against 37 to 71 s in 0.X. The two downloads
       at a time set it, and YouTube's speed varies that much between consecutive runs;
     - the server's peak memory is 75 to 97 MB, against 144 to 154 MB for 0.X.
+  - **Speed of large imports** (#85). Measured on 23-12-2026 with invented songs
+    (`tools/lab/import_scale.py`): both servers get the same answers after the same waits (0.12 s a
+    search, 0.4 s a download), so the difference is theirs and not YouTube's. A tenth of each list
+    is already in the library, a tenth is repeated, and some songs are missing, ambiguous, refused
+    once or withdrawn. Medians of five runs of 100 songs and two of 500; one run of 1,800. 1.0 was
+    built without link-time optimisation.
+
+    | | 100: 0.X | 1.0 | 500: 0.X | 1.0 | 1,800: 0.X | 1.0 |
+    | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+    | Whole import, s | 20.7 | 19.2 | 95.9 | 89.2 | 383 | 322 |
+    | First song in the playlist, s | 20.6 | 2.0 | 95.8 | 2.1 | 383 | 2.1 |
+    | Songs in the playlist | 76 | 84 | 385 | 420 | 1,397 | 1,512 |
+    | CPU, s | 3.3 | 1.6 | 24.9 | 9.5 | 172 | 44 |
+    | Peak memory of the server, MB | 101 | 26 | 110 | 38 | 141 | 75 |
+    | The same with the helper, MB | 101 | 44 | 110 | 55 | 141 | 92 |
+    | Written to disk, MB | 33 | 31 | 392 | 166 | 3,758 | 647 |
+    | Reading the import, p50 / p95, ms | 30 / 37 | 10 / 11 | 128 / 192 | 35 / 46 | 405 / 584 | 123 / 180 |
+    | A library song meanwhile, p50 / p95, ms | 52 / 71 | 40 / 45 | 54 / 81 | 42 / 46 | 52 / 85 | 61 / 66 |
+    | Requests to Navidrome | 342 | 365 | 1,677 | 1,783 | 6,173 | 6,356 |
+    | Databases at the end, MB | 0.7 | 5.2 | 2.2 | 6.6 | 7.4 | 11.1 |
+    | Same list again: whole, s | 3.1 | 3.0 | 16.0 | 14.3 | 63.6 | 52.8 |
+    | Same list again: first in the playlist, s | 3.1 | 3.0 | 16.0 | 3.1 | 63.5 | 3.1 |
+    | Same list again: answers asked again | 5 of 5 | 0 | 5 of 5 | 0 | 5 of 5 | 0 |
+
+    - The songs 0.X lacks are the repeated ones whose first copy was still downloading; a second
+      import finds them. Neither server put a wrong song in a position.
+    - Reading the import includes what the tool needs to read the JSON: 13 of 24 ms with 500 songs
+      and the import stopped.
+    - 1.0 asks Navidrome a little more, and for more scans (27 against 2 with 1,800 songs), because
+      it fills the playlist while it works.
+    - The image sets `MALLOC_ARENA_MAX=2`, and so did these runs. Without it the memory an answer
+      frees stays in the thread that built it: 97 against 55 MB of anonymous memory during an import
+      of 1,800 songs with short waits.
 - **Covered by:**
   - `library::imports::source` against `server/tests/import_sources.json`, what 0.X's reader
     answered for 43 exports, embed pages, Web API tracks and links (written by
@@ -787,7 +823,8 @@ answers and recovery: `POST /api/import/spotify`, `POST /api/import/file`, `GET 
     a choice, an omission in the manual inbox, one import per person, a pause and «Continuar»,
     `attach`, `refresh_source`, the global limit, choices that wait for the person's other import
     and for a busy server (repeated, stale, paused, deleted, signed out, continued, and between two
-    playlists of a batch), the playlist growing during the import, the
+    playlists of a batch), the playlist growing during the import, the library's songs in it before
+    the downloads, a list longer than the database's queue, the
     later retry of a failed download, a remembered choice, a choice downloaded during the
     import, and an owner's MP3 saved, found by its marker, refreshed and refused once removed;
   - `helper::tests` (the download lane) and `server/helper/test_helper_download.py` (a refused

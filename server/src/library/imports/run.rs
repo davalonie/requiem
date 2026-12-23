@@ -22,6 +22,11 @@ const SEARCH_DEADLINE: Duration = Duration::from_secs(60);
 /// Songs downloaded close together go into the playlist together: the first at once, then at
 /// most one scan and playlist write per interval while the import goes on.
 const PUBLISH_EVERY: Duration = Duration::from_secs(10);
+/// How long an import that only finds songs of the library gathers them before the first batch.
+const FOUND_FIRST: Duration = Duration::from_secs(3);
+/// Positions open ahead of the library lookup, which goes one at a time. Each asks the database
+/// before its turn: a whole playlist at once filled its queue, and songs failed for it.
+const AHEAD: usize = 16;
 /// A download that failed after its retry is tried once more after the others, without searching
 /// again (YouTube often refuses a video for a moment).
 const RETRY_LATER: Duration = Duration::from_secs(5);
@@ -118,8 +123,10 @@ struct Worker {
     index_turns: Turns,
     /// Library folders that received a song: scans look there only.
     targets: std::sync::Mutex<std::collections::BTreeSet<String>>,
-    /// A song was downloaded, or the round ended.
+    /// A song was found or downloaded, or the round ended.
     published: tokio::sync::Notify,
+    /// A song was downloaded.
+    fetched: std::sync::atomic::AtomicBool,
     round_over: std::sync::atomic::AtomicBool,
     searches: tokio::sync::Semaphore,
     downloads: tokio::sync::Semaphore,
@@ -632,9 +639,12 @@ impl Worker {
             } else {
                 Vec::new()
             };
-        let downloaded = item.state == "indexing";
+        let (downloaded, found) = (item.state == "indexing", item.state == "ready");
         self.save(vec![(item, searched)], order_next).await?;
         if downloaded {
+            self.fetched.store(true, Ordering::SeqCst);
+        }
+        if downloaded || found {
             self.published.notify_one();
         }
         Ok(())
@@ -730,6 +740,8 @@ impl Worker {
         self.save(vec![(item.clone(), *searched)], Vec::new())
             .await?;
         *searched = false;
+        // Kept in the database: hundreds of positions may wait here for their download.
+        item.candidates = Vec::new();
         // The second position with this recording waits for the first, and then finds it saved.
         let recording = Arc::clone(
             self.recordings
@@ -741,20 +753,47 @@ impl Worker {
         let _alone = recording.lock().await;
         let _slot = self.downloads.acquire().await.map_err(|_| Halt::Failed)?;
         self.active().await?;
-        self.stage(Some(item), "audio_total", self.download(&selected, track))
-            .await?;
+        Box::pin(self.stage(Some(item), "audio_total", self.download(&selected, track))).await?;
         item.state = "indexing".into();
         item.outcome = Some("downloaded".into());
         Ok(())
     }
 
-    async fn items(&self) -> Step<Vec<Item>> {
+    async fn items(&self, which: Which) -> Step<Vec<Item>> {
         let job = self.job;
         Ok(self
             .s
             .store
             .facts
-            .read(move |c| load_items(c, job))?
+            .read(move |c| load_items(c, job, which))?
+            .await?)
+    }
+
+    async fn tally(&self) -> Step<Tally> {
+        let job = self.job;
+        Ok(self
+            .s
+            .store
+            .facts
+            .read(move |c| Ok(Tally::read(c, job)?))?
+            .await?)
+    }
+
+    /// The songs found so far, in source order.
+    async fn songs(&self) -> Step<Vec<String>> {
+        let job = self.job;
+        Ok(self
+            .s
+            .store
+            .facts
+            .read(move |c| {
+                let mut q = c.prepare_cached(
+                    "SELECT t.source_id FROM import_positions p JOIN tracks t ON t.id=p.track_id
+                     WHERE p.job_id=? ORDER BY p.position",
+                )?;
+                let songs = q.query_map([job], |r| r.get(0))?;
+                Ok(songs.collect::<rusqlite::Result<_>>()?)
+            })?
             .await?)
     }
 
@@ -812,12 +851,7 @@ impl Worker {
     }
 
     async fn index(&self) -> Step<()> {
-        let mut waiting: Vec<Item> = self
-            .items()
-            .await?
-            .into_iter()
-            .filter(|i| i.state == "indexing")
-            .collect();
+        let mut waiting = self.items(Which::In("indexing")).await?;
         if waiting.is_empty() {
             return Ok(());
         }
@@ -923,16 +957,27 @@ impl Worker {
                 let position = item.position;
                 async move { (position, self.handle(item, ticket).await) }
             };
-            for item in items {
-                if !SETTLED.contains(&item.state.as_str()) {
-                    busy.insert(item.position);
+            let mut queue: std::collections::VecDeque<Item> = items
+                .into_iter()
+                .filter(|i| !SETTLED.contains(&i.state.as_str()))
+                .collect();
+            busy.extend(queue.iter().map(|i| i.position));
+            let mut outcome = Ok(());
+            loop {
+                // A pause or a failure leaves the rest as they are, for «Continuar».
+                if outcome.is_err() || self.run.cancelled.load(Ordering::SeqCst) {
+                    queue.clear();
+                }
+                let open = *self.turns.current() + AHEAD;
+                while ticket < open
+                    && let Some(item) = queue.pop_front()
+                {
                     running.push(start(item, ticket));
                     ticket += 1;
                 }
-            }
-            let mut outcome = Ok(());
-            loop {
                 let fresh = tokio::select! {
+                    // Another one can start.
+                    () = self.turns.changed.notified(), if !queue.is_empty() => continue,
                     done = running.next() => {
                         let Some((position, result)) = done else { break };
                         busy.remove(&position);
@@ -950,9 +995,9 @@ impl Worker {
                 if !fresh || outcome.is_err() {
                     continue;
                 }
-                match self.items().await {
+                match self.items(Which::In("pending")).await {
                     Ok(all) => {
-                        for item in all.into_iter().filter(|i| i.state == "pending") {
+                        for item in all {
                             if busy.contains(&item.position) {
                                 answered_busy.insert(item.position);
                             } else {
@@ -978,68 +1023,58 @@ impl Worker {
     /// ones within seconds instead of at the end.
     async fn publisher(&self) -> Step<()> {
         let over = || self.round_over.load(Ordering::SeqCst);
-        let mut last: Option<Instant> = None;
+        // Songs already in the library come many at once, so they are gathered for a moment. The
+        // first downloaded one is not kept waiting.
+        let mut next = tokio::time::Instant::now() + FOUND_FIRST;
+        let mut shown = false;
         loop {
             self.published.notified().await;
+            while !over() && (shown || !self.fetched.load(Ordering::SeqCst)) {
+                tokio::select! {
+                    () = tokio::time::sleep_until(next) => break,
+                    // Songs found meanwhile go into the next batch; the end of the round is never
+                    // kept waiting.
+                    () = self.published.notified() => {}
+                }
+            }
             if over() {
                 return Ok(());
             }
-            if let Some(last) = last {
-                let next = tokio::time::Instant::from_std(last + PUBLISH_EVERY);
-                loop {
-                    tokio::select! {
-                        () = tokio::time::sleep_until(next) => break,
-                        // Songs downloaded meanwhile go into the next batch; the end of the
-                        // round is never kept waiting.
-                        () = self.published.notified() => if over() { return Ok(()) },
-                    }
-                }
-            }
             self.active().await?;
+            shown = self.fetched.load(Ordering::SeqCst);
             self.publish_ready().await?;
-            last = Some(Instant::now());
+            next = tokio::time::Instant::now() + PUBLISH_EVERY;
         }
     }
 
-    /// One batch: scan where songs were written, look them up, rewrite the playlist when it
+    /// One batch: scan where songs were written, look those up, rewrite the playlist when it
     /// gained songs.
     async fn publish_ready(&self) -> Step<()> {
-        let waiting: Vec<Item> = self
-            .items()
-            .await?
-            .into_iter()
-            .filter(|i| i.state == "indexing")
-            .collect();
-        if waiting.is_empty() {
-            return Ok(());
-        }
-        let begin = Instant::now();
-        self.scan().await;
-        self.index_turns.reset();
-        let checked = join_all(
-            waiting
-                .into_iter()
-                .enumerate()
-                .map(|(ticket, i)| self.finish_index(i, &self.index_turns, ticket, false)),
-        )
-        .await;
-        add_timing(
-            &mut self.header().timings,
-            "indexing",
-            begin.elapsed().as_secs_f64(),
-        );
-        for item in checked {
-            if let Err(halt) = item {
-                self.header().phase = "indexing".into();
-                return Err(halt);
+        let waiting = self.items(Which::In("indexing")).await?;
+        if !waiting.is_empty() {
+            let begin = Instant::now();
+            self.scan().await;
+            self.index_turns.reset();
+            let checked = join_all(
+                waiting
+                    .into_iter()
+                    .enumerate()
+                    .map(|(ticket, i)| self.finish_index(i, &self.index_turns, ticket, false)),
+            )
+            .await;
+            add_timing(
+                &mut self.header().timings,
+                "indexing",
+                begin.elapsed().as_secs_f64(),
+            );
+            for item in checked {
+                if let Err(halt) = item {
+                    self.header().phase = "indexing".into();
+                    return Err(halt);
+                }
             }
         }
-        let ids: Vec<String> = self
-            .items()
-            .await?
-            .into_iter()
-            .filter_map(|i| i.song)
-            .collect();
+        let ids = self.songs().await?;
         if ids.is_empty() || ids == self.header().playlist_base {
             return Ok(());
         }
@@ -1060,12 +1095,11 @@ impl Worker {
     /// already chosen: no new search.
     async fn retry_later(&self) -> Step<()> {
         let late: Vec<Item> = self
-            .items()
+            .items(Which::In("download_failed"))
             .await?
             .into_iter()
             .filter(|i| {
-                i.state == "download_failed"
-                    && i.reason.as_deref() == Some("provider_unavailable")
+                i.reason.as_deref() == Some("provider_unavailable")
                     && i.selected().is_some()
                     && i.detail.get("retried_later") != Some(&json!(true))
                     && i.detail.get("gone") != Some(&json!(true))
@@ -1136,12 +1170,7 @@ impl Worker {
     async fn rounds(&self) -> Step<tokio::sync::MutexGuard<'_, ()>> {
         // An interruption may have come after publishing and before the checkpoint: scan before
         // looking the song up again (the publication record still prevents a second write).
-        if self
-            .items()
-            .await?
-            .iter()
-            .any(|i| matches!(i.state.as_str(), "downloading" | "indexing"))
-        {
+        if self.tally().await?.count(&["downloading", "indexing"]) > 0 {
             self.active().await?;
             self.header().phase = "indexing".into();
             let begin = Instant::now();
@@ -1153,18 +1182,13 @@ impl Worker {
             );
         }
         loop {
-            let items = self.items().await?;
+            let items = self.items(Which::Open).await?;
             self.round(items).await?;
             self.active().await?;
             self.retry_later().await?;
             self.active().await?;
             self.index().await?;
-            let ids: Vec<String> = self
-                .items()
-                .await?
-                .into_iter()
-                .filter_map(|i| i.song)
-                .collect();
+            let ids = self.songs().await?;
             self.active().await?;
             if !ids.is_empty() {
                 self.header().phase = "playlist_update".into();
@@ -1180,8 +1204,8 @@ impl Worker {
             // The last look and the end happen under the turn, so a choice accepted meanwhile is
             // never left behind.
             let turn = self.run.turn.lock().await;
-            let items = self.items().await?;
-            if items.iter().any(|i| i.state == "pending") {
+            let tally = self.tally().await?;
+            if tally.count(&["pending"]) > 0 {
                 drop(turn);
                 continue;
             }
@@ -1189,8 +1213,7 @@ impl Worker {
             let mut header = self.header();
             header.state = "done".into();
             header.phase = {
-                let failed = items.iter().any(|i| FAILED.contains(&i.state.as_str()));
-                if failed {
+                if tally.count(&FAILED) > 0 {
                     "review"
                 } else if header.source_info.get("source_complete") != Some(&json!(true)) {
                     "source_partial"
@@ -1261,7 +1284,7 @@ impl Worker {
         };
         let mut items = Vec::new();
         let mut order_final = Vec::new();
-        if paused_with_error && let Ok(all) = self.items().await {
+        if paused_with_error && let Ok(all) = self.items(Which::Open).await {
             for mut item in all {
                 let queued = matches!(
                     item.state.as_str(),
@@ -1348,6 +1371,7 @@ pub(super) fn spawn(
             index_turns: Turns::default(),
             targets: std::sync::Mutex::new(std::collections::BTreeSet::new()),
             published: tokio::sync::Notify::new(),
+            fetched: std::sync::atomic::AtomicBool::new(false),
             round_over: std::sync::atomic::AtomicBool::new(false),
             searches: tokio::sync::Semaphore::new(SLOTS),
             downloads: tokio::sync::Semaphore::new(SLOTS),
@@ -1415,7 +1439,7 @@ pub(super) async fn restart(
     items: Vec<(Item, bool)>,
     run: Arc<Run>,
     save_extra: Save,
-) -> Result<Json<Value>> {
+) -> Result<Page> {
     job.state = "running".into();
     job.error = None;
     let mut header = Header::from(&job);
@@ -1458,14 +1482,19 @@ pub(super) async fn decide(
     headers: HeaderMap,
     UrlPath(id): UrlPath<String>,
     body: axum::body::Bytes,
-) -> Result<Json<Value>> {
+) -> Result<Page> {
     let (p, grant) = session::grant(&s, &headers).await?;
     let body: Decision = serde_json::from_slice(&body).map_err(|_| invalid())?;
     if !body.valid() {
         return Err(invalid());
     }
     let choosing = s.library.imports.choosing.lock().await;
-    let (job, items) = owned(&s, p.id, &id).await?;
+    let which = match body.action.as_str() {
+        "refresh_source" => Which::All,
+        "resume" | "create_new" => Which::In("review"),
+        _ => Which::At(body.index.unwrap_or(-1)),
+    };
+    let (job, items) = owned(&s, p.id, &id, which).await?;
     let was_running = job.state == "running";
     let running = s.library.imports.get(job.id);
     // Taken while running, so the worker's last look and this choice never cross.
@@ -1474,7 +1503,7 @@ pub(super) async fn decide(
         _ => None,
     };
     let (job, mut items) = if _turn.is_some() {
-        owned(&s, p.id, &id).await?
+        owned(&s, p.id, &id, which).await?
     } else {
         (job, items)
     };
@@ -1483,10 +1512,7 @@ pub(super) async fn decide(
         "confirm" | "skip" | "retry" | "search"
     );
     if item_action && let Some(expected) = body.item_revision {
-        let item = body
-            .index
-            .and_then(|i| items.get(i as usize))
-            .ok_or_else(invalid_position)?;
+        let item = items.first().ok_or_else(invalid_position)?;
         if expected != item.revision {
             // The same choice again, because its answer never arrived: it is already saved.
             if body.action == "confirm"
@@ -1618,7 +1644,7 @@ struct Changed {
 }
 enum Chosen {
     /// Done: the answer (a skip).
-    Answered(Json<Value>),
+    Answered(Page),
     /// Positions to save; the worker starts unless it runs.
     Changed(Changed),
     /// The header changed and was saved (paused); the worker starts.
@@ -1693,11 +1719,8 @@ async fn choose(
         }
         _ => {}
     }
-    let index = body
-        .index
-        .filter(|i| (*i as usize) < items.len())
-        .ok_or_else(invalid_position)? as usize;
-    let item = &mut items[index];
+    // The only position read.
+    let item = items.first_mut().ok_or_else(invalid_position)?;
     if item.state == "ready" {
         return Err(conflict("track is already in the playlist"));
     }
@@ -1772,7 +1795,7 @@ async fn choose(
     item.revision += 1;
     item.review_order = 0;
     Ok(Chosen::Changed(Changed {
-        changed: vec![index as i64],
+        changed: vec![item.position],
         candidates: false,
     }))
 }
@@ -1968,16 +1991,17 @@ pub(super) async fn attach(
     headers: HeaderMap,
     UrlPath(id): UrlPath<String>,
     body: axum::body::Bytes,
-) -> Result<Json<Value>> {
+) -> Result<Page> {
     let (p, grant) = session::grant(&s, &headers).await?;
     let body: Attach = serde_json::from_slice(&body).map_err(|_| invalid())?;
     if body.revision < 0 || !chars_within(&body.playlist_id, 1, 128) {
         return Err(invalid());
     }
-    let (job, items) = owned(&s, p.id, &id).await?;
+    let (job, items) = owned(&s, p.id, &id, Which::All).await?;
     if job.state == "running" || body.revision != job.revision {
         return Err(conflict("import changed; reload before attaching"));
     }
+    let tally = Tally::of(&items);
     let _hold = s
         .library
         .imports
@@ -1997,7 +2021,7 @@ pub(super) async fn attach(
         after.playlist = Some(body.playlist_id.clone());
         after.playlist_base = ids.clone();
         after.error = None;
-        after.phase = finished_phase(&items, &after.source_info).into();
+        after.phase = tally.finished_phase(&after.source_info).into();
     }
     after.state = if after.error.is_none() && after.playlist.is_some() {
         "done"

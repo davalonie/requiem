@@ -227,7 +227,8 @@ def run(backend: str, count: int, binary: Path) -> dict:
                "MUSIC_COOKIE_SECURE": "false", "MUSIC_PUBLIC_ORIGIN": f"http://127.0.0.1:{app_port}",
                "MUSIC_YOUTUBE_CAPABILITIES": "stream,persist", "MUSIC_FREE_SPACE_RESERVE_BYTES": "0",
                "REQUIEM_DATA_DIR": str(data)}
-        fake = {"REQUIEM_FAKE_AUDIO": str(audio()), "REQUIEM_FAKE_LOG": str(log)}
+        fake = {"REQUIEM_FAKE_AUDIO": str(audio()), "REQUIEM_FAKE_LOG": str(log),
+                **{k: v for k, v in os.environ.items() if k == "REQUIEM_FAKE_WAITS"}}
         if backend == "rust":
             # The helper starts with a clean environment: a launcher gives it the made-up provider.
             launcher = temp / "helper.py"
@@ -236,7 +237,8 @@ def run(backend: str, count: int, binary: Path) -> dict:
                 f"os.environ.update({ {**fake, 'REQUIEM_HELPER_EXTRA': 'fake_provider'}!r})\n"
                 f"sys.path.insert(0, {str(ROOT / 'tools/lab')!r})\n"
                 f"runpy.run_path({str(ROOT / 'server/helper/requiem_helper.py')!r}, run_name='__main__')\n")
-            env.update({"REQUIEM_LISTEN": f"127.0.0.1:{app_port}", "REQUIEM_WEB_DIR": str(web),
+            env.update({"MALLOC_ARENA_MAX": "2",  # as in the image
+                        "REQUIEM_LISTEN": f"127.0.0.1:{app_port}", "REQUIEM_WEB_DIR": str(web),
                         "REQUIEM_HELPER_PYTHON": str(PYTHON), "REQUIEM_HELPER_SCRIPT": str(launcher)})
             command, cwd = [str(binary)], ROOT
         else:

@@ -55,7 +55,10 @@ COPY server/helper/requiem_helper.py ./helper/
 COPY --from=web /assets/frontend/dist/ ./web/
 COPY --from=rust /out/bin/ /usr/local/bin/
 
-ENV REQUIEM_LISTEN=0.0.0.0:8000 \
+# glibc gives each thread its own memory arena, and what a large answer frees in one is not used by the others. Two are
+# enough here: an import of 1,800 songs peaks at about half the memory (docs/multiplatform/server.md, «Speed»).
+ENV MALLOC_ARENA_MAX=2 \
+    REQUIEM_LISTEN=0.0.0.0:8000 \
     REQUIEM_DATA_DIR=/app/data \
     REQUIEM_WEB_DIR=/app/web \
     MUSIC_DIR=/music \
