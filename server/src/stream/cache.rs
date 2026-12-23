@@ -15,7 +15,7 @@
 //! - **What Navidrome serves is not copied here.** Its songs are already on this server; only their
 //!   data-saving versions are kept, with a budget of their own (`low.rs`).
 
-use super::external::{RelayError, relay_ranged};
+use super::external::{Origin, RelayError, relay_ranged};
 use axum::body::Bytes;
 use futures_util::{Stream, StreamExt};
 use serde_json::{Value, json};
@@ -181,8 +181,7 @@ impl Key {
 #[derive(Clone)]
 pub(super) struct Fill {
     pub clients: crate::http::Clients,
-    pub url: reqwest::Url,
-    pub headers: Vec<(String, String)>,
+    pub origin: Origin,
     pub total: u64,
     pub content_type: String,
 }
@@ -193,13 +192,7 @@ impl Fill {
         start: u64,
         end: u64,
     ) -> impl Stream<Item = Result<Bytes, RelayError>> + Send + Unpin + 'static {
-        relay_ranged(
-            self.clients.clone(),
-            self.url.clone(),
-            self.headers.clone(),
-            start,
-            end,
-        )
+        relay_ranged(self.clients.clone(), self.origin.clone(), start, end)
     }
 }
 

@@ -499,14 +499,22 @@ Other crates:
     the client's `User-Agent`, `Accept` and `Accept-Language`. Anything else answers 502.
   - The provider's own redirects between its media servers are followed, at most three, with
     the same checks, and the new location is kept. A location the provider refuses is
-    forgotten, so the next request resolves it again.
+    forgotten, and another one is resolved for the same request.
+  - **A location that stops halfway.** YouTube refuses some locations with 403 as soon as a range
+    goes past the first megabyte, while a one-byte probe is answered. It is chance: 16 of 59
+    fresh locations of two songs on 23-12-2026. A refused location never recovered (asked again 2
+    and 6 seconds later), and the next one is as likely to work as any. So the copy goes on
+    from another location at the first missing byte, at most three times for one song, and
+    only when the new file has the very same size. Before this, the song did not play, and
+    neither did its retries while the location was kept. The same applies to a range that is
+    redirected to another server after the probe.
   - When too many wait to be resolved, the answer is 429, as in 0.X.
 - **Ranges of 2 MiB.** The provider throttles one unranged request to about real time, so
   audio is always fetched in ranges. Each range must come back exactly as asked.
 - **The account's own copy.** The whole song is fetched once, then every range, seek and replay
   comes from the server, without the provider ([copies](#copies-of-external-songs-84)).
   - A range that fails (a dropped connection, 5xx, 429) is asked for again from the first
-    missing byte, three times at most. A refused one is not.
+    missing byte, three times at most. A refused one is not asked for again there.
 - **Preparing the next song** resolves its location and fetches the account's copy. Not a listen.
   One at a time per person, twelve a minute, sixteen in all; a refusal is
   `skipped`, never an error.
@@ -516,6 +524,7 @@ Other crates:
   - a whole song in two ranges, a seek from memory, 416;
   - playing after Python stopped; signing out;
   - an origin refused, a redirect, a stale location, a source without ranges;
+  - locations refused past their first bytes, a range sent to another server, and giving up;
   - a dropped range asked again;
   - preparing the next song;
   - authorised sources, kept and not kept.

@@ -30,7 +30,8 @@ use requiem_contract::ErrorCode;
 use serde::Deserialize;
 use serde_json::json;
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant};
 
 type App = Arc<Server>;
@@ -40,6 +41,9 @@ const PREPARE_TIMEOUT: Duration = Duration::from_secs(90);
 const PREPARES_PER_MINUTE: usize = 12;
 const PREPARING_AT_ONCE: usize = 16;
 const REDIRECTS: usize = 3;
+/// Fresh locations asked for while reading one song. YouTube refuses about one in four past their
+/// first megabyte, for good; the next one is as likely to work as any (16 of 59 on 23-12-2026).
+pub(super) const RENEWALS: usize = 3;
 
 pub(crate) fn routes() -> Router<App> {
     Router::new()
@@ -154,10 +158,100 @@ fn content_range(response: &reqwest::Response) -> Option<(u64, u64, u64)> {
     Some((a.parse().ok()?, b.parse().ok()?, total.parse().ok()?))
 }
 
+/// An address and the headers that go with it.
+type Place = (reqwest::Url, Vec<(String, String)>);
+
+/// Where a song is being read from, shared by everything that reads it. A YouTube song can go on
+/// from another location when the provider refuses this one or sends a range to another server.
+#[derive(Clone)]
+pub(super) struct Origin {
+    place: Arc<Mutex<Place>>,
+    /// Another location must hold the very same file.
+    total: Option<u64>,
+    renewal: Option<Renewal>,
+}
+
+#[derive(Clone)]
+struct Renewal {
+    server: Weak<Server>,
+    account: i64,
+    video: String,
+    priority: Priority,
+    left: Arc<AtomicUsize>,
+}
+
+impl Origin {
+    fn new(
+        url: reqwest::Url,
+        headers: Vec<(String, String)>,
+        total: Option<u64>,
+        renewal: Option<Renewal>,
+    ) -> Self {
+        let place = Arc::new(Mutex::new((url, headers)));
+        Self {
+            place,
+            total,
+            renewal,
+        }
+    }
+
+    fn place(&self) -> Place {
+        self.place.lock().unwrap().clone()
+    }
+
+    /// After `refusal` from `at`: whether there is another location to ask.
+    async fn moved(&self, refusal: &reqwest::Response, at: &reqwest::Url) -> bool {
+        let Some(renewal) = &self.renewal else {
+            return false;
+        };
+        let Some(s) = renewal.server.upgrade() else {
+            return false;
+        };
+        if self.place().0 != *at {
+            return true; // Another reader of the same song has already moved it.
+        }
+        let code = refusal.status().as_u16();
+        let spend = |n: usize| n.checked_sub(1);
+        if renewal
+            .left
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, spend)
+            .is_err()
+        {
+            return false;
+        }
+        let next = if let Some(location) = redirection(refusal) {
+            safe_stream(&s, &location, &self.place().1)
+                .inspect(|(url, headers)| {
+                    s.streams
+                        .replace(&renewal.video, url.to_string(), headers.clone());
+                })
+                .ok()
+        } else if matches!(code, 403 | 404 | 410) {
+            s.streams.forget(&renewal.video);
+            location(&s, renewal.account, &renewal.video, renewal.priority)
+                .await
+                .ok()
+        } else {
+            None
+        };
+        let Some(next) = next else { return false };
+        *self.place.lock().unwrap() = next;
+        true
+    }
+}
+
+/// Where the provider sends this request instead.
+fn redirection(response: &reqwest::Response) -> Option<String> {
+    matches!(response.status().as_u16(), 301 | 302 | 303 | 307 | 308)
+        .then(|| response.headers().get(reqwest::header::LOCATION))
+        .flatten()
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_owned)
+}
+
 struct Ranged {
     clients: crate::http::Clients,
-    url: reqwest::Url,
-    headers: Vec<(String, String)>,
+    origin: Origin,
     pos: u64,
     end: u64,
     /// The open answer, the bytes still expected from it, and bytes to skip first (a provider
@@ -166,18 +260,16 @@ struct Ranged {
     done: bool,
 }
 
-/// Bytes `start..=end` of `url`, fetched in ranges of 2 MiB.
+/// Bytes `start..=end` of the song, fetched in ranges of 2 MiB.
 pub(super) fn relay_ranged(
     clients: crate::http::Clients,
-    url: reqwest::Url,
-    headers: Vec<(String, String)>,
+    origin: Origin,
     start: u64,
     end: u64,
 ) -> impl Stream<Item = std::result::Result<Bytes, RelayError>> + Send + Unpin + 'static {
     let state = Ranged {
         clients,
-        url,
-        headers,
+        origin,
         pos: start,
         end,
         open: None,
@@ -194,9 +286,10 @@ pub(super) fn relay_ranged(
                 }
                 let stop = (st.pos + CHUNK - 1).min(st.end);
                 let range = format!("bytes={}-{stop}", st.pos);
+                let (url, headers) = st.origin.place();
                 let response = match st
                     .clients
-                    .media_get(st.url.clone(), &st.headers, Some(&range))
+                    .media_get(url.clone(), &headers, Some(&range))
                     .await
                 {
                     Ok(r) => r,
@@ -207,12 +300,18 @@ pub(super) fn relay_ranged(
                 };
                 let code = response.status().as_u16();
                 if !response.status().is_success() {
+                    if st.origin.moved(&response, &url).await {
+                        continue;
+                    }
                     st.done = true;
                     return Some((Err(RelayError::Status(code)), st));
                 }
                 if code == 206 {
+                    let same = |total: u64| st.origin.total.is_none_or(|t| t == total);
                     match content_range(&response) {
-                        Some((a, b, total)) if a == st.pos && b == stop && total > stop => {
+                        Some((a, b, total))
+                            if a == st.pos && b == stop && total > stop && same(total) =>
+                        {
                             st.open = Some((response, stop - st.pos + 1, 0));
                         }
                         _ => {
@@ -297,14 +396,7 @@ async fn probe(
             .map_err(|_| RelayError::Transport)?;
         let code = response.status().as_u16();
         if response.status().is_redirection() {
-            let location = response
-                .headers()
-                .get(reqwest::header::LOCATION)
-                .and_then(|v| v.to_str().ok())
-                .map(str::to_owned);
-            let (Some(video), Some(location), true) =
-                (video, location, matches!(code, 301 | 302 | 303 | 307 | 308))
-            else {
+            let (Some(video), Some(location)) = (video, redirection(&response)) else {
                 return Err(RelayError::Status(code));
             };
             let (next, kept) =
@@ -440,6 +532,31 @@ fn buffered(
     )
 }
 
+/// A location that answers and what it holds. A YouTube location kept from before can go stale:
+/// another one is asked for once.
+async fn opened(
+    s: &App,
+    url: reqwest::Url,
+    headers: Vec<(String, String)>,
+    renewal: Option<Renewal>,
+) -> std::result::Result<(Origin, Probe), RelayError> {
+    let video = renewal.as_ref().map(|r| r.video.as_str());
+    let mut found = probe(s, url, headers, video).await;
+    if let (Some(renewal), Err(RelayError::Status(_))) = (&renewal, &found) {
+        s.streams.forget(&renewal.video);
+        if let Ok((url, headers)) =
+            location(s, renewal.account, &renewal.video, renewal.priority).await
+        {
+            found = probe(s, url, headers, video).await;
+        }
+        if let Err(RelayError::Status(_)) = &found {
+            s.streams.forget(&renewal.video);
+        }
+    }
+    let (url, headers, info) = found?;
+    Ok((Origin::new(url, headers, info.total, renewal), info))
+}
+
 /// The shared, range-aware transport (0.X `proxy_audio`). `copy`: the account's key under which
 /// the whole song may be kept, and whether on disk.
 async fn proxy_audio(
@@ -447,17 +564,13 @@ async fn proxy_audio(
     url: reqwest::Url,
     headers: Vec<(String, String)>,
     request: &HeaderMap,
-    video: Option<&str>,
+    renewal: Option<Renewal>,
     copy: Option<(Key, bool)>,
     observe: &mut Observation,
 ) -> Result<std::result::Result<(Response, super::BoxedBody), Response>> {
-    let (url, headers, info) = match probe(s, url, headers, video).await {
+    let (origin, info) = match opened(s, url, headers, renewal).await {
         Ok(found) => found,
         Err(why) => {
-            if let (Some(video), RelayError::Status(_)) = (video, &why) {
-                // A kept location can go stale (403): the next attempt resolves again.
-                s.streams.forget(video);
-            }
             eprintln!(
                 "WARNING: requiem.preview {}: upstream {why:?}",
                 observe.media
@@ -468,6 +581,7 @@ async fn proxy_audio(
     let Some(total) = info.total else {
         // A source without ranges: one plain request, relayed as it comes.
         observe.source = "relay-plain";
+        let (url, headers) = origin.place();
         let response = s
             .clients
             .media_get(url, &headers, None)
@@ -487,8 +601,7 @@ async fn proxy_audio(
     if let Some((key, disk)) = copy {
         let source = Fill {
             clients: s.clients.clone(),
-            url: url.clone(),
-            headers: headers.clone(),
+            origin: origin.clone(),
             total,
             content_type: info.content_type.clone(),
         };
@@ -509,7 +622,7 @@ async fn proxy_audio(
         &info.content_type,
         move |start, end| {
             Box::pin(
-                relay_ranged(clients, url, headers, start, end)
+                relay_ranged(clients, origin, start, end)
                     .map(|item| item.map_err(|e| std::io::Error::other(format!("{e:?}")))),
             )
         },
@@ -574,6 +687,16 @@ async fn location(
     safe_stream(s, &resolved.url, &resolved.headers)
 }
 
+fn renewal(s: &App, principal: &Principal, video: &str, priority: Priority) -> Option<Renewal> {
+    Some(Renewal {
+        server: Arc::downgrade(s),
+        account: principal.id,
+        video: video.to_owned(),
+        priority,
+        left: Arc::new(AtomicUsize::new(RENEWALS)),
+    })
+}
+
 /// The account's key for a YouTube song, and whether it may be kept on disk now.
 fn youtube_copy(s: &App, principal: &Principal, video: &str) -> (Key, bool) {
     let disk = s.library.catalogue.allowed("youtube", video, "cache");
@@ -621,7 +744,7 @@ async fn preview(
         url,
         kept,
         &headers,
-        Some(&video),
+        renewal(&s, &principal, &video, Priority::Playback),
         Some((key, disk)),
         &mut observe,
     )
@@ -713,15 +836,15 @@ async fn prepare_work(s: App, principal: Principal, video: String) {
         if !still_allowed(&s, &principal, &video).await {
             return None;
         }
-        let (url, kept, info) = probe(&s, url, kept, Some(&video)).await.ok()?;
+        let renewal = renewal(&s, &principal, &video, Priority::Prefetch);
+        let (origin, info) = opened(&s, url, kept, renewal).await.ok()?;
         // A sign-out or a permission change while resolving must not leave a new buffer.
         if !still_allowed(&s, &principal, &video).await {
             return None;
         }
         let source = Fill {
             clients: s.clients.clone(),
-            url,
-            headers: kept,
+            origin,
             total: info.total?,
             content_type: info.content_type,
         };

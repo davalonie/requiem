@@ -19,6 +19,10 @@ pub(super) struct Media {
     log: Mutex<Vec<(String, String)>>,
     /// Refused with 403 (a stale location).
     refused: Mutex<HashSet<String>>,
+    /// Of each file, the first resolutions refused past their first bytes, and the ones that send a
+    /// range to another server.
+    short: Mutex<HashMap<String, usize>>,
+    sent_on: Mutex<HashMap<String, usize>>,
     /// Ranges starting here fail once with 500 (a dropped connection).
     fail_once: Mutex<HashSet<u64>>,
     /// Ranges starting here wait until let go (a slow provider).
@@ -71,6 +75,25 @@ async fn serve(
     let first: usize = a.parse().unwrap();
     if m.fail_once.lock().unwrap().remove(&(first as u64)) {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    }
+    // What YouTube does to some locations: one byte is answered, a real range is not.
+    let real = range != "bytes=0-0" && !query.contains("moved=2");
+    let first_ones = |of: &Mutex<HashMap<String, usize>>| {
+        real && of.lock().unwrap().get(&id).is_some_and(|n| {
+            let mut asked: Vec<String> =
+                m.log.lock().unwrap().iter().map(|l| l.0.clone()).collect();
+            asked.retain(|l| l.starts_with(&format!("/{id}?")));
+            asked.dedup();
+            asked.len() <= *n
+        })
+    };
+    if first_ones(&m.short) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    if first_ones(&m.sent_on) {
+        let host = headers.get(header::HOST).and_then(|v| v.to_str().ok());
+        let location = format!("http://{}/{id}?moved=2&{query}", host.unwrap_or(""));
+        return (StatusCode::FOUND, [(header::LOCATION, location)]).into_response();
     }
     while m.held.lock().unwrap().contains(&(first as u64)) {
         tokio::time::sleep(Duration::from_millis(5)).await;
@@ -252,7 +275,8 @@ async fn provider_locations_are_checked_and_renewed() {
             .all(|(path, _)| path.contains("moved=1"))
     );
 
-    // A stale location (403) is forgotten: the next request resolves it again.
+    // A stale location (403) is forgotten: another is asked for at once, and again by the next
+    // request.
     m.refused.lock().unwrap().insert("fffffffffff".into());
     let (status, _, body) = get(&lab, &ana, "/api/preview/fffffffffff", None).await;
     assert_eq!(
@@ -270,7 +294,7 @@ async fn provider_locations_are_checked_and_renewed() {
         .filter(|(p, _)| p.starts_with("/fffffffffff"))
         .filter_map(|(p, _)| p.split("&n=").nth(1).map(str::to_owned))
         .collect();
-    assert_eq!(resolutions.len(), 2, "resolved again after the refusal");
+    assert_eq!(resolutions.len(), 3, "resolved again after each refusal");
 
     // A source that ignores ranges is relayed whole, as 0.X did: the client's range is not
     // honoured, and the answer says so with 200.
@@ -287,6 +311,43 @@ async fn provider_locations_are_checked_and_renewed() {
         (status, detail(&body)),
         (403, json!("source has no configured offline permission"))
     );
+}
+
+#[tokio::test]
+async fn a_song_goes_on_from_another_location() {
+    let (m, origin) = media().await;
+    let lab = lab_with(&origin, None).await;
+    let ana = lab.login("ana").await;
+    let whole = file(3 * 1024 * 1024, 5);
+    let ids = ["cortada0001", "enviada0001", "perdida0001"];
+    for id in ids {
+        m.files.lock().unwrap().insert(id.into(), whole.clone());
+    }
+    let hits = |id: &str| {
+        let log = m.log.lock().unwrap();
+        log.iter().filter(|l| l.0.contains(id)).count()
+    };
+    // Two locations refused past the first bytes: the third one is read, and nobody notices.
+    m.short.lock().unwrap().insert(ids[0].into(), 2);
+    let (status, _, body) = get(&lab, &ana, "/api/preview/cortada0001", None).await;
+    assert_eq!((status, body.len()), (200, whole.len()));
+    assert!(body == whole);
+    // Sent to another server for the real ranges.
+    m.sent_on.lock().unwrap().insert(ids[1].into(), 1);
+    let (status, _, body) = get(&lab, &ana, "/api/preview/enviada0001", None).await;
+    assert_eq!((status, body == whole), (200, true));
+    // Refused every time: it is given up after a bounded number, and tried afresh when asked again.
+    m.short.lock().unwrap().insert(ids[2].into(), usize::MAX);
+    let request = axum::http::Request::get("/api/preview/perdida0001")
+        .header("x-session-id", &ana)
+        .body(axum::body::Body::empty());
+    let response = tower::ServiceExt::oneshot(lab.s.router(), request.unwrap()).await;
+    let body = http_body_util::BodyExt::collect(response.unwrap().into_body()).await;
+    assert!(body.is_err(), "cut short");
+    assert_eq!(hits("perdida0001"), 1 + 1 + super::external::RENEWALS);
+    m.short.lock().unwrap().clear();
+    let (_, _, body) = get(&lab, &ana, "/api/preview/perdida0001", None).await;
+    assert!(body == whole);
 }
 
 #[tokio::test]
