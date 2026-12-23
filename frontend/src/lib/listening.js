@@ -40,3 +40,22 @@ export function localZone() {
 
 export const summaryPath = (period, zone = localZone()) =>
   `/api/listening/summary?period=${encodeURIComponent(period)}${zone ? `&tz=${encodeURIComponent(zone)}` : ''}`;
+
+const WAITS = [2000, 4000, 8000, 15000, 30000];
+
+/** Reads the summary again while the server says it is `pending`, a few times and more slowly each one. Returns what
+ * stops it, for another period or a page that closes. */
+export function followSummary(read, show, waits = WAITS) {
+  let timer, stopped = false;
+  const next = left => {
+    if (!left.length) return;
+    timer = setTimeout(async () => {
+      const data = await read().catch(() => null);
+      if (stopped || !data) return;
+      show(data);
+      if (data.pending) next(left.slice(1));
+    }, left[0]);
+  };
+  next(waits);
+  return () => { stopped = true; clearTimeout(timer); };
+}

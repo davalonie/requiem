@@ -4,6 +4,7 @@
 //! - **Then the artist's own page** on YouTube Music ([`youtube`]), and then a free photo of
 //!   Wikimedia Commons ([`commons`]). A name alone gives no face: whoever is not clear keeps the
 //!   default picture.
+//! - **Also who somebody listened to** without having them in the library ([`listened`]).
 //! - **When.** Behind, for the lists and pages somebody opens. Nothing waits for a photo. YouTube
 //!   Music is asked for several artists at once and before anything else, so that its helper is
 //!   needed for a short while; Wikimedia, one artist at a time.
@@ -28,6 +29,7 @@ use std::{
 };
 
 mod commons;
+pub(crate) mod listened;
 #[cfg(test)]
 mod tests;
 pub(crate) mod youtube;
@@ -67,6 +69,8 @@ struct Wanted {
     titles: Vec<String>,
     /// The videos some of their songs came from.
     videos: Vec<String>,
+    /// Whose page it is, when that is known: no other source or page is asked about them.
+    channel: Option<String>,
 }
 
 #[derive(Default)]
@@ -74,7 +78,9 @@ struct Waiting {
     /// For YouTube Music, and then for Wikimedia, with whether the first said it has none.
     first: VecDeque<Wanted>,
     second: VecDeque<(Wanted, bool)>,
-    /// The artists being looked for.
+    /// Videos somebody heard, to know who performs them.
+    heard: VecDeque<listened::Heard>,
+    /// The artists and videos being looked for.
     now: Vec<Evidence>,
     running: bool,
     /// When something did not answer about an artist: a list opened again does not insist.
@@ -87,6 +93,7 @@ impl Waiting {
         self.now.contains(evidence)
             || self.first.iter().any(|w| w.evidence == *evidence)
             || self.second.iter().any(|(w, _)| w.evidence == *evidence)
+            || self.heard.iter().any(|h| h.evidence == *evidence)
     }
 
     fn forget(&mut self, evidence: &Evidence) {
@@ -291,6 +298,7 @@ pub(super) async fn find(
                 videos: videos.from(&who.name, &songs, VIDEOS),
                 who,
                 titles,
+                channel: None,
             })
         });
         want(s, wanted.collect(), only.is_some());
@@ -322,7 +330,7 @@ pub(super) async fn look_again(s: &App, account: i64, key: &str) -> Result<Value
     Ok(json!({"subsonic-response": {"status": "ok", "photo": answer}}))
 }
 
-/// The bytes of a photo. Only a person whose library lists the artist was given its name.
+/// The bytes of a photo. Only a person who has or heard the artist was given its name.
 pub(super) async fn serve(
     s: &App,
     p: &session::Principal,
@@ -398,7 +406,8 @@ fn want(s: &App, list: Vec<Wanted>, first: bool) {
     waiting.unanswered.retain(|_, when| when.elapsed() < REST);
     for one in list {
         let insists = !first && waiting.unanswered.contains_key(&one.evidence);
-        if !(youtube || commons) || insists || waiting.now.contains(&one.evidence) {
+        let asked = youtube || (commons && one.channel.is_none());
+        if !asked || insists || waiting.now.contains(&one.evidence) {
             continue;
         }
         waiting.forget(&one.evidence);
@@ -413,7 +422,11 @@ fn want(s: &App, list: Vec<Wanted>, first: bool) {
             (false, false) => waiting.second.push_back((one, !sources.youtube)),
         }
     }
-    let any = !waiting.first.is_empty() || !waiting.second.is_empty();
+    start(s, &mut waiting);
+}
+
+fn start(s: &App, waiting: &mut Waiting) {
+    let any = !waiting.first.is_empty() || !waiting.second.is_empty() || !waiting.heard.is_empty();
     if any && !waiting.running {
         waiting.running = true;
         tokio::spawn(work(s.clone()));
@@ -434,6 +447,7 @@ impl Drop for Working {
 
 enum Turn {
     First(Vec<Wanted>),
+    Heard(Vec<listened::Heard>),
     Second(Wanted, bool),
 }
 
@@ -441,29 +455,55 @@ enum Turn {
 fn next(s: &App) -> Option<Turn> {
     let mut waiting = s.library.photos.lock();
     waiting.now.clear();
-    let mut batch: Vec<Wanted> = Vec::new();
-    while batch.len() < BATCH
-        && let Some(one) = waiting.first.front()
-        && batch.first().is_none_or(|b| b.account == one.account)
-        && let Some(one) = waiting.first.pop_front()
-    {
-        batch.push(one);
-    }
-    let turn = if batch.is_empty() {
+    let batch = one_account(&mut waiting.first, |one| one.account);
+    let heard = match batch.is_empty() {
+        true => one_account(&mut waiting.heard, |one| one.account),
+        false => Vec::new(),
+    };
+    let turn = if !batch.is_empty() {
+        Some(Turn::First(batch))
+    } else if !heard.is_empty() {
+        Some(Turn::Heard(heard))
+    } else {
         waiting
             .second
             .pop_front()
             .map(|(one, answered)| Turn::Second(one, answered))
-    } else {
-        Some(Turn::First(batch))
     };
     waiting.now = match &turn {
         Some(Turn::First(batch)) => batch.iter().map(|w| w.evidence).collect(),
+        Some(Turn::Heard(batch)) => batch.iter().map(|h| h.evidence).collect(),
         Some(Turn::Second(one, _)) => vec![one.evidence],
         None => Vec::new(),
     };
     waiting.running = turn.is_some();
     turn
+}
+
+/// The next ones of a queue that are of the same account.
+fn one_account<T>(queue: &mut VecDeque<T>, account: fn(&T) -> i64) -> Vec<T> {
+    let mut batch: Vec<T> = Vec::new();
+    while batch.len() < BATCH
+        && let Some(one) = queue.front()
+        && batch.first().is_none_or(|b| account(b) == account(one))
+        && let Some(one) = queue.pop_front()
+    {
+        batch.push(one);
+    }
+    batch
+}
+
+/// YouTube Music does not answer: whoever waits for it goes on to the other source, if any.
+fn youtube_rests(s: &App) {
+    let mut waiting = s.library.photos.lock();
+    waiting.first_rests = Some(Instant::now() + REST);
+    waiting.heard.clear();
+    let rest: Vec<Wanted> = waiting.first.drain(..).collect();
+    waiting.second.extend(
+        rest.into_iter()
+            .filter(|one| one.channel.is_none())
+            .map(|one| (one, false)),
+    );
 }
 
 async fn work(s: App) {
@@ -479,13 +519,7 @@ async fn work(s: App) {
                 }
                 let (found, down) = youtube::look(&s, account, &batch).await;
                 if down {
-                    // Whoever waits for it goes on to the other source.
-                    let mut waiting = s.library.photos.lock();
-                    waiting.first_rests = Some(Instant::now() + REST);
-                    let rest: Vec<Wanted> = waiting.first.drain(..).collect();
-                    waiting
-                        .second
-                        .extend(rest.into_iter().map(|one| (one, false)));
+                    youtube_rests(&s);
                 }
                 for (one, found) in batch.into_iter().zip(found) {
                     match found {
@@ -494,7 +528,7 @@ async fn work(s: App) {
                         }
                         missing => {
                             let answered = matches!(missing, youtube::Found::Nothing);
-                            if commons {
+                            if commons && one.channel.is_none() {
                                 s.library.photos.lock().second.push_back((one, answered));
                             } else if answered {
                                 remember(&s, one.evidence, None, NOT_FOUND_MS).await;
@@ -503,6 +537,12 @@ async fn work(s: App) {
                             }
                         }
                     }
+                }
+            }
+            Turn::Heard(batch) => {
+                if providers::allowed(&s, batch[0].account).await && listened::ask(&s, batch).await
+                {
+                    youtube_rests(&s);
                 }
             }
             Turn::Second(one, answered) => {

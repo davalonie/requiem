@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {listenTime, chartDate, whenHeard, summaryPath, localZone} from '../src/lib/listening.js';
+import {listenTime, chartDate, whenHeard, summaryPath, localZone, followSummary} from '../src/lib/listening.js';
 
 test('listening time in minutes, then hours and minutes', () => {
   assert.equal(listenTime(59), '0 min');
@@ -28,4 +28,25 @@ test('the summary is asked with this device\'s time zone, so days start at the l
   assert.equal(summaryPath('month', 'Europe/Madrid'), '/api/listening/summary?period=month&tz=Europe%2FMadrid');
   assert.equal(summaryPath('week', ''), '/api/listening/summary?period=week');
   assert.equal(typeof localZone(), 'string');
+});
+
+test('a summary still being completed is read again, until it is whole, nobody answers or the page closes', async () => {
+  const settle = () => new Promise(done => setTimeout(done, 40));
+  const follow = async (answers, waits = [1, 1, 1], close = false) => {
+    let asked = 0;
+    const shown = [];
+    const stop = followSummary(async () => {
+      const answer = answers[asked++];
+      if (!answer) throw new Error('offline');
+      return answer;
+    }, data => shown.push(data.distinct), waits);
+    if (close) stop();
+    await settle();
+    return [asked, shown];
+  };
+  const [some, whole] = [{distinct: 1, pending: true}, {distinct: 3}];
+  assert.deepEqual(await follow([some, whole, whole]), [2, [1, 3]]);
+  assert.deepEqual(await follow([some, some, some, whole]), [3, [1, 1, 1]]);
+  assert.deepEqual(await follow([some, null, whole]), [2, [1]]);
+  assert.deepEqual(await follow([whole], [5], true), [0, []]);
 });

@@ -115,11 +115,168 @@ fn the_first_performer_is_the_ranked_artist() {
     }
 }
 
-fn sum(c: &Connection, account: i64, period: Period, now_ms: i64, tz: &str) -> Value {
-    serde_json::from_slice(&build(c, account, period, now_ms, &zone(tz)).unwrap()).unwrap()
+fn performers(list: &[(&str, &str)]) -> Vec<Performer> {
+    let one = |(name, channel): &(&str, &str)| Performer {
+        name: name.to_string(),
+        channel: Some(channel.to_string()).filter(|c| !c.is_empty()),
+    };
+    list.iter().map(one).collect()
 }
 
-fn history(plays: &[(i64, &str, &str, &str, i64)]) -> Connection {
+#[test]
+fn everybody_credited_performs_and_a_comma_is_not_a_credit() {
+    let names =
+        |list: Vec<Performer>| -> Vec<String> { list.into_iter().map(|p| p.name).collect() };
+    let trio = [("Lúa Norte", "UC1"), ("Vera Solano", "UC2"), ("Eco", "")];
+    for (credit, credited, expected) in [
+        // The text of the client may name fewer than the video, and in another case.
+        (
+            "Lúa Norte, Vera Solano, Eco",
+            &trio[..],
+            vec!["Lúa Norte", "Vera Solano", "Eco"],
+        ),
+        (
+            "LÚA NORTE",
+            &trio[..],
+            vec!["Lúa Norte", "Vera Solano", "Eco"],
+        ),
+        (
+            "Mar, El Faro",
+            &[("Mar, El Faro", "UC3")][..],
+            vec!["Mar, El Faro"],
+        ),
+        ("Eco", &[("Eco", "UC4"), ("eco", "UC4")][..], vec!["Eco"]),
+        // The channel of whoever uploaded it is not the artist.
+        (
+            "Lúa Norte, Eco",
+            &[("Letras de canciones", "UC5")][..],
+            vec!["Lúa Norte"],
+        ),
+        ("Lúa Norte, Eco", &[][..], vec!["Lúa Norte"]),
+        // Known by another song to be one name.
+        ("Mar, El Faro", &[][..], vec!["Mar, El Faro"]),
+        ("mar, el faro feat. Eco", &[][..], vec!["mar, el faro"]),
+        ("Mar, El Farolero", &[][..], vec!["Mar"]),
+    ] {
+        let whole = ["Mar, El Faro".to_owned()];
+        let found = cast(credit, performers(credited), None, &whole);
+        assert_eq!(names(found), expected, "{credit}");
+    }
+    let library = |list: &[&str]| -> Vec<String> { list.iter().map(|n| n.to_string()).collect() };
+    for (credit, listed, expected) in [
+        (
+            "Lúa Norte, Eco",
+            library(&["Eco", "Lúa Norte", "Sello"]),
+            vec!["Lúa Norte", "Eco"],
+        ),
+        // The whole credit is also an artist of the library, or only a guest is.
+        (
+            "Lúa Norte, Eco",
+            library(&["Lúa Norte, Eco"]),
+            vec!["Lúa Norte"],
+        ),
+        (
+            "Lúa Norte, Eco, Mar",
+            library(&["Eco", "Mar"]),
+            vec!["Lúa Norte"],
+        ),
+    ] {
+        assert_eq!(
+            names(cast(credit, vec![], Some(&listed), &[])),
+            expected,
+            "{credit}"
+        );
+    }
+}
+
+/// A song by three: a whole play for each one, once in the totals, and its main artist first.
+#[test]
+fn a_play_counts_whole_for_each_performer_and_once_in_total() {
+    let plays = [
+        (NOW - 500, "Tres", "Zoe, Ada, Lía", "Juntos", 100),
+        (NOW - 400, "Tres", "Zoe, Ada, Lía", "Juntos", 100),
+        (NOW - 300, "Sola", "Lía", "", 50),
+        (NOW - 200, "Otra", "Bea, Cris", "", 30),
+    ];
+    let before = sum(&history(&plays), 1, Period::Week, NOW * 1000, "");
+    assert_eq!(before["artists"][0]["name"], "Zoe");
+    assert_eq!(before["distinct"], 3);
+    let trio = performers(&[("Zoe", "UC-zoe"), ("Ada", "UC-ada"), ("Lía", "UC-lia")]);
+    let c = credited_history(&plays, &[("Tres", trio)]);
+    let v = sum(&c, 1, Period::Week, NOW * 1000, "");
+    let ranking = |v: &Value, kind: &str| -> Vec<(String, f64, i64)> {
+        let rows = v[kind].as_array().unwrap().iter();
+        rows.map(|r| {
+            let name = r["name"].as_str().unwrap().to_owned();
+            (
+                name,
+                r["seconds"].as_f64().unwrap(),
+                r["count"].as_i64().unwrap(),
+            )
+        })
+        .collect()
+    };
+    let row = |name: &str, seconds: f64, count: i64| (name.to_owned(), seconds, count);
+    assert_eq!(
+        ranking(&v, "artists"),
+        // «Ada» goes before «Zoe» by name, but the song is Zoe's.
+        [
+            row("Lía", 250.0, 3),
+            row("Zoe", 200.0, 2),
+            row("Ada", 200.0, 2),
+            row("Bea", 30.0, 1)
+        ]
+    );
+    assert_eq!((&v["seconds"], &v["count"]), (&json!(280.0), &json!(4)));
+    assert_eq!(v["distinct"], 4);
+    assert_eq!(v["artists"][0]["track"]["title"], "Tres");
+    for kind in ["songs", "albums", "series", "recent"] {
+        assert_eq!(v[kind], before[kind], "{kind}");
+    }
+    let built = build(
+        &c,
+        1,
+        Period::Week,
+        NOW * 1000,
+        &zone(""),
+        &Performers::new(),
+    )
+    .unwrap();
+    let pages: Vec<(String, String)> = built
+        .faces()
+        .into_iter()
+        .map(|f| (f.name, f.channel))
+        .collect();
+    let page = |name: &str, channel: &str| (name.to_owned(), channel.to_owned());
+    assert_eq!(
+        pages,
+        [
+            page("Lía", "UC-lia"),
+            page("Zoe", "UC-zoe"),
+            page("Ada", "UC-ada")
+        ]
+    );
+    assert_eq!(built.unknown, [video("Sola"), video("Otra")]);
+}
+
+fn sum(c: &Connection, account: i64, period: Period, now_ms: i64, tz: &str) -> Value {
+    let built = build(c, account, period, now_ms, &zone(tz), &Performers::new()).unwrap();
+    serde_json::from_slice(&built.json(&HashMap::new(), false)).unwrap()
+}
+
+type Play<'a> = (i64, &'a str, &'a str, &'a str, i64);
+
+/// The video of a song of the history.
+fn video(title: &str) -> String {
+    title.bytes().map(|b| format!("{b:02x}")).collect()
+}
+
+fn history(plays: &[Play]) -> Connection {
+    credited_history(plays, &[])
+}
+
+/// With who YouTube Music credits on some of the songs.
+fn credited_history(plays: &[Play], credits: &[(&str, Vec<Performer>)]) -> Connection {
     let file = tempfile::NamedTempFile::new().unwrap();
     let mut c = Connection::open(file.path()).unwrap();
     requiem_store::migrate::migrate(&mut c, &REQUIEM, file.path()).unwrap();
@@ -127,7 +284,7 @@ fn history(plays: &[(i64, &str, &str, &str, i64)]) -> Connection {
         .unwrap();
     for (n, (at, title, artist, album, seconds)) in plays.iter().enumerate() {
         let track: Track =
-            serde_json::from_value(json!({"source":"youtube","source_id":title.bytes().map(|b| format!("{b:02x}")).collect::<String>(),
+            serde_json::from_value(json!({"source":"youtube","source_id":video(title),
             "title":title,"artist":artist,"album":album,"duration":300}))
             .unwrap();
         let (track, report) = catalog::intern(&c, &track, 0).unwrap();
@@ -137,6 +294,15 @@ fn history(plays: &[(i64, &str, &str, &str, i64)]) -> Connection {
             rusqlite::params![(n as u128).to_be_bytes().to_vec(), track, report, at * 1000, seconds * 1000],
         )
         .unwrap();
+    }
+    for (title, list) in credits {
+        for (position, p) in list.iter().enumerate() {
+            c.execute(
+                "INSERT INTO video_artists VALUES(?,?,?,?)",
+                rusqlite::params![video(title), position as i64, p.name, p.channel],
+            )
+            .unwrap();
+        }
     }
     c
 }
@@ -489,13 +655,17 @@ fn summary_at_scale() {
             continue;
         }
         let before = hwm();
-        let bytes = build(&c, 1, period, now, &tz).unwrap();
+        let whole = || {
+            let built = build(&c, 1, period, now, &tz, &Performers::new()).unwrap();
+            built.json(&HashMap::new(), false)
+        };
+        let bytes = whole();
         let peak = hwm() - before;
         let result: Value = serde_json::from_slice(&bytes).unwrap();
         let mut times: Vec<f64> = (0..7)
             .map(|_| {
                 let start = std::time::Instant::now();
-                std::hint::black_box(build(&c, 1, period, now, &tz).unwrap());
+                std::hint::black_box(whole());
                 start.elapsed().as_secs_f64() * 1000.0
             })
             .collect();
@@ -676,4 +846,26 @@ async fn plays_decided_by_core_arrive_once_whatever_is_lost() {
     assert_eq!(summary["seconds"], 303.0, "101 s of each: half of 200.001");
     assert_eq!(summary["recent"][2]["at"], started, "when it was heard");
     assert_eq!(week(&lab, &bruno).await["count"], 1);
+}
+
+/// A joint song of the library counts for the artists whose pages list it.
+#[tokio::test]
+async fn a_joint_song_of_the_library_counts_for_each_of_its_artists() {
+    let lab = Lab::new(None).await;
+    lab.song("s-1", 1, "Dos", "Faro Sur, Mar Roto").await;
+    lab.song("s-2", 1, "Solo", "Mar Roto").await;
+    let ana = lab.login("ana").await;
+    let mut event = play(A, "navidrome", "s-1", "Dos", 100.0);
+    event["track"]["artist"] = json!("Faro Sur, Mar Roto");
+    assert_eq!(post(&lab, &ana, event).await.0, 202);
+    let v = week(&lab, &ana).await;
+    let names: Vec<&str> = v["artists"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|a| a["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(names, ["Faro Sur", "Mar Roto"], "{v}");
+    assert_eq!((&v["count"], &v["distinct"]), (&json!(1), &json!(2)));
+    assert_eq!(v["pending"], Value::Null);
 }

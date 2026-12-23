@@ -8,20 +8,23 @@
   import {currentView, openSearch,openLibraryArtist,openExternalArtist} from '../lib/stores/viewStore.js';
   import {playQueue,listenProblem} from '../lib/stores/playerStore.js';
   import {rejectedListens} from '../lib/listenDelivery.js';
-  import {listenTime, chartDate, whenHeard, summaryPath} from '../lib/listening.js';
+  import {listenTime, chartDate, whenHeard, summaryPath, followSummary} from '../lib/listening.js';
   import {artistColor, artistInitial, artistDirectory, findArtist, nameKey} from '../lib/artistPage.js';
   import {onMount} from 'svelte';
 
   const PERIODS = [['week', 'stats.week'], ['month', 'stats.month'], ['year', 'stats.year'], ['always', 'stats.always']];
   const KINDS = [['artists', 'search.artists'], ['songs', 'search.songs'], ['albums', 'search.albums']];
   let period = 'month', kind = 'artists', data = null, failed = false, version = 0;
-  let directory = new Map(), broken = new Set();
+  let directory = new Map(), broken = new Set(), unfollow = () => {};
 
   async function load() {
-    const mine = ++version; data = null; failed = false;
+    const mine = ++version; data = null; failed = false; unfollow();
     try {
-      const r = await call(summaryPath(period));
-      if (mine === version) data = r;
+      const path = summaryPath(period), r = await call(path);
+      if (mine !== version) return;
+      data = r;
+      // The server may still be finding out who else performs these songs, or their photos (#51).
+      if (r.pending) unfollow = followSummary(() => call(path), fresh => { data = fresh; });
     } catch { if (mine === version) failed = true; }
   }
   async function loadSide() {
@@ -33,12 +36,13 @@
   }
   let artistError='';
   let artistRequest=0;
-  async function openArtist(name) {
+  async function openArtist({name, channelId}) {
     if(!mobile)return openSearch(name);
     const request=++artistRequest;
     artistError='';
     const local=findArtist(directory,name);
     if(local)return openLibraryArtist(local.id,local.name);
+    if(channelId)return openExternalArtist(channelId);
     try {
       const result=await search(name,10,'youtube_music',undefined,'artists');
       if(request!==artistRequest || $currentView!=='listening')return;
@@ -48,16 +52,22 @@
     artistError=tr('stats.artistMissing',{name});
   }
   function choose(id) { if (id !== period) { period = id; void load(); } }
-  onMount(() => currentView.subscribe(view => { if (view === 'listening') { void load(); void loadSide(); } }));
+  onMount(() => {
+    const leave = currentView.subscribe(view => {
+      if (view === 'listening') { void load(); void loadSide(); } else { version++; unfollow(); }
+    });
+    return () => { leave(); version++; unfollow(); };
+  });
 
   const play = track => playQueue([{...toQueueTrack(track, artUrl(track, 300)), _from: tr('more.listening')}]);
   $: ranking = data ? data[kind] || [] : [];
   $: lead = data?.artists?.[0];
-  // An artist's portrait, never a song's cover: without one (no library artist, a shared name, a picture that does
-  // not load) the initial. A failed picture stays an initial when the period changes.
-  $: portrait = name => {
-    const artist = findArtist(directory, name);
-    return artist?.coverArt && !broken.has(nameKey(name)) ? coverArtUrl(artist.coverArt, 300) : '';
+  // An artist's portrait, never a song's cover: the library's, or else the one of the page their song credits.
+  // Without one (a shared name, a picture that does not load) the initial. A failed picture stays an initial when
+  // the period changes.
+  $: portrait = ({name, coverArt}) => {
+    const cover = findArtist(directory, name)?.coverArt || coverArt;
+    return cover && !broken.has(nameKey(name)) ? coverArtUrl(cover, 300) : '';
   };
   const failed_picture = name => broken = new Set(broken).add(nameKey(name));
   $: peak = Math.max(1, ...(data?.series || []).map(p => p.seconds));
@@ -87,8 +97,8 @@
     </div>
 
     {#if lead}
-      <button class="lead" on:click={() => openArtist(lead.name)}>
-        {#if portrait(lead.name)}<img class="avatar" src={portrait(lead.name)} alt="" on:error={() => failed_picture(lead.name)}>
+      <button class="lead" on:click={() => openArtist(lead)}>
+        {#if portrait(lead)}<img class="avatar" src={portrait(lead)} alt="" on:error={() => failed_picture(lead.name)}>
         {:else}<span class="avatar initial" style:background={artistColor(lead.name)} aria-hidden="true">{artistInitial(lead.name)}</span>{/if}
         <span class="col"><small>{$t('stats.topArtist')}</small><b>{lead.name}</b>
           <small>{listenTime(lead.seconds)} · {$t('stats.listenCount',{count:lead.count})}</small></span>
@@ -102,10 +112,10 @@
 
     <ol class="ranking">{#each ranking as row, i}
       <li><button class="rank" class:top={i < 5} disabled={kind === 'albums'}
-        on:click={() => kind === 'songs' ? play(row.track) : openArtist(row.name)}>
+        on:click={() => kind === 'songs' ? play(row.track) : openArtist(row)}>
         <span class="pos">{i + 1}</span>
         {#if kind === 'artists'}
-          {#if portrait(row.name)}<img class="avatar" src={portrait(row.name)} alt="" loading="lazy" on:error={() => failed_picture(row.name)}>
+          {#if portrait(row)}<img class="avatar" src={portrait(row)} alt="" loading="lazy" on:error={() => failed_picture(row.name)}>
           {:else}<span class="avatar initial" style:background={artistColor(row.name)} aria-hidden="true">{artistInitial(row.name)}</span>{/if}
         {:else}<span class="cover"><img src={artUrl(row.track, 128)} alt="" loading="lazy" on:error={e => e.currentTarget.style.visibility = 'hidden'}></span>{/if}
         <span class="col"><b>{row.name}</b><small>{listenTime(row.seconds)} · {$t('stats.listenCount',{count:row.count})}</small>

@@ -9,6 +9,8 @@
 //! - **When it is not clear**, no page: two that fit are none.
 //! - **What failed** is told apart from what is not there. A video that is gone is not a failure.
 //!
+//! An artist somebody listened to comes with their channel ([`listened`]): it is that one or none.
+//!
 //! The helper is asked for several artists at once, so that a library needs it for a short while.
 use super::*;
 use crate::helper::Priority;
@@ -18,7 +20,7 @@ use std::{
     sync::atomic::{AtomicUsize, Ordering},
 };
 
-const PATIENCE: Duration = Duration::from_secs(60);
+pub(super) const PATIENCE: Duration = Duration::from_secs(60);
 /// Artists' pages with the same name that are worth comparing.
 const HOMONYMS: usize = 3;
 /// Titles used to search an artist's song by its name.
@@ -80,7 +82,7 @@ pub(super) fn nobody(name: &str) -> bool {
     NOBODY.contains(&normalized(name).as_str())
 }
 
-fn same(a: &str, b: &str) -> bool {
+pub(super) fn same(a: &str, b: &str) -> bool {
     let (x, y) = (normalized(a), normalized(b));
     // A name made only of signs («+++») is compared as it is written.
     x == y && (!x.is_empty() || a.trim() == b.trim())
@@ -91,7 +93,7 @@ pub(super) fn base(title: &str) -> String {
     credits_known(title, "", &BTreeSet::new()).0
 }
 
-fn channel(id: &str) -> bool {
+pub(super) fn channel(id: &str) -> bool {
     id.len() == 24
         && id.starts_with("UC")
         && id
@@ -100,20 +102,28 @@ fn channel(id: &str) -> bool {
 }
 
 /// What the answer of the helper says of each item; an item left out or null was not answered.
-type Answers<T> = HashMap<String, Option<T>>;
+pub(super) type Answers<T> = HashMap<String, Option<T>>;
 
-struct Asking<'a> {
+pub(super) struct Asking<'a> {
     s: &'a App,
     account: i64,
     /// What went without an answer since the last one. A single item may be at fault itself.
     silent: AtomicUsize,
 }
-impl Asking<'_> {
-    fn down(&self) -> bool {
+impl<'a> Asking<'a> {
+    pub(super) fn new(s: &'a App, account: i64) -> Self {
+        Self {
+            s,
+            account,
+            silent: AtomicUsize::new(0),
+        }
+    }
+
+    pub(super) fn down(&self) -> bool {
         self.silent.load(Ordering::Relaxed) >= 2
     }
 
-    async fn helper<T: serde::de::DeserializeOwned>(
+    pub(super) async fn helper<T: serde::de::DeserializeOwned>(
         &self,
         op: &str,
         field: &str,
@@ -182,7 +192,7 @@ impl Search<'_> {
     }
 
     fn open(&self) -> bool {
-        self.page.is_none()
+        self.page.is_none() && self.wanted.channel.is_none()
     }
 
     /// Takes the page of the channel most songs point to; none when two have the same support.
@@ -210,11 +220,7 @@ impl Search<'_> {
 /// Looks for the artists of a batch, in its order, and keeps the photos it finds. Also whether
 /// YouTube Music is not answering at all.
 pub(super) async fn look(s: &App, account: i64, batch: &[Wanted]) -> (Vec<Found>, bool) {
-    let ask = Asking {
-        s,
-        account,
-        silent: AtomicUsize::new(0),
-    };
+    let ask = Asking::new(s, account);
     let mut all: Vec<Search> = batch
         .iter()
         .map(|wanted| Search {
@@ -281,6 +287,10 @@ async fn from_songs(ask: &Asking<'_>, all: &mut [Search<'_>]) {
         }
     }
     for one in all.iter_mut() {
+        if let Some(id) = &one.wanted.channel {
+            one.channels = BTreeMap::from([(id.clone(), 1)]);
+            continue;
+        }
         one.channels = credited(&known, one);
         one.unanswered =
             one.channels.is_empty() && one.wanted.videos.iter().any(|v| silent.contains(v));

@@ -611,3 +611,175 @@ async fn switched_off_youtube_is_not_asked() {
     assert!(cover.is_some());
     assert_eq!(tube.commons(), 0);
 }
+
+impl Tube {
+    async fn hears(&self, token: &str, n: u32, video: &str, artist: &str) {
+        let body = json!({"id": id(n), "started_at": now_ms() / 1000 - 600, "listened_seconds": 100 + n % 100,
+            "track": {"source": "youtube", "source_id": video, "title": format!("Canción {n}"),
+                      "artist": artist, "duration": 200}});
+        let path = "/api/listening/events";
+        let (status, v) = self.lab.json(Method::POST, path, token, Some(body)).await;
+        assert_eq!(status, 202, "{v}");
+    }
+    async fn statistics(&self, token: &str) -> Value {
+        let path = "/api/listening/summary?period=week";
+        let (status, v) = self.lab.json(Method::GET, path, token, None).await;
+        assert_eq!(status, 200, "{v}");
+        v
+    }
+    /// The artists of the statistics with their page, once nothing is being looked for.
+    async fn heard(&self, token: &str) -> Vec<(String, Option<String>)> {
+        for _ in 0..5 {
+            if self.statistics(token).await["pending"] != json!(true) {
+                break;
+            }
+            idle(&self.lab).await;
+        }
+        let v = self.statistics(token).await;
+        assert_eq!(v["pending"], Value::Null, "{v}");
+        let all = v["artists"].as_array().unwrap().iter();
+        all.map(|a| {
+            let channel = a["channelId"].as_str().map(str::to_owned);
+            assert_eq!(channel.is_some(), a["coverArt"].is_string(), "{a}");
+            (a["name"].as_str().unwrap().to_owned(), channel)
+        })
+        .collect()
+    }
+}
+
+/// Artists somebody only listened to: each one counts, with the photo of the page their song
+/// credits. Everything is asked once, and nobody is looked for by name.
+#[tokio::test]
+async fn who_somebody_listened_to_gets_the_photo_of_their_own_page() {
+    let tube = Tube::new(json!({
+        "credits:trio0000001": [credit("Faro Sur", Some(FARO)), credit("NUBE GRIS", Some(NUBE)), credit("Eco", None)],
+        "credits:gone0000001": [],
+        "credits:label000001": [credit("Voz Perdida", Some(ROTO))],
+        "credits:other000001": [credit("Isla", Some(OTRO))],
+        format!("page:{FARO}"): person("Faro Sur", &[]),
+        format!("page:{NUBE}"): person("Nube Gris", &[]),
+        format!("page:{ROTO}"): json!({"artist": false}),
+        format!("page:{OTRO}"): person("Otra gente", &[]),
+        "named:Eco": [credit("Eco", Some(NUBE))],
+    }))
+    .await;
+    let ana = tube.lab.login("ana").await;
+    tube.hears(&ana, 5, "trio0000001", "Faro Sur, NUBE GRIS, Eco")
+        .await;
+    tube.hears(&ana, 4, "gone0000001", "Sal Fina, Mar").await;
+    tube.hears(&ana, 3, "label000001", "Voz Perdida").await;
+    tube.hears(&ana, 2, "other000001", "Isla").await;
+    let first = tube.statistics(&ana).await;
+    assert_eq!(first["pending"], json!(true), "nothing waits: {first}");
+    assert_eq!(first["artists"][0]["name"], "Faro Sur");
+    assert_eq!(first["distinct"], 4);
+    let found = tube.heard(&ana).await;
+    let one = |name: &str, page: Option<&str>| (name.to_owned(), page.map(str::to_owned));
+    assert_eq!(
+        found,
+        [
+            one("Faro Sur", Some(FARO)),
+            one("Eco", None),
+            one("NUBE GRIS", Some(NUBE)),
+            one("Sal Fina", None),
+            one("Voz Perdida", None),
+            one("Isla", None),
+        ]
+    );
+    let v = tube.statistics(&ana).await;
+    let cover = v["artists"][0]["coverArt"].as_str().unwrap();
+    assert_eq!(picture(&tube.lab, &ana, cover, 160).await, (200, 192, 256));
+    assert_ne!(v["artists"][2]["coverArt"], json!(cover));
+    // Not Wikimedia, nor a name, nor anything twice: also what was not there.
+    let log = tube.log();
+    assert_eq!(tube.commons(), 0);
+    assert!(
+        log.iter()
+            .all(|line| line.starts_with("credits ") || line.starts_with("page")),
+        "{log:?}"
+    );
+    assert_eq!(
+        log.iter()
+            .filter(|line| line.starts_with("credits "))
+            .count(),
+        1,
+        "{log:?}"
+    );
+    let bruno = tube.lab.login("bruno").await;
+    tube.hears(&bruno, 1, "trio0000001", "Faro Sur").await;
+    assert_eq!(tube.heard(&bruno).await.len(), 3);
+    assert_eq!(tube.log().len(), log.len(), "{:?}", tube.log());
+}
+
+/// Switched off, or down: the statistics are the ones of the texts, and nobody insists.
+#[tokio::test]
+async fn statistics_without_youtube_are_the_ones_of_the_texts() {
+    let up = json!({
+        "credits:trio0000001": [credit("Faro Sur", Some(FARO)), credit("Mar", None)],
+        format!("page:{FARO}"): person("Faro Sur", &[]),
+    });
+    let mut down = up.clone();
+    down["down"] = json!(true);
+    let tube = Tube::new(down).await;
+    let ana = tube.lab.login("ana").await;
+    tube.hears(&ana, 5, "trio0000001", "Faro Sur, Mar").await;
+    let switch = async |on: bool| {
+        let body = Some(json!({ "external": on }));
+        tube.lab
+            .json(Method::PUT, "/api/home/welcome", &ana, body)
+            .await;
+    };
+    let alone = |page: Option<&str>| [("Faro Sur".to_owned(), page.map(str::to_owned))];
+    switch(false).await;
+    assert_eq!(tube.heard(&ana).await, alone(None));
+    assert!(tube.log().is_empty());
+    switch(true).await;
+    assert_eq!(tube.heard(&ana).await, alone(None));
+    let asked = tube.log().len();
+    assert!(asked > 0);
+    assert_eq!(tube.heard(&ana).await, alone(None));
+    assert_eq!(tube.log().len(), asked, "it rests");
+    tube.knows(up);
+    tube.lab.s.library.photos.pause_for_tests(false);
+    let found = tube.heard(&ana).await;
+    assert_eq!(found.len(), 2);
+    assert_eq!(found[0], alone(Some(FARO))[0]);
+    // What is known of the song stays; the photo is not shown while it is off.
+    switch(false).await;
+    let found = tube.heard(&ana).await;
+    assert_eq!((found.len(), &found[0].1), (2, &None));
+}
+
+/// Videos that never answer, more than one visit asks about, do not hold the ones after them.
+#[tokio::test]
+async fn videos_that_say_nothing_leave_their_place_to_the_rest() {
+    let mut catalogue = json!({
+        "credits:last0000001": [credit("Faro Sur", Some(FARO)), credit("Mar", None)],
+        format!("page:{FARO}"): person("Faro Sur", &[]),
+    });
+    let videos: Vec<String> = (10..70).map(|n| format!("gone00000{n}")).collect();
+    for (n, video) in videos.iter().enumerate() {
+        // One of each batch answers: the source is not down.
+        catalogue[format!("credits:{video}")] = if n % 10 == 0 { json!([]) } else { Value::Null };
+    }
+    let tube = Tube::new(catalogue).await;
+    let ana = tube.lab.login("ana").await;
+    tube.hears(&ana, 1, "last0000001", "Faro Sur").await;
+    for (n, video) in videos.iter().enumerate() {
+        for again in [100, 200] {
+            tube.hears(&ana, again + n as u32, video, "Alguien").await;
+        }
+    }
+    let names: Vec<String> = tube
+        .heard(&ana)
+        .await
+        .into_iter()
+        .map(|(name, _)| name)
+        .collect();
+    assert_eq!(names, ["Alguien", "Faro Sur", "Mar"]);
+    let asked = tube.log().join(" ");
+    assert!(
+        videos.iter().all(|video| asked.matches(video).count() == 1),
+        "{asked}"
+    );
+}

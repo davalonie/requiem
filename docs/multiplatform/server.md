@@ -116,6 +116,8 @@ route forwards a credential sent by the client.
       names that stand for many («Various Artists», «Varios Artistas»…), which are never looked up.
     - Songs with a guest in the title («Luz (feat. Mar)») credit only the main artist on YouTube
       Music. The guest is looked for by name.
+  - **Whoever was only listened to** has the photo of the page their songs credit: see
+    [Listening history](#listening-history-80).
   - **Then Wikimedia Commons** (`photos::commons`), for whoever YouTube Music has no photo of: the
     MusicBrainz id the files carry, or a MusicBrainz artist with that name and one of the titles
     this person has; then the photo of their Wikidata item, only with a free licence.
@@ -179,7 +181,21 @@ configured Navidrome and source.
   albums:
   - Days, weeks (from Monday) and months start at midnight in the listener's zone, across
     clock changes. An unknown zone is UTC.
-  - A credit counts for its first performer.
+  - **Every performer of a song counts**, each with the whole play. The totals count the play once,
+    and songs and albums stay with the main artist. 0.X counted the first name of the credit.
+    - A song of YouTube Music has the performers its video credits (`video_artists`), which also
+      say where a name ends: «Tyler, The Creator» is one. A list with nobody of the credit, such as
+      the one of a video somebody else uploaded, is not used.
+    - A song of the library has the artists whose pages list it.
+    - Otherwise it counts for the first performer of the credit, as in 0.X.
+    - With the same time, whoever was the main artist for longer goes first, and then by name.
+  - **An artist heard on YouTube Music** comes with `channelId` and `coverArt`: the photo of the very
+    page their songs credit, for the first 40 (`library::listened`). A name is never looked for, so
+    whoever has no page of their own has no photo. Clients show the library's picture first.
+  - `pending: true` says that performers or photos are being looked for, and the clients read the
+    summary again for a while. Each visit asks about up to 45 videos, the most played first, in the
+    queue of the artist photos and with its switches and rests. A video is asked about once; one that
+    credits nobody, again after 14 days. A play itself asks nothing.
   - The album of singles is not ranked.
   - Answers above 1 KiB are compressed with gzip when the client accepts it.
 - Plays are read in 0.X's order, by event id, which settles ties the same way: the song that
@@ -193,14 +209,17 @@ configured Navidrome and source.
 
   | Period | Answer | 0.X | 1.0 | Peak memory growth 0.X / 1.0 |
   |---|---|---|---|---|
-  | week | 165 KB | 151 ms | 2.3 ms | 3.7 / 4.8 MB |
-  | month | 618 KB | 170 ms | 10.8 ms | 5.5 / 6.3 MB |
-  | year | 3.2 MB | 498 ms | 133 ms | 17.0 / 14.4 MB |
-  | always | 3.9 MB | 1,165 ms | 416 ms | 20.3 / 16.6 MB |
+  | week | 165 KB | 134 ms | 2.3 ms | 3.6 / 6.7 MB |
+  | month | 618 KB | 156 ms | 10.5 ms | 5.4 / 8.4 MB |
+  | year | 3.2 MB | 464 ms | 126 ms | 16.8 / 17.1 MB |
+  | always | 3.9 MB | 1,065 ms | 331 ms | 19.9 / 19.3 MB |
 
   1.0's growth includes the serialised answer and 0.X's does not. Each distinct report is held
-  once, whatever the number of rankings and recent plays that show it.
+  once, whatever the number of rankings and recent plays that show it. In this history no video is
+  known and no credit names several artists. When one of the library's does, the library is asked
+  who they are and the plays are counted a second time.
 - Declared differences:
+  - Every performer counts, and not only the first one.
   - Plays are kept to the millisecond.
   - The artist identities and the discovery quarantine that 0.X fed for Aurral are not written.
 - Covered by:

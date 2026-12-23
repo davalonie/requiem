@@ -83,7 +83,8 @@ fn prune_facts(c: &Connection, now: i64) -> Result<()> {
         )?;
         n += c.execute(
             "DELETE FROM video_artists
-            WHERE NOT EXISTS (SELECT 1 FROM song_videos WHERE video_id=video_artists.video_id)",
+            WHERE NOT EXISTS (SELECT 1 FROM song_videos WHERE video_id=video_artists.video_id)
+            AND video_id NOT IN (SELECT source_id FROM track_reports WHERE source='youtube')",
             [],
         )?;
         n+=c.execute("DELETE FROM artists WHERE NOT EXISTS (SELECT 1 FROM track_artists WHERE artist_id=artists.id)

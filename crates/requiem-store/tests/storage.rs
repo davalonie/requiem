@@ -223,7 +223,8 @@ async fn maintenance_preserves_facts_and_rolls_over_per_account() -> Result<()> 
             INSERT INTO artists(name) VALUES('orphan');
             INSERT INTO libraries VALUES(7,7,'Seven',1);
             INSERT INTO song_videos VALUES(7,'saved','Song','Artist');
-            INSERT INTO video_artists VALUES('saved',0,'Artist','UC1'),('nobodys',0,'Artist','UC1');
+            INSERT INTO video_artists VALUES('saved',0,'Artist','UC1'),('nobodys',0,'Artist','UC1'),
+                ('video',0,'Artist','UC1');
             -- A listen's resolved report (#80) is kept; a report nothing names is not.
             INSERT INTO track_reports(id,digest,source,source_id,title,artist_credit,album)
             VALUES(2,randomblob(16),'youtube','video','Song','Artist',''),(3,randomblob(16),'youtube','video','Old','Artist','');
@@ -256,8 +257,8 @@ async fn maintenance_preserves_facts_and_rolls_over_per_account() -> Result<()> 
                 "1,2"
             );
             assert_eq!(count(c, "select count(*) from recording_isrcs")?, 2);
-            // Who a video credits is kept while somebody has a song from it.
-            assert_eq!(count(c, "select count(*) from video_artists")?, 1);
+            // Who a video credits is kept while somebody has a song from it, or heard it.
+            assert_eq!(count(c, "select count(*) from video_artists")?, 2);
             assert_eq!(
                 count(c, "select count(*) from downloads where job_id is null")?,
                 1

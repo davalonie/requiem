@@ -17,7 +17,9 @@ mod proxy;
 mod scan;
 mod sources;
 mod tag;
+pub(crate) use artists::performers_of;
 pub(crate) use downloads::public_text;
+pub(crate) use photos::listened;
 #[cfg(test)]
 pub(crate) mod tests;
 

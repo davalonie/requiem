@@ -247,7 +247,7 @@ below.
 | `release_sources` | what each provider says: title, date, kind, credit, ℗ holder and signals | provider, storefront, external id |
 | `artist_links` | which store profile is an artist, with the evidence | MBID, provider, storefront, profile |
 | `calendar_refresh` | when each artist is refreshed next | MBID |
-| `artist_portraits` | who the artist of some songs is, or that it is unknown | a digest of the name and some titles: no library or account is named |
+| `artist_portraits` | who the artist of some songs is, or that it is unknown; also that a video credits nobody | a digest of the name and some titles, of the name and the channel, or of the video: no library or account is named |
 | `artist_photos` | an artist's photo in two sizes, with where it comes from and, when free, author and licence; or that there is none | `youtube:<channel>` or `musicbrainz:<MBID>` |
 
 - **Shared updates.** The calendar is refreshed **per artist, once a day**, not per person. Each
@@ -323,7 +323,7 @@ can exceed the target. Weekly collection preserves tracks referenced by facts or
 | `tracks`, `artists`, `recordings` | new songs | rows no fact points to are removed weekly |
 | `library_tracks` | scans | rows gone for 30 days are removed |
 | `song_videos` | saved songs | kept with the library |
-| `video_artists` | saved songs | of videos in no `song_videos`, removed weekly |
+| `video_artists` | saved and heard songs | of videos in no `song_videos` and no play, removed weekly |
 | `matches` | decisions | kept until the account forgets them. Superseded rows beyond the last 5 per origin are removed |
 | `jobs`, `imports` and their positions, candidates and decisions | jobs | finished jobs removed after 90 days. `downloads` stays |
 | `recommendations` | discovery | last 30 per account |

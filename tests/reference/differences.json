@@ -127,6 +127,12 @@
    "covered_by": "server/src/listening/tests.rs"
   },
   {
+   "id": "listen-counts-every-performer",
+   "issue": "#80",
+   "reason": "0.X counted a play for the first name of the credit. 1.0 counts it for every performer: the ones YouTube Music credits on the video, or the artists whose library page lists the song. Without either it is the first name, as in 0.X. The artists with a page on YouTube Music add channelId and coverArt, and the summary adds pending while they are being looked for. The totals, songs and albums do not change. The captures do not meet it: each of their songs has one performer, and no video of theirs is known.",
+   "covered_by": "listening::tests::a_play_counts_whole_for_each_performer_and_once_in_total, library::photos::tests::who_somebody_listened_to_gets_the_photo_of_their_own_page"
+  },
+  {
    "id": "listen-no-aurral-identities",
    "issue": "#80",
    "reason": "0.X also stored each Navidrome play's artist identities (artist_identities) and the discovery quarantine that fed Aurral's recommendations. Aurral is retired; 1.0 keeps the library's description of the song (resolved_report_id) and nothing else. The recommendation engine (#81) reads listens directly.",

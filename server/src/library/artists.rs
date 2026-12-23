@@ -21,6 +21,8 @@ const PAGE: usize = 500;
 const TTL: Duration = Duration::from_secs(60);
 const ENTRIES: usize = 4;
 const CACHEABLE_SONGS: usize = 10_000;
+/// How long another list waits for the index.
+const PATIENCE: Duration = Duration::from_secs(3);
 
 type Key = (i64, Vec<String>);
 
@@ -102,6 +104,24 @@ impl Index {
             Some((song.title?, song.artist.unwrap_or_default()))
         });
         songs.collect()
+    }
+
+    /// The artists whose page lists each of these songs.
+    fn credits_of(&self, songs: &HashSet<String>) -> HashMap<String, Vec<String>> {
+        let ids: Vec<Option<String>> = self
+            .songs
+            .iter()
+            .map(|raw| Some(song_key(raw)).filter(|id| songs.contains(id)))
+            .collect();
+        let mut out: HashMap<String, Vec<String>> = HashMap::new();
+        for id in &self.order {
+            let (entry, positions) = &self.entries[id];
+            for song in positions.iter().filter_map(|&i| ids[i].as_ref()) {
+                let name = entry["name"].as_str().unwrap_or("").to_owned();
+                out.entry(song.clone()).or_default().push(name);
+            }
+        }
+        out
     }
 
     /// Each artist in order: name, the count of songs it is sent with, and its songs.
@@ -508,6 +528,23 @@ async fn index(s: &Server, p: &session::Principal, grant: &Credential) -> Result
         s.library.artists.put(key, index.clone());
     }
     Ok(index)
+}
+
+/// The artists the library gives each of these songs, by song, and whether the index was not ready
+/// in time. It goes on being built, so whoever asks again finds it.
+pub(crate) async fn performers_of(
+    s: &App,
+    p: &session::Principal,
+    grant: Credential,
+    songs: HashSet<String>,
+) -> (HashMap<String, Vec<String>>, bool) {
+    let (server, person) = (s.clone(), p.clone());
+    let reading = tokio::spawn(async move { index(&server, &person, &grant).await });
+    match tokio::time::timeout(PATIENCE, reading).await {
+        Ok(Ok(Ok(index))) => (index.credits_of(&songs), false),
+        Ok(_) => (HashMap::new(), false),
+        Err(_) => (HashMap::new(), true),
+    }
 }
 
 pub(super) async fn browse(

@@ -8,8 +8,16 @@
 //! - The client's event id is the play's identity within the account. The same id with the same
 //!   content is a duplicate; with other content it is refused (409), so a retry never counts twice.
 //! - Summaries follow the listener's IANA zone: days, weeks and months start at their midnight.
+//!
+//! Every performer of a song counts, each with the whole play ([`cast`]); 0.X counted the first name
+//! of the credit. YouTube Music is asked who performs a video, once, and only for the videos the
+//! person heard from it ([`listened`]).
 use crate::{
-    ApiError, Server, access::Credential, catalog, catalog::Track, library::subsonic_answer,
+    ApiError, Server,
+    access::Credential,
+    catalog,
+    catalog::Track,
+    library::{self, listened, subsonic_answer},
     session,
 };
 use axum::{
@@ -22,12 +30,16 @@ use axum::{
 use indexmap::IndexMap;
 use jiff::{Timestamp, civil::Date, tz::TimeZone};
 use requiem_contract::ErrorCode;
+use requiem_engine::text::normalized;
 use requiem_store::now_ms;
 use rusqlite::OptionalExtension;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::sync::Arc;
+use std::{
+    collections::{BTreeMap, HashMap, HashSet},
+    sync::Arc,
+};
 
 type Result<T> = std::result::Result<T, ApiError>;
 type App = Arc<Server>;
@@ -35,6 +47,8 @@ type App = Arc<Server>;
 const DAY: i64 = 86_400;
 const RECENT: usize = 40;
 const DEFAULT_ALBUM: &str = "Singles";
+/// Artists of a ranking that get a photo.
+const FACES: usize = 40;
 
 pub(crate) fn routes() -> Router<App> {
     Router::new()
@@ -308,11 +322,31 @@ async fn summary(
         .map_err(|_| ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, ErrorCode::InvalidCommand))?;
     let now = now_ms();
     let tz = zone(&q.tz);
-    let bytes = s
-        .store
-        .facts
-        .read(move |c| build(c, p.id, q.period, now, &tz))?
-        .await?;
+    let account = p.id;
+    let count = async |by_library: Performers| {
+        let tz = tz.clone();
+        let read = s
+            .store
+            .facts
+            .read(move |c| build(c, account, q.period, now, &tz, &by_library));
+        Ok::<_, ApiError>(read?.await?)
+    };
+    let mut built = count(Performers::new()).await?;
+    let mut late = false;
+    if !built.joint.is_empty()
+        && let Ok((p, grant)) = session::grant(&s, &headers).await
+    {
+        let songs = std::mem::take(&mut built.joint);
+        let (by_library, not_ready) = library::performers_of(&s, &p, grant, songs).await;
+        library::still_valid(&s, &p).await?;
+        late = not_ready;
+        if !by_library.is_empty() {
+            built = count(by_library).await?;
+        }
+    }
+    let unknown = std::mem::take(&mut built.unknown);
+    let (pages, pending) = listened::complete(&s, account, unknown, built.faces()).await;
+    let bytes = built.json(&pages, pending || late);
     let gzip = headers
         .get(header::ACCEPT_ENCODING)
         .and_then(|v| v.to_str().ok())
@@ -392,8 +426,85 @@ struct Described {
 struct Row {
     name: String,
     seconds: f64,
+    /// Of an artist: the time of the songs where they come first.
+    first: f64,
     count: i64,
     track: usize,
+    /// Of an artist: their channels on YouTube Music, with the plays that say so.
+    channels: BTreeMap<String, i64>,
+}
+
+/// Library songs with the artists the library gives them.
+type Performers = HashMap<String, Vec<String>>;
+
+/// Who performs a song, with their channel when YouTube Music credits one.
+#[derive(Clone, Debug, PartialEq)]
+struct Performer {
+    name: String,
+    channel: Option<String>,
+}
+impl Performer {
+    fn named(name: &str) -> Self {
+        Self {
+            name: name.to_owned(),
+            channel: None,
+        }
+    }
+}
+
+/// Whether a credit may name several artists.
+fn joint(credit: &str) -> bool {
+    credit.contains([',', ';', '/', '&', '•']) || primary(credit) != credit.trim()
+}
+
+/// Whether a credit shows this name, as whole words.
+fn shows(credit: &str, name: &str) -> Option<usize> {
+    let (credit, name) = (normalized(credit), normalized(name));
+    if name.is_empty() {
+        return None;
+    }
+    format!(" {credit} ").find(&format!(" {name} "))
+}
+
+/// Who performs a song, the main artist first, each once.
+/// - `credited`: who YouTube Music credits on this very video. Its names, and not the text, say
+///   where one artist ends: «Tyler, The Creator» is one. A video somebody else uploaded credits
+///   that person: a list without anybody of the text is not used.
+/// - `library`: the artists whose page in the library lists the song.
+/// - Without either, or when they do not explain the text, the first performer of the credit, as
+///   0.X. `whole` are artists known to have a comma in their name.
+fn cast(
+    credit: &str,
+    credited: Vec<Performer>,
+    library: Option<&Vec<String>>,
+    whole: &[String],
+) -> Vec<Performer> {
+    let mut seen = HashSet::new();
+    let mut each_once = |list: Vec<Performer>| -> Vec<Performer> {
+        let new = |p: &Performer| seen.insert(fold(&p.name));
+        list.into_iter().filter(new).collect()
+    };
+    if credited.iter().any(|p| shows(credit, &p.name).is_some()) {
+        return each_once(credited);
+    }
+    let mut listed: Vec<(usize, &String)> = library
+        .into_iter()
+        .flatten()
+        .filter(|name| fold(name) != fold(credit))
+        .filter_map(|name| Some((shows(credit, name)?, name)))
+        .collect();
+    listed.sort_by_key(|(at, _)| *at);
+    // A credit starts with its main artist: if the library does not know them, it does not explain it.
+    if listed.len() > 1 && listed[0].0 == 0 {
+        return each_once(listed.iter().map(|(_, n)| Performer::named(n)).collect());
+    }
+    let main = whole.iter().find_map(|name| {
+        let (start, rest) = (credit.get(..name.len())?, &credit[name.len()..]);
+        // What follows the name is nothing or somebody else.
+        let ends = primary(&format!("x{rest}")) == "x";
+        (fold(start) == fold(name) && ends).then_some(start)
+    });
+    vec![Performer::named(main.unwrap_or_else(|| primary(credit)))]
 }
 
 #[derive(Serialize)]
@@ -402,6 +513,9 @@ struct Ranked<'a> {
     seconds: f64,
     count: i64,
     track: &'a Described,
+    /// Of an artist: their own page on YouTube Music and its photo.
+    #[serde(flatten)]
+    page: Option<&'a listened::Page>,
 }
 
 #[derive(Serialize)]
@@ -416,6 +530,7 @@ struct Bar {
     date: String,
     seconds: Seconds,
 }
+#[derive(Clone, Copy)]
 enum Seconds {
     None,
     Some(f64),
@@ -439,17 +554,105 @@ struct Summary<'a> {
     artists: Vec<Ranked<'a>>,
     songs: Vec<Ranked<'a>>,
     albums: Vec<Ranked<'a>>,
+    /// Performers or photos are being looked for: asked again soon, the answer may say more.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pending: bool,
 }
 
-/// The summary as JSON. It reads only the period's plays (`listens_account_played`) and holds
-/// each distinct report once, the groups of the rankings and at most 80 recent plays.
+/// A summary before the photos of its artists.
+struct Built {
+    seconds: f64,
+    count: i64,
+    series: BTreeMap<Date, Seconds>,
+    recent: Vec<(i64, usize)>,
+    described: Vec<Described>,
+    /// Artists, songs and albums, by (artist key, name key) in order of first play.
+    groups: [IndexMap<(String, String), Row>; 3],
+    /// The videos heard whose performers are not known, the most played first.
+    unknown: Vec<String>,
+    /// The library songs whose credit may name several artists.
+    joint: HashSet<String>,
+}
+impl Built {
+    /// The channel of each of the first artists. When two have the same plays, it is not clear.
+    fn faces(&self) -> Vec<listened::Face> {
+        let artists = in_order(&self.groups[0]).into_iter().take(FACES);
+        let face = |row: &Row| {
+            let mut channels: Vec<(&String, &i64)> = row.channels.iter().collect();
+            channels.sort_by_key(|(_, plays)| -**plays);
+            let channel = match channels.as_slice() {
+                [(channel, _)] => channel,
+                [(channel, a), (_, b), ..] if a > b => channel,
+                _ => return None,
+            };
+            Some(listened::Face {
+                name: row.name.clone(),
+                channel: channel.to_string(),
+            })
+        };
+        artists.filter_map(face).collect()
+    }
+
+    /// `pages`: the page of each artist that has a photo, by name.
+    fn json(&self, pages: &HashMap<String, listened::Page>, pending: bool) -> Vec<u8> {
+        let ranked = |kind: usize| -> Vec<Ranked> {
+            let rows = in_order(&self.groups[kind]).into_iter();
+            rows.map(|row| Ranked {
+                name: &row.name,
+                seconds: row.seconds,
+                count: row.count,
+                track: &self.described[row.track],
+                page: pages.get(&row.name).filter(|_| kind == 0),
+            })
+            .collect()
+        };
+        let series = self.series.iter().map(|(date, seconds)| Bar {
+            date: date.to_string(),
+            seconds: *seconds,
+        });
+        let recent = self.recent.iter().map(|&(at, t)| Recent {
+            at,
+            track: &self.described[t],
+        });
+        let summary = Summary {
+            seconds: self.seconds,
+            count: self.count,
+            distinct: self.groups[0].len(),
+            series: series.collect(),
+            recent: recent.collect(),
+            artists: ranked(0),
+            songs: ranked(1),
+            albums: ranked(2),
+            pending,
+        };
+        serde_json::to_vec(&summary).unwrap_or_default()
+    }
+}
+
+/// The performers YouTube Music credits on a video, when they are known.
+fn credited(c: &rusqlite::Connection, video: &str) -> rusqlite::Result<Vec<Performer>> {
+    let mut q = c.prepare_cached(
+        "SELECT name,channel_id FROM video_artists WHERE video_id=? ORDER BY position",
+    )?;
+    let credits = q.query_map([video], |r| {
+        Ok(Performer {
+            name: r.get(0)?,
+            channel: r.get(1)?,
+        })
+    })?;
+    credits.collect()
+}
+
+/// It reads only the period's plays (`listens_account_played`) and holds each distinct report once,
+/// the groups of the rankings and at most 80 recent plays.
 fn build(
     c: &rusqlite::Connection,
     account: i64,
     period: Period,
     now_ms: i64,
     tz: &TimeZone,
-) -> requiem_store::Result<Vec<u8>> {
+    by_library: &Performers,
+) -> requiem_store::Result<Built> {
     let date_of = |seconds: i64| {
         Timestamp::from_second(seconds)
             .map(|t| t.to_zoned_datetime(tz.clone()).date())
@@ -465,6 +668,10 @@ fn build(
     let cutoff = start_day
         .and_then(|d| d.to_zoned_datetime(tz.clone()).ok())
         .map_or(0, |z| z.timestamp().as_second());
+    let whole: Vec<String> = c
+        .prepare_cached("SELECT DISTINCT name FROM video_artists WHERE name LIKE '%,%'")?
+        .query_map([], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
     let mut statement = c.prepare_cached(
         "SELECT l.played_at_ms, l.listened_ms, r.id, r.source, r.source_id, r.title, r.artist_credit,
                 r.album, r.duration_ms, r.recording_mbid, r.artist_mbids, r.isrc
@@ -477,11 +684,13 @@ fn build(
     // A lowercase UUID sorts the same as its 16 bytes, so ordering by `event_id` keeps 0.X's.
     let mut rows = statement.query((account, cutoff * 1000, now * 1000))?;
     let mut described: Vec<Described> = Vec::new();
-    let mut known: std::collections::HashMap<i64, usize> = Default::default();
-    // Artists, songs and albums, by (artist key, name key) in order of first play.
+    let mut casts: Vec<Vec<Performer>> = Vec::new();
+    let mut known: HashMap<i64, usize> = Default::default();
+    let mut unknown: IndexMap<String, i64> = Default::default();
+    let mut joint_songs: HashSet<String> = Default::default();
     let mut groups: [IndexMap<(String, String), Row>; 3] = Default::default();
-    let mut best: std::collections::HashMap<usize, usize> = Default::default();
-    let mut series: std::collections::BTreeMap<Date, Seconds> = Default::default();
+    let mut best: HashMap<usize, usize> = Default::default();
+    let mut series: BTreeMap<Date, Seconds> = Default::default();
     let mut recent: Vec<(i64, usize)> = Vec::new();
     let (mut plays, mut total, mut first) = (0i64, 0.0f64, today);
     while let Some(r) = rows.next()? {
@@ -492,11 +701,25 @@ fn build(
             Some(&i) => i,
             None => {
                 let mbids: String = r.get(10)?;
+                let (source, source_id): (String, String) = (r.get(3)?, r.get(4)?);
+                let artist: String = r.get(6)?;
+                let credited = match source.as_str() {
+                    "youtube" => credited(c, &source_id)?,
+                    _ => Vec::new(),
+                };
+                if credited.is_empty() && source == "youtube" {
+                    unknown.insert(source_id.clone(), 0);
+                }
+                let listed = by_library.get(&source_id).filter(|_| source == "navidrome");
+                if source == "navidrome" && joint(&artist) {
+                    joint_songs.insert(source_id.clone());
+                }
+                casts.push(cast(&artist, credited, listed, &whole));
                 described.push(Described {
-                    source: r.get(3)?,
-                    source_id: r.get(4)?,
+                    source,
+                    source_id,
                     title: r.get(5)?,
-                    artist: r.get(6)?,
+                    artist,
                     album: r.get(7)?,
                     duration: r.get::<_, Option<i64>>(8)?.map(|ms| ms as f64 / 1000.0),
                     recording_mbid: r.get(9)?,
@@ -508,8 +731,12 @@ fn build(
             }
         };
         let t = &described[track];
-        let performer = primary(&t.artist);
-        let artist_key = fold(performer);
+        if let Some(plays) = unknown.get_mut(&t.source_id) {
+            *plays += 1;
+        }
+        // A song or an album is its main artist's; the time, of everybody who performs.
+        let cast = &casts[track];
+        let artist_key = fold(&cast[0].name);
         plays += 1;
         total += seconds;
         let date = date_of(at);
@@ -518,32 +745,43 @@ fn build(
             bar @ Seconds::None => *bar = Seconds::Some(seconds),
             Seconds::Some(sum) => *sum += seconds,
         }
-        let mut keys = vec![
-            (1, fold(&t.title), &t.title[..]),
-            (0, String::new(), performer),
-        ];
-        if !t.album.is_empty() && t.album != DEFAULT_ALBUM {
-            keys.push((2, fold(&t.album), &t.album[..]));
-        }
-        let mut index = [0usize; 3];
-        for (kind, name_key, name) in keys {
-            let entry = groups[kind].entry((artist_key.clone(), name_key));
-            index[kind] = entry.index();
+        let mut add = |kind: usize, key: (String, String), name: &str| {
+            let entry = groups[kind].entry(key);
+            let index = entry.index();
             let row = entry.or_insert_with(|| Row {
                 name: name.to_owned(),
                 seconds: 0.0,
+                first: 0.0,
                 count: 0,
                 track,
+                channels: BTreeMap::new(),
             });
             row.seconds += seconds;
             row.count += 1;
+            index
+        };
+        let song = add(1, (artist_key.clone(), fold(&t.title)), &t.title);
+        if !t.album.is_empty() && t.album != DEFAULT_ALBUM {
+            add(2, (artist_key, fold(&t.album)), &t.album);
         }
-        let [artist, song, _] = index;
+        let performers: Vec<usize> = cast
+            .iter()
+            .map(|p| add(0, (fold(&p.name), String::new()), &p.name))
+            .collect();
         let count = groups[1][song].count;
-        match best.get(&artist) {
-            Some(&current) if groups[1][current].count >= count => {}
-            _ => {
-                best.insert(artist, song);
+        for (position, (&artist, performer)) in performers.iter().zip(cast).enumerate() {
+            let row = &mut groups[0][artist];
+            if position == 0 {
+                row.first += seconds;
+            }
+            if let Some(channel) = &performer.channel {
+                *row.channels.entry(channel.clone()).or_default() += 1;
+            }
+            match best.get(&artist) {
+                Some(&current) if groups[1][current].count >= count => {}
+                _ => {
+                    best.insert(artist, song);
+                }
             }
         }
         recent.push((at, track));
@@ -565,50 +803,30 @@ fn build(
     }
     recent.sort_by_key(|(at, _)| -at);
     recent.truncate(RECENT);
-    let summary = Summary {
+    unknown.sort_by(|_, a, _, b| b.cmp(a));
+    Ok(Built {
         seconds: total,
         count: plays,
-        distinct: groups[0].len(),
-        series: series
-            .into_iter()
-            .map(|(d, seconds)| Bar {
-                date: d.to_string(),
-                seconds,
-            })
-            .collect(),
-        recent: recent
-            .iter()
-            .map(|&(at, t)| Recent {
-                at,
-                track: &described[t],
-            })
-            .collect(),
-        artists: ranked(&groups[0], &described),
-        songs: ranked(&groups[1], &described),
-        albums: ranked(&groups[2], &described),
-    };
-    Ok(serde_json::to_vec(&summary).unwrap_or_default())
+        series,
+        recent,
+        described,
+        groups,
+        unknown: unknown.into_keys().collect(),
+        joint: joint_songs,
+    })
 }
 
-/// A ranking by listened time, then name as 0.X compared it; the sort is stable.
-fn ranked<'a>(
-    rows: &'a IndexMap<(String, String), Row>,
-    described: &'a [Described],
-) -> Vec<Ranked<'a>> {
+/// A ranking by listened time, then who was the main artist for longer, then name as 0.X compared
+/// it; the sort is stable. One song by three must not make three number ones in any order.
+fn in_order(rows: &IndexMap<(String, String), Row>) -> Vec<&Row> {
     let mut list: Vec<(&Row, String)> = rows.values().map(|r| (r, fold(&r.name))).collect();
     list.sort_by(|(a, a_key), (b, b_key)| {
         b.seconds
             .total_cmp(&a.seconds)
+            .then_with(|| b.first.total_cmp(&a.first))
             .then_with(|| a_key.cmp(b_key))
     });
-    list.into_iter()
-        .map(|(r, _)| Ranked {
-            name: &r.name,
-            seconds: r.seconds,
-            count: r.count,
-            track: &described[r.track],
-        })
-        .collect()
+    list.into_iter().map(|(row, _)| row).collect()
 }
 
 #[cfg(test)]
