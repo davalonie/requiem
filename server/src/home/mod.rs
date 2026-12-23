@@ -7,12 +7,14 @@
 //! each time), when Inicio asks for the lists, or when the person asks for it (once a minute). The
 //! lists are stored, so they survive reloads and devices; saving one makes an independent mixed
 //! playlist.
+mod blocks;
 mod build;
 mod choices;
 mod continuation;
 mod genres;
 mod mixes;
 mod profile;
+mod radio;
 mod releases;
 #[cfg(test)]
 mod tests;
@@ -31,6 +33,7 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{get, post},
 };
+use blocks::Blocks;
 use build::{Context, Entry, Report, Weekly};
 use jiff::{civil::Date, tz::TimeZone};
 use profile::Profile;
@@ -84,6 +87,7 @@ pub(crate) struct Home {
     manual: Mutex<HashMap<i64, Instant>>,
     runs: Arc<tokio::sync::Semaphore>,
     pub(crate) calendar: releases::Calendar,
+    radios: radio::Radios,
 }
 impl Default for Home {
     fn default() -> Self {
@@ -92,6 +96,7 @@ impl Default for Home {
             manual: Mutex::default(),
             runs: Arc::new(tokio::sync::Semaphore::new(RUNS)),
             calendar: releases::Calendar::default(),
+            radios: radio::Radios::default(),
         }
     }
 }
@@ -126,6 +131,8 @@ pub(crate) fn routes() -> Router<App> {
             "/api/home/welcome",
             get(choices::read_welcome).put(choices::write_welcome),
         )
+        .route("/api/home/blocks", get(blocks::listing).put(blocks::change))
+        .route("/api/home/radio", post(radio::start))
         .route("/api/home/continue", post(continuation::continue_similar))
         .route("/api/home/releases", get(releases::listing))
         .route("/api/home/releases/{key}/cover", get(releases::cover))
@@ -415,11 +422,14 @@ fn write(c: &Connection, account: i64, w: Write) -> requiem_store::Result<()> {
             "DELETE FROM generated_entries WHERE account_id=? AND key=?",
             params![account, w.key],
         )?;
+        // The person may have blocked something while the list was being made.
+        let blocks = Blocks::read(c, account)?;
+        let list = list.iter().filter(|e| blocks.allows(&e.track));
         let mut insert = c.prepare_cached(
             "INSERT INTO generated_entries(account_id,key,position,entry_id,track_id,report_id,cover,wanted)
              VALUES(?,?,?,?,?,?,?,?)",
         )?;
-        for (position, e) in list.iter().enumerate() {
+        for (position, e) in list.enumerate() {
             let (track, report) = catalog::intern(c, &e.track, now)?;
             let mut id = [0u8; 16];
             getrandom::fill(&mut id)
@@ -629,11 +639,8 @@ async fn run(
     // An unknown name is not kept: it would hide the server's zone for ever.
     let tz = tz.filter(|n| TimeZone::get(n).is_ok()).or(stored);
     let today = day(now_ms(), &zone(tz.as_deref()));
-    let cx = Context {
-        s: &s,
-        p: &p,
-        grant: &grant,
-        found: build::Found::default(),
+    let Ok(cx) = Context::open(&s, &p, &grant).await else {
+        return;
     };
     let mut done = Done::default();
     let pass = mixes::Pass {
@@ -771,48 +778,68 @@ async fn prune(cx: &Context<'_>) -> Result<()> {
     let listed = stored.iter().flat_map(|(_, list)| list);
     cx.check(listed.map(|e| &e.entry.track)).await;
     cx.active().await?;
-    let mut gone: Vec<(String, Vec<String>, bool)> = Vec::new();
-    for (key, list) in stored {
-        let all = list.len();
-        let out: Vec<String> = list
-            .into_iter()
-            .filter(|e| !cx.playable(&e.entry.track))
-            .map(|e| e.id.replace('-', ""))
-            .collect();
-        if !out.is_empty() {
-            let nothing_left = out.len() == all;
-            gone.push((key, out, nothing_left));
-        }
-    }
+    let gone: Vec<Gone> = stored
+        .into_iter()
+        .filter_map(|(key, list)| unfit(key, list, |t| cx.playable(t)))
+        .collect();
     if gone.is_empty() {
         return Ok(());
     }
     cx.s.store
         .facts
-        .write(move |c| {
-            for (key, out, nothing_left) in &gone {
-                for id in out {
-                    c.execute(
-                        "DELETE FROM generated_entries
-                         WHERE account_id=? AND key=? AND lower(hex(entry_id))=?",
-                        params![account, key, id],
-                    )?;
-                }
-                if *nothing_left && key == "weekly" {
-                    // The person activated it: it stays, waiting for songs.
-                    c.execute(
-                        "UPDATE generated_playlists SET state='empty'
-                         WHERE account_id=? AND key=? AND state='ready'",
-                        params![account, key],
-                    )?;
-                } else if *nothing_left {
-                    remove(c, account, key)?;
-                }
-            }
-            Ok(())
-        })?
+        .write(move |c| Ok(discard(c, account, &gone)?))?
         .await
         .map_err(Into::into)
+}
+
+/// Songs to take out of one stored list.
+struct Gone {
+    key: String,
+    out: Vec<String>,
+    nothing_left: bool,
+}
+
+/// The songs of a list that no longer fit in it, when there are any.
+fn unfit(key: String, list: Vec<Listed>, fits: impl Fn(&catalog::Track) -> bool) -> Option<Gone> {
+    let all = list.len();
+    let out: Vec<String> = list
+        .into_iter()
+        .filter(|e| !fits(&e.entry.track))
+        .map(|e| e.id.replace('-', ""))
+        .collect();
+    (!out.is_empty()).then_some(Gone {
+        nothing_left: out.len() == all,
+        key,
+        out,
+    })
+}
+
+fn discard(c: &Connection, account: i64, gone: &[Gone]) -> rusqlite::Result<()> {
+    for Gone {
+        key,
+        out,
+        nothing_left,
+    } in gone
+    {
+        for id in out {
+            c.execute(
+                "DELETE FROM generated_entries
+                 WHERE account_id=? AND key=? AND lower(hex(entry_id))=?",
+                params![account, key, id],
+            )?;
+        }
+        if *nothing_left && key == "weekly" {
+            // The person activated it: it stays, waiting for songs.
+            c.execute(
+                "UPDATE generated_playlists SET state='empty'
+                 WHERE account_id=? AND key=? AND state='ready'",
+                params![account, key],
+            )?;
+        } else if *nothing_left {
+            remove(c, account, key)?;
+        }
+    }
+    Ok(())
 }
 
 async fn stored_list(cx: &Context<'_>, key: &'static str) -> Result<(bool, Vec<Entry>)> {

@@ -22,6 +22,11 @@ export const api = {
   welcome: () => call('/api/home/welcome'),
   saveWelcome: answers => call('/api/home/welcome', {method:'PUT',body:JSON.stringify(answers)}),
   activateWeekly: () => call('/api/home/weekly', {method:'POST'}),
+  /** A queue about one song ({track}) or one artist ({artist}). */
+  radio: about => call('/api/home/radio', {method:'POST',body:JSON.stringify(about)}),
+  blocks: () => call('/api/home/blocks'),
+  /** Stops or resumes suggesting one song ({track}) or one artist ({artist}). */
+  block: (what, blocked=true) => call('/api/home/blocks', {method:'PUT',body:JSON.stringify({...what,blocked})}),
   saveGenerated: key => call(`/api/home/playlists/${encodeURIComponent(key)}/save`, {method:'POST'}),
 };
 

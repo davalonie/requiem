@@ -123,7 +123,7 @@ class CorePlayer(
 
     override fun handleSetShuffleModeEnabled(shuffleModeEnabled: Boolean): ListenableFuture<*> {
         shuffleChosen(shuffleModeEnabled)
-        return ask("setShuffle", "mode" to if (shuffleModeEnabled) PlaybackHost.SHUFFLE else "off")
+        return ask("setShuffle", "mode" to if (shuffleModeEnabled) host.shuffleMode else "off")
     }
 
     /**

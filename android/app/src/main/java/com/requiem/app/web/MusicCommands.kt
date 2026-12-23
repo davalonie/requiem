@@ -10,6 +10,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.lifecycle.lifecycleScope
 import com.requiem.app.auto.controllerLabel
+import com.requiem.app.core.PlaybackHost
 import com.requiem.app.playback.DataSaver
 import com.requiem.app.playback.DataUsage
 import com.requiem.app.data.repository.DownloadEvent
@@ -109,7 +110,7 @@ class MusicCommands(private val screen: MainActivity) {
     fun identity(call: Call) = perform(call) {
         val session = screen.auth()
         JSObject().put("username", session.username).put("userId", session.userId)
-            .put("searchSource", screen.prefs.searchSource.first())
+            .put("searchSource", screen.prefs.searchSource.first()).put("shuffleMode", screen.prefs.shuffleMode.first())
     }
 
     fun request(call: Call) = perform(call) {
@@ -335,6 +336,12 @@ class MusicCommands(private val screen: MainActivity) {
                 val source = requireNotNull(call.getString("value"))
                 require(source in setOf("youtube_music", "youtube"))
                 host.prefs.saveSearchSource(source)
+            }
+            "shuffleMode" -> {
+                val mode = requireNotNull(call.getString("value"))
+                require(mode in PlaybackHost.SHUFFLE_MODES)
+                host.prefs.saveShuffleMode(mode)
+                host.runOnUiThread { host.player.useShuffleMode(mode) }
             }
             "saver" -> host.prefs.saveDataSaver(DataSaver.entries.first { it.pref == call.getString("value") })
             // As on the web: "system", "es" or "en". Android keeps it and applies it to notifications and Android Auto.

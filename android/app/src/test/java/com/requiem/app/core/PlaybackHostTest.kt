@@ -145,6 +145,22 @@ class PlaybackHostTest {
         assertEquals(ids.toList(), played())
     }
 
+    @Test fun theShuffleTypeIsThePersonsAndChangesWhatRemainsAtOnce() {
+        host.shuffleMode = "smart"
+        // Three artists, four songs each, one after another in the list.
+        val list = (0 until 12).map { song("s$it").copy(artist = "Artist ${it / 4}") }
+        host.replace(list, 0)
+        host.setShuffle(true)
+        val apart = host.view.order.map { host.view.queue[it].artist }
+        assertTrue("$apart", apart.zipWithNext().all { (a, b) -> a != b })
+        assertEquals(list.map { it.id }.toSet(), played().toSet())
+        host.shuffleMode = PlaybackHost.SHUFFLE
+        assertTrue(host.view.shuffle)
+        assertEquals("s0", played().first())
+        host.setShuffle(false)
+        assertEquals(list.map { it.id }, played())
+    }
+
     @Test fun theListsAreTheSameObjectsWhileNothingChanges() {
         host.replace(songs("a", "b", "c"), 0)
         val before = host.view

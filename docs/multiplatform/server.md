@@ -864,6 +864,12 @@ The lists of Inicio, with 0.X's routes and answers: `GET /api/home/playlists`,
 - `tz`, an IANA zone, on `GET /api/home/playlists` and on `refresh`: the person's day, which
   renews the daily mix and the radar. The last one is kept; without any, the server's zone.
 - `only`, a list's key, on `refresh`: rebuilds that list alone.
+- `POST /api/home/radio`: a queue about `{"track": …}` or `{"artist": "name"}`, as
+  `{"items": [{"id", "track", "cover"}]}`, empty when nothing fits
+  ([rules](recommendations.md#radios-and-the-end-of-a-queue-63)).
+- `GET|PUT /api/home/blocks`: what the account does not want suggested, `{"artists", "tracks"}`,
+  newest first. `PUT` takes one `artist` or `track` and `blocked`, and answers the new state; 409
+  when there is no room ([rules](recommendations.md#not-recommending-87)).
 
 - **Updates.** One per account at a time, at most two on the server. `GET /api/home/playlists`
   starts one when it is due: once a day, or five minutes after a failure (a provider's included),
@@ -880,17 +886,17 @@ The lists of Inicio, with 0.X's routes and answers: `GET /api/home/playlists`,
 - **Settings.** `continue_similar` (on by default) is the account setting of 0.X, with the same
   strict body: one boolean read with pydantic's lax rules.
 - **Continuing a finished queue** (`POST /api/home/continue`, the server's part of #63). Up to
-  five songs, read-only, with 0.X's strict body (`artists` ≤ 10, `exclude` ≤ 600, `videoId`):
-  - songs of the ready generated lists, those about the artists just heard first, shuffled,
-    at most two by one artist;
-  - without them, the radio of the YouTube recording that ended (the helper's `radio`), only
-    what may stream;
-  - without a recording, other songs by the first artist in the person's library, when the
-    queue played from it;
+  five songs, read-only, with 0.X's strict body (`artists` ≤ 10, `exclude` ≤ 600, `videoId`)
+  and, new in 1.0, the `track` that ended:
+  - they come from [the same path as a radio](recommendations.md#radios-and-the-end-of-a-queue-63),
+    which asks YouTube Music only when what is stored is not enough;
+  - an empty batch ends the queue;
   - `{"enabled": false}` when the person turned it off.
 - **Differences from 0.X**, intentional:
   - **No Aurral.** Activating the weekly list needs no flow and cannot fail for it: 0.X answered
     409 or 502 when Aurral refused, and 424 asked to link an Aurral account.
+  - **The end of a queue keeps to its context.** 0.X completed the batch with songs of any
+    generated list.
   - **Two lists from the history**: «En bucle» and «Vuelve a escuchar» (`kind` `history`).
   - **Provider failures** read as the profile `unavailable`, never as a request to link an
     account.
@@ -900,7 +906,8 @@ The lists of Inicio, with 0.X's routes and answers: `GET /api/home/playlists`,
     new account gets its first lists from the welcome; the daily mix changes with the person's
     day or when asked; hidden lists are not built; a homonym's songs stay out;
     a failing provider keeps the history list; the personal switch sends nothing; refusals
-    and settings;
+    and settings; radios of a song and of an artist; the end of a queue with and without lists;
+    what a person blocks leaves their lists at once, and only theirs;
   - `live_welcome`, run by hand, makes a new account's lists with the real providers;
   - the `home-lists` reference scenario: refusals, settings and the first load and refresh of
     an account without listens; `home-continue`: refusals, the library follow-up asked of

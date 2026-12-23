@@ -134,7 +134,8 @@ export function createPlaybackHost({Session, account, engine, suggest, storage =
   async function answer(request) {
     let items = [];
     try {
-      items = await suggest(request, {queued: snapshot.entries.map(e => trackKey(e.track)), heard: [...heard]}) || [];
+      items = await suggest(request, {queued: snapshot.entries.map(e => trackKey(e.track)), heard: [...heard],
+        last: tracks.get(trackKey(request.seeds.at(-1) || {}))}) || [];
     } catch { /* Any failure: an empty batch, the queue simply ends as in 0.X. */ }
     if (closed) return;
     const candidates = [];

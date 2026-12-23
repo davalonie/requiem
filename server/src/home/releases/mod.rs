@@ -155,6 +155,9 @@ fn follows(c: &Connection, account: i64) -> rusqlite::Result<Follows> {
             |r| r.get(0),
         )
         .optional()?;
+    let blocks = Blocks::read(c, account)?;
+    let mut artists: HashMap<String, (String, bool)> = artists;
+    artists.retain(|_, (name, _)| !blocks.artist(name));
     Ok(Follows {
         artists,
         owned: owned
@@ -287,11 +290,8 @@ async fn start(s: &App, p: &session::Principal, grant: &Credential) -> Result<bo
     let (s, p, grant) = (s.clone(), p.clone(), grant.clone());
     tokio::spawn(async move {
         let _marker = marker;
-        let cx = Context {
-            s: &s,
-            p: &p,
-            grant: &grant,
-            found: build::Found::default(),
+        let Ok(cx) = Context::open(&s, &p, &grant).await else {
+            return;
         };
         // An expired session or a full store leaves the calendar as it was: due at the next visit.
         let _ = prepare(&cx).await;
@@ -692,11 +692,8 @@ async fn resolve(
     let Ok(_slot) = calendar.slots.acquire().await else {
         return;
     };
-    let cx = Context {
-        s: &s,
-        p: &p,
-        grant: &grant,
-        found: build::Found::default(),
+    let Ok(cx) = Context::open(&s, &p, &grant).await else {
+        return;
     };
     let Ok((found, incomplete)) = locate(&cx, release, usize::MAX, &HashMap::new()).await else {
         return;

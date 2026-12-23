@@ -14,6 +14,7 @@ import {downloadRow} from './jobs.js';
 import {get} from 'svelte/store';
 import {showToast} from './stores/toastStore.js';
 import {queuedNotice} from './queueNotice.js';
+import {playRadio,stopSuggesting} from './recommend.js';
 
 const say=(e)=>showToast(e.message,'error');
 const changed=()=>window.dispatchEvent(new Event('music-preferences'));
@@ -32,6 +33,17 @@ export async function songMenu(anchor,song,{extra=[],onChange=null,download=true
     ...(mobile ? [{label:tr('queue.add'),icon:'ph ph-list-plus',action:()=>queueWithUndo(false)}] : []),
     {label:tr('track.addEnd'),icon:'ph ph-list-plus',action:()=>queueWithUndo(true)},
     {label:tr('track.addPlaylist'),icon:'ph ph-plus-circle',action:()=>addToPlaylist(song,track)},
+  ];
+  // The radio of this song, and not having it or its artist suggested (#87).
+  // Each artist of the song when they are known one by one, or the credit as written.
+  const named=(song.artists||[]).map(a=>a?.name).filter(Boolean).slice(0,4);
+  const artists=named.length?named:[track.artist].filter(Boolean);
+  const suggestions=[
+    {label:tr('track.radio'),icon:'ph ph-radio',micon:'radio',action:()=>playRadio({track},track.title,song)},
+    {label:tr('track.block'),icon:'ph ph-prohibit',micon:'block',action:()=>showContextMenu(anchor,[
+      {label:tr('track.blockSong'),icon:'ph ph-music-note',micon:'music_note',action:()=>stopSuggesting({track},track.title)},
+      ...artists.map(artist=>({label:tr('track.blockArtist',{name:artist}),icon:'ph ph-user',micon:'person',action:()=>stopSuggesting({artist},artist)})),
+    ],header)},
   ];
   function queueWithUndo(atEnd) {
     const entry=addToQueue(song,atEnd);
@@ -62,13 +74,14 @@ export async function songMenu(anchor,song,{extra=[],onChange=null,download=true
         {label:tr('track.addAPlaylist'),micon:'playlist_add',action:()=>addToPlaylist(song,track)},
         ...(known?[{label:tr(saved.favorite?'track.unfavourite':'track.favourite'),micon:saved.favorite?'heart_broken':'favorite',action:favourite}]:[]),
         ...libraryDownload(song,track),
+        ...suggestions,
         ...extra],header);
     }
     return showContextMenu(anchor,[
       {label:tr(saved.favorite?'track.unfavourite':'track.favourite'),icon:saved.favorite?'ph-fill ph-heart':'ph ph-heart',active:saved.favorite,
         action:favourite},
       {type:'rating',value:saved.rating||0,onRate:rating=>update({rating})},
-      ...queue,...libraryDownload(song,track),...extra],header,{sheet:true});
+      ...queue,...libraryDownload(song,track),...suggestions,...extra],header,{sheet:true});
   }
   const starred=!!song.starred;
   const favourite=()=>libApi(starred?'unstar':'star',{id:song.id}).then(()=>{song.starred=starred?undefined:new Date().toISOString();changed();onChange?.();showToast(tr(starred?'track.unfavourited':'track.favourited'));}).catch(say);
@@ -85,6 +98,7 @@ export async function songMenu(anchor,song,{extra=[],onChange=null,download=true
       {label:tr('track.addAPlaylist'),micon:'playlist_add',action:()=>addToPlaylist(song,track)},
       {label:tr(starred?'track.unfavourite':'track.favourite'),micon:starred?'heart_broken':'favorite',action:favourite},
       ...(download?[phoneDownloadItem(song)]:[]),
+      ...suggestions,
       ...extra],header);
   }
   showContextMenu(anchor,[
@@ -92,6 +106,7 @@ export async function songMenu(anchor,song,{extra=[],onChange=null,download=true
     rating,
     ...queue,
     ...(download?[{label:tr('track.downloadFile'),icon:'ph ph-download-simple',action:()=>{const a=document.createElement('a');a.href=streamUrl(song.id);a.download=song.title||tr('track.fileName');a.click();}}]:[]),
+    ...suggestions,
     ...extra],header);
 }
 

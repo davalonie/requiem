@@ -150,7 +150,9 @@ class PlaybackSession @Inject constructor(
         if (account != null) {
             val saved = withContext(Dispatchers.IO) { files.withLock { read(account) } }
             val shuffle = prefs.shuffle.first()
+            val mode = prefs.shuffleMode.first()
             if (account != opened) return
+            host.shuffleMode = mode
             host.open(account, saved, shuffle = shuffle)
             toldOffline = false
             tellConnection()
@@ -227,12 +229,13 @@ class PlaybackSession @Inject constructor(
         override fun suggest(request: SuggestionRequest, exclude: List<String>, answer: (List<Song>) -> Unit) {
             val owner = prefs.cachedUserId
             val last = request.seeds.lastOrNull()
+            val ended = last?.let { host.song(it).asMusicTrack() }
             scope.launch {
                 // Any failure: the queue simply ends.
                 val batch = runCatching {
                     musicApi.continueSimilar(owner, ContinueRequest(
                         request.seeds.asReversed().map { it.artist }.filter { it.isNotBlank() }.distinct().take(3),
-                        exclude, last?.id?.takeIf { last.source == "youtube" })).checked()
+                        exclude, last?.id?.takeIf { last.source == "youtube" }, ended)).checked()
                 }.getOrNull()
                 if (owner != prefs.cachedUserId) return@launch
                 answer(batch?.takeIf { it.enabled }?.items.orEmpty().map { item ->

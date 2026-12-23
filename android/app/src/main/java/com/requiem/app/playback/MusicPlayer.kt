@@ -408,9 +408,11 @@ class MusicPlayer @Inject constructor(
     /** The user's choice, kept on the device (#30). */
     fun toggleShuffle() {
         val next = !session.view.value.shuffle
-        host.command("setShuffle", "mode" to if (next) PlaybackHost.SHUFFLE else "off")
+        host.setShuffle(next)
         scope.launch { prefs.saveShuffle(next) }
     }
+
+    fun useShuffleMode(mode: String) { host.shuffleMode = mode }
 
     fun toggleRepeat() {
         host.command("setRepeat", "mode" to when (_repeatMode.value) {

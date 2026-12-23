@@ -4,13 +4,15 @@
   import DeviceSettings from '../components/DeviceSettings.svelte';
   import AccountsPanel from '../components/AccountsPanel.svelte';
   import AudioCachePanel from '../components/AudioCachePanel.svelte';
+  import BlocksPanel from '../components/BlocksPanel.svelte';
   import {mobile} from '../lib/native.js';
   import {dataSaver,setDataSaver,knowsNetwork} from '../lib/playback/copies.js';
   import {onMount} from 'svelte';
   import {getSession,setSession,logout,me,rescan as requestRescan,library as libApi,getStats} from '../lib/api.js';
   import {rescanResult,rescanFailure} from '../lib/libraryStatus.js';
-  import {closePlayer,continueSimilar,saveContinueSimilar} from '../lib/stores/playerStore.js';
+  import {closePlayer,continueSimilar,saveContinueSimilar,setShuffleMode} from '../lib/stores/playerStore.js';
   import {SEARCH_SOURCE_KEY,searchSource as readSource} from '../lib/searchSource.js';
+  import {shuffleMode} from '../lib/shuffleMode.js';
   import {APP_NAME} from '../lib/brand.js';
   import {choice,choose,locale,t,tr,useSystemLanguages} from '../lib/i18n.js';
   import {markReopenSettings} from '../lib/stores/viewStore.js';
@@ -27,6 +29,9 @@
     try { if(mobile) await mobile.changeDeviceSetting({setting:'searchSource',value:s}); source=s;localStorage.setItem(SEARCH_SOURCE_KEY,s); }
     catch { similarError=tr('settings.sourceError'); }
   }
+
+  let shuffleError='';
+  async function chooseShuffle(mode){shuffleError='';try{await setShuffleMode(mode);}catch{shuffleError=tr('settings.shuffleError');}}
 
   let savingSimilar=false,similarError='';
   async function toggleSimilar(){
@@ -86,7 +91,18 @@
         {#if similarError}<small class="error" role="alert">{similarError}</small>{/if}</span>
       <span class="switch" class:on={$continueSimilar} aria-hidden="true"><span></span></span>
     </button>
+    <div class="choice">
+      <b id="shuffle-label">{$t('settings.shuffle')}</b>
+      <div class="segmented" role="radiogroup" aria-labelledby="shuffle-label">
+        {#each [['classic',$t('settings.shuffleClassic')],['smart',$t('settings.shuffleSmart')]] as [value,label]}
+          <button role="radio" aria-checked={$shuffleMode===value} class:on={$shuffleMode===value} on:click={()=>chooseShuffle(value)}>{label}</button>
+        {/each}
+      </div>
+      <small>{$t($shuffleMode==='smart'?'settings.shuffleSmartHint':'settings.shuffleClassicHint')}</small>
+      {#if shuffleError}<small class="error" role="alert">{shuffleError}</small>{/if}
+    </div>
   </div>
+  <BlocksPanel />
 
   <h2>{$t('settings.language')}</h2>
   <div class="card pad">
@@ -164,6 +180,7 @@
   h2{margin:1.5rem 0 .5rem .25rem;font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;font-weight:700;color:var(--color-requiem-muted)}
   .card{background:#ffffff0a;border-radius:14px;overflow:hidden}
   .card.pad{padding:1rem;display:grid;gap:.85rem}
+  .choice{display:grid;gap:.6rem;padding:.25rem 1rem 1rem}
   .row{display:flex;align-items:center;gap:.9rem;width:100%;padding:1rem;text-align:left}
   .row>span:first-child,.status>span:not(.dot){flex:1;min-width:0;display:flex;flex-direction:column;gap:.15rem}
   b{font-weight:600;color:#fff}

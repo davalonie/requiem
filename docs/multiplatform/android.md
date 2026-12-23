@@ -36,6 +36,9 @@ A long queue does not travel with every report. `view` answers the queue only wh
 
 ### Rules of the phone
 
+- **Shuffle.** The button of the player, the notification and the car stays on or off. Ajustes chooses
+  between «Clásico» and «Inteligente» ([spacing](core.md)); with shuffle on, what remains is ordered
+  again at once.
 - **Lost connection.** The same second is tried again after 2, 5 and 10 s. Then Core goes on with
   the next song that is on the phone, and the message says how many were passed over. In airplane
   mode there is one retry only.

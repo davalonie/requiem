@@ -65,7 +65,8 @@ That was done once the shared examples gave the same results through the browser
 Android's rules, as decided in #63:
 
 - **Add to queue** goes after the songs picked by hand, not at the end of the list.
-- **Shuffle** keeps the song playing and the hand-picked songs first.
+- **Shuffle** keeps the song playing and the hand-picked songs first. Ajustes chooses between
+  «Clásico» and «Inteligente» ([spacing](core.md)) on each device. The button stays on or off.
 - **The queue panel** shows the play order with shuffle on, and marks hand-picked songs, as on
   the phone.
 - **Songs already heard** cannot be dragged.

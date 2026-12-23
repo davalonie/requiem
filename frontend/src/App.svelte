@@ -42,6 +42,7 @@
   import DownloadDialog from './components/DownloadDialog.svelte';
   import {askedDownload} from './lib/stores/downloadDialogStore.js';
   import {searchSource} from './lib/searchSource.js';
+  import {keepShuffleMode} from './lib/shuffleMode.js';
   import {trackJob} from './lib/jobs.js';
 
   import Home from './views/Home.svelte';
@@ -99,6 +100,7 @@
         // Android keeps the interface language; it may have been changed in the phone's settings for the app.
         void mobile.language?.().then(adopt).catch(()=>{});
         localStorage.setItem(SEARCH_SOURCE_KEY,identity.searchSource);
+        if(identity.shuffleMode)keepShuffleMode(identity.shuffleMode);
         authed = true;
       } catch { checkError = tr('app.deviceAccountError'); }
       checking = false;

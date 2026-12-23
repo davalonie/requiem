@@ -130,10 +130,20 @@ class PlaybackHost(private val around: Surroundings, private val gson: Gson = Gs
             return open(account, null, seed, shuffle, continuation)
         }
         refresh()
-        if (shuffle != null && view.shuffle != shuffle) command("setShuffle", "mode" to if (shuffle) SHUFFLE else "off")
+        if (shuffle != null && view.shuffle != shuffle) setShuffle(shuffle)
         if (continuation != null && view.continuation != continuation) command("setContinuation", "enabled" to continuation)
         around.changed(view)
     }
+
+    /** «Clásico» or «Inteligente» (Ajustes, #65): how shuffle orders the queue. With it on, what remains changes at once. */
+    var shuffleMode: String = SHUFFLE
+        set(value) {
+            if (field == value) return
+            field = value
+            if (session != 0L && view.shuffle) setShuffle(true)
+        }
+
+    fun setShuffle(on: Boolean) = command("setShuffle", "mode" to if (on) shuffleMode else "off")
 
     /** Stops the audio and lets the session go, without saving it. */
     fun close() {
@@ -370,7 +380,7 @@ class PlaybackHost(private val around: Surroundings, private val gson: Gson = Gs
         around.save(account, NativeCore.save(session), kept)
     }
 
-    private fun song(track: CoreTrack): Song = songs[track.key] ?: fallback(track)
+    fun song(track: CoreTrack): Song = songs[track.key] ?: fallback(track)
 
     private fun forgetOldSongs(entries: List<CoreEntry>, now: CoreState) {
         if (songs.size <= entries.size + 200) return
@@ -387,6 +397,7 @@ class PlaybackHost(private val around: Surroundings, private val gson: Gson = Gs
     companion object {
         const val CONTRACT = 1
         const val SHUFFLE = "classic"
+        val SHUFFLE_MODES = setOf(SHUFFLE, "smart")
         const val SETTLE_MS = 1_600L
         const val SAVE_MS = 1_000L
 

@@ -47,11 +47,29 @@ a queue that is already playing, and a list you save as your own no longer chang
 weeks or will release in the next four. Dates come from Apple's iTunes Search and MusicBrainz, for the country of
 `MUSIC_STOREFRONT`. Reissues, and records that only the store knows and nothing else confirms, are left out.
 
+## Radios
+
+**Radio de la canción**, in the menu of any song, and **Radio del artista**, on an artist's page, start a queue of up
+to 30 songs related to it. They come from your library, your artist mixes and, when the administrator allows it,
+YouTube Music's own radio of that song or artist.
+
 ## Continue with similar music
 
-When a queue ends, Requiem adds a small batch of 5 related songs and keeps playing: songs from your generated
-lists that involve the artists you just heard come first, then the rest. A YouTube recording you picked can also
-seed its own radio. It is on by default and can be turned off in **Ajustes**.
+When a queue ends, Requiem adds a small batch of 5 related songs and keeps playing. They follow the song that ended:
+its artist, similar artists and the same kind of music. YouTube Music is asked only when what Requiem already has is not
+enough. If nothing fits, the queue ends. It is on by default and can
+be turned off in **Ajustes**.
+
+## Not recommending something
+
+**No recomendar**, in the menu of a song or on an artist's page, keeps that song or artist out of your lists, radios,
+new releases and continuations. It is only for you, takes effect at once, and you can still search for it and play it.
+**Ajustes → No recomendar** shows what you left out, with **Volver a recomendar**.
+
+## Shuffle
+
+**Ajustes → Reproducción** offers two kinds. *Clásico* puts every song in any order. *Inteligente* is random too, but
+avoids playing the same artist or album twice in a row when the queue allows it.
 
 ## Without the internet, or without providers
 

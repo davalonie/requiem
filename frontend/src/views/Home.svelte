@@ -115,7 +115,10 @@
     const stopView=currentView.subscribe(view=>{if(view==='home'){void loadHome();void loadChoices();void loadAlbums();releaseTries=0;void loadReleases();}else{clearTimeout(poll);clearTimeout(releasePoll);}});
     let first=true;
     const stopRoot=homeRoot.subscribe(()=>{if(first){first=false;return;}detail=null;pages=[];phone=null;libraryList=null;favourites=null;choosing=false;});
-    return()=>{stopView();stopRoot();clearTimeout(poll);clearTimeout(releasePoll);};
+    // Something is no longer suggested, or is again: the server has already changed the lists.
+    const rethought=()=>{if(get(currentView)!=='home')return;void loadHome();void loadReleases();};
+    window.addEventListener('music-recommendations',rethought);
+    return()=>{stopView();stopRoot();window.removeEventListener('music-recommendations',rethought);clearTimeout(poll);clearTimeout(releasePoll);};
   });
 
   // A short weekly list is explained with the real counts, never padded.

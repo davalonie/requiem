@@ -4,7 +4,7 @@ use super::build::{LOCAL_MINIMUM, artist_songs, proposal, proposals, resolve, ro
 use super::profile::PATIENCE;
 use super::*;
 use requiem_engine::{
-    Artist, Candidate, Mark, Related, Request, TrackRef, Via,
+    Artist, Mark, Related, Request, TrackRef, Via,
     text::{normalized, primary},
 };
 use requiem_providers::{Answer, Capability, Genre, Mbid, Query as Ask};
@@ -202,15 +202,7 @@ fn choose(
         if by_ref.contains_key(&track) {
             continue;
         }
-        candidates.push(Candidate {
-            track: track.clone(),
-            title: e.track.title.clone(),
-            credit: e.track.artist.clone(),
-            artists: Vec::new(),
-            recording: e.track.recording_mbid.clone(),
-            isrc: e.track.isrc.clone(),
-            duration_ms: e.track.duration.map(|s| (s * 1000.0) as u64),
-        });
+        candidates.push(build::candidate(&e.track));
         by_ref.insert(track, e);
     }
     let fresh = by_ref.keys().filter(|t| !yesterday.contains(t)).count();

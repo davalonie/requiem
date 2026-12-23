@@ -225,11 +225,45 @@ them from Aurral; the rules below keep 0.X's behaviour where it had one.
   allowed. The lists from the history and the daily mix leave them out too. A library that does not
   answer takes nothing away.
 
+## Radios and the end of a queue (#63)
+
+One path in `server/src/home/radio.rs`, over this engine:
+
+- **What it is about.** «Radio de la canción» starts from a song, «Radio del artista» from a
+  name, and the end of a queue from the song that ended. At most three artists of a shared
+  credit are seeds.
+- **What it chooses from:**
+  - the seeds' songs in the library;
+  - the «Mix *artist*» lists about a seed. The other lists mix several kinds of music and say
+    nothing about it;
+  - the past year's listens;
+  - YouTube Music's own radio of the song, or of two songs of the artist, and the library's
+    copies of what it proposes.
+- **What fits.** An artist of those mixes or of YouTube Music's radio counts as similar to the
+  seed, at 0.5: both were made for it. Everything else needs the evidence of rule 3. When
+  nothing fits, the radio is short and the queue ends. 0.X filled the batch with any list.
+- **Asking outside.** A radio always asks YouTube Music. The end of a queue asks only when what is
+  stored gives fewer than five songs or fewer than three artists. An answer serves for six hours.
+- **It writes nothing**: no list, listen or statistic.
+
+## Not recommending (#87)
+
+A person can leave out a song or an artist, from the song's menu or the artist's page. Ajustes
+lists them, with «Volver a recomendar».
+
+- **An artist** is left out alone and as a guest, by the names its credit reads as. «Tyler, The
+  Creator» needs both, so «Tyler» stays. Homonyms cannot be told apart: a block is a name.
+- **A song** is left out in every copy of the recording (rule 1). A live take or a remix stays.
+- **Where it applies:** generated lists, the artists row, «Novedades para ti», radios and the end of
+  a queue. Blocked artists are not seeds either. Searching, playing by hand, playlists and the
+  history do not change.
+- **At once.** Blocking takes the songs out of the stored lists. Allowing again counts from each
+  list's next update.
+- **Kept** per account in `account_settings` (`setting:home_blocks`), 500 songs and 500 artists.
+
 ## Not yet
 
-- The end of a queue (#63) takes songs from the generated lists, as 0.X did, not from the
-  engine.
-- Navidrome's own favourites and ratings count in the daily mix, not yet in the weekly list.
-- There is no storage for blocks.
+- Ratings of library songs that are not favourites do not count: Navidrome has no call that
+  lists them.
 - Reading the taste is not cached. If those routes ask for it often, they should keep a
   bounded per-account cache, invalidated by a new listen.

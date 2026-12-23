@@ -51,6 +51,8 @@ export default {
   'phonelist.found': ['{found} de {count}', '{found} of {count}'],
   'phonelist.empty': ['Todavía no hay canciones en esta lista.', 'There are no songs in this playlist yet.'],
   'artist.photo': ['Foto: {credit}', 'Photo: {credit}'],
+  'artist.radio': ['Radio del artista', 'Artist radio'],
+  'artist.block': ['No recomendar', 'Do not suggest'],
   'artist.youtube': ['Ver en YouTube Music', 'View on YouTube Music'],
   'artist.none': ['No hay música de este artista en tu biblioteca.', 'There is no music by this artist in your library.'],
 };

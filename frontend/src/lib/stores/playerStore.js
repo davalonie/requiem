@@ -13,6 +13,7 @@ import { loadCore, newCopies } from '../playback/core.js';
 import { createCopies, createSavingPreparation } from '../playback/copies.js';
 import { createPlaybackHost } from '../playback/host.js';
 import { createAudioEngine } from '../playback/audioEngine.js';
+import { keepShuffleMode, shuffleMode } from '../shuffleMode.js';
 
 // The phone plays through its native player (nativePlayback.js). The browser plays through
 // Requiem Core compiled to WebAssembly (#65, #68): Core decides the queue, its order and every
@@ -156,7 +157,8 @@ async function suggest(request,known){
   const artists=[...new Set(seeds.map(t=>t.artist).filter(Boolean))].slice(0,3);
   const video=seeds.find(t=>t.source==='youtube')?.id;
   const exclude=[...new Set([...known.queued,...known.heard,...dismissed])].slice(-600);
-  const r=await call('/api/home/continue',{method:'POST',body:JSON.stringify({artists,...(video&&seeds[0].source==='youtube'?{videoId:video}:{}),exclude})});
+  const ended=known.last&&fromQueueTrack(known.last);
+  const r=await call('/api/home/continue',{method:'POST',body:JSON.stringify({artists,...(ended?{track:ended}:{}),...(video&&seeds[0].source==='youtube'?{videoId:video}:{}),exclude})});
   if(r?.enabled===false)return [];
   return (r?.items||[]).map(i=>({...toQueueTrack(i.track,i.cover),_from:tr('player.similar')}));
 }
@@ -443,7 +445,14 @@ export function toggleRepeat() {
 /** Android's shuffle: the song playing and the hand-picked ones stay first. */
 export function toggleShuffle() {
   if (mobile) return command('shuffle');
-  return withSession(h=>h.command('setShuffle',{mode:h.snapshot.shuffle==='off'?'classic':'off'}));
+  return withSession(h=>h.command('setShuffle',{mode:h.snapshot.shuffle==='off'?get(shuffleMode):'off'}));
+}
+
+/** «Clásico» or «Inteligente» in Ajustes: with shuffle on, what remains is ordered again at once. */
+export async function setShuffleMode(mode) {
+  if (mobile) await mobile.changeDeviceSetting({setting:'shuffleMode',value:mode});
+  keepShuffleMode(mode);
+  if (!mobile && get(shuffleOn)) await withSession(h=>h.command('setShuffle',{mode}));
 }
 
 export function toggleLike() {

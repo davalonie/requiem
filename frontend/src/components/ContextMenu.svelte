@@ -34,7 +34,7 @@
   // against the bottom margin; to the right of the button's start when it is on the left half of
   // the screen, to the left of its end otherwise. It grows from the side nearest the button.
   const MARGIN=48;
-  function place(node,rect){
+  function place(node,{rect}){
     // On the phone the page may be narrower than the window (main.css, --page-w).
     const W=mobile?document.body.getBoundingClientRect().width:innerWidth,H=innerHeight;
     node.style.maxHeight=(H-2*MARGIN)+'px';
@@ -46,6 +46,20 @@
     const ox=Math.min(Math.max(rect.left+rect.width/2-x,0),w),oy=Math.min(Math.max(rect.top+rect.height/2-y,0),h);
     node.style.transformOrigin=`${ox}px ${oy}px`;
   }
+  // The desktop menu is placed before its width is known: a long title or the stars may push it past the edge.
+  function inside(node,{x,y}){
+    if(mode!=='desktop')return;
+    node.style.left=x+'px';node.style.top=y+'px';
+    const r=node.getBoundingClientRect(),gap=8;
+    if(r.right>innerWidth-gap)node.style.left=Math.max(gap,innerWidth-gap-r.width)+'px';
+    if(r.bottom>innerHeight-gap)node.style.top=Math.max(gap,innerHeight-gap-r.height)+'px';
+  }
+  // A submenu takes the place of its menu, in the same element and with another size.
+  const settled=put=>(node,menu)=>{
+    let {items}=menu;put(node,menu);
+    return {update(next){if(next.items!==items&&next.visible){items=next.items;tick().then(()=>put(node,next));}}};
+  };
+  const placed=settled(place),kept=settled(inside);
   // Material 3 timings: in 120 ms from 80 % size (fully opaque after the first quarter), out in 75 ms.
   const popIn=()=>({duration:120,easing:cubicOut,css:t=>`opacity:${Math.min(1,t*4)};transform:scale(${.8+.2*t})`});
   const popOut=()=>({duration:75,css:t=>`opacity:${t};transform:scale(${.8+.2*t})`});
@@ -61,7 +75,7 @@
   <button class="scrim" aria-label={$t('menu.close')} tabindex="-1" on:click={closeContextMenu}></button>
   <!-- svelte-ignore a11y-click-events-have-key-events -->
   <div bind:this={menu} class="popup" role="menu" tabindex="-1" aria-label={state.header?$t('menu.actionsOf',{title:state.header.title}):$t('menu.actions')}
-    use:place={state.rect} in:popIn out:popOut on:keydown={keys} on:click|stopPropagation>
+    use:placed={state} in:popIn out:popOut on:keydown={keys} on:click|stopPropagation>
     {#if state.header}
       <div class="p-head"><b>{state.header.title}</b>{#if state.header.subtitle}<small>{state.header.subtitle}</small>{/if}</div>
       <div class="p-divider"></div>
@@ -95,7 +109,7 @@
     class:sheet={mode==='sheet'}
     style:top={mode==='sheet'?null:`${state.y}px`}
     style:left={mode==='sheet'?null:`${state.x}px`}
-    in:rise={{}} out:sink={{}}
+    use:kept={state} in:rise={{}} out:sink={{}}
   >
     {#if state.header}
       {@const h=state.header}
@@ -124,7 +138,7 @@
           class="item w-full flex items-center gap-3 px-4 text-left transition-colors {item.danger ? 'text-red-400 hover:bg-red-500/10' : 'text-requiem-text hover:bg-white/5'}"
           on:click={() => choose(item)}
         >
-          {#if item.micon}<MaterialIcon name={item.micon} size={20} />{:else}<i aria-hidden="true" class="{item.icon} text-base shrink-0" class:accent={item.active}></i>{/if}
+          {#if item.icon}<i aria-hidden="true" class="{item.icon} text-base shrink-0" class:accent={item.active}></i>{:else if item.micon}<MaterialIcon name={item.micon} size={20} />{/if}
           {item.label}
         </button>
       {/if}

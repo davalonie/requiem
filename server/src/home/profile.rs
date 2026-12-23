@@ -158,7 +158,7 @@ impl Heard {
 
 /// 0.X `seed_names`: the artists of one ranking entry, split only when the split reads the
 /// credit the same way.
-fn seed_names(name: &str) -> Vec<String> {
+pub(super) fn seed_names(name: &str) -> Vec<String> {
     static FEAT: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
         regex::Regex::new(r"(?i)\s+(?:feat\.?|ft\.?|featuring)\s+").unwrap()
     });
@@ -285,6 +285,23 @@ fn with_chosen(
     Ok(heard)
 }
 
+/// The artists the account's suggestions start from: the listened ones, then the chosen ones,
+/// without the blocked ones.
+fn wanted(
+    c: &rusqlite::Connection,
+    account: i64,
+    since: i64,
+    limit: usize,
+    blocks: &Blocks,
+) -> rusqlite::Result<Vec<Heard>> {
+    let mut heard = heard(c, account, since, limit + blocks.artists())?;
+    heard.retain(|h| !blocks.artist(&h.name));
+    heard.truncate(limit);
+    let mut all = with_chosen(c, account, heard, limit)?;
+    all.retain(|h| !blocks.artist(&h.name));
+    Ok(all)
+}
+
 /// 0.X `identify`, with the providers of #86 in place of its own MusicBrainz client.
 pub(crate) async fn identify(s: &App, account: i64, heard: &Heard) -> Seed {
     let seed = |status: &str, reason: &str, mbid: Option<String>| Seed {
@@ -362,8 +379,8 @@ pub(super) async fn followed(s: &App, account: i64) -> Result<Vec<Heard>> {
     Ok(s.store
         .facts
         .read(move |c| {
-            let heard = heard(c, account, since, FOLLOWED)?;
-            Ok(with_chosen(c, account, heard, FOLLOWED)?)
+            let blocks = Blocks::read(c, account)?;
+            Ok(wanted(c, account, since, FOLLOWED, &blocks)?)
         })?
         .await?)
 }
@@ -371,12 +388,12 @@ pub(super) async fn followed(s: &App, account: i64) -> Result<Vec<Heard>> {
 /// 0.X `recommendations`: the seeds and the artists related to the identified ones.
 pub(super) async fn build(s: &App, account: i64) -> Result<Profile> {
     let since = now_ms() - MONTH_MS;
-    let heard = s
+    let (heard, blocks) = s
         .store
         .facts
         .read(move |c| {
-            let heard = heard(c, account, since, SEEDS)?;
-            Ok(with_chosen(c, account, heard, SEEDS)?)
+            let blocks = Blocks::read(c, account)?;
+            Ok((wanted(c, account, since, SEEDS, &blocks)?, blocks))
         })?
         .await?;
     let mut seeds = Vec::new();
@@ -418,7 +435,7 @@ pub(super) async fn build(s: &App, account: i64) -> Result<Profile> {
                 continue;
             }
             let key = normalized(name);
-            if key.is_empty() || seed_keys.contains(&key) {
+            if key.is_empty() || seed_keys.contains(&key) || blocks.artist(name) {
                 continue;
             }
             let score = if best > 0.0 {

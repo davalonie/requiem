@@ -45,6 +45,10 @@ pub(super) struct Context<'a> {
     pub(super) p: &'a session::Principal,
     pub(super) grant: &'a Credential,
     pub(super) found: Found,
+    /// What this person does not want suggested.
+    pub(super) blocks: Blocks,
+    /// How soon the helper attends it: behind what somebody waits for, unless this is that.
+    pub(super) priority: crate::helper::Priority,
 }
 
 /// What a pass learns on its way.
@@ -54,6 +58,22 @@ pub(super) struct Found {
     trouble: Mutex<BTreeSet<Why>>,
     /// Library songs looked for, and whether this person can read them.
     readable: Mutex<HashMap<String, bool>>,
+}
+impl<'a> Context<'a> {
+    pub(super) async fn open(
+        s: &'a App,
+        p: &'a session::Principal,
+        grant: &'a Credential,
+    ) -> Result<Self> {
+        Ok(Self {
+            s,
+            p,
+            grant,
+            found: Found::default(),
+            blocks: Blocks::of(s, p.id).await?,
+            priority: crate::helper::Priority::Prefetch,
+        })
+    }
 }
 impl Context<'_> {
     pub(super) async fn active(&self) -> Result<()> {
@@ -139,13 +159,18 @@ impl Context<'_> {
         Some(answer.as_array().cloned().unwrap_or_default())
     }
 
-    /// One helper operation, behind what the person is waiting for.
+    /// [`Self::external`], with nothing for an answer that did not come.
+    pub(super) async fn asked(&self, op: &str, args: Value) -> Vec<Value> {
+        self.external(op, args).await.unwrap_or_default()
+    }
+
+    /// One helper operation.
     pub(super) async fn helper(&self, op: &str, args: Value) -> Option<Value> {
         self.s
             .helper
             .call(
                 self.p.id,
-                crate::helper::Priority::Prefetch,
+                self.priority,
                 op,
                 args,
                 Duration::from_secs(30),
@@ -165,8 +190,11 @@ impl Context<'_> {
     }
 
     /// Whether a song may still play: one of the library, unless [`Self::check`] found it out of
-    /// reach; one outside it, only while its source is allowed.
+    /// reach; one outside it, only while its source is allowed. Never one the person blocked.
     pub(super) fn playable(&self, track: &catalog::Track) -> bool {
+        if !self.blocks.allows(track) {
+            return false;
+        }
         if track.source == catalog::Source::Navidrome {
             let readable = self.found.readable.lock().unwrap();
             return readable.get(&track.source_id) != Some(&false);
@@ -232,6 +260,40 @@ pub(super) fn proposal(d: &RecordingInfo) -> Recording {
     }
 }
 
+/// A song as the engine weighs it.
+pub(super) fn candidate(t: &catalog::Track) -> Candidate {
+    Candidate {
+        track: TrackRef::new(t.source.as_str(), &t.source_id),
+        title: t.title.clone(),
+        credit: t.artist.clone(),
+        artists: Vec::new(),
+        recording: t.recording_mbid.clone(),
+        isrc: t.isrc.clone(),
+        duration_ms: t.duration.map(|s| (s * 1000.0) as u64),
+    }
+}
+
+/// The same for a provider's recording.
+fn proposed(d: &RecordingInfo) -> Candidate {
+    Candidate {
+        track: TrackRef::new("musicbrainz", d.mbid.as_str()),
+        title: d.title.clone(),
+        credit: d.credit.clone(),
+        artists: d
+            .artists
+            .iter()
+            .map(|a| Artist {
+                name: a.name.clone(),
+                mbid: Some(a.mbid.as_str().to_owned()),
+                country: None,
+            })
+            .collect(),
+        recording: Some(d.mbid.as_str().to_owned()),
+        isrc: None,
+        duration_ms: d.length_ms,
+    }
+}
+
 /// 0.X `_reusable`: the songs already located, by the artist and title each was found for, or its
 /// own.
 pub(super) fn proposals(list: &[Entry]) -> HashMap<(String, String), &Entry> {
@@ -246,7 +308,7 @@ pub(super) fn proposals(list: &[Entry]) -> HashMap<(String, String), &Entry> {
         .collect()
 }
 
-fn recording(t: &catalog::Track) -> Recording {
+pub(super) fn recording(t: &catalog::Track) -> Recording {
     Recording {
         source: t.source.as_str().to_owned(),
         source_id: t.source_id.clone(),
@@ -262,7 +324,10 @@ fn recording(t: &catalog::Track) -> Recording {
 /// 0.X `_acceptable`: the recommended recording, or nothing; never a looser guess. A candidate
 /// whose credit only adds guests to the same title and version is the same proposal, unless
 /// several such candidates differ in length.
-fn acceptable(wanted: &Recording, candidates: &[catalog::Track]) -> Option<catalog::Track> {
+pub(super) fn acceptable(
+    wanted: &Recording,
+    candidates: &[catalog::Track],
+) -> Option<catalog::Track> {
     let list: Vec<Recording> = candidates.iter().map(recording).collect();
     let ranked = rank(wanted, &list);
     let pick = |r: &Recording| {
@@ -490,6 +555,7 @@ pub(super) async fn weekly(
             }
         }
     }
+    details.retain(|d| cx.blocks.allows_song(&proposed(d)));
     let known = proposals(previous);
     if other_songs {
         let listed =
@@ -557,26 +623,7 @@ pub(super) async fn weekly(
                 })
             }))
             .collect(),
-        candidates: details
-            .iter()
-            .map(|d| Candidate {
-                track: TrackRef::new("musicbrainz", d.mbid.as_str()),
-                title: d.title.clone(),
-                credit: d.credit.clone(),
-                artists: d
-                    .artists
-                    .iter()
-                    .map(|a| Artist {
-                        name: a.name.clone(),
-                        mbid: Some(a.mbid.as_str().to_owned()),
-                        country: None,
-                    })
-                    .collect(),
-                recording: Some(d.mbid.as_str().to_owned()),
-                isrc: None,
-                duration_ms: d.length_ms,
-            })
-            .collect(),
+        candidates: details.iter().map(proposed).collect(),
         profile: requiem_engine::Profile::Discovery,
         size: WEEKLY_PROPOSALS.min(requiem_engine::MAX_SIZE),
         exclude: Vec::new(),
@@ -648,7 +695,7 @@ pub(super) async fn weekly(
     })
 }
 
-fn same_credit(name: &str, artist: &str) -> bool {
+pub(super) fn same_credit(name: &str, artist: &str) -> bool {
     credits("x", artist).1.contains(&normalized(name))
 }
 
@@ -691,6 +738,7 @@ pub(super) async fn artist_songs(
         }
         if same_credit(name, song["artist"].as_str().unwrap_or(""))
             && let Some(track) = library_track(&song)
+            && cx.blocks.allows(&track)
         {
             found.push(Entry {
                 track,
@@ -724,7 +772,7 @@ pub(super) async fn artist_songs(
             if !cx.streamable(video) || !same_credit(name, r["channel"].as_str().unwrap_or("")) {
                 continue;
             }
-            let Some(track) = youtube_track(r) else {
+            let Some(track) = youtube_track(r).filter(|t| cx.blocks.allows(t)) else {
                 continue;
             };
             if found

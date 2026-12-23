@@ -110,6 +110,7 @@ test('a one-song queue asks for suggestions and plays the first after Next at se
   l.host.replace([song('a')], 0);
   assert.equal(asked.request.seeds[0].id, 'a');
   assert.deepEqual(asked.known.queued, ['navidrome:a']);
+  assert.equal(asked.known.last.id, 'a', 'with the whole song that ends, for the server to look for what fits');
   l.playing();
   l.host.command('next');
   assert.equal(l.loads.length, 1, 'waits for the batch instead of stopping');

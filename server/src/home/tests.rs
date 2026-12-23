@@ -1138,42 +1138,42 @@ async fn next(lab: &Lab, token: &str, body: Value) -> (u16, Value) {
         .await
 }
 
+fn artists_of(v: &Value) -> Vec<&str> {
+    v["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i["track"]["artist"].as_str().unwrap())
+        .collect()
+}
+
+fn ids_of(v: &Value) -> BTreeSet<&str> {
+    v["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i["track"]["source_id"].as_str().unwrap())
+        .collect()
+}
+
+/// «Mix Faro Sur» with four songs of Ola Lenta, and «En bucle» with four of Nube Gris.
+async fn two_lists(lab: &Lab) {
+    let four = |source: &str, id: &str, title: &str, artist: &str| {
+        (1..=4)
+            .map(|n| entry(source, &format!("{id}{n}"), &format!("{title} {n}"), artist))
+            .collect::<Vec<_>>()
+    };
+    let songs = four("youtube", "vid0000000", "Ola", "Ola Lenta");
+    stored(lab, &format!("similar:{SEED}"), "Mix Faro Sur", songs).await;
+    let songs = four("navidrome", "nd-", "Nube", "Nube Gris");
+    stored(lab, "repeat", "En bucle", songs).await;
+}
+
 #[tokio::test]
-async fn a_finished_queue_continues_with_the_lists_about_its_artists() {
+async fn a_finished_queue_goes_on_with_what_fits_its_artists() {
     let (lab, _dir) = fixture().await;
     let ana = lab.login("ana").await;
-    stored(
-        &lab,
-        &format!("similar:{SEED}"),
-        "Mix Faro Sur",
-        (1..=4)
-            .map(|n| {
-                entry(
-                    "youtube",
-                    &format!("vid0000000{n}"),
-                    &format!("Ola {n}"),
-                    "Ola Lenta",
-                )
-            })
-            .collect(),
-    )
-    .await;
-    stored(
-        &lab,
-        "repeat",
-        "En bucle",
-        (1..=4)
-            .map(|n| {
-                entry(
-                    "navidrome",
-                    &format!("nd-{n}"),
-                    &format!("Nube {n}"),
-                    "Nube Gris",
-                )
-            })
-            .collect(),
-    )
-    .await;
+    two_lists(&lab).await;
     let (status, v) = next(
         &lab,
         &ana,
@@ -1182,25 +1182,13 @@ async fn a_finished_queue_continues_with_the_lists_about_its_artists() {
     .await;
     assert_eq!(status, 200, "{v}");
     assert_eq!(v["enabled"], true);
-    let artists: Vec<&str> = v["items"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|i| i["track"]["artist"].as_str().unwrap())
-        .collect();
-    // The mix about Faro Sur comes first; two songs at most by one artist.
-    assert_eq!(
-        artists,
-        ["Ola Lenta", "Ola Lenta", "Nube Gris", "Nube Gris"],
-        "{v}"
-    );
-    assert!(
-        v["items"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .all(|i| i["track"]["source_id"] != "vid00000001")
-    );
+    // The mix about Faro Sur fits; «En bucle» is of another artist, and does not fill the batch.
+    assert!(artists_of(&v).iter().all(|a| *a != "Nube Gris"), "{v}");
+    let ids = ids_of(&v);
+    for n in 2..=4 {
+        assert!(ids.contains(format!("vid0000000{n}").as_str()), "{v}");
+    }
+    assert!(!ids.contains("vid00000001"), "{v}");
 
     let (_, _) = lab
         .json(
@@ -1214,28 +1202,35 @@ async fn a_finished_queue_continues_with_the_lists_about_its_artists() {
     assert_eq!((status, v), (200, json!({"enabled": false, "items": []})));
 }
 
-#[tokio::test]
-async fn without_lists_it_follows_the_radio_or_the_library() {
+/// The helper's fake YouTube Music with these answers.
+async fn catalogue(answers: Value) -> (Lab, tempfile::TempDir) {
     let dir = tempfile::tempdir().unwrap();
     let search = dir.path().join("search.json");
-    let row = |id: &str, title: Value| json!({"videoId": id, "title": title, "artist": "Mar", "album": null});
-    std::fs::write(
-        &search,
-        json!({"radio:vid00000001": [row("vid00000001", json!("Ella misma")),
-                                      row("vid00000002", json!("Excluida")),
-                                      row("corto", json!("Corto")),
-                                      row("vid00000003", Value::Null),
-                                      row("vid00000004", json!("Ola"))]})
-        .to_string(),
-    )
-    .unwrap();
-    let catalogue = search.clone();
+    std::fs::write(&search, answers.to_string()).unwrap();
     let lab = Lab::new_with(None, move |cfg| {
         cfg.helper.env.push((
             "REQUIEM_HELPER_FAKE_SEARCH".into(),
-            catalogue.to_string_lossy().into_owned(),
+            search.to_string_lossy().into_owned(),
         ));
     })
+    .await;
+    (lab, dir)
+}
+
+fn after(id: &str, title: Value, artist: &str) -> Value {
+    json!({"videoId": id, "title": title, "artist": artist, "album": null})
+}
+
+#[tokio::test]
+async fn a_queue_without_lists_follows_the_radio_or_the_library() {
+    let (lab, _dir) = catalogue(json!({
+        "radio:vid00000001": [after("vid00000001", json!("Ella misma"), "Mar"),
+                              after("vid00000002", json!("Excluida"), "Mar"),
+                              after("corto", json!("Corto"), "Mar"),
+                              after("vid00000003", Value::Null, "Mar"),
+                              after("vid00000004", json!("Ola"), "Mar")],
+        "Ola Lenta": [], "Ola Lenta Brisa": [],
+    }))
     .await;
     let ana = lab.login("ana").await;
     let (status, v) = next(
@@ -1245,46 +1240,167 @@ async fn without_lists_it_follows_the_radio_or_the_library() {
     )
     .await;
     assert_eq!(status, 200, "{v}");
-    let songs: Vec<(&str, &str)> = v["items"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|i| {
-            (
-                i["track"]["source_id"].as_str().unwrap(),
-                i["track"]["title"].as_str().unwrap(),
-            )
-        })
-        .collect();
-    assert_eq!(songs, [("vid00000004", "Ola")], "{v}");
+    assert_eq!(ids_of(&v), ["vid00000004"].into(), "{v}");
     assert_eq!(v["items"][0]["cover"], Value::Null);
 
     lab.song("nd-1", 1, "Brisa", "Ola Lenta").await;
     lab.song("nd-2", 1, "Marea", "Ola Lenta feat. Mar").await;
     lab.song("nd-3", 1, "Otra", "Nube Gris").await;
+    let ended = json!({"source": "navidrome", "source_id": "nd-1", "title": "Brisa", "artist": "Ola Lenta"});
     let (_, v) = next(
         &lab,
         &ana,
-        json!({"artists": ["Ola Lenta"], "exclude": ["navidrome:nd-1"]}),
+        json!({"artists": ["Ola Lenta"], "track": ended, "exclude": ["navidrome:nd-1"]}),
     )
     .await;
-    let ids: Vec<&str> = v["items"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|i| i["track"]["source_id"].as_str().unwrap())
-        .collect();
-    assert_eq!(ids, ["nd-2"], "{v}");
-    // Without a library song in the queue, nothing is asked of the library.
-    let (_, v) = next(&lab, &ana, json!({"artists": ["Ola Lenta"]})).await;
-    assert_eq!(v, json!({"enabled": true, "items": []}));
+    assert_eq!(ids_of(&v), ["nd-2"].into(), "{v}");
 
     for body in [
         json!({"videoId": "corto"}),
         json!({"artists": [1]}),
+        json!({"track": {"title": "Brisa"}}),
         json!({"queue": []}),
     ] {
         let (status, _) = next(&lab, &ana, body).await;
+        assert_eq!(status, 422);
+    }
+}
+
+async fn radio(lab: &Lab, token: &str, body: Value) -> (u16, Value) {
+    lab.json(Method::POST, "/api/home/radio", token, Some(body))
+        .await
+}
+
+#[tokio::test]
+async fn a_radio_is_about_its_song_or_artist() {
+    let found = |id: &str, title: &str| {
+        json!({"videoId": id, "title": title, "channel": "Faro Sur", "duration": 200,
+               "thumbnail": null, "album": ""})
+    };
+    let songs: Vec<Value> = ["Mar", "Ola Lenta", "Nube Gris", "Costa"]
+        .iter()
+        .enumerate()
+        .flat_map(|(a, artist)| {
+            (0..3).map(move |n| {
+                after(
+                    &format!("vidradio{a}{n}x"),
+                    json!(format!("Tema {a}{n}")),
+                    artist,
+                )
+            })
+        })
+        .collect();
+    let mut around = songs.clone();
+    // A copy of the song it starts from, and one the library has.
+    around.push(after("vidcopiaxxx", json!("Marea"), "Faro Sur"));
+    around.push(after("vidlocalxxx", json!("Brisa"), "Sal"));
+    let (lab, _dir) = catalogue(json!({
+        "Faro Sur": [found("vidfaro0001", "Marea"), found("vidfaro0002", "Puerto")],
+        "Faro Sur Marea": [found("vidfaro0001", "Marea")],
+        "radio:vidfaro0001": around, "radio:vidfaro0002": [],
+    }))
+    .await;
+    let ana = lab.login("ana").await;
+    lab.song("nd-1", 1, "Marea", "Faro Sur").await;
+    lab.song("nd-2", 1, "Brisa", "Sal").await;
+    lab.song("nd-3", 1, "Otra cosa", "Otro Grupo").await;
+
+    let marea =
+        json!({"source": "navidrome", "source_id": "nd-1", "title": "Marea", "artist": "Faro Sur"});
+    let (status, v) = radio(&lab, &ana, json!({"track": marea})).await;
+    assert_eq!(status, 200, "{v}");
+    let ids = ids_of(&v);
+    assert_eq!(
+        ids.len(),
+        13,
+        "the twelve of the radio and the library's «Brisa»: {v}"
+    );
+    assert!(ids.contains("nd-2") && !ids.contains("vidlocalxxx"), "{v}");
+    assert!(!ids.contains("nd-1") && !ids.contains("vidcopiaxxx"), "{v}");
+    assert!(!ids.contains("nd-3"), "nothing says it fits: {v}");
+    let artists = artists_of(&v);
+    assert!(artists.windows(2).all(|w| w[0] != w[1]), "{artists:?}");
+
+    let (_, v) = radio(&lab, &ana, json!({"artist": "Faro Sur"})).await;
+    let artists: BTreeSet<&str> = artists_of(&v).into_iter().collect();
+    assert_eq!(
+        artists,
+        ["Faro Sur", "Mar", "Ola Lenta", "Nube Gris", "Costa", "Sal"].into(),
+        "{v}"
+    );
+
+    // Nor what the person does not want suggested.
+    let (status, _) = block(&lab, &ana, json!({"artist": "Mar", "blocked": true})).await;
+    assert_eq!(status, 200);
+    let (_, v) = radio(&lab, &ana, json!({"artist": "Faro Sur"})).await;
+    assert!(!artists_of(&v).contains(&"Mar"), "{v}");
+
+    for body in [
+        json!({}),
+        json!({"artist": " "}),
+        json!({"artist": "Mar", "track": marea}),
+        json!({"track": {"title": "x"}}),
+    ] {
+        let (status, _) = radio(&lab, &ana, body).await;
+        assert_eq!(status, 422);
+    }
+}
+
+async fn block(lab: &Lab, token: &str, body: Value) -> (u16, Value) {
+    lab.json(Method::PUT, "/api/home/blocks", token, Some(body))
+        .await
+}
+
+#[tokio::test]
+async fn what_a_person_blocks_leaves_their_lists_at_once_and_only_theirs() {
+    let (lab, _dir) = fixture().await;
+    let ana = lab.login("ana").await;
+    two_lists(&lab).await;
+    let (_, v) = lab.json(Method::GET, "/api/home/blocks", &ana, None).await;
+    assert_eq!(v, json!({"artists": [], "tracks": []}));
+
+    // Another copy of the recording is the same song.
+    let copy = json!({"source": "youtube", "source_id": "copiaenyout", "title": "Nube 2", "artist": "Nube Gris"});
+    let (status, v) = block(&lab, &ana, json!({"track": copy, "blocked": true})).await;
+    assert_eq!(status, 200, "{v}");
+    assert_eq!(v["tracks"][0]["title"], "Nube 2");
+    assert_eq!(songs(&lab, &ana, "repeat").await, ["nd-1", "nd-3", "nd-4"]);
+
+    let (_, v) = block(&lab, &ana, json!({"artist": "nube  gris", "blocked": true})).await;
+    assert_eq!(v["artists"], json!(["nube gris"]));
+    let (status, _) = lab
+        .json(Method::GET, "/api/home/playlists/repeat", &ana, None)
+        .await;
+    assert_eq!(status, 404, "nothing is left of it");
+    // The mix about a blocked artist goes, whoever its songs are by.
+    let similar = format!("similar:{SEED}");
+    assert_eq!(songs(&lab, &ana, &similar).await.len(), 4);
+    block(&lab, &ana, json!({"artist": "Faro Sur", "blocked": true})).await;
+    let path = format!("/api/home/playlists/{similar}");
+    let (status, _) = lab.json(Method::GET, &path, &ana, None).await;
+    assert_eq!(status, 404);
+
+    let (_, v) = block(&lab, &ana, json!({"artist": "Nube Gris", "blocked": false})).await;
+    assert_eq!(v["artists"], json!(["Faro Sur"]));
+    let (_, v) = block(&lab, &ana, json!({"track": copy, "blocked": false})).await;
+    assert_eq!(v["tracks"], json!([]));
+
+    let bruno = lab.login("bruno").await;
+    let (_, v) = lab
+        .json(Method::GET, "/api/home/blocks", &bruno, None)
+        .await;
+    assert_eq!(
+        v,
+        json!({"artists": [], "tracks": []}),
+        "each account has its own"
+    );
+    for body in [
+        json!({"blocked": true}),
+        json!({"artist": "", "blocked": true}),
+        json!({"artist": "Mar"}),
+        json!({"artist": "Mar", "track": copy, "blocked": true}),
+    ] {
+        let (status, _) = block(&lab, &ana, body).await;
         assert_eq!(status, 422);
     }
 }
@@ -1354,4 +1470,30 @@ async fn live_welcome() {
     println!("providers that did not answer: {trouble:?}");
     let seeds = profile::build(&lab.s, 1).await.unwrap().seeds;
     println!("{seeds:?}");
+}
+
+/// Radios with the real YouTube Music, of artists and of songs («Artist - Title»):
+/// `REQUIEM_LIVE_RADIO='Nach;Natos y Waor - Cicatrices' REQUIEM_TEST_PYTHON=$PWD/.venv/bin/python
+/// cargo test -p requiem-server --lib live_radio -- --ignored --nocapture`
+#[tokio::test]
+#[ignore = "network and the backend's Python"]
+async fn live_radio() {
+    let lab = Lab::new_with(None, |cfg| cfg.helper.env.clear()).await;
+    let ana = lab.login("ana").await;
+    for about in std::env::var("REQUIEM_LIVE_RADIO").unwrap().split(';') {
+        let body = match about.split_once(" - ") {
+            Some((artist, title)) => json!({"track": {"source": "navidrome", "source_id": "nd-1",
+                                                      "title": title, "artist": artist}}),
+            None => json!({"artist": about}),
+        };
+        let begin = Instant::now();
+        let (status, v) = radio(&lab, &ana, body).await;
+        assert_eq!(status, 200, "{v}");
+        let items = v["items"].as_array().unwrap();
+        let seconds = begin.elapsed().as_secs_f64();
+        println!("\n{about}: {} songs in {seconds:.1} s", items.len());
+        for i in items {
+            println!("       {} — {}", i["track"]["artist"], i["track"]["title"]);
+        }
+    }
 }

@@ -249,6 +249,23 @@
     "steps.capabilities-youtube.body.json.cache"
    ],
    "reason": "MUSIC_YOUTUBE_CAPABILITIES may hold cache in 1.0: the server then keeps an account's YouTube songs on disk, within its share and for seven days without use. 0.X ignored the word for YouTube and kept nothing. It is not in the default list."
+  },
+  {
+   "id": "queue-end-keeps-to-its-context",
+   "issue": "#63",
+   "reason": "When a queue ends, 1.0 proposes only songs the engine finds to fit its artists, and an empty batch when there are none. 0.X completed the batch with songs of any generated list. The accounts of the captures have no lists, so their answers match.",
+   "covered_by": "home::tests::a_finished_queue_goes_on_with_what_fits_its_artists, home::tests::a_queue_without_lists_follows_the_radio_or_the_library"
+  },
+  {
+   "id": "queue-end-reads-the-library",
+   "issue": "#63",
+   "scenario": "home-continue",
+   "where": [
+    "steps.ana-continue-library.effects.navidrome",
+    "steps.ana-continue-artist-only.effects.navidrome",
+    "steps.ana-continue-video.effects.navidrome"
+   ],
+   "reason": "The end of a queue goes through the engine, which chooses with the songs the library has by its artists and with the account's favourites, so both are read each time. 0.X read the library only when the queue had library songs, and never the favourites. Only reads: the answers match."
   }
  ]
 }

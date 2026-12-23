@@ -16,7 +16,8 @@ Requiem is a self-hosted music stack with a web app and an Android app (with And
   recordings when there are several versions.
 - Search YouTube and YouTube Music, listen without saving, or save authorized recordings into your library.
 - Get a daily mix, a weekly list, artist and genre mixes and your artists' new releases from your listening history,
-  and keep the music going with similar songs when a queue ends. Your history never leaves the server.
+  and keep the music going with similar songs when a queue ends. Start a radio from a song or an artist, and say what
+  you do not want recommended. Your history never leaves the server.
 - On Android: offline downloads, a song cache that fills on Wi-Fi with what you play most, data saving on mobile
   networks, and playback from Android Auto.
 
