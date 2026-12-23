@@ -236,6 +236,15 @@ fn queries(track: &Map<String, Value>) -> Vec<String> {
     unique
 }
 
+/// The title without what is added to it: what goes before a bracket or a dash between spaces.
+fn plain_title(title: &str) -> &str {
+    let end = [" (", " [", " - "]
+        .iter()
+        .filter_map(|mark| title.find(mark))
+        .min();
+    title[..end.unwrap_or(title.len())].trim()
+}
+
 /// 0.X `_real_duration`: the library reports whole seconds, cut off, so 116 means anywhere in
 /// [116, 117); the instant nearest to the wanted length is used. A fractional report is exact.
 fn real_duration(reported: Option<f64>, wanted: Option<f64>) -> Option<f64> {
@@ -299,14 +308,33 @@ impl Worker {
     }
 
     /// 0.X `find_song_id`: the library song this recording already is, judged like any candidate.
+    /// A file with the ISRC asked for may write its title without «(From the film …)» or the like,
+    /// so the title is then looked for without it too (#93).
     async fn lookup(&self, wanted: &Map<String, Value>) -> Step<Option<catalog::Track>> {
         let title = source_text(wanted.get("title").unwrap_or(&Value::Null));
+        let found = self.lookup_title(wanted, &title).await?;
+        let plain = plain_title(&title);
+        if found.is_some()
+            || plain.is_empty()
+            || plain == title
+            || !wanted.get("isrc").is_some_and(super::source::truthy)
+        {
+            return Ok(found);
+        }
+        self.lookup_title(wanted, plain).await
+    }
+
+    async fn lookup_title(
+        &self,
+        wanted: &Map<String, Value>,
+        title: &str,
+    ) -> Step<Option<catalog::Track>> {
         let answer = subsonic_answer(
             &self.s,
             &self.grant,
             "search3",
             &[
-                ("query", &title),
+                ("query", title),
                 ("songCount", "50"),
                 ("artistCount", "0"),
                 ("albumCount", "0"),
@@ -321,6 +349,7 @@ impl Worker {
             .cloned()
             .unwrap_or_default();
         let wanted_duration = wanted.get("duration").and_then(Value::as_f64);
+        let wanted_isrc = wanted.get("isrc").map(source_text).unwrap_or_default();
         let mut tracks = Vec::new();
         for song in &songs {
             let text = |k: &str, default: &str| match &song[k] {
@@ -329,6 +358,14 @@ impl Worker {
                 Value::String(_) => json!(default),
                 other => other.clone(),
             };
+            // Only the same ISRC says something: a recording often has several, so a different
+            // one does not mean another recording (`tests/matching`).
+            let isrc = song["isrc"].as_array().and_then(|tags| {
+                tags.iter().filter_map(Value::as_str).find(|tag| {
+                    catalog::valid_isrc(tag)
+                        && matching::isrc_key(tag) == matching::isrc_key(&wanted_isrc)
+                })
+            });
             let candidate = json!({
                 "source": "navidrome",
                 "source_id": song["id"],
@@ -336,6 +373,7 @@ impl Worker {
                 "artist": text("artist", "Unknown"),
                 "album": text("album", ""),
                 "duration": real_duration(song["duration"].as_f64(), wanted_duration),
+                "isrc": isrc,
             });
             // A song the model refuses failed the whole lookup in 0.X.
             let track: catalog::Track =

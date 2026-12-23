@@ -1,0 +1,905 @@
+{
+ "source": "FMA dataset (https://github.com/mdeff/fma). Each track belongs to its author, under the licence it names.",
+ "seed": 93,
+ "families": [
+  {
+   "kind": "clean",
+   "set": "calibration",
+   "original": {
+    "id": 136113,
+    "artist": "Raw Pony",
+    "title": "Shattered (Bonus Uncensored Version)",
+    "album": "Live at WFMU on Ephemeral Riffage, 4/26/2016",
+    "seconds": 167,
+    "kinds": [],
+    "licence": "http://creativecommons.org/licenses/by-nc-nd/4.0/",
+    "url": "http://freemusicarchive.org/music/Raw_Pony/Live_at_WFMU_on_Ephemeral_Riffage_4262016/Raw_Pony_-_09_-_Shattered_2",
+    "sha256": "ebad4dca324996129ed4cc6be3e9a841f956f6f39e38c4574961d61fb7d60d9d"
+   },
+   "version": {
+    "id": 136107,
+    "artist": "Raw Pony",
+    "title": "Shattered (Radio Edit)",
+    "album": "Live at WFMU on Ephemeral Riffage, 4/26/2016",
+    "seconds": 199,
+    "kinds": [
+     "clean",
+     "edit"
+    ],
+    "licence": "http://creativecommons.org/licenses/by-nc-nd/4.0/",
+    "url": "http://freemusicarchive.org/music/Raw_Pony/Live_at_WFMU_on_Ephemeral_Riffage_4262016/Raw_Pony_-_03_-_Shattered",
+    "sha256": "284a6c090ac1633252b94bba1b2f5964718228061b0b026b70f846cfe6be8a51"
+   }
+  },
+  {
+   "kind": "clean",
+   "set": "evaluation",
+   "original": {
+    "id": 71153,
+    "artist": "C-Doc",
+    "title": "Drumm Machine (Featuring DJ Def Chad)",
+    "album": "Divided We Stand",
+    "seconds": 186,
+    "kinds": [],
+    "licence": "http://creativecommons.org/licenses/by-nc-nd/3.0/",
+    "url": "http://freemusicarchive.org/music/C-Doc/Divided_We_Stand/04_-_Drumm_Machine_Featuring_DJ_Def_Chad",
+    "sha256": "45d507208b04dbd82d3e4a1b1aea95f4059db0f8485895664b6c9498c8dd1c2a"
+   },
+   "version": {
+    "id": 70913,
+    "artist": "C-Doc",
+    "title": "Drumm Machine (Clean Machine) (Featuring DJ Def Chad)",
+    "album": "Drumm Machine (Clean Machine) (Featuring DJ Def Chad)",
+    "seconds": 192,
+    "kinds": [
+     "clean"
+    ],
+    "licence": "http://creativecommons.org/licenses/by-nc-nd/3.0/",
+    "url": "http://freemusicarchive.org/music/C-Doc/Drumm_Machine_Clean_Machine_Featuring_DJ_Def_Chad/01_-_Drumm_Machine_Clean_Machine_Featuring_DJ_Def_Chad",
+    "sha256": "d5d3c65a908991b96803dedfbe46f232784c5a68d4771e5b53bfe108357621fd"
+   }
+  },
+  {
+   "kind": "clean",
+   "set": "calibration",
+   "original": {
+    "id": 91311,
+    "artist": "Mported Flows",
+    "title": "That's How It Goes (FunkDubb)",
+    "album": "Advice",
+    "seconds": 223,
+    "kinds": [],
+    "licence": "http://creativecommons.org/licenses/by-nc-nd/3.0/",
+    "url": "http://freemusicarchive.org/music/Mported_Flows/Advice/05_-_Thats_How_It_Goes_FunkDubb",
+    "sha256": "c41396028c8ba1b37360010cde5e67382c7aa96b2dccead0f803d620f9f4dda2"
+   },
+   "version": {
+    "id": 91310,
+    "artist": "Mported Flows",
+    "title": "That's How It Goes (Radio Edit) (Featuring Tah Phrum Duh Bush and LOWdown)",
+    "album": "Advice",
+    "seconds": 223,
+    "kinds": [
+     "clean",
+     "edit"
+    ],
+    "licence": "http://creativecommons.org/licenses/by-nc-nd/3.0/",
+    "url": "http://freemusicarchive.org/music/Mported_Flows/Advice/04_-_Thats_How_It_Goes_Radio_Edit_Featuring_Tah_Phrum_Duh_Bush_and_LOWdown",
+    "sha256": "44f4683910badbdce6f2e97404de8763a140bc9ebebdf87a2d62ffb91947c871"
+   }
+  },
+  {
+   "kind": "clean",
+   "set": "evaluation",
+   "original": {
+    "id": 52592,
+    "artist": "The Honorable Sleaze",
+    "title": "School Zone",
+    "album": "This Funk",
+    "seconds": 246,
+    "kinds": [],
+    "licence": "http://creativecommons.org/licenses/by-nc-nd/3.0/",
+    "url": "http://freemusicarchive.org/music/The_Honorable_Sleaze/This_Funk/08_-_School_Zone",
+    "sha256": "345fbe0e11c08973326159ddc0f802a99ea33b663aaf239689ed045fe7d7263f"
+   },
+   "version": {
+    "id": 52690,
+    "artist": "The Honorable Sleaze",
+    "title": "School Zone (radio edit)",
+    "album": "",
+    "seconds": 246,
+    "kinds": [
+     "clean",
+     "edit"
+    ],
+    "licence": "http://creativecommons.org/licenses/by/4.0/",
+    "url": "",
+    "sha256": "f681b67d6169be999b86ff9c3e7805d1dfb09502df43efbdc62532a7b9cb3501"
+   }
+  },
+  {
+   "kind": "clean",
+   "set": "calibration",
+   "original": {
+    "id": 131411,
+    "artist": "Cheese N Pot-C",
+    "title": "The Raps Well (Album Version)",
+    "album": "The Raps Well",
+    "seconds": 196,
+    "kinds": [],
+    "licence": "http://creativecommons.org/licenses/by-nc-sa/4.0/",
+    "url": "http://freemusicarchive.org/music/Cheese_N_Pot-C/The_Raps_Well/01_-_The_Raps_Well_Album_Version",
+    "sha256": "05190defcb594337249817d812211e628b8ec7fe17714d0bad16f508b5d86cf3"
+   },
+   "version": {
+    "id": 131426,
+    "artist": "Cheese N Pot-C",
+    "title": "The Raps Well (Clean Album Version)",
+    "album": "The Raps Well",
+    "seconds": 196,
+    "kinds": [
+     "clean"
+    ],
+    "licence": "http://creativecommons.org/licenses/by-nc-sa/4.0/",
+    "url": "http://freemusicarchive.org/music/Cheese_N_Pot-C/The_Raps_Well/16_-_The_Raps_Well_Clean_Album_Version",
+    "sha256": "9efd63af4672591a34d8f151a5c4da97025878a6dd5d7b77e386266d83508dfd"
+   }
+  },
+  {
+   "kind": "clean",
+   "set": "evaluation",
+   "original": {
+    "id": 15493,
+    "artist": "AK Slaughter",
+    "title": "Clap Attack (Gladys Version)",
+    "album": "AK Slaughter Unreleased Tracks",
+    "seconds": 248,
+    "kinds": [],
+    "licence": "http://creativecommons.org/licenses/by-nc-sa/3.0/us/",
+    "url": "http://freemusicarchive.org/music/AK_Slaughter/AK_Slaughter_Unreleased_Tracks/Clap_Attack_Gladys_Version",
+    "sha256": "26949d81ddaea6b1c47d39223a0aa8d12df4196413f3ef049f99418e6f9773b9"
+   },
+   "version": {
+    "id": 15492,
+    "artist": "AK Slaughter",
+    "title": "Clap Attack (Gladys Version (Clean)",
+    "album": "AK Slaughter Unreleased Tracks",
+    "seconds": 244,
+    "kinds": [
+     "clean"
+    ],
+    "licence": "http://creativecommons.org/licenses/by-nc-sa/3.0/us/",
+    "url": "http://freemusicarchive.org/music/AK_Slaughter/AK_Slaughter_Unreleased_Tracks/Clap_Attack_Gladys_Version_Clean",
+    "sha256": "7d53d22cd6461f192c0bf57e6ce8ae053fa8762df496a71fa8586dc9e0122faf"
+   }
+  },
+  {
+   "kind": "remaster",
+   "set": "calibration",
+   "original": {
+    "id": 121395,
+    "artist": "Kathleen Martin",
+    "title": "Major Melon Farmer",
+    "album": "Major Melon Farmer",
+    "seconds": 235,
+    "kinds": [],
+    "licence": "http://creativecommons.org/licenses/by-nc-sa/3.0/us/",
+    "url": "http://freemusicarchive.org/music/Kathleen_Martin/Major_Melon_Farmer/Major_Melon_Farmer_1329",
+    "sha256": "35c13496765bc8415921e3d47e3306819d1bb11d69ffaafe6d330ee372f5557e"
+   },
+   "version": {
+    "id": 123228,
+    "artist": "Kathleen Martin",
+    "title": "Major Melon Farmer (remaster)",
+    "album": "People UNlike Us (a theme compilation of remastered tracks)",
+    "seconds": 235,
+    "kinds": [
+     "remaster"
+    ],
+    "licence": "http://creativecommons.org/licenses/by-nc-sa/3.0/us/",
+    "url": "http://freemusicarchive.org/music/Kathleen_Martin/People_UNlike_Us_a_theme_compilation_of_remastered_tracks/Major_Melon_Farmer_remaster",
+    "sha256": "e4a714e760bfb8ba8e704b50160be8537ba104c4a1acf3f5186e5ee3fc9c59f6"
+   }
+  },
+  {
+   "kind": "remaster",
+   "set": "evaluation",
+   "original": {
+    "id": 64350,
+    "artist": "LOWdown",
+    "title": "Cop A Feel (Good Cop)",
+    "album": "dumpTRUCK XE",
+    "seconds": 172,
+    "kinds": [],
+    "licence": "http://creativecommons.org/licenses/by-nc-nd/3.0/",
+    "url": "http://freemusicarchive.org/music/LOWdown/dumpTRUCK_XE/25_-_Cop_A_Feel_Good_Cop",
+    "sha256": "0935a443150097a5b9af7cc1e409715f3a3bfe17e9d9b2e765d2e58fd5993fd0"
+   },
+   "version": {
+    "id": 64356,
+    "artist": "LOWdown",
+    "title": "Cop A Feel (Original 1994 4track Remaster)",
+    "album": "dumpTRUCK XE",
+    "seconds": 170,
+    "kinds": [
+     "remaster"
+    ],
+    "licence": "http://creativecommons.org/licenses/by-nc-nd/3.0/",
+    "url": "http://freemusicarchive.org/music/LOWdown/dumpTRUCK_XE/31_-_Cop_A_Feel_Original_1994_4track_Remaster",
+    "sha256": "0e4420b7097e2c57090aaf4a61081591dbf36c42e891bc21808f64715d4b7217"
+   }
+  },
+  {
+   "kind": "remaster",
+   "set": "calibration",
+   "original": {
+    "id": 56905,
+    "artist": "Benji Cossa",
+    "title": "Superlow",
+    "album": "Favorites 03: Daniel Strange",
+    "seconds": 136,
+    "kinds": [],
+    "licence": "http://creativecommons.org/licenses/by-nc-nd/3.0/us/",
+    "url": "http://freemusicarchive.org/music/Benji_Cossa/Favorites_03_Daniel_Strange/05_Superlow",
+    "sha256": "20e731af3bda537695ac6e5ed216f5ca5d8467af8a0a4eea5a34bddafd2ac30c"
+   },
+   "version": {
+    "id": 54165,
+    "artist": "Benji Cossa",
+    "title": "Superlow (Vault Vol. II Remaster)",
+    "album": "Favorites 01: Sebastian Blanck",
+    "seconds": 136,
+    "kinds": [
+     "remaster"
+    ],
+    "licence": "http://creativecommons.org/licenses/by-nc-nd/3.0/us/",
+    "url": "http://freemusicarchive.org/music/Benji_Cossa/Favorites_01_Sebastian_Blanck/02_Superlow_Remastered_Original_Vault_Version",
+    "sha256": "0bfa12ce854fd633f5d4178ce8c0ab004635403e8d1f842f75cf6ae0d8ca8f4d"
+   }
+  },
+  {
+   "kind": "acoustic",
+   "set": "calibration",
+   "original": {
+    "id": 39331,
+    "artist": "Greg Houwer",
+    "title": "Sauna Planet",
+    "album": "Sauna Planet",
+    "seconds": 137,
+    "kinds": [],
+    "licence": "http://creativecommons.org/licenses/by-nc-sa/3.0/",
+    "url": "http://freemusicarchive.org/music/Greg_Houwer/Sauna_Planet/WM113-01",
+    "sha256": "e816e7d946bcef0063a614be474948f7ce09d1e4efd6956e57806d9606aa5889"
+   },
+   "version": {
+    "id": 39342,
+    "artist": "Greg Houwer",
+    "title": "Sauna Planet (Acoustic)",
+    "album": "Sauna Planet",
+    "seconds": 121,
+    "kinds": [
+     "acoustic"
+    ],
+    "licence": "http://creativecommons.org/licenses/by-nc-sa/3.0/",
+    "url": "http://freemusicarchive.org/music/Greg_Houwer/Sauna_Planet/WM113-12",
+    "sha256": "11a5015deb8b6c7e037dd943d826453052e4e0bbd04ed6fdf033332f65360e3f"
+   }
+  },
+  {
+   "kind": "acoustic",
+   "set": "evaluation",
+   "original": {
+    "id": 84652,
+    "artist": "VELIBOR NIKOLIĆ",
+    "title": "If You Meet Buddha On The Road Kill Him",
+    "album": "Rain On Wood",
+    "seconds": 209,
+    "kinds": [],
+    "licence": "http://creativecommons.org/licenses/by-nc-sa/3.0/",
+    "url": "http://freemusicarchive.org/music/VELIBOR_NIKOLI/Rain_On_Wood/05_If_You_Meet_Buddha_On_The_Road_Kill_Him",
+    "sha256": "8c7432987fd1aaf20508950cd1bc348ab8734b6af9af883d469832669bdf2581"
+   },
+   "version": {
+    "id": 84657,
+    "artist": "VELIBOR NIKOLIĆ",
+    "title": "If You Meet Buddha On The Road Kill Him (acoustic)",
+    "album": "Rain On Wood",
+    "seconds": 177,
+    "kinds": [
+     "acoustic"
+    ],
+    "licence": "http://creativecommons.org/licenses/by-nc-sa/3.0/",
+    "url": "http://freemusicarchive.org/music/VELIBOR_NIKOLI/Rain_On_Wood/10_If_You_Meet_Buddha_On_The_Road_Kill_Him_acoustic",
+    "sha256": "f501728a927e963e8a2cb996b00dfdcb952d802769fa195a6b06aa7790c315ff"
+   }
+  },
+  {
+   "kind": "demo",
+   "set": "calibration",
+   "original": {
+    "id": 58092,
+    "artist": "Alligator Indian",
+    "title": "Telepathic Boys",
+    "album": "Football 10\" (sampler)",
+    "seconds": 185,
+    "kinds": [],
+    "licence": "http://creativecommons.org/licenses/by-nc-nd/3.0/",
+    "url": "http://freemusicarchive.org/music/Alligator_Indian/Football_10/Alligator_Indian_-_FOOTBALL_-_05_Telepathic_Boys",
+    "sha256": "9ec2110b71ec5b08307123b5cd21d174c4a6fe2ce6c15ad350ec7b2b9b790e02"
+   },
+   "version": {
+    "id": 52514,
+    "artist": "Alligator Indian",
+    "title": "Telepathic Boys (Demo)",
+    "album": "Demonstrations",
+    "seconds": 167,
+    "kinds": [
+     "demo"
+    ],
+    "licence": "http://creativecommons.org/licenses/by-nc-sa/3.0/",
+    "url": "http://freemusicarchive.org/music/Alligator_Indian/Demonstrations/Alligator_Indian_-_Demonstrations_-_06_Telepathic_Boys_Demo",
+    "sha256": "74745d2e3e1b19fec50293074d5ab4050daf8852c2729bddf75b5c93200bd2e8"
+   }
+  },
+  {
+   "kind": "demo",
+   "set": "evaluation",
+   "original": {
+    "id": 77706,
+    "artist": "The Scallions",
+    "title": "Plastragraphic",
+    "album": "Agony Through Ceremony XE",
+    "seconds": 93,
+    "kinds": [],
+    "licence": "http://creativecommons.org/licenses/by-nc-nd/3.0/",
+    "url": "http://freemusicarchive.org/music/The_Scallions/Agony_Through_Ceremony_XE/04_-_Plastragraphic",
+    "sha256": "ee9495feee95f19e42606c9bd29ce6f2f7a170df51e5383a8190b5c8ef887913"
+   },
+   "version": {
+    "id": 77753,
+    "artist": "The Scallions",
+    "title": "Plastragraphic (Home Demo)",
+    "album": "Agony Through Ceremony XE",
+    "seconds": 95,
+    "kinds": [
+     "demo"
+    ],
+    "licence": "http://creativecommons.org/licenses/by-nc-nd/3.0/",
+    "url": "http://freemusicarchive.org/music/The_Scallions/Agony_Through_Ceremony_XE/19_-_Plastragraphic_Home_Demo",
+    "sha256": "93ef80cd331dcfd12d4ca3915fc9f3655351d05c20700c483ad7c01c47d94249"
+   }
+  },
+  {
+   "kind": "demo",
+   "set": "calibration",
+   "original": {
+    "id": 68828,
+    "artist": "Limbs Bin",
+    "title": "Primitive Response",
+    "album": "Primitive Response",
+    "seconds": 100,
+    "kinds": [],
+    "licence": "http://creativecommons.org/licenses/by-nc-sa/3.0/",
+    "url": "http://freemusicarchive.org/music/Limbs_Bin/Primitive_Response/Limbs_Bin_-_Primitive_Response_-_01_Primitive_Response",
+    "sha256": "22d73229931af85b86ac4d1fcfec82b08d2fd071182aee0474cd217f08d3c99f"
+   },
+   "version": {
+    "id": 68834,
+    "artist": "Limbs Bin",
+    "title": "Primitive Response (Demo)",
+    "album": "Primitive Response",
+    "seconds": 104,
+    "kinds": [
+     "demo"
+    ],
+    "licence": "http://creativecommons.org/licenses/by-nc-sa/3.0/",
+    "url": "http://freemusicarchive.org/music/Limbs_Bin/Primitive_Response/Limbs_Bin_-_Primitive_Response_-_07_Primitive_Response_Demo",
+    "sha256": "5d8c7f4acebce4626a25148ccdf90f5956feb431ff4a3bf9a0ff6641e08fcc5b"
+   }
+  },
+  {
+   "kind": "edit",
+   "set": "calibration",
+   "original": {
+    "id": 35293,
+    "artist": "Bobb Trimble",
+    "title": "One Mile From Heaven",
+    "album": "Live at ISSUE 7/11/10",
+    "seconds": 260,
+    "kinds": [],
+    "licence": "http://creativecommons.org/licenses/by-nc-sa/3.0/us/",
+    "url": "http://freemusicarchive.org/music/Bobb_Trimble/Live_at_ISSUE_71110/11_One_Mile_From_Heaven",
+    "sha256": "37897ffb3f6531963cd3c65ab714bf6a18ea69689656c095e7d17d2b084ab98b"
+   },
+   "version": {
+    "id": 10577,
+    "artist": "Bobb Trimble",
+    "title": "One Mile From Heaven (short version)",
+    "album": "Iron Curtain Innocence",
+    "seconds": 250,
+    "kinds": [
+     "edit"
+    ],
+    "licence": "http://creativecommons.org/licenses/by-nc-sa/3.0/us/",
+    "url": "http://freemusicarchive.org/music/Bobb_Trimble/Iron_Curtain_Innocence/One_Mile_From_Heaven_short_version",
+    "sha256": "3093d56738426014297779ce3f4cca8546516e1d4d1d0a0886c41094e5a5089c"
+   }
+  },
+  {
+   "kind": "edit",
+   "set": "evaluation",
+   "original": {
+    "id": 31377,
+    "artist": "Friends or Whatever",
+    "title": "Stuck In My Soul (Album Version)",
+    "album": "Stuck In My Soul",
+    "seconds": 147,
+    "kinds": [],
+    "licence": "http://creativecommons.org/licenses/by-nc-nd/3.0/",
+    "url": "http://freemusicarchive.org/music/Friends_or_Whatever/Stuck_In_My_Soul/01_-_Stuck_In_My_Soul_Album_Version",
+    "sha256": "08039137c28a8e726a92a0f2c557fa2fb494687c9d8e1918a7ff31e08aba30c2"
+   },
+   "version": {
+    "id": 31384,
+    "artist": "Friends or Whatever",
+    "title": "Stuck In My Soul (No Love 4 The B Side Edit)",
+    "album": "Stuck In My Soul",
+    "seconds": 142,
+    "kinds": [
+     "edit"
+    ],
+    "licence": "http://creativecommons.org/licenses/by-nc-nd/3.0/",
+    "url": "http://freemusicarchive.org/music/Friends_or_Whatever/Stuck_In_My_Soul/08_-_Stuck_In_My_Soul_No_Love_4_The_B_Side_Edit",
+    "sha256": "caa9165b6f2a4e1676697863fc57146b40a7f8f9eccc8d817a5baf96311213e8"
+   }
+  },
+  {
+   "kind": "edit",
+   "set": "calibration",
+   "original": {
+    "id": 70127,
+    "artist": "DJ Harrison",
+    "title": "VA Riding",
+    "album": "'94 Flow",
+    "seconds": 87,
+    "kinds": [],
+    "licence": "http://creativecommons.org/licenses/by-nc-nd/3.0/",
+    "url": "http://freemusicarchive.org/music/DJ_Harrison/94_Flow/10_-_VA_Riding",
+    "sha256": "b48b7f0d0dd9110d37dc25755040a5d2a5ba45d0e5d32a5ea15e3add6828e0be"
+   },
+   "version": {
+    "id": 70148,
+    "artist": "DJ Harrison",
+    "title": "VA Riding (Single Edit)",
+    "album": "DanceRevolution",
+    "seconds": 91,
+    "kinds": [
+     "edit"
+    ],
+    "licence": "http://creativecommons.org/licenses/by-nc-nd/3.0/",
+    "url": "http://freemusicarchive.org/music/DJ_Harrison/DanceRevolution/06_-_VA_Riding_Single_Edit",
+    "sha256": "d20b4572bed38d8d9eb15f8b755d9a93fe5472b45b2ee049a8750a768463d87c"
+   }
+  },
+  {
+   "kind": "live",
+   "set": "calibration",
+   "original": {
+    "id": 61130,
+    "artist": "Disco Missile",
+    "title": "I Wish You Were Dead",
+    "album": "The Infamous Suicide Kit",
+    "seconds": 260,
+    "kinds": [],
+    "licence": "http://creativecommons.org/licenses/by-nc-nd/3.0/",
+    "url": "http://freemusicarchive.org/music/Disco_Missile/The_Infamous_Suicide_Kit/I_Wish_You_Were_Dead",
+    "sha256": "02abad784e1d7e28fbeb671fa4bcaa3289a38f951f27b9565c6555046d30891f"
+   },
+   "version": {
+    "id": 62997,
+    "artist": "Disco Missile",
+    "title": "I Wish You Were Dead (live)",
+    "album": "Last Show On Earth (live)",
+    "seconds": 189,
+    "kinds": [
+     "live"
+    ],
+    "licence": "http://creativecommons.org/licenses/by-nc-nd/3.0/",
+    "url": "http://freemusicarchive.org/music/Disco_Missile/Last_Show_On_Earth_live/I_Wish_You_Were_Dead_live",
+    "sha256": "849be1b1027ad2ca1065473cb7e4058a71bd4b11d8c819fa2eef22ae96559ddc"
+   }
+  },
+  {
+   "kind": "live",
+   "set": "evaluation",
+   "original": {
+    "id": 61603,
+    "artist": "King Ghidorah!",
+    "title": "Rod Ride Out",
+    "album": "Kabala",
+    "seconds": 247,
+    "kinds": [],
+    "licence": "http://creativecommons.org/licenses/by-nc-nd/3.0/",
+    "url": "http://freemusicarchive.org/music/King_Ghidorah/Kabala/King_Ghidorah_-_Kabala_-_Rod_Ride_Out",
+    "sha256": "28c95738b0d5f4a9bd8284fc799550d7f07752c0b9ff7f36fc4e7cfd8ecc80ff"
+   },
+   "version": {
+    "id": 62484,
+    "artist": "King Ghidorah!",
+    "title": "Rod Ride Out (live)",
+    "album": "Legion Hall (live)",
+    "seconds": 253,
+    "kinds": [
+     "live"
+    ],
+    "licence": "http://creativecommons.org/licenses/by-nc-nd/3.0/",
+    "url": "http://freemusicarchive.org/music/King_Ghidorah/Legion_Hall_live/Rod_Ride_Out_live",
+    "sha256": "7a4657624a33f7743bbceac31d28ec215419cb475f8f28d7ce14e088a87c7f09"
+   }
+  },
+  {
+   "kind": "live",
+   "set": "calibration",
+   "original": {
+    "id": 65160,
+    "artist": "Deniz Tek",
+    "title": "Big Accumulator",
+    "album": "Live at WFMU on The Cherry Blossom Clinic with Terre T May 19, 2012",
+    "seconds": 201,
+    "kinds": [],
+    "licence": "http://creativecommons.org/licenses/by-nc-nd/3.0/",
+    "url": "http://freemusicarchive.org/music/Deniz_Tek/Live_at_WFMU_on_The_Cherry_Blossom_Clinic_with_Terre_T_May_19_2012/Big_Accumulator",
+    "sha256": "28f6a8d9cb4f3ebcdf6af7e94611b2eab1e13578ab8dae8b835bc8000a8a2fe3"
+   },
+   "version": {
+    "id": 53339,
+    "artist": "Deniz Tek",
+    "title": "Big Accumulator (Live at WFMU)",
+    "album": "Live on WFMU's Three Chord Monte, Aug 25th 2011",
+    "seconds": 194,
+    "kinds": [
+     "live"
+    ],
+    "licence": "http://creativecommons.org/licenses/by-nc-nd/3.0/us/",
+    "url": "http://freemusicarchive.org/music/Deniz_Tek/Live_on_WFMUs_Three_Chord_Monte_Aug_25th_2011/Big_Accumulator_Live_at_WFMU",
+    "sha256": "ca09ec0efeed5bad7c5d806fb5577c2f948c3c76472b08efbd54ebe059583db1"
+   }
+  },
+  {
+   "kind": "live",
+   "set": "evaluation",
+   "original": {
+    "id": 66459,
+    "artist": "Obits",
+    "title": "Fake Kinkade",
+    "album": "Live at Primavera Sound 06/01/2012",
+    "seconds": 188,
+    "kinds": [],
+    "licence": "http://creativecommons.org/licenses/by-nc-nd/3.0/us/",
+    "url": "http://freemusicarchive.org/music/Obits/Live_at_Primavera_Sound_06012012/Obits-PS12-03-FakeKinkade",
+    "sha256": "aef7f796f95590255d54ac27b1bad4681180a2c636fae59aad99393d9243273f"
+   },
+   "version": {
+    "id": 11293,
+    "artist": "Obits",
+    "title": "Fake Kinkade (Live at WFMU, 2009)",
+    "album": "Live at WFMU on Evan \"Funk\" Davies show 4/21/2009",
+    "seconds": 209,
+    "kinds": [
+     "live"
+    ],
+    "licence": "http://creativecommons.org/licenses/by-nc-nd/3.0/us/",
+    "url": "http://freemusicarchive.org/music/Obits/Live_at_WFMU_on_Evan_Funk_Davies_show_4212009/Fake_Kinkade",
+    "sha256": "cfd3393a660200b8071ec0c5cf4f1ab5a8a08ff13821031ed3b33131e46aa900"
+   }
+  },
+  {
+   "kind": "live",
+   "set": "calibration",
+   "original": {
+    "id": 71633,
+    "artist": "Best Friends!",
+    "title": "Love Your Friends",
+    "album": "Discography",
+    "seconds": 137,
+    "kinds": [],
+    "licence": "http://creativecommons.org/licenses/by-nc-sa/3.0/us/",
+    "url": "http://freemusicarchive.org/music/Best_Friends/Discography/11_Love_Your_Friends",
+    "sha256": "98f154ed5553a84ba6758d7a143a77e8aec840d358ec27c4a02aab21f3ac8379"
+   },
+   "version": {
+    "id": 71668,
+    "artist": "Best Friends!",
+    "title": "Love Your Friends (Live)",
+    "album": "Discography",
+    "seconds": 140,
+    "kinds": [
+     "live"
+    ],
+    "licence": "http://creativecommons.org/licenses/by-nc-sa/3.0/us/",
+    "url": "http://freemusicarchive.org/music/Best_Friends/Discography/46_Love_Your_Friends_Live",
+    "sha256": "03e763f46f8305dd4170ce28e3ad6030ded1f1247c5175ba7ea80c65daaa1c6a"
+   }
+  },
+  {
+   "kind": "instrumental",
+   "set": "calibration",
+   "original": {
+    "id": 135955,
+    "artist": "Josh Woodward",
+    "title": "With a Whimper",
+    "album": "Addressed to the Stars",
+    "seconds": 255,
+    "kinds": [],
+    "licence": "http://creativecommons.org/licenses/by/4.0/",
+    "url": "http://freemusicarchive.org/music/Josh_Woodward/Addressed_to_the_Stars_1995/JoshWoodward-AttS-08-WithAWhimper_1405",
+    "sha256": "a571fe7a2dec6decab61e8a10593403ea54cf2088c57a20431523a5800081415"
+   },
+   "version": {
+    "id": 135974,
+    "artist": "Josh Woodward",
+    "title": "With a Whimper (Instrumental Version)",
+    "album": "Addressed to the Stars",
+    "seconds": 255,
+    "kinds": [
+     "instrumental"
+    ],
+    "licence": "http://creativecommons.org/licenses/by/4.0/",
+    "url": "http://freemusicarchive.org/music/Josh_Woodward/Addressed_to_the_Stars_1995/JoshWoodward-WithAWhimper-NoVox_1583",
+    "sha256": "466266af20f7cdf4ea64ee3367521294b264de7a8c6b1c3c0c10463f1f120c52"
+   }
+  },
+  {
+   "kind": "instrumental",
+   "set": "evaluation",
+   "original": {
+    "id": 113406,
+    "artist": "Simon Panrucker",
+    "title": "Treasure Hunt",
+    "album": "Smells Like Rap",
+    "seconds": 166,
+    "kinds": [],
+    "licence": "http://creativecommons.org/licenses/by-sa/4.0/",
+    "url": "http://freemusicarchive.org/music/Simon_Panrucker/Smells_Like_Rap/08_Treasure_Hunt",
+    "sha256": "c7562666b124fdadda433aa3d7254f8ba690960aa2e4104098f15b3a14b0f22f"
+   },
+   "version": {
+    "id": 113417,
+    "artist": "Simon Panrucker",
+    "title": "Treasure Hunt (Instrumental)",
+    "album": "Smells Like Rap (Instrumentals)",
+    "seconds": 168,
+    "kinds": [
+     "instrumental"
+    ],
+    "licence": "http://creativecommons.org/licenses/by-sa/4.0/",
+    "url": "http://freemusicarchive.org/music/Simon_Panrucker/Smells_Like_Rap_Instrumentals/08_Treasure_Hunt_Instrumental",
+    "sha256": "6017fb0997e2f989471aaa8aace26e5a492b9dfc6c5bdd061b5bb39119bc7f58"
+   }
+  },
+  {
+   "kind": "instrumental",
+   "set": "calibration",
+   "original": {
+    "id": 73947,
+    "artist": "Silence Is Sexy",
+    "title": "Lovely Ways To Die",
+    "album": "Modern Antiques Vol 1 & 2",
+    "seconds": 104,
+    "kinds": [],
+    "licence": "http://creativecommons.org/licenses/by-nc-sa/3.0/",
+    "url": "http://freemusicarchive.org/music/Silence_Is_Sexy/Modern_Antiques_Vol_1__2/Silence_is_Sexy_-_Modern_Antiques_Vol_1_-_07_Lovely_Ways_To_Die",
+    "sha256": "071fb438f8b7279257e8009768daf4edfccaae3f786a17a2b8a6b991f6141b3a"
+   },
+   "version": {
+    "id": 95992,
+    "artist": "Silence Is Sexy",
+    "title": "Lovely Ways To Die (instrumental)",
+    "album": "Modern Instrumentals",
+    "seconds": 104,
+    "kinds": [
+     "instrumental"
+    ],
+    "licence": "http://creativecommons.org/licenses/by-nc-sa/3.0/nl/",
+    "url": "http://freemusicarchive.org/music/Silence_Is_Sexy/Modern_Instrumentals/Lovely_Ways_To_Die_instrumental",
+    "sha256": "eb000b28360045aa4867c0bfe9d5d97a71754116b4539ef656d007e401072420"
+   }
+  },
+  {
+   "kind": "instrumental",
+   "set": "evaluation",
+   "original": {
+    "id": 131879,
+    "artist": "Robin Allender",
+    "title": "The Sattler Monument",
+    "album": "Above the Dreamer's Head (Instrumentals)",
+    "seconds": 274,
+    "kinds": [],
+    "licence": "http://creativecommons.org/licenses/by-nc/3.0/",
+    "url": "http://freemusicarchive.org/music/Robin_Allender/Above_the_Dreamers_Head/The_Sattler_Monument",
+    "sha256": "eb153b6334737ad74c36795408c06858b962f8fa0c22f22d4121ee5177f21fa2"
+   },
+   "version": {
+    "id": 131878,
+    "artist": "Robin Allender",
+    "title": "The Sattler Monument (Instrumental)",
+    "album": "Above the Dreamer's Head (Instrumentals)",
+    "seconds": 274,
+    "kinds": [
+     "instrumental"
+    ],
+    "licence": "http://creativecommons.org/licenses/by-nc/3.0/",
+    "url": "http://freemusicarchive.org/music/Robin_Allender/Above_the_Dreamers_Head/The_Sattler_Monument_Instrumental",
+    "sha256": "ab2bd22abcfe27ed471acee78634d7977b45e6d496210764e373914e6f18df61"
+   }
+  },
+  {
+   "kind": "instrumental",
+   "set": "calibration",
+   "original": {
+    "id": 155122,
+    "artist": "Forget the Whale",
+    "title": "The Little Robot",
+    "album": "What I Tell Myself Vol. 2",
+    "seconds": 276,
+    "kinds": [],
+    "licence": "http://creativecommons.org/licenses/by-nc/4.0/",
+    "url": "http://freemusicarchive.org/music/Forget_the_Whale/What_I_Tell_Myself_Vol_2/Forget_the_Whale_-_The_Little_Robot",
+    "sha256": "5fe6a2bf0adb38395072b6a1b61f6b45e3075c875264b2676f74447b9099f68a"
+   },
+   "version": {
+    "id": 155121,
+    "artist": "Forget the Whale",
+    "title": "The Little Robot (Instrumental)",
+    "album": "What I Tell Myself Vol. 2",
+    "seconds": 278,
+    "kinds": [
+     "instrumental"
+    ],
+    "licence": "http://creativecommons.org/licenses/by-nc/4.0/",
+    "url": "http://freemusicarchive.org/music/Forget_the_Whale/What_I_Tell_Myself_Vol_2/Forget_the_Whale_-_The_Little_Robot_Instrumental",
+    "sha256": "7ee8c44869a5711e196e56661244f2da58ffb09dfb2ef1c2226e5af8a6d3acc6"
+   }
+  },
+  {
+   "kind": "remix",
+   "set": "calibration",
+   "original": {
+    "id": 84109,
+    "artist": "The Impossebulls",
+    "title": "1Nation (One Beat)",
+    "album": "1Nation (One Fam) B/W RSVP",
+    "seconds": 225,
+    "kinds": [],
+    "licence": "http://creativecommons.org/licenses/by-nc-nd/3.0/",
+    "url": "http://freemusicarchive.org/music/The_Impossebulls/1Nation_One_Fam_BW_RSVP/07_-_1Nation_One_Beat",
+    "sha256": "190b296008520479f88cf4805b9a567f68477451fc63e2261c152b18fca3ea01"
+   },
+   "version": {
+    "id": 84106,
+    "artist": "The Impossebulls",
+    "title": "1Nation (One Fam) (PMRC Mixx)",
+    "album": "1Nation (One Fam) B/W RSVP",
+    "seconds": 246,
+    "kinds": [
+     "remix"
+    ],
+    "licence": "http://creativecommons.org/licenses/by-nc-nd/3.0/",
+    "url": "http://freemusicarchive.org/music/The_Impossebulls/1Nation_One_Fam_BW_RSVP/04_-_1Nation_One_Fam_PMRC_Mixx",
+    "sha256": "3ab2dda4eceaa4b239adc9beffa1cb5000dad32a7c9e0ca83f9277d8489af585"
+   }
+  },
+  {
+   "kind": "remix",
+   "set": "evaluation",
+   "original": {
+    "id": 7930,
+    "artist": "Principle Fetterman",
+    "title": "Motomotion",
+    "album": "Swingin' Singles",
+    "seconds": 194,
+    "kinds": [],
+    "licence": "http://creativecommons.org/licenses/by-nc/3.0/",
+    "url": "http://freemusicarchive.org/music/Principle_Fetterman/20150521141147752/Motomotion",
+    "sha256": "720c38a53caef3201697504b9d266a32df5e9a29b362f4241e584e40839afcd5"
+   },
+   "version": {
+    "id": 7956,
+    "artist": "Principle Fetterman",
+    "title": "Motomotion (Montana Mix)",
+    "album": "Swingin' Singles",
+    "seconds": 128,
+    "kinds": [
+     "remix"
+    ],
+    "licence": "http://creativecommons.org/licenses/by-nc/3.0/",
+    "url": "http://freemusicarchive.org/music/Principle_Fetterman/20150521141147752/Motomotion_Montana_Mix",
+    "sha256": "a79c3490c890272a1f9a536a1a17fd5d18a2fa936be40ee8f943cc2d15ab6e99"
+   }
+  },
+  {
+   "kind": "remix",
+   "set": "calibration",
+   "original": {
+    "id": 111729,
+    "artist": "Csum and Tobetozero",
+    "title": "Login",
+    "album": "New Folder",
+    "seconds": 224,
+    "kinds": [],
+    "licence": "http://creativecommons.org/licenses/by-nc-sa/3.0/us/",
+    "url": "http://freemusicarchive.org/music/Csum_and_Tobetozero/New_Folder/02_Csum_and_Tobetozero_-_Login",
+    "sha256": "527142d04afa65004f51167c3d9b2bd33ba771ff492e281e5159c1d60abbcc8a"
+   },
+   "version": {
+    "id": 111735,
+    "artist": "Csum and Tobetozero",
+    "title": "Login (Felinae mix)",
+    "album": "New Folder",
+    "seconds": 207,
+    "kinds": [
+     "remix"
+    ],
+    "licence": "http://creativecommons.org/licenses/by-nc-sa/3.0/us/",
+    "url": "http://freemusicarchive.org/music/Csum_and_Tobetozero/New_Folder/08_Csum_and_Tobetozero_-_Login_Felinae_mix",
+    "sha256": "d202819ee746db0c47569de10dde5e3be89645d962a03d80350fbec01e088bbf"
+   }
+  },
+  {
+   "kind": "remix",
+   "set": "evaluation",
+   "original": {
+    "id": 55566,
+    "artist": "BADLUCK",
+    "title": "Dey Get Down",
+    "album": "Renaissance 2011",
+    "seconds": 208,
+    "kinds": [],
+    "licence": "http://creativecommons.org/licenses/by-nc-nd/3.0/",
+    "url": "http://freemusicarchive.org/music/BaDLucK/Renaissance_2011/02_-_Dey_Get_Down",
+    "sha256": "22c552e84decf346348c0ee5c8110820ae8bef28a0e7b5c57d7ffd1d093eb1a5"
+   },
+   "version": {
+    "id": 54751,
+    "artist": "BADLUCK",
+    "title": "Dey Get Down (Bring The Drama Remix)",
+    "album": "Infinity",
+    "seconds": 262,
+    "kinds": [
+     "remix"
+    ],
+    "licence": "http://creativecommons.org/licenses/by-nc-nd/3.0/",
+    "url": "http://freemusicarchive.org/music/BaDLucK/Infinity/05_-_Dey_Get_Down_Bring_The_Drama_Remix",
+    "sha256": "8d683886cafb323d57881ecfa62499967fc875aa01c743c845ec69f6ac4bee50"
+   }
+  },
+  {
+   "kind": "remix",
+   "set": "calibration",
+   "original": {
+    "id": 16900,
+    "artist": "Datapanik",
+    "title": "Spil",
+    "album": "Unknown questions",
+    "seconds": 107,
+    "kinds": [],
+    "licence": "http://creativecommons.org/licenses/by-nc-sa/3.0/",
+    "url": "http://freemusicarchive.org/music/Datapanik/Unknown_questions/WM010-Datapanik-01-Spilmp3",
+    "sha256": "5489e5585ddfe2e85417e4df3fd584af580108fed84b11165f4c2c1ddea0829d"
+   },
+   "version": {
+    "id": 20564,
+    "artist": "Datapanik",
+    "title": "Spil [Studio Haen Remix]",
+    "album": "WM x 100 / 100 x WM",
+    "seconds": 103,
+    "kinds": [
+     "remix"
+    ],
+    "licence": "http://creativecommons.org/licenses/by-nc-sa/3.0/",
+    "url": "http://freemusicarchive.org/music/Datapanik/WM_x_100__100_x_WM/Spil_Studio_Haen_Remix",
+    "sha256": "98ddb21c3556901718c471e54d995b3c2e91cae5f39e1d0399ec239c334c6bc8"
+   }
+  }
+ ]
+}

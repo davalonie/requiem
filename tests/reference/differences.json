@@ -230,6 +230,12 @@
    "covered_by": "library::tests::whoever_performs_on_anothers_album_has_a_page"
   },
   {
+   "id": "library-isrc-identifies-the-song",
+   "issue": "#93",
+   "reason": "An import recognises the library file that carries the ISRC asked for, also among others of the same title, album and length or with an addition in its title. 0.X left out the ISRC Navidrome reports, tied those files and searched outside. Every other case is judged as in 0.X. The songs of the captures carry no ISRC.",
+   "covered_by": "library::imports::tests::the_isrc_of_a_library_file_identifies_the_song, requiem-engine matching::unit"
+  },
+  {
    "id": "youtube-cache-permission",
    "issue": "#84",
    "scenario": "library",

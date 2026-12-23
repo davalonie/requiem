@@ -1,6 +1,7 @@
 //! Conservative recording matching for imports (#85), as 0.X's `homelab/matcher.py`: a source
 //! position and the provider's candidates get the same scores, reasons and choice. An ambiguous
-//! version is never chosen on its own; the person decides.
+//! version is never chosen on its own; the person decides. One rule is new: the ISRC asked for
+//! decides between candidates (#93).
 
 use crate::text::{credits, credits_known, normalized, primary, version};
 use regex::Regex;
@@ -141,6 +142,14 @@ pub fn ratio(a: &str, b: &str) -> f64 {
         }
     }
     2.0 * matches as f64 / total as f64
+}
+
+/// An ISRC without the hyphens, spaces and case some exports write.
+pub fn isrc_key(text: &str) -> String {
+    text.chars()
+        .filter(char::is_ascii_alphanumeric)
+        .map(|c| c.to_ascii_uppercase())
+        .collect()
 }
 
 /// Python's `round(value, 1)`: correctly rounded, ties to even.
@@ -313,7 +322,7 @@ pub fn score(wanted: &Recording, candidate: &Recording) -> Scored {
             x.as_deref().filter(|v| !v.is_empty()),
             y.as_deref().filter(|v| !v.is_empty()),
         ) {
-            (Some(x), Some(y)) if x.to_lowercase() != y.to_lowercase() => {
+            (Some(x), Some(y)) if isrc_key(x) != isrc_key(y) => {
                 reasons.push(format!("conflicting {name}"));
             }
             (Some(_), Some(_)) => {
@@ -357,9 +366,9 @@ pub fn score(wanted: &Recording, candidate: &Recording) -> Scored {
     }
 }
 
-/// Candidates best first, and the one chosen if it is clearly the recording (0.X `rank`): a
-/// score of 90 or more, no reason against it and 10 points over any other acceptable one; else
-/// the collaboration rule.
+/// Candidates best first, and the one chosen if it is clearly the recording: the only one with the
+/// ISRC asked for; else, as 0.X's `rank`, one with a score of 90 or more, no reason against it and
+/// 10 points over any other acceptable one; else the collaboration rule.
 pub fn rank(wanted: &Recording, candidates: &[Recording]) -> Ranked {
     // One per source and id: the last report wins, in the place of the first.
     let mut order: Vec<(String, String)> = Vec::new();
@@ -384,6 +393,12 @@ pub fn rank(wanted: &Recording, candidates: &[Recording]) -> Ranked {
             selected = Some(0);
         }
     }
+    if let Some(same) = same_isrc(wanted, &ranked)
+        && selected != Some(same)
+    {
+        ranked[same].evidence = Some("isrc");
+        selected = Some(same);
+    }
     if selected.is_none() {
         selected = collaboration(wanted, &mut ranked);
     }
@@ -398,6 +413,23 @@ pub fn rank(wanted: &Recording, candidates: &[Recording]) -> Ranked {
         selected,
         choice_reason,
     }
+}
+
+/// The only candidate with the wanted ISRC, when nothing but the way its title or credits are
+/// written speaks against it (#93). 0.X tied it with others of the same title at 100, and asked.
+/// An ISRC alone is not enough: one may name several recordings.
+fn same_isrc(wanted: &Recording, ranked: &[Scored]) -> Option<usize> {
+    let isrc = isrc_key(wanted.isrc.as_deref()?);
+    let mut same = ranked.iter().enumerate().filter(|(_, c)| {
+        !isrc.is_empty()
+            && c.recording.isrc.as_deref().map(isrc_key).as_ref() == Some(&isrc)
+            && c.credits != Credits::Different
+            && c.reasons
+                .iter()
+                .all(|r| r == "title or artist is not exact enough")
+    });
+    let (only, _) = same.next()?;
+    same.next().is_none().then_some(only)
 }
 
 /// Sources credit collaborators differently. The recording is still identified when exactly one
@@ -450,5 +482,54 @@ mod unit {
         assert_eq!(ratio("demons", "demons ii"), 0.8);
         assert_eq!(round1(87.25), 87.2);
         assert_eq!(round1(87.35), 87.3);
+    }
+
+    /// #93: `tests/matching` holds the study behind this rule.
+    #[test]
+    fn the_isrc_asked_for_decides_between_candidates_and_nothing_else() {
+        let song = |id: &str, title: &str, isrc: Option<&str>| Recording {
+            source: "navidrome".into(),
+            source_id: id.into(),
+            title: title.into(),
+            artist: "Faro Sur".into(),
+            album: "Costa".into(),
+            duration: Some(200.0),
+            isrc: isrc.map(str::to_owned),
+            ..Recording::default()
+        };
+        let wanted = song("", "Brisa", Some("ES-A01-15-00001"));
+        let chosen = |candidates: &[Recording]| {
+            let ranked = rank(&wanted, candidates);
+            ranked.selected.map(|i| {
+                let c = &ranked.candidates[i];
+                (c.recording.source_id.clone(), c.evidence)
+            })
+        };
+        let (own, other) = (Some("esa011500001"), Some("ESA011500002"));
+        // Two files of the same title, album and length tie at 100: 0.X asked.
+        assert_eq!(
+            chosen(&[song("a", "Brisa", None), song("b", "Brisa", own)]),
+            Some(("b".into(), Some("isrc")))
+        );
+        // The title written in another way.
+        assert_eq!(
+            chosen(&[song("a", "Brisa de mar", own)]),
+            Some(("a".into(), Some("isrc")))
+        );
+        // Two files say they are it, another version says so, or its length denies it: the person
+        // decides.
+        assert_eq!(
+            chosen(&[song("a", "Brisa", own), song("b", "Brisa", own)]),
+            None
+        );
+        assert_eq!(chosen(&[song("a", "Brisa (En directo)", own)]), None);
+        let long = Recording {
+            duration: Some(260.0),
+            ..song("a", "Brisa", own)
+        };
+        assert_eq!(chosen(&[long]), None);
+        // What was chosen already keeps its reason.
+        assert_eq!(chosen(&[song("a", "Brisa", own)]), Some(("a".into(), None)));
+        assert_eq!(chosen(&[song("a", "Brisa", other)]), None);
     }
 }

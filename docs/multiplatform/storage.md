@@ -96,6 +96,7 @@ below.
   - A track keeps the ISRC it carried. A valid shape is required
     (`^[A-Z]{2}[A-Z0-9]{3}[0-9]{7}$`).
   - Finding a candidate by ISRC, or copying the ISRC from the origin, does not verify it (#93).
+    A different one does not deny it either: [a recording often has several](matching.md).
     The match records whether the ISRC was verified, absent or contradicted. Title, artist,
     duration and version are compared separately.
 

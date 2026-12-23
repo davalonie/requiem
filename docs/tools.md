@@ -39,6 +39,7 @@ active. Accounts are managed with the server itself: `requiem-server reset-passw
 | `tools/lab/core_speed/run.sh` | Time of each step of Requiem Core in Rust, WebAssembly and JNI, with the shared examples |
 | `tools/lab/nueva_importacion.py` | A new song tagged the way an import leaves it |
 | `tools/lab/camino_lento.py` | A slow, delayed link between the emulator and the lab server (speed and delay read live from `camino-lento.json`) |
+| `tools/lab/match_corpus.py`, `tools/lab/match_audio.py select\|fetch\|run\|report` | The songs of the [matching study](multiplatform/matching.md), from MusicBrainz and the Free Music Archive, and its acoustic part |
 
 ### Studies (`tools/lab/studies/`)
 

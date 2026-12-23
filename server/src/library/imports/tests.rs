@@ -176,6 +176,55 @@ async fn an_import_downloads_indexes_and_writes_its_playlist() {
     );
 }
 
+/// The ISRC of the files (#93): the same one tells which of two is the song, or that a title written
+/// in another way is it; a different one says nothing, because a recording often has several.
+/// Another version stays another song, whatever its ISRC.
+#[tokio::test]
+async fn the_isrc_of_a_library_file_identifies_the_song() {
+    let f = fixture(json!({})).await;
+    let lab = &f.lab;
+    for (id, title, isrc) in [
+        ("s-brisa-1", "Brisa", json!([])),
+        ("s-brisa-2", "Brisa", json!(["not-an-isrc", "ESA012600001"])),
+        ("s-marea", "Marea", json!(["ESA012600002"])),
+        ("s-calma", "Calma", json!(["ESA012600099"])),
+        ("s-lluvia", "Lluvia", json!(["ESA012600004"])),
+    ] {
+        library_song(lab, id, title, "Faro Sur").await;
+        lab.nd.songs.lock().await.last_mut().unwrap()["isrc"] = isrc;
+    }
+    let ana = lab.login("ana").await;
+    let content = "Track Name,Artist Name(s),Album Name,Duration (ms),ISRC\n\
+        Brisa,Faro Sur,Costa,1000,ES-A01-26-00001\n\
+        Marea (Del espectáculo Costa),Faro Sur,Costa,1000,ESA012600002\n\
+        Calma,Faro Sur,Costa,1000,ESA012600003\n\
+        Lluvia (En directo),Faro Sur,Costa,1000,ESA012600004\n";
+    let id = start(lab, &ana, content, None).await;
+    let v = stopped(lab, &ana, &id).await;
+    let songs: Vec<&Value> = (0..3).map(|i| &v["items"][i]["song_id"]).collect();
+    assert_eq!(songs, ["s-brisa-2", "s-marea", "s-calma"], "{v}");
+    assert_eq!(v["existing"], 3);
+    assert_eq!(v["items"][3]["state"], "review");
+    assert!(fetched(&f.log).is_empty());
+}
+
+/// With no provider to ask, an import still recognises the songs of the library and ends; the rest
+/// wait for the person.
+#[tokio::test]
+async fn an_import_without_a_provider_keeps_what_the_library_has() {
+    let lab = Lab::new_with(None, |cfg| cfg.sources.youtube.clear()).await;
+    library_song(&lab, "s-brisa", "Brisa", "Faro Sur").await;
+    let ana = lab.login("ana").await;
+    let content = format!("{HEADER}Brisa,Faro Sur,Costa,1000\nMarea,Ola Lenta,Costa,1000\n");
+    let id = start(&lab, &ana, &content, None).await;
+    let v = stopped(&lab, &ana, &id).await;
+    assert_eq!((&v["status"], &v["existing"]), (&json!("done"), &json!(1)));
+    assert_eq!(v["items"][0]["song_id"], "s-brisa");
+    assert_eq!(v["items"][1]["song_id"], Value::Null, "{v}");
+    let playlist = v["playlistId"].as_str().unwrap().to_owned();
+    assert_eq!(playlist_songs(&lab, &playlist).await, [json!("s-brisa")]);
+}
+
 #[tokio::test]
 async fn a_question_is_answered_by_a_choice_and_an_omission_waits_in_the_manual_inbox() {
     let f = fixture(json!({

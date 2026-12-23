@@ -750,7 +750,9 @@ answers and recovery: `POST /api/import/spotify`, `POST /api/import/file`, `GET 
   - **A choice with no room** (#49). 0.X answered 429 and lost it.
   - **Acoustic comparison.** 0.X could compare audio against an operator manifest
     (`MUSIC_ACOUSTIC_MANIFEST`). No installation configured one, and 1.0 has none: every
-    position reports `no_reference`, as 0.X did without a manifest.
+    position reports `no_reference`, as 0.X did without a manifest. [The study](matching.md) says why.
+  - **ISRC of the library** (#93). The file with the ISRC asked for is the song. 0.X left it out, and
+    downloaded again a song it had twice under the same title.
   - **Indexing wait.** 0.X started a scan and slept 1.5 s. 1.0 waits until Navidrome reports
     the scan finished (at most 30 s), so fewer rechecks are needed.
   - **Timings.** Measured seconds; 0.X also timed the provider's HTTP request inside a search.
