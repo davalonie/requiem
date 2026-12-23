@@ -113,5 +113,12 @@ for this.
 | `CarLibraryTest` with `-e playlist "'NAME'"` | The car lists, plays and advances |
 
 All of it was tried on 22 and 23 December 2026 with debug builds on an Android 15 emulator, over the last
-build with Capacitor. A signed build on a real phone has not been tried. In that emulator the first
-paint after a cold start came after 4.7 s, and after 5.8 s with Capacitor (medians of four starts).
+build with Capacitor. In that emulator the first paint after a cold start came after 4.7 s, and after
+5.8 s with Capacitor (medians of four starts).
+
+On 23 December 2026 a debug build signed with the release key was tried on a real phone, against the
+1.0 image and with songs from YouTube. By the account of the person who tried it, the music goes on
+with the phone locked, passes to the next song, obeys the lock screen and survives closing the app
+from the recent apps. The server saw no error, and got the listen once half the song had been heard,
+without the pause in the middle. Not tried on a phone: updating over 0.9.1, the release build, which
+only accepts HTTPS, and a real car.
