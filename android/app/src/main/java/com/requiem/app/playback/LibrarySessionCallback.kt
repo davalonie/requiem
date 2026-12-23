@@ -287,7 +287,12 @@ class LibrarySessionCallback @Inject constructor(
                                     .setIsBrowsable(true)
                                     .setIsPlayable(false)
                                     .setTitle(artist.name)
-                                    .setSubtitle(if (artist.albumCount == 1) "1 album" else "${artist.albumCount} albumes")
+                                    .setSubtitle(when {
+                                        artist.albumCount == 1 -> t("1 álbum", "1 album")
+                                        artist.albumCount > 0 -> t("${artist.albumCount} álbumes", "${artist.albumCount} albums")
+                                        artist.songCount == 1 -> t("1 canción", "1 song")
+                                        else -> t("${artist.songCount} canciones", "${artist.songCount} songs")
+                                    })
                                     .setArtworkUri(Uri.parse(repository.getCoverArtUrl(artist.coverArt ?: "")))
                                     .setExtras(Bundle().apply { putString("coverArt", artist.coverArt) })
                                     .build()

@@ -12,7 +12,7 @@
 //!   either nothing or a whole song, and the recorded intent tells a restart which.
 //! - **Privacy.** A job is visible to its owner only, administrators included.
 use super::*;
-use super::{files, scan, sources, tag};
+use super::{files, photos, scan, sources, tag};
 use crate::catalog::{self, Source, Track};
 use crate::helper::{Failure, Priority};
 use axum::extract::Path as UrlPath;
@@ -631,6 +631,7 @@ pub(crate) async fn publish(
     // The destination is recorded before the link, so a restart tells an unfinished intention
     // from a published song that is not indexed yet.
     let (library, intent_source, intent_path) = (owned.local_id, source.clone(), relative.clone());
+    let song = order.clone();
     let recorded = s
         .store
         .facts
@@ -640,6 +641,7 @@ pub(crate) async fn publish(
                  ON CONFLICT DO NOTHING",
                 params![library, intent_source, intent_path, now_ms()],
             )?;
+            photos::youtube::keep_video(c, library, &song.video, &song.title, &song.artist)?;
             if let Some(job) = job {
                 c.execute(
                     "UPDATE downloads SET file_path=? WHERE job_id=?",
@@ -746,6 +748,9 @@ async fn fetch(
             Failure::TimedOut => Stop::Failed("download size or time limit reached".into()),
             _ => Stop::Failed("download unavailable".into()),
         })?;
+    if let Ok(credits) = serde_json::from_value::<Vec<_>>(answer["credits"].clone()) {
+        photos::youtube::keep_credits(s, &order.video, &credits).await;
+    }
     let name = answer["file"].as_str().unwrap_or("");
     let suffix = name.rsplit_once('.').map(|(_, s)| s.to_ascii_lowercase());
     if name.contains('/') || !suffix.as_deref().is_some_and(|s| AUDIO.contains(&s)) {

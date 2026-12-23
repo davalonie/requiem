@@ -29,6 +29,11 @@ impl Schema {
     }
 }
 
+/// Fills `song_videos` from the downloads and imports of an installation: part of version 12, and of
+/// the conversion from 0.X once its rows are in.
+pub const SONG_VIDEOS_FROM_HISTORY: &str =
+    include_str!("../migrations/requiem/0012_song_videos_from_history.sql");
+
 /// `requiem.db`: the facts of an installation. Backed up.
 pub const REQUIEM: Schema = Schema {
     name: "requiem.db",
@@ -90,6 +95,14 @@ pub const REQUIEM: Schema = Schema {
             name: "release_calendar",
             sql: include_str!("../migrations/requiem/0011_release_calendar.sql"),
         },
+        Step {
+            version: 12,
+            name: "song_videos",
+            sql: concat!(
+                include_str!("../migrations/requiem/0012_song_videos.sql"),
+                include_str!("../migrations/requiem/0012_song_videos_from_history.sql")
+            ),
+        },
     ],
 };
 
@@ -114,6 +127,11 @@ pub const CACHE: Schema = Schema {
             version: 3,
             name: "artist_photos",
             sql: include_str!("../migrations/cache/0003_artist_photos.sql"),
+        },
+        Step {
+            version: 4,
+            name: "photo_sources",
+            sql: include_str!("../migrations/cache/0004_photo_sources.sql"),
         },
     ],
 };

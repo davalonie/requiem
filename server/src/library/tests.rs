@@ -955,6 +955,75 @@ async fn artist_index_gives_each_performer_their_page() {
     assert_eq!(lab.s.library.artists.len(), 1);
 }
 
+/// Whoever performs on somebody else's album has their own page with that song (#51), but not who
+/// only wrote it: yt-dlp lists them by their legal names.
+#[test]
+fn whoever_performs_on_anothers_album_has_a_page() {
+    let named = |names: &[&str]| {
+        let list = names.iter();
+        list.map(|n| json!({"id": format!("ar-{n}"), "name": n}))
+            .collect::<Vec<_>>()
+    };
+    let song = |id: &str, title: &str, artist: &str, artists: &[&str], owner: &str| {
+        let owner = named(&[owner]);
+        let song = json!({"id": id, "title": title, "artist": artist, "artists": named(artists),
+                          "albumArtists": owner});
+        serde_json::value::to_raw_value(&song).unwrap()
+    };
+    let all = ["Faro Sur", "Nube Gris", "Roto"];
+    let songs = vec![
+        song("s-1", "Tres", "Faro Sur, Nube Gris, Roto", &all, "Faro Sur"),
+        song(
+            "s-2",
+            "Luz (feat. Mar & Sal Fina)",
+            "Faro Sur",
+            &["Faro Sur", "Mar", "Sal Fina", "Marta Soto Ruiz"],
+            "Faro Sur",
+        ),
+        song("s-3", "Suelta", "Isla", &["Isla"], "Various Artists"),
+        // An old file with one joined name, of an album by one of them.
+        song(
+            "s-4",
+            "Vieja",
+            "Eco Alto, Roto",
+            &["Eco Alto, Roto"],
+            "Eco Alto",
+        ),
+        // One artist with a comma in the name.
+        song(
+            "s-5",
+            "Suya",
+            "Trío Uno, Dos & Tres",
+            &["Trío Uno, Dos & Tres"],
+            "Trío Uno, Dos & Tres",
+        ),
+    ];
+    let mut listed = named(&[
+        "Faro Sur",
+        "Various Artists",
+        "Eco Alto",
+        "Trío Uno, Dos & Tres",
+    ]);
+    for artist in &mut listed {
+        artist["albumCount"] = json!(1);
+    }
+    let index = super::artists::artist_index(listed, songs, &HashMap::new());
+    let found: Vec<(String, Value, usize)> = index.summary();
+    let expected = [
+        ("Faro Sur", Value::Null, 2),
+        ("Nube Gris", json!(1), 1),
+        ("Roto", json!(2), 2),
+        ("Mar", json!(1), 1),
+        ("Sal Fina", json!(1), 1),
+        ("Various Artists", Value::Null, 1),
+        ("Isla", json!(1), 1),
+        ("Eco Alto", Value::Null, 1),
+        ("Trío Uno, Dos & Tres", Value::Null, 1),
+    ];
+    let expected = expected.map(|(name, songs, positions)| (name.to_owned(), songs, positions));
+    assert_eq!(found, expected);
+}
+
 #[tokio::test]
 async fn revoking_a_session_during_a_request_serves_nothing_new() {
     let lab = Lab::new(None).await;

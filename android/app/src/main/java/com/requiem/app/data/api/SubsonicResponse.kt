@@ -79,6 +79,8 @@ data class Artist(
     val name: String,
     val coverArt: String?,
     val albumCount: Int = 0,
+    /** Only for an artist without albums. */
+    val songCount: Int = 0,
     val starred: String?,
 )
 

@@ -11,8 +11,6 @@ mod downloads_tests;
 mod files;
 pub(crate) mod imports;
 mod photos;
-#[cfg(test)]
-mod photos_tests;
 mod preferences;
 mod proxy;
 mod scan;

@@ -58,7 +58,7 @@ export default {
   'choices.discoveryText': ['Sobre todo canciones nuevas para ti.', 'Mostly songs new to you.'],
   'choices.sources': ['Recomendaciones', 'Recommendations'],
   'choices.external': ['Consultar servicios de música', 'Ask music services'],
-  'choices.externalOn': ['Se consultan nombres de artistas y canciones en MusicBrainz, ListenBrainz, Wikimedia e iTunes. Nunca se envía quién eres ni tu historial.', 'Artist and song names are looked up in MusicBrainz, ListenBrainz, Wikimedia and iTunes. Who you are and your history are never sent.'],
+  'choices.externalOn': ['Se consultan nombres de artistas y canciones en YouTube Music, MusicBrainz, ListenBrainz, Wikimedia e iTunes. Nunca se envía quién eres ni tu historial.', 'Artist and song names are looked up in YouTube Music, MusicBrainz, ListenBrainz, Wikimedia and iTunes. Who you are and your history are never sent.'],
   'choices.externalOff': ['Solo se usa tu biblioteca y lo que has escuchado. No habrá novedades, artistas similares ni fotos de artistas que no tengas.', 'Only your library and what you have played are used. There will be no new releases, similar artists or photos of artists you have none of.'],
   'choices.lists': ['Listas de Inicio', 'Playlists on Home'],
   'choices.list.daily': ['Mix diario', 'Daily mix'],

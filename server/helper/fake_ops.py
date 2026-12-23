@@ -129,6 +129,37 @@ def music(op, Failure):
         return [{"channelId": f"UC{i}", "name": args["query"], "thumbnail": None, "subscribers": "",
                  "call": n} for i in range(args["limit"])]
 
+    # The operations about several at once (#51) read the catalogue's "credits:<videoId>", "songs of:<query>",
+    # "named:<name>" and "page:<channelId>"; an entry that is null, or "down": true, is no answer. Each call is a line of
+    # REQUIEM_HELPER_FAKE_MUSIC_LOG, and nothing is in the catalogue by default.
+    def several(prefix, items, empty):
+        called()
+        log, catalogue = os.environ.get("REQUIEM_HELPER_FAKE_MUSIC_LOG"), os.environ.get("REQUIEM_HELPER_FAKE_SEARCH")
+        if log:
+            with open(log, "a") as f:
+                f.write(prefix + " " + " | ".join(items) + "\n")
+        known = {}
+        if catalogue:
+            with open(catalogue) as f:
+                known = json.load(f)
+        return {item: None if known.get("down") else known.get(f"{prefix}:{item}", empty) for item in items}
+
+    @op("credits")
+    def credits(job, args):
+        return several("credits", args["videoIds"], [])
+
+    @op("song_credits")
+    def song_credits(job, args):
+        return several("songs of", args["queries"], [])
+
+    @op("artists_named")
+    def artists_named(job, args):
+        return several("named", args["names"], [])
+
+    @op("artist_pages")
+    def artist_pages(job, args):
+        return several("page", args["channelIds"], {"artist": False})
+
     @op("radio")
     def radio(job, args):
         called()
@@ -199,6 +230,10 @@ def downloads(op, Failure):
         subprocess.run(quiet + ["-f", "lavfi", "-i", "color=c=blue:s=32x32", "-frames:v", "1",
                                 os.path.join(folder, "audio.jpg")], check=True)
         job.progress({"stage": "processing"})
-        return {"file": "audio.m4a", "thumbnail": "audio.jpg",
+        credits = None
+        if os.environ.get("REQUIEM_HELPER_FAKE_SEARCH"):
+            with open(os.environ["REQUIEM_HELPER_FAKE_SEARCH"]) as f:
+                credits = json.load(f).get("credits:" + video)
+        return {"file": "audio.m4a", "thumbnail": "audio.jpg", "credits": credits,
                 "metadata": {"album": "Álbum del proveedor", "artists": ["Ola Lenta", "Faro Sur"],
                              "albumArtist": None, "duration": 1.0}}

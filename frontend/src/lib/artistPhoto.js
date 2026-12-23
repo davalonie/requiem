@@ -3,8 +3,9 @@ import {library} from './api.js';
 
 const WAITS = [3000, 6000, 12000, 25000];
 
-/** Whose a photo is, as its licence asks to say; '' without a photo of ours. */
-export const photoCredit = credit => credit?.page ? [credit.author, credit.license].filter(Boolean).join(' · ') : '';
+/** Whose a photo is, as a free licence asks to say, or else where it comes from; '' without a photo of ours. */
+export const photoCredit = credit =>
+  credit?.page ? [credit.author, credit.license].filter(Boolean).join(' · ') || credit.source || '' : '';
 
 /** Asks for a photo that is being looked for, a few times and more slowly each one. `found` gets the cover and its
  * credit. Returns what stops it, for a page that closes. */

@@ -224,6 +224,12 @@
    "reason": "The differences preference-track-full-shape and download-path-relative, met by the questions of test_conversion.py."
   },
   {
+   "id": "performers-have-a-page",
+   "issue": "#51",
+   "reason": "requiemArtists lists whoever performs on somebody else's album, with songCount when they have no album, and requiemArtist gives their page with those songs. 0.X listed album artists only, so a guest had no page and no place for a photo. Who only wrote the song, whom downloads list by their legal name, is no longer listed. 0.X did list them on albums credited like the song. The fictitious library of the captures has no such song.",
+   "covered_by": "library::tests::whoever_performs_on_anothers_album_has_a_page"
+  },
+  {
    "id": "youtube-cache-permission",
    "issue": "#84",
    "scenario": "library",

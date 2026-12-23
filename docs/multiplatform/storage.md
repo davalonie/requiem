@@ -86,6 +86,8 @@ below.
 | `tracks` | something that can be played: a Navidrome song, a YouTube video, an authorised URL | Shared: two accounts playing one video use one row. `recording_id` with `recording_link` = `reported` or `verified`. |
 | `library_tracks` | (library, Navidrome track) | When it was seen and when it disappeared. |
 | `track_reports` | distinct report of a track by a client or a source | Immutable, deduplicated by digest. The historical evidence of listens, imports and the inbox. |
+| `song_videos` | (library, YouTube video) a saved song came from | Title and artist as its file was tagged (#51). Step 12 fills it from the downloads and imports known by then, and so does the conversion from 0.X. |
+| `video_artists` | performer YouTube Music credits on a video, in order | The name and its channel, which says who an artist is better than a name (#51). Public: it names no library. |
 
 - **No global resolution.** 0.X stored `canonical`, a global "this listen was really that
   song". 1.0 has no `resolved_track_id`. Whether a YouTube video is the same song as a file in
@@ -245,7 +247,7 @@ below.
 | `artist_links` | which store profile is an artist, with the evidence | MBID, provider, storefront, profile |
 | `calendar_refresh` | when each artist is refreshed next | MBID |
 | `artist_portraits` | who the artist of some songs is, or that it is unknown | a digest of the name and some titles: no library or account is named |
-| `artist_photos` | an artist's free photo in two sizes, with author, licence and page, or that there is none | MBID |
+| `artist_photos` | an artist's photo in two sizes, with where it comes from and, when free, author and licence; or that there is none | `youtube:<channel>` or `musicbrainz:<MBID>` |
 
 - **Shared updates.** The calendar is refreshed **per artist, once a day**, not per person. Each
   account reads the releases of the artists in its `calendar_artists`.
@@ -271,7 +273,8 @@ below.
   - Inicio never waits for a provider.
 - **No store material.** No column holds a store's artwork, previews or links (#89).
   `releases.cover` is the address of a cover in Cover Art Archive or YouTube Music. The only images
-  are the photos of `artist_photos`, from Wikimedia Commons and with a free licence (#51). The 1,500
+  are the photos of `artist_photos` (#51): the artist's own on YouTube Music, or one of Wikimedia
+  Commons with a free licence. The 1,500
   used last are kept, about 55 KB each, and they are the first to go when the file is too large.
 
 | Data | Fresh for | Served stale up to |
@@ -282,7 +285,8 @@ below.
 | Radio candidates | 6 hours | 1 day |
 | Release calendar | 1 day | 14 days: an old calendar misleads |
 | Covers, photos | 30 days | 90 days |
-| No free photo, or artist not identified | 14 days | not served stale |
+| No photo, or artist not identified | 14 days | not served stale |
+| Wikimedia photo while YouTube Music did not answer | 6 hours | 90 days |
 | "Nothing found" | 1 to 7 days | not served stale |
 
 ## Limits and maintenance
@@ -317,6 +321,8 @@ can exceed the target. Weekly collection preserves tracks referenced by facts or
 | `listens`, `track_reports` | listening | unlimited; export and delete on request. Reports no row points to are removed weekly |
 | `tracks`, `artists`, `recordings` | new songs | rows no fact points to are removed weekly |
 | `library_tracks` | scans | rows gone for 30 days are removed |
+| `song_videos` | saved songs | kept with the library |
+| `video_artists` | saved songs | of videos in no `song_videos`, removed weekly |
 | `matches` | decisions | kept until the account forgets them. Superseded rows beyond the last 5 per origin are removed |
 | `jobs`, `imports` and their positions, candidates and decisions | jobs | finished jobs removed after 90 days. `downloads` stays |
 | `recommendations` | discovery | last 30 per account |

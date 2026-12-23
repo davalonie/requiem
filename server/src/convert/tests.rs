@@ -315,6 +315,11 @@ async fn a_whole_installation_is_converted_and_the_server_opens_it() {
             "Ola/Completa.m4a"
         );
         assert_eq!(
+            text("SELECT group_concat(v.library_id||v.title) FROM song_videos v JOIN downloads d USING(video_id)
+                  WHERE d.file_path IS NOT NULL"),
+            "1Completa"
+        );
+        assert_eq!(
             text("SELECT path FROM publication_intents"),
             "Ola/Completa.m4a"
         );

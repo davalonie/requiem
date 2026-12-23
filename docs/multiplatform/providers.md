@@ -26,6 +26,11 @@ transport and the study tool a blocking one.
 | Cover | Cover Art Archive | release-group MBID |
 | Artist photo with licence | Wikidata P18, then Wikimedia Commons | Wikidata item, then file name |
 
+In the library, an artist's photo is looked for first on YouTube Music, through the helper and not
+through this engine: see [Server](server.md). Unlike the ones of Commons, those photos carry no free
+licence. They are kept on the installation's own server for its own accounts, and shown with a link
+to the artist's channel.
+
 - **What leaves the server.** A `Query` can only hold an artist name, a validated MBID, a Wikidata
   item, a Commons file name, or a store artist or release number with its two-letter storefront. Account names, listens, playlists, session or installation
   identifiers have no field. Requests are `https` GETs to the provider's own host, with only

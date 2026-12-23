@@ -5,7 +5,7 @@
   import {libraryArtist,showView} from '../lib/stores/viewStore.js';
   import LocalArtist from '../components/LocalArtist.svelte';
   import PlaylistDetail from '../components/PlaylistDetail.svelte';
-  import {artistColor,artistInitial} from '../lib/artistPage.js';
+  import {artistColor,artistCount,artistInitial} from '../lib/artistPage.js';
   import {localRow,albumEntry} from '../lib/lists.js';
   import {mobile} from '../lib/native.js';
   import {createEventDispatcher} from 'svelte';
@@ -148,7 +148,7 @@
               {/if}
               <div class="flex-1 min-w-0">
                 <p class="font-medium truncate">{artist.name}</p>
-                <p class="text-sm text-requiem-muted">{$t('common.albums', {count: artist.albumCount || 0})}</p>
+                <p class="text-sm text-requiem-muted">{artistCount(artist)}</p>
               </div>
               <i class="ph ph-caret-right text-requiem-muted opacity-0 group-hover:opacity-100 transition-opacity"></i>
             </div>

@@ -81,6 +81,11 @@ fn prune_facts(c: &Connection, now: i64) -> Result<()> {
             AND NOT EXISTS (SELECT 1 FROM track_reports WHERE recording_mbid=recordings.mbid)",
             [],
         )?;
+        n += c.execute(
+            "DELETE FROM video_artists
+            WHERE NOT EXISTS (SELECT 1 FROM song_videos WHERE video_id=video_artists.video_id)",
+            [],
+        )?;
         n+=c.execute("DELETE FROM artists WHERE NOT EXISTS (SELECT 1 FROM track_artists WHERE artist_id=artists.id)
             AND NOT EXISTS (SELECT 1 FROM recording_artists WHERE artist_id=artists.id)
             AND NOT EXISTS (SELECT 1 FROM calendar_artists WHERE artist_mbid=artists.mbid)",[])?;
@@ -121,8 +126,8 @@ fn prune_cache(c: &mut Connection, now: i64, budget: u64) -> Result<()> {
             [now.saturating_sub(60 * DAY)],
         )?;
         n += tx.execute(
-            "DELETE FROM artist_photos WHERE expires_at_ms<=?1 OR artist_mbid IN
-                (SELECT artist_mbid FROM artist_photos WHERE image IS NOT NULL
+            "DELETE FROM artist_photos WHERE expires_at_ms<=?1 OR subject IN
+                (SELECT subject FROM artist_photos WHERE image IS NOT NULL
                  ORDER BY used_at_ms DESC LIMIT -1 OFFSET ?2)",
             params![now.saturating_sub(60 * DAY), PHOTOS],
         )?;
@@ -132,7 +137,7 @@ fn prune_cache(c: &mut Connection, now: i64, budget: u64) -> Result<()> {
     // The remaining catalogue can also be rebuilt if it alone exceeds the disk budget.
     let mut removed = 0;
     for sql in [
-        "DELETE FROM artist_photos WHERE artist_mbid IN (SELECT artist_mbid FROM artist_photos ORDER BY used_at_ms LIMIT ?)",
+        "DELETE FROM artist_photos WHERE subject IN (SELECT subject FROM artist_photos ORDER BY used_at_ms LIMIT ?)",
         "DELETE FROM provider_answers WHERE key IN (SELECT key FROM provider_answers ORDER BY used_at_ms,key LIMIT ?)",
         "DELETE FROM releases WHERE id IN (SELECT id FROM releases ORDER BY last_seen_at_ms,id LIMIT ?)",
         "DELETE FROM artist_links WHERE (artist_mbid,provider,storefront,external_id) IN

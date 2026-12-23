@@ -146,7 +146,7 @@ pub(crate) struct Profile {
 
 /// One seed and what this account heard by it.
 pub(crate) struct Heard {
-    pub(super) name: String,
+    pub(crate) name: String,
     titles: Vec<String>,
     ids: Vec<String>,
 }

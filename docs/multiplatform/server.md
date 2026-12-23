@@ -93,24 +93,44 @@ route forwards a credential sent by the client.
   revalidation. A versioned id (`al-…_hex`) is cached privately for a year, any other for a
   week. `requiem-art-<hex>` serves a playlist cover stored by Requiem to whoever can see the
   playlist. Deleting the playlist deletes its cover.
-- `requiemArtists` and `requiemArtist` list each performer of a collaboration on their own page.
+- `requiemArtists` and `requiemArtist` give each performer of a song their own page, also on somebody
+  else's album. 0.X listed album artists only. A performer is who the song shows, in its artist or
+  as a guest in its title: downloads may also list who wrote it, and they get no page. An artist
+  without albums is listed with `songCount`.
   The index is built once per account, kept 60 s for at most four accounts and never above
   10,000 songs.
 - **Artist photos** (#51, `library::photos`). An artist with a picture in Navidrome keeps it. For
-  the rest, the two verbs give in `coverArt` the free photo known for the artist
-  (`requiem-photo-<hex>`), and the page adds `photoCredit` (author, licence and page), which the
-  clients show.
-  - **Who it is:** the MusicBrainz id the files carry, or a MusicBrainz artist with that name and
-    one of the titles this person has. A name alone gives no photo, so homonyms that cannot be
-    told apart keep the default picture.
-  - **Which photo:** the one of the artist's Wikidata item, from Wikimedia Commons, only with a
-    free licence. Requiem keeps it as two JPEGs, of 500 and 256 pixels, in `cache.db`.
-  - **When:** behind, one artist at a time (about 10 s each), up to 200 for each visit to the
-    list. Nothing waits for it. An open page asks again with `requiemArtistPhoto?key=…` for a
-    while.
-  - **Failures:** two in a row stop the search for 15 minutes and teach nothing.
-  - **Switches:** without MusicBrainz, Wikidata or Wikimedia Commons, or with a person's
-    providers switched off, no photo is asked for or served. Only the server contacts them.
+  the rest, the two verbs give in `coverArt` the photo known for the artist
+  (`requiem-photo-<hex>`), and the page adds `photoCredit` (`source` and `page`, with author and
+  licence when it is a free photo), which the clients show. Requiem keeps each photo as two JPEGs,
+  of 500 and 256 pixels, in `cache.db`.
+  - **First, YouTube Music** (`photos::youtube`): the photo of the artist's own page.
+    - **By the song's video.** `song_videos` says which video each saved song came from, and
+      `video_artists` who YouTube Music credits on it, each with their channel. Downloads and
+      imports keep both. For an older song the credits are asked for by its video id. The channel
+      is the one credited under this artist's name, so in a collaboration each performer gets their
+      own photo and never another's.
+    - **By name**, when no video tells: a song with that name and one of the person's titles, or an
+      artist's page with that name that has one of those titles. Two that fit are none.
+    - **Not an artist:** the channel of a label or of a person, a page with another name, and the
+      names that stand for many («Various Artists», «Varios Artistas»…), which are never looked up.
+    - Songs with a guest in the title («Luz (feat. Mar)») credit only the main artist on YouTube
+      Music. The guest is looked for by name.
+  - **Then Wikimedia Commons** (`photos::commons`), for whoever YouTube Music has no photo of: the
+    MusicBrainz id the files carry, or a MusicBrainz artist with that name and one of the titles
+    this person has; then the photo of their Wikidata item, only with a free licence.
+  - **Not clear in either:** the default picture. A name alone gives no photo.
+  - **When:** behind, up to 200 artists for each visit to the list. Nothing waits for it. YouTube
+    Music goes first and answers for up to 15 artists at once, so its helper is open for a short
+    while. Wikimedia takes about 10 s for each artist. An open page asks again with
+    `requiemArtistPhoto?key=…` for a while.
+  - **Failures teach nothing.** «YouTube Music did not answer» is never kept as «no photo»: a
+    Wikimedia photo found meanwhile stays 6 hours, and without one the artist is looked for again
+    after 15 minutes. Two failures in a row stop asking that source for 15 minutes. A video that is
+    gone is not a failure.
+  - **Switches:** no photo is asked for or served with a person's providers, or the installation's,
+    switched off. An empty `MUSIC_YOUTUBE_CAPABILITIES` leaves YouTube Music out; MusicBrainz,
+    Wikidata or Wikimedia Commons switched off leave Wikimedia out. Only the server contacts them.
 - `getAlbumList2` with `X-Requiem-Albums: 1` names the album of singles (`defaultAlbum`).
 - Requests to one playlist from one account are serialised, so two edits cannot interleave.
 - `GET|PUT /api/track-preferences`: favourites and ratings of tracks outside Navidrome. Each

@@ -88,6 +88,14 @@ def fake_ytdlp(monkeypatch):
     monkeypatch.setattr(FakeYoutubeDL, "attempts", 0)
 
 
+@pytest.fixture(autouse=True)
+def credited(monkeypatch):
+    """Who YouTube Music credits, by video; a missing one is a failure."""
+    known = {"abcdefghijk": [{"name": "Ola Lenta", "channelId": "UC1"}, {"name": "Mar", "channelId": None}]}
+    monkeypatch.setattr(helper, "_credits", lambda job, video: known[video])
+    return known
+
+
 def args(tmp_path, **extra):
     return {"videoId": "abcdefghijk", "source": "youtube_music", "dir": str(tmp_path), "maxBytes": 1000, **extra}
 
@@ -97,8 +105,14 @@ def test_returns_the_files_and_what_the_provider_said(tmp_path):
     result = helper.download(job, args(tmp_path))
     assert result == {"file": "audio.m4a", "thumbnail": "audio.webp",
                       "metadata": {"album": "Costa", "artists": ["Ola Lenta", "Mar"], "albumArtist": None,
-                                   "duration": 201}}
+                                   "duration": 201},
+                      "credits": [{"name": "Ola Lenta", "channelId": "UC1"}, {"name": "Mar", "channelId": None}]}
     assert job.updates == [{"stage": "download"}, {"stage": "processing"}]
+
+
+def test_a_song_without_its_credits_is_still_a_song(tmp_path, credited):
+    credited.clear()
+    assert helper.download(Job(), args(tmp_path))["credits"] is None
 
 
 def test_the_size_limit_survives_yt_dlp_wrapping_it(tmp_path):

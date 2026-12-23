@@ -367,6 +367,101 @@ def artist_songs(job, args):
     return [{**_track(s), "videoId": s["videoId"]} for s in results if s.get("videoId")]
 
 
+# Who is who on YouTube Music (#51). These answer for several at once, so that a library's artists need the helper
+# for a short while only. What YouTube did not answer comes as None, which is never the same as "there is none".
+
+_background = ThreadPoolExecutor(max_workers=1)
+
+
+def _people(item):
+    """Each credited name with its channel; None when YouTube Music has no page for that name."""
+    return [{"name": a["name"], "channelId": a.get("id") if isinstance(a.get("id"), str) else None}
+            for a in item.get("artists") or [] if isinstance(a, dict) and isinstance(a.get("name"), str) and a["name"]]
+
+
+def _each(job, items, ask):
+    """`ask` for each item, by item. After two failures in a row it asks no more."""
+    out, failed = {}, 0
+    for item in items:
+        job.check()
+        out[item] = None
+        if failed < 2:
+            try:
+                out[item], failed = ask(item), 0
+            except (Cancelled, Failure):
+                raise
+            except Exception:
+                failed += 1
+    return out
+
+
+def _credits(job, video):
+    """Who a video credits. Empty when the video is gone or not on YouTube Music."""
+    try:
+        rows = _client(job).get_watch_playlist(videoId=video, limit=1).get("tracks") or []
+    except Exception as exc:
+        if str(exc).startswith("No content returned by the server"):
+            return []
+        raise
+    return next((_people(row) for row in rows if isinstance(row, dict) and row.get("videoId") == video), [])
+
+
+def _credits_or_none(job, video):
+    try:
+        return _credits(job, video)
+    except Exception:
+        return None
+
+
+@op("credits")
+def credits(job, args):
+    return _each(job, args["videoIds"], lambda video: _credits(job, video))
+
+
+@op("song_credits")
+def song_credits(job, args):
+    """The first songs found for each query, with who they credit."""
+    ytm = _client(job)
+    return _each(job, args["queries"], lambda query: [
+        {"title": s.get("title") or "", "artists": _people(s)} for s in ytm.search(query, filter="songs", limit=5)[:5]])
+
+
+@op("artists_named")
+def artists_named(job, args):
+    ytm = _client(job)
+    return _each(job, args["names"], lambda name: [
+        {"channelId": a["channelId"], "name": a["name"]} for a in _artists(ytm.search(name, filter="artists", limit=5), 5)])
+
+
+@op("artist_pages")
+def artist_pages(job, args):
+    """What a channel is: an artist's page with its name and photo, or the channel of somebody else (a person, a
+    label, "Various Artists" on a compilation). With `titles`, also the titles of the artist's songs."""
+    ytm = _client(job)
+
+    def page(channel):
+        # ytmusicapi reads artists' pages only, and fails alike with any other: the header tells them apart.
+        header = ytm._send_request("browse", {"browseId": channel}).get("header") or {}
+        artist = header.get("musicImmersiveHeaderRenderer")
+        if artist is None:
+            if "musicVisualHeaderRenderer" in header:
+                return {"artist": False}
+            raise KeyError("header")
+        photo = (artist.get("thumbnail") or {}).get("musicThumbnailRenderer") or {}
+        out = {"artist": True, "name": artist["title"]["runs"][0]["text"], "image": _last_thumbnail(photo.get("thumbnail") or {})}
+        if args.get("titles"):
+            job.check()
+            songs = ytm.get_artist(channel).get("songs") or {}
+            rows = songs.get("results") or []
+            if songs.get("browseId"):
+                job.check()
+                rows = ytm.get_playlist(songs["browseId"], limit=200).get("tracks") or []
+            out["titles"] = [s["title"] for s in rows if s.get("title")]
+        return out
+
+    return _each(job, args["channelIds"], page)
+
+
 @op("radio")
 def radio(job, args):
     """A recording's radio (0.X `continuation.radio`): the songs YouTube Music plays after it, as
@@ -444,7 +539,8 @@ def _download_folder(args):
 def download(job, args):
     """The best audio of a video into `dir` as 0.X fetched it (m4a when offered, otherwise the
     source codec remuxed by ffmpeg, never re-encoded), plus its thumbnail. At most `maxBytes`
-    and 180 s. Returns the file names and what the provider said about the recording."""
+    and 180 s. Returns the file names, what the provider said about the recording, and who it
+    credits with their channels (None when it did not say)."""
     from yt_dlp import YoutubeDL
 
     video = args.get("videoId")
@@ -489,6 +585,8 @@ def download(job, args):
         "fragment_retries": 2,
     }
     _cookie_copy(opts)
+    # Asked while the audio comes, so that it takes no time of its own.
+    credited = _background.submit(_credits_or_none, job, video)
     for attempt in range(1 + REFUSED_URL_RETRIES):
         job.check()
         try:
@@ -533,7 +631,15 @@ def download(job, args):
             "albumArtist": info.get("album_artist") if same and isinstance(info.get("album_artist"), str) else None,
             "duration": info.get("duration") if isinstance(info.get("duration"), (int, float)) else None,
         },
+        "credits": _within(credited, 5),
     }
+
+
+def _within(future, seconds):
+    try:
+        return future.result(timeout=seconds)
+    except Exception:
+        return None
 
 
 AUDIO_SUFFIXES = {"m4a", "mp3", "opus", "ogg", "webm", "flac", "aac", "wav"}

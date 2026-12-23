@@ -870,6 +870,7 @@ pub(super) fn convert(
     weekly(src, dst, people, c.report)?;
     // What was running stops as if 0.X had restarted.
     recover_interrupted_jobs(dst, now_ms())?;
+    dst.execute_batch(requiem_store::schema::SONG_VIDEOS_FROM_HISTORY)?;
     dst.execute_batch("COMMIT;")?;
     Ok(())
 }

@@ -18,6 +18,10 @@ export function artistSummary(songs, albums) {
   return parts.join(' · ');
 }
 
+/** What a row says there is of an artist: albums, or songs for who only performs on the albums of others. */
+export const artistCount = ({albumCount, songCount}) =>
+  !albumCount && songCount ? tr('common.songs', {count: songCount}) : tr('common.albums', {count: albumCount || 0});
+
 /** The same name written with other case or spacing. */
 export const nameKey = name => String(name || '').normalize('NFKC').toLowerCase().split(/\s+/).filter(Boolean).join(' ');
 

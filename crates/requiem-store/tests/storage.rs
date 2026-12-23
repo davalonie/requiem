@@ -221,6 +221,9 @@ async fn maintenance_preserves_facts_and_rolls_over_per_account() -> Result<()> 
             UPDATE tracks SET recording_id=1;
             INSERT INTO tracks(source,source_id,title,artist_credit,first_seen_at_ms) VALUES('youtube','orphan','title','artist',1);
             INSERT INTO artists(name) VALUES('orphan');
+            INSERT INTO libraries VALUES(7,7,'Seven',1);
+            INSERT INTO song_videos VALUES(7,'saved','Song','Artist');
+            INSERT INTO video_artists VALUES('saved',0,'Artist','UC1'),('nobodys',0,'Artist','UC1');
             -- A listen's resolved report (#80) is kept; a report nothing names is not.
             INSERT INTO track_reports(id,digest,source,source_id,title,artist_credit,album)
             VALUES(2,randomblob(16),'youtube','video','Song','Artist',''),(3,randomblob(16),'youtube','video','Old','Artist','');
@@ -253,6 +256,8 @@ async fn maintenance_preserves_facts_and_rolls_over_per_account() -> Result<()> 
                 "1,2"
             );
             assert_eq!(count(c, "select count(*) from recording_isrcs")?, 2);
+            // Who a video credits is kept while somebody has a song from it.
+            assert_eq!(count(c, "select count(*) from video_artists")?, 1);
             assert_eq!(
                 count(c, "select count(*) from downloads where job_id is null")?,
                 1
@@ -340,7 +345,7 @@ async fn artist_photos_expire_and_leave_first() -> Result<()> {
                     rusqlite::params![key, mbid, expires],
                 )?;
                 c.execute(
-                    "INSERT INTO artist_photos(artist_mbid,token,image,small,expires_at_ms,used_at_ms)
+                    "INSERT INTO artist_photos(subject,token,image,small,expires_at_ms,used_at_ms)
                      VALUES(?1,?2,zeroblob(?3),X'00',?4,?5)",
                     rusqlite::params![mbid, key, size, expires, used],
                 )?;
@@ -356,7 +361,7 @@ async fn artist_photos_expire_and_leave_first() -> Result<()> {
     s.cache
         .read(|c| {
             let mut q = c.prepare(
-                "SELECT CAST(substr(artist_mbid,1,8) AS INTEGER) FROM artist_photos ORDER BY 1",
+                "SELECT CAST(substr(subject,1,8) AS INTEGER) FROM artist_photos ORDER BY 1",
             )?;
             let left = q.query_map([], |r| r.get(0))?;
             let left = left.collect::<rusqlite::Result<Vec<i64>>>()?;
@@ -477,5 +482,46 @@ fn personal_rows_written_before_reports_keep_their_track() -> Result<()> {
         conn.execute("INSERT INTO track_preferences VALUES(1,8,99,1,0,1)", [])
             .is_err()
     );
+    Ok(())
+}
+
+/// The songs saved before version 12 get the video they came from: single downloads that ended in a
+/// file, and what an import downloaded into the library of its account.
+#[test]
+fn songs_saved_before_know_their_video() -> Result<()> {
+    let d = tempdir()?;
+    let f = d.path().join(REQUIEM.name);
+    let mut conn = Connection::open(&f)?;
+    conn.pragma_update(None, "foreign_keys", true)?;
+    let v11 = Schema {
+        steps: &REQUIEM.steps[..11],
+        ..REQUIEM
+    };
+    migrate::migrate(&mut conn, &v11, &f)?;
+    conn.execute_batch(
+        "INSERT INTO accounts VALUES (1,'a','Alice','user','active',0,0);
+        INSERT INTO libraries VALUES(5,1,'Alice',1),(6,2,'Family',1);
+        INSERT INTO account_libraries VALUES(1,5,'owner'),(1,6,'read');
+        INSERT INTO tracks(id,source,source_id,title,artist_credit,first_seen_at_ms) VALUES
+            (1,'youtube','chosen','Found','B',0),(2,'navidrome','n1','Kept','B',0);
+        INSERT INTO track_reports(id,digest,source,source_id,title,artist_credit,album) VALUES
+            (1,randomblob(16),'youtube','single','Single','A','Album'),(2,randomblob(16),'spotify','x','Wanted','B, C','');
+        INSERT INTO jobs(id,public_id,account_id,kind,state,created_at_ms,updated_at_ms) VALUES
+            (1,randomblob(16),1,'download','done',0,0),(2,randomblob(16),1,'download','error',0,0),
+            (3,randomblob(16),1,'playlist_import','done',0,0);
+        INSERT INTO downloads(account_id,job_id,library_id,video_id,report_id,file_path) VALUES
+            (1,1,5,'single',1,'A/Single.m4a'),(1,2,5,'failed',1,NULL);
+        INSERT INTO imports(job_id,source_kind,source_ref,source_name) VALUES(3,'spotify','p','List');
+        INSERT INTO import_positions(job_id,position,report_id,state,track_id,selected_track_id,outcome,updated_at_ms) VALUES
+            (3,0,2,'ready',2,1,'downloaded',0),(3,1,2,'ready',2,2,'existing',0),(3,2,2,'pending',NULL,1,NULL,0);",
+    )?;
+    migrate::migrate(&mut conn, &REQUIEM, &f)?;
+    let known: String = conn.query_row(
+        "SELECT group_concat(library_id||' '||video_id||' '||title||' - '||artist,'; ')
+         FROM (SELECT * FROM song_videos ORDER BY video_id)",
+        [],
+        |r| r.get(0),
+    )?;
+    assert_eq!(known, "5 chosen Wanted - B, C; 5 single Single - A");
     Ok(())
 }

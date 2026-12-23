@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {artistColor, artistInitial, artistSummary} from '../src/lib/artistPage.js';
+import {artistColor, artistCount, artistInitial, artistSummary} from '../src/lib/artistPage.js';
 
 test('the initial and its colour are stable for a name, also without a name', () => {
   assert.equal(artistInitial(' bruma clara'), 'B');
@@ -12,6 +12,9 @@ test('the summary names what the library has: a collaborator with one song and n
   assert.equal(artistSummary(1, 0), '1 canción');
   assert.equal(artistSummary(7, 2), '7 canciones · 2 álbumes');
   assert.equal(artistSummary(0, 1), '1 álbum');
+  assert.equal(artistCount({songCount: 1}), '1 canción');
+  assert.equal(artistCount({albumCount: 2}), '2 álbumes');
+  assert.equal(artistCount({albumCount: 0}), '0 álbumes');
 });
 
 test('names find their library artist, whatever the case or spacing, and homonyms find none', async () => {

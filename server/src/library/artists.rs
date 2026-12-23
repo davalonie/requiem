@@ -8,11 +8,12 @@
 //! requests of one account build it once.
 use super::*;
 use crate::home::Heard;
+use requiem_engine::text::{credits_known, normalized};
 use serde_json::value::RawValue;
 use sha2::{Digest, Sha256};
 use std::{
     borrow::Cow,
-    collections::{BTreeSet, HashMap, HashSet},
+    collections::{HashMap, HashSet},
     time::{Duration, Instant},
 };
 
@@ -48,6 +49,11 @@ impl Cache {
     #[cfg(test)]
     pub(crate) fn len(&self) -> usize {
         self.entries.lock().unwrap().len()
+    }
+    /// As when the index is too old.
+    #[cfg(test)]
+    pub(super) fn forget_for_tests(&self) {
+        self.entries.lock().unwrap().clear();
     }
 }
 
@@ -88,18 +94,34 @@ pub(crate) struct Index {
     pub(super) faceless: Vec<(String, photos::Evidence)>,
 }
 impl Index {
-    /// An artist and up to `titles` of its songs, to find out who it is.
-    pub(super) fn heard(&self, id: &str, titles: usize) -> Option<Heard> {
-        let (entry, positions) = self.entries.get(id)?;
-        let songs = positions.iter().filter_map(|&i| {
-            serde_json::from_str::<Fields>(self.songs[i].get())
-                .ok()?
-                .title
+    /// The songs of an artist, by title and by artist as written.
+    pub(super) fn songs_of(&self, id: &str) -> Vec<(String, String)> {
+        let positions = self.entries.get(id).map(|(_, positions)| positions);
+        let songs = positions.into_iter().flatten().filter_map(|&i| {
+            let song: Fields = serde_json::from_str(self.songs[i].get()).ok()?;
+            Some((song.title?, song.artist.unwrap_or_default()))
         });
-        let known: BTreeSet<String> = songs.collect();
+        songs.collect()
+    }
+
+    /// Each artist in order: name, the count of songs it is sent with, and its songs.
+    #[cfg(test)]
+    pub(super) fn summary(&self) -> Vec<(String, Value, usize)> {
+        let entries = self.order.iter().map(|id| &self.entries[id]);
+        entries
+            .map(|(e, songs)| {
+                let name = e["name"].as_str().unwrap_or("").to_owned();
+                (name, e["songCount"].clone(), songs.len())
+            })
+            .collect()
+    }
+
+    /// An artist and some of its titles, to find out who it is.
+    pub(super) fn heard(&self, id: &str, titles: Vec<String>) -> Option<Heard> {
+        let (entry, _) = self.entries.get(id)?;
         Some(Heard::new(
             entry["name"].as_str()?.to_owned(),
-            known.into_iter().take(titles).collect(),
+            titles,
             mbid(entry).map(str::to_owned).into_iter().collect(),
         ))
     }
@@ -228,6 +250,7 @@ pub(crate) fn artist_index(
         if credits.len() > 1 && !credits.iter().any(|n| key(n) == key(&artist)) {
             compound.insert(key(&artist));
         }
+        let credits = performers(&artist, song.f.title.as_deref().unwrap_or(""), credits);
         let album_artist = song
             .f
             .album_artist
@@ -247,10 +270,20 @@ pub(crate) fn artist_index(
         if credits.len() > 1 && chosen.iter().all(|n| key(n) == key(&artist)) {
             chosen = credits.clone();
         }
-        let chosen: Vec<String> = chosen
+        let mut chosen: Vec<String> = chosen
             .iter()
             .flat_map(|n| split(n, &mut compound))
             .collect();
+        // Whoever performs on somebody else's album has a page too. 0.X left them without one.
+        chosen.extend(match credits.as_slice() {
+            [] | [_] if artist.contains(',') => {
+                let parts = split(&artist, &mut compound);
+                if parts.len() > 1 { parts } else { Vec::new() }
+            }
+            [] => vec![artist.clone()],
+            [one] => vec![one.clone()],
+            _ => credits.clone(),
+        });
         // Later credits win, as in 0.X: album artists first, then performers.
         let mut song_ids: HashMap<String, String> = HashMap::new();
         for list in [&song.f.album_artists, &song.f.artists] {
@@ -331,7 +364,35 @@ pub(crate) fn artist_index(
             index.faceless.push((id.clone(), evidence));
         }
     }
+    // What there is to see of an artist without albums.
+    for (entry, positions) in index.entries.values_mut() {
+        if entry["albumCount"].as_u64().unwrap_or(0) == 0 && !positions.is_empty() {
+            entry["songCount"] = json!(positions.len());
+        }
+    }
     index
+}
+
+/// The names of a structured credit that the song itself shows, in its artist or as a guest in its
+/// title. Downloads may also list who wrote it under a legal name, and that is not a performer.
+/// When it shows none of them, all are taken.
+fn performers(artist: &str, title: &str, credits: Vec<String>) -> Vec<String> {
+    if credits.len() < 2 {
+        return credits;
+    }
+    let known = credits.iter().map(|name| normalized(name)).collect();
+    let (_, shown) = credits_known(title, artist, &known);
+    let artist = format!(" {} ", normalized(artist));
+    let performs = |name: &&String| {
+        let name = normalized(name);
+        shown.contains(&name) || artist.contains(&format!(" {name} "))
+    };
+    let performing: Vec<String> = credits.iter().filter(performs).cloned().collect();
+    if performing.is_empty() {
+        credits
+    } else {
+        performing
+    }
 }
 
 fn song_key(raw: &RawValue) -> String {

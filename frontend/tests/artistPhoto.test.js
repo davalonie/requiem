@@ -4,7 +4,10 @@ import {awaitPhoto, photoCredit} from '../src/lib/artistPhoto.js';
 
 const settle = () => new Promise(done => setTimeout(done, 40));
 
-test('a photo names its author and licence', () => {
+test('a photo names its author and licence, or where it comes from', () => {
+  const youtube = {source: 'YouTube Music', author: null, license: null, page: 'https://music.youtube.com/channel/UC1'};
+  assert.equal(photoCredit(youtube), 'YouTube Music');
+  assert.equal(photoCredit({...youtube, page: null}), '');
   assert.equal(photoCredit({author: 'Ada Luz', license: 'CC BY-SA 4.0', page: 'https://commons.wikimedia.org/x'}), 'Ada Luz · CC BY-SA 4.0');
   assert.equal(photoCredit({author: null, license: 'Public domain', page: 'https://x'}), 'Public domain');
   assert.equal(photoCredit(undefined), '');

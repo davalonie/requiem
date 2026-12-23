@@ -155,7 +155,7 @@ impl Providers {
         self.settings.external
     }
 
-    /// Whether every provider an artist's photo needs is on (#51).
+    /// Whether every provider a free photo of an artist needs is on (#51).
     pub(crate) fn photos(&self) -> bool {
         use ProviderId as P;
         let on = |p: P| self.settings.providers.get(&p).is_some_and(|p| p.enabled);

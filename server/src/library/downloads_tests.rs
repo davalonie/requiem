@@ -294,6 +294,60 @@ async fn failures_retries_cancellations_and_limits() {
     }
 }
 
+/// Which video a song came from stays, as its file is tagged, and who YouTube Music credits on it
+/// with their channels (#51). A song whose credits did not come is saved just the same.
+#[tokio::test]
+async fn a_download_keeps_its_video_and_the_channel_of_each_performer() {
+    let dir = tempfile::tempdir().unwrap();
+    let catalogue = dir.path().join("catalogue");
+    let channel = "UCfaro0000000000000000aa";
+    let credits = json!({"credits:dlCanal0001": [{"name": "Ola Lenta", "channelId": channel},
+                                                {"name": "Mar", "channelId": null}]});
+    std::fs::write(&catalogue, credits.to_string()).unwrap();
+    let lab = Lab::new_with(None, |cfg| {
+        cfg.sources.youtube = vec!["stream".into(), "persist".into()];
+        for (name, value) in [
+            ("REQUIEM_HELPER_FAKE_DOWNLOAD", "1".to_owned()),
+            (
+                "REQUIEM_HELPER_FAKE_SEARCH",
+                catalogue.to_string_lossy().into_owned(),
+            ),
+        ] {
+            cfg.helper.env.push((name.into(), value));
+        }
+    })
+    .await;
+    let ana = lab.login("ana").await;
+    for (video, title) in [("dlCanal0001", "Costa"), ("dlCanal0002", "Otra")] {
+        let job = start(&lab, &ana, order(video, title)).await;
+        assert_eq!(settled(&lab, &ana, &job).await["status"], "done");
+    }
+    let read = lab.s.store.facts.read(|c| {
+        let mut q = c.prepare(
+            "SELECT s.video_id,s.title,s.artist,a.name,a.channel_id FROM song_videos s
+             LEFT JOIN video_artists a ON a.video_id=s.video_id ORDER BY s.video_id,a.position",
+        )?;
+        let rows = q.query_map([], |r| {
+            Ok(json!([
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, String>(2)?,
+                r.get::<_, Option<String>>(3)?,
+                r.get::<_, Option<String>>(4)?
+            ]))
+        })?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    });
+    assert_eq!(
+        read.unwrap().await.unwrap(),
+        [
+            json!(["dlCanal0001", "Costa", "Ola Lenta", "Ola Lenta", channel]),
+            json!(["dlCanal0001", "Costa", "Ola Lenta", "Mar", null]),
+            json!(["dlCanal0002", "Otra", "Ola Lenta", null, null]),
+        ]
+    );
+}
+
 #[tokio::test]
 async fn requests_are_validated_and_need_the_persist_permission() {
     let dir = tempfile::tempdir().unwrap();
