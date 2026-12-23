@@ -1,0 +1,235 @@
+{
+ "name": "refusals",
+ "description": "What each remaining route answers to nobody, to another person, to someone who may not, and to a wrong request. Nothing is asked of a provider.",
+ "routes": [
+  "GET /api/setup",
+  "GET /api/oidc/config",
+  "GET /api/admin/accounts",
+  "POST /api/search",
+  "POST /api/search/artists",
+  "GET /api/artist/{channel_id}",
+  "GET /api/artist/{channel_id}/songs",
+  "GET /api/album/{browse_id}",
+  "POST /api/download",
+  "POST /api/jobs/{job_id}/cancel",
+  "GET /api/preview/{video_id}",
+  "POST /api/preview/{video_id}/prepare",
+  "GET /api/external/{source_id}",
+  "POST /api/stream/preparar",
+  "DELETE /api/track/{track_id}",
+  "DELETE /api/manual-inbox/{ident}",
+  "GET /api/stats"
+ ],
+ "steps": [
+  {
+   "id": "login-ana",
+   "method": "POST",
+   "path": "/api/login",
+   "json": {
+    "username": "ana",
+    "password": "ana-reference-pass"
+   },
+   "save": {
+    "ana": "$.sessionId"
+   }
+  },
+  {
+   "id": "login-bruno",
+   "method": "POST",
+   "path": "/api/login",
+   "json": {
+    "username": "bruno",
+    "password": "bruno-reference-pass"
+   },
+   "save": {
+    "bruno": "$.sessionId"
+   }
+  },
+  {
+   "id": "setup-state",
+   "method": "GET",
+   "path": "/api/setup"
+  },
+  {
+   "id": "oidc-config",
+   "method": "GET",
+   "path": "/api/oidc/config"
+  },
+  {
+   "id": "accounts-anonymous",
+   "method": "GET",
+   "path": "/api/admin/accounts"
+  },
+  {
+   "id": "search-anonymous",
+   "method": "POST",
+   "path": "/api/search",
+   "json": {
+    "query": "brisa"
+   }
+  },
+  {
+   "id": "search-empty-body",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/search",
+   "json": {}
+  },
+  {
+   "id": "search-bad-source",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/search",
+   "json": {
+    "query": "brisa",
+    "source": "otra"
+   }
+  },
+  {
+   "id": "artists-empty-body",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/search/artists",
+   "json": {}
+  },
+  {
+   "id": "artist-anonymous",
+   "method": "GET",
+   "path": "/api/artist/UCaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  {
+   "id": "artist-songs-anonymous",
+   "method": "GET",
+   "path": "/api/artist/UCaaaaaaaaaaaaaaaaaaaaaa/songs"
+  },
+  {
+   "id": "album-anonymous",
+   "method": "GET",
+   "path": "/api/album/MPREb_aaaaaaaaaaa"
+  },
+  {
+   "id": "download-anonymous",
+   "method": "POST",
+   "path": "/api/download",
+   "json": {
+    "videoId": "aaaaaaaaaaa",
+    "artist": "Mar",
+    "title": "Ola"
+   }
+  },
+  {
+   "id": "download-bad-id",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/download",
+   "json": {
+    "videoId": "corto",
+    "artist": "Mar",
+    "title": "Ola"
+   }
+  },
+  {
+   "id": "download-without-title",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/download",
+   "json": {
+    "videoId": "aaaaaaaaaaa",
+    "artist": "Mar"
+   }
+  },
+  {
+   "id": "job-cancel-unknown",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/jobs/no-existe/cancel"
+  },
+  {
+   "id": "job-cancel-foreign",
+   "as": "bruno",
+   "method": "POST",
+   "path": "/api/jobs/dl-half/cancel"
+  },
+  {
+   "id": "preview-anonymous",
+   "method": "GET",
+   "path": "/api/preview/aaaaaaaaaaa"
+  },
+  {
+   "id": "preview-bad-id",
+   "as": "ana",
+   "method": "GET",
+   "path": "/api/preview/corto"
+  },
+  {
+   "id": "preview-not-allowed",
+   "as": "ana",
+   "method": "GET",
+   "path": "/api/preview/aaaaaaaaaaa"
+  },
+  {
+   "id": "preview-prepare-not-allowed",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/preview/aaaaaaaaaaa/prepare"
+  },
+  {
+   "id": "external-anonymous",
+   "method": "GET",
+   "path": "/api/external/no-existe"
+  },
+  {
+   "id": "external-unknown",
+   "as": "ana",
+   "method": "GET",
+   "path": "/api/external/no-existe"
+  },
+  {
+   "id": "prepare-anonymous",
+   "method": "POST",
+   "path": "/api/stream/preparar",
+   "json": {
+    "ids": [
+     "x"
+    ]
+   }
+  },
+  {
+   "id": "prepare-empty-body",
+   "as": "ana",
+   "method": "POST",
+   "path": "/api/stream/preparar",
+   "json": {}
+  },
+  {
+   "id": "track-delete-anonymous",
+   "method": "DELETE",
+   "path": "/api/track/no-existe"
+  },
+  {
+   "id": "inbox-delete-anonymous",
+   "method": "DELETE",
+   "path": "/api/manual-inbox/no-existe"
+  },
+  {
+   "id": "inbox-delete-unknown",
+   "as": "ana",
+   "method": "DELETE",
+   "path": "/api/manual-inbox/no-existe"
+  },
+  {
+   "id": "inbox-delete-unknown-with-revision",
+   "as": "ana",
+   "method": "DELETE",
+   "path": "/api/manual-inbox/no-existe",
+   "json": {
+    "revision": 1
+   }
+  },
+  {
+   "id": "stats-anonymous",
+   "method": "GET",
+   "path": "/api/stats"
+  }
+ ]
+}

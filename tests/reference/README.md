@@ -113,6 +113,13 @@ Navidrome playlists, preferences, recovery of interrupted downloads, and the lib
 with covers, the performer index, the source catalogue and the scan. A step may send a non-JSON body (an image) as `body_b64`. A scenario may declare
 the source catalogue (`sources`), `youtube_capabilities` and `technical_admin` (the installer's
 Navidrome administrator). Saving a source and removing a track touch real files and are
-covered by the server's library tests and the Navidrome lab. Search, import batches, OIDC flows,
-administration and the home lists still need scenarios. Each owning issue adds its own
-before porting the route.
+covered by the server's library tests and the Navidrome lab. `refusals` asks the routes that reach a provider or
+someone else's data what they answer to nobody, to another person and to a wrong request.
+
+Without a scenario, and why:
+
+- **Accounts, first start and Authentik.** The reference world runs against an external Navidrome
+  in 1.0, where nobody administers Requiem. The server's access tests cover a managed one, and
+  Authentik was tried with a real server ([authentik.md](../../docs/authentik.md)).
+- **What YouTube answers** to a search, an artist, a download or a preview. The helper's tests and
+  the live checks of [server.md](../../docs/multiplatform/server.md) cover it.
