@@ -38,6 +38,7 @@ active. Accounts are managed with the server itself: `requiem-server reset-passw
 | `tools/lab/compare_images.py --new IMAGE [--old 0.9.1] [--youtube]` | What 0.X and 1.0 cost, measured on the published images with invented data: memory, CPU and times ([results](multiplatform/performance.md)). About nine minutes, with nothing else running |
 | `tools/lab/core_speed/run.sh` | Time of each step of Requiem Core in Rust, WebAssembly and JNI, with the shared examples |
 | `tools/lab/nueva_importacion.py` | A new song tagged the way an import leaves it |
+| `tools/lab/import_scale.py 0x\|rust COUNT [BINARY]` | One import of COUNT invented songs, first with an empty cache and then repeated, against the same made-up YouTube Music (`fake_provider.py`): times, CPU, memory, requests, questions and wrong songs as one JSON line ([results](multiplatform/server.md#playlist-imports-85)) |
 | `tools/lab/camino_lento.py` | A slow, delayed link between the emulator and the lab server (speed and delay read live from `camino-lento.json`) |
 | `tools/lab/match_corpus.py`, `tools/lab/match_audio.py select\|fetch\|run\|report` | The songs of the [matching study](multiplatform/matching.md), from MusicBrainz and the Free Music Archive, and its acoustic part |
 

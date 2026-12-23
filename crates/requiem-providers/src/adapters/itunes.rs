@@ -24,6 +24,7 @@ use crate::http::encode;
 /// Most collections `lookup` returns; the documented maximum of `limit`.
 pub const LOOKUP_LIMIT: usize = 200;
 const ARTIST_CANDIDATES: usize = 25;
+const SONG_CANDIDATES: usize = 25;
 
 pub struct ItunesSearch;
 
@@ -58,6 +59,18 @@ impl Adapter for ItunesSearch {
                     storefront.as_str()
                 ))
             }
+            (
+                Capability::SongReleases,
+                Query::StoreSong {
+                    title,
+                    artist,
+                    storefront,
+                },
+            ) if !title.trim().is_empty() && !artist.trim().is_empty() => Some(format!(
+                "/search?term={}&entity=song&country={}&limit={SONG_CANDIDATES}",
+                encode(&format!("{} {}", title.trim(), artist.trim())),
+                storefront.as_str()
+            )),
             _ => None,
         }
     }
@@ -95,7 +108,8 @@ impl Adapter for ItunesSearch {
                 Ok((!items.is_empty()).then_some(Answer::StoreReleases { items, truncated }))
             }
             (Capability::ReleaseCalendar, Query::StoreSongs { .. })
-            | (Capability::ReleaseTracks, Query::StoreCollection { .. }) => {
+            | (Capability::ReleaseTracks, Query::StoreCollection { .. })
+            | (Capability::SongReleases, Query::StoreSong { .. }) => {
                 let mut tracks: Vec<ReleaseTrack> = results
                     .iter()
                     .filter(|r| r["wrapperType"] == "track" && r["kind"] == "song")
@@ -226,6 +240,26 @@ mod tests {
             storefront: es(),
         };
         assert_eq!(ItunesSearch.path(Capability::StoreArtists, &blank), None);
+    }
+
+    #[test]
+    fn the_releases_of_a_song_are_searched_by_title_and_artist() {
+        let song = |title: &str, artist: &str| Query::StoreSong {
+            title: title.into(),
+            artist: artist.into(),
+            storefront: es(),
+        };
+        let path = |query: &Query| ItunesSearch.path(Capability::SongReleases, query);
+        let asked = path(&song("Amor & Odio", "Natos y Waor")).unwrap();
+        assert!(
+            asked.starts_with("/search?term=") && asked.contains("%26"),
+            "{asked}"
+        );
+        assert!(
+            asked.contains("&entity=song&") && asked.contains("&country=es"),
+            "{asked}"
+        );
+        assert_eq!(path(&song(" ", "Nach")), None);
     }
 
     #[test]

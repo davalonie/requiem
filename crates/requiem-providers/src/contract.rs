@@ -72,6 +72,8 @@ pub enum Capability {
     ReleaseCalendar,
     /// The songs of one release, in order.
     ReleaseTracks,
+    /// Which releases of a store carry one song.
+    SongReleases,
     CoverArt,
     ArtistImage,
 }
@@ -251,6 +253,12 @@ pub enum Query {
     /// The latest songs of a store's artist profile, each with its release.
     StoreSongs {
         id: u64,
+        storefront: Storefront,
+    },
+    /// One song searched in a store's catalogue by its title and credit.
+    StoreSong {
+        title: String,
+        artist: String,
         storefront: Storefront,
     },
     /// One release of a store, by its public catalogue number.

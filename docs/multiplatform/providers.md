@@ -23,6 +23,7 @@ transport and the study tool a blocking one.
 | Store artist profiles, for the calendar | iTunes Search API | the artist name and the storefront |
 | Release calendar | iTunes Search API lookup, then MusicBrainz release groups | store artist id and storefront; MBID |
 | Songs of a release | iTunes Search API lookup, then MusicBrainz releases | store release id and storefront; release-group MBID |
+| Releases that carry a song, for the album of a single (#85) | iTunes Search API | title, artist and the storefront |
 | Cover | Cover Art Archive | release-group MBID |
 | Artist photo with licence | Wikidata P18, then Wikimedia Commons | Wikidata item, then file name |
 

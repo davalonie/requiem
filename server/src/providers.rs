@@ -328,6 +328,15 @@ async fn remember(
     }
 }
 
+/// The store country: catalogues and days differ between them. `MUSIC_STOREFRONT`, two letters (ES).
+pub(crate) fn storefront() -> requiem_providers::Storefront {
+    let parse = requiem_providers::Storefront::parse;
+    crate::env::text("MUSIC_STOREFRONT")
+        .and_then(|v| parse(&v))
+        .or_else(|| parse("es"))
+        .expect("a two-letter default")
+}
+
 /// Ask for `query`, waiting at most `patience` for a busy provider. A person's own switch, the
 /// installation's and the provider's are honoured before anything is read or sent.
 pub(crate) async fn ask(

@@ -8,6 +8,7 @@ mod artists;
 mod downloads;
 #[cfg(test)]
 mod downloads_tests;
+mod edition;
 mod files;
 pub(crate) mod imports;
 mod photos;

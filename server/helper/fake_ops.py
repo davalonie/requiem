@@ -235,5 +235,5 @@ def downloads(op, Failure):
             with open(os.environ["REQUIEM_HELPER_FAKE_SEARCH"]) as f:
                 credits = json.load(f).get("credits:" + video)
         return {"file": "audio.m4a", "thumbnail": "audio.jpg", "credits": credits,
-                "metadata": {"album": "Álbum del proveedor", "artists": ["Ola Lenta", "Faro Sur"],
+                "metadata": {"album": None if video.startswith("single") else "Álbum del proveedor", "artists": ["Ola Lenta", "Faro Sur"],
                              "albumArtist": None, "duration": 1.0}}

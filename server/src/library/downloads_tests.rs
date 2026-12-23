@@ -386,3 +386,60 @@ async fn requests_are_validated_and_need_the_persist_permission() {
         (403, &json!("source has no configured persist permission"))
     );
 }
+
+#[tokio::test]
+async fn a_single_is_filed_under_the_only_album_that_carries_it() {
+    use lofty::prelude::*;
+    let dir = tempfile::tempdir().unwrap();
+    let lab = lab(&dir.path().join("log")).await;
+    let asked = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let log = asked.clone();
+    *lab.s.providers.fake.lock().unwrap() = Some(Arc::new(move |r| {
+        log.lock().unwrap().push(r.url.clone());
+        let song = |id: u64, album: &str, count: u32| {
+            json!({"wrapperType": "track", "kind": "song", "trackName": "Marea",
+                   "artistName": "Ola Lenta", "collectionId": id, "collectionName": album,
+                   "collectionArtistName": "Ola Lenta & Faro Sur", "trackCount": count,
+                   "trackNumber": 7, "discNumber": 1, "trackTimeMillis": 1500,
+                   "releaseDate": "2022-03-24T07:00:00Z"})
+        };
+        let results = json!([song(1, "Marea - Single", 1), song(2, "Costa Norte", 12)]);
+        Ok(requiem_providers::HttpResponse {
+            status: 200,
+            headers: Default::default(),
+            body: json!({"resultCount": 2, "results": results})
+                .to_string()
+                .into_bytes(),
+        })
+    }));
+    let ana = lab.login("ana").await;
+    let download = async |video: &str, title: &str, album: Value| {
+        let mut body = order(video, title);
+        body["source"] = json!("youtube_music");
+        if !album.is_null() {
+            body["album"] = album;
+        }
+        let job = start(&lab, &ana, body).await;
+        let v = settled(&lab, &ana, &job).await;
+        assert_eq!(v["status"], "done", "{v}");
+        let file = lab.music().join("u-ana").join(v["file"].as_str().unwrap());
+        let tagged = lofty::read_from_path(&file).unwrap();
+        let tag = tagged.primary_tag().unwrap();
+        let artist = tag.get_string(lofty::tag::ItemKey::AlbumArtist);
+        let artist = artist.map(str::to_owned);
+        (
+            tag.album().unwrap().into_owned(),
+            artist,
+            tag.track(),
+            tag.disk(),
+        )
+    };
+    let tags = download("singlevid01", "Marea", Value::Null).await;
+    let artist = Some("Ola Lenta & Faro Sur".to_owned());
+    assert_eq!(tags, ("Costa Norte".to_owned(), artist, Some(7), Some(1)));
+    assert_eq!(asked.lock().unwrap().len(), 1);
+    // An album its source states is never looked up.
+    let tags = download("singlevid02", "Brisa", json!("Otro disco")).await;
+    assert_eq!(tags.0, "Otro disco");
+    assert_eq!(asked.lock().unwrap().len(), 1);
+}

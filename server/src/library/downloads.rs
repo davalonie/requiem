@@ -12,7 +12,7 @@
 //!   either nothing or a whole song, and the recorded intent tells a restart which.
 //! - **Privacy.** A job is visible to its owner only, administrators included.
 use super::*;
-use super::{files, photos, scan, sources, tag};
+use super::{edition, files, photos, scan, sources, tag};
 use crate::catalog::{self, Source, Track};
 use crate::helper::{Failure, Priority};
 use axum::extract::Path as UrlPath;
@@ -412,6 +412,9 @@ pub(crate) enum Stop {
     Failed(String),
     /// The provider may answer next time (0.X `is_retryable`): an import tries once more.
     Transient(String),
+    /// The recording itself cannot be had (withdrawn, private, age-restricted): asking again is
+    /// of no use.
+    Gone(String),
     /// Refused by a permission, the session or a song saved meanwhile.
     Refused(ApiError),
 }
@@ -426,7 +429,7 @@ impl Stop {
     pub(crate) fn reason(self) -> Option<String> {
         match self {
             Stop::Cancelled => None,
-            Stop::Failed(text) | Stop::Transient(text) => Some(text),
+            Stop::Failed(text) | Stop::Transient(text) | Stop::Gone(text) => Some(text),
             Stop::Refused(e) => Some(match (e.0, e.2) {
                 (StatusCode::FORBIDDEN | StatusCode::CONFLICT, Some(text)) => text.into_owned(),
                 (StatusCode::INSUFFICIENT_STORAGE, _) => "library storage limit reached".into(),
@@ -575,7 +578,7 @@ pub(crate) struct Published {
 /// with one of the three shared download slots. `gate` is held while linking and holds `true` once
 /// the work is cancelled. A single download's `job` row records the destination.
 pub(crate) async fn publish(
-    s: &Server,
+    s: &App,
     p: &session::Principal,
     grant: &Credential,
     order: &Order,
@@ -710,7 +713,7 @@ async fn staging(s: &Server) -> Step<tempfile::TempDir> {
 
 /// Fetch the song through the helper, tag it and keep it in the store.
 async fn fetch(
-    s: &Server,
+    s: &App,
     p: &session::Principal,
     order: &Order,
     owned: &Owned,
@@ -744,6 +747,19 @@ async fn fetch(
                 retryable: true,
                 ..
             } => Stop::Transient(message),
+            // The helper's own words (`describe` in requiem_helper.py).
+            Failure::Remote { message, .. }
+                if matches!(
+                    message.as_str(),
+                    "video unavailable"
+                        | "private video"
+                        | "age-restricted"
+                        | "requires sign-in"
+                        | "no audio format"
+                ) =>
+            {
+                Stop::Gone(message)
+            }
             Failure::Remote { message, .. } => Stop::Failed(message),
             Failure::TimedOut => Stop::Failed("download size or time limit reached".into()),
             _ => Stop::Failed("download unavailable".into()),
@@ -784,7 +800,18 @@ async fn fetch(
     } else {
         order.artists.clone()
     };
-    let tags = tag::Tags {
+    // An album the source chose itself stays; the provider's own, only when it is a real album.
+    let own = requested.is_empty()
+        || requested == tag::DEFAULT_ALBUM
+        || meta["album"].as_str() == Some(requested);
+    let known =
+        if order.origin == "youtube_music" && own && edition::is_single(&album, &order.title) {
+            let seconds = meta["duration"].as_f64();
+            edition::find(s, p.id, &order.title, &order.artist, seconds).await
+        } else {
+            None
+        };
+    let mut tags = tag::Tags {
         artist: order.artist.clone(),
         title: order.title.clone(),
         album,
@@ -798,6 +825,13 @@ async fn fetch(
         date: order.date.clone(),
         ..tag::Tags::default()
     };
+    if let Some(edition) = known {
+        tags.album = edition.album;
+        tags.album_artist = Some(edition.album_artist);
+        tags.track = Some(edition.track);
+        tags.disc = Some(edition.disc);
+        tags.date = edition.date.or(tags.date);
+    }
     let (root, reserve, music, key) = (
         owned.root.clone(),
         s.library.catalogue.config.free_reserve,

@@ -645,6 +645,33 @@ async fn a_failed_download_is_tried_again_after_the_others() {
 }
 
 #[tokio::test]
+async fn a_repeated_song_is_downloaded_once_and_a_withdrawn_one_is_not_asked_for_again() {
+    let f = fixture(json!({
+        "Ola Lenta Marea": [found("vidmarea001", "Marea", "Ola Lenta")],
+        "Faro Sur Lluvia": [found("gonelluvia1", "Lluvia", "Faro Sur")],
+    }))
+    .await;
+    let lab = &f.lab;
+    let ana = lab.login("ana").await;
+    let marea = "Marea,Ola Lenta,Costa,1000\n";
+    let content = format!("{HEADER}{marea}{marea}Lluvia,Faro Sur,Costa,1000\n{marea}");
+    let id = start(lab, &ana, &content, None).await;
+    let v = stopped(lab, &ana, &id).await;
+    assert_eq!(v["ready"], 3, "{v}");
+    let songs: Vec<&Value> = [0, 1, 3].map(|n| &v["items"][n]["song_id"]).to_vec();
+    assert!(songs.iter().all(|s| *s == songs[0]), "{songs:?}");
+    let withdrawn = &v["items"][2];
+    assert_eq!(
+        (&withdrawn["state"], &withdrawn["reason"]),
+        (&json!("download_failed"), &json!("provider_unavailable"))
+    );
+    assert!(withdrawn["retried_later"].is_null(), "{withdrawn}");
+    let mut log = fetched(&f.log);
+    log.sort();
+    assert_eq!(log, ["gonelluvia1", "vidmarea001"]);
+}
+
+#[tokio::test]
 async fn a_choice_made_once_is_not_asked_again() {
     let f = fixture(json!({
         "Ola Lenta Marea": [found("vidmarea001", "Marea", "Ola Lenta"),

@@ -80,6 +80,7 @@ impl Settings {
             (C::StoreArtists, vec![P::ItunesSearch]),
             (C::ReleaseCalendar, vec![P::ItunesSearch, P::MusicBrainz]),
             (C::ReleaseTracks, vec![P::ItunesSearch, P::MusicBrainz]),
+            (C::SongReleases, vec![P::ItunesSearch]),
             (C::CoverArt, vec![P::CoverArtArchive]),
             (C::ArtistImage, vec![P::Wikidata, P::WikimediaCommons]),
         ]);
@@ -110,6 +111,7 @@ impl Settings {
                 },
             ),
             (C::ReleaseTracks, fresh(30, 1)),
+            (C::SongReleases, fresh(30, 7)),
             (C::CoverArt, fresh(30, 7)),
             (C::ArtistImage, fresh(30, 7)),
         ]);

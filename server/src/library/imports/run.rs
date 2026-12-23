@@ -40,6 +40,8 @@ pub(crate) enum Halt {
     Refused(ApiError),
     /// Anything else: a provider or the library could not answer.
     Failed,
+    /// The recording can no longer be had: it is not tried again on its own.
+    Gone,
 }
 impl From<ApiError> for Halt {
     fn from(e: ApiError) -> Self {
@@ -121,6 +123,8 @@ struct Worker {
     round_over: std::sync::atomic::AtomicBool,
     searches: tokio::sync::Semaphore,
     downloads: tokio::sync::Semaphore,
+    /// One download at a time of each recording: a playlist may hold a song more than once.
+    recordings: std::sync::Mutex<std::collections::HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
 }
 
 /// A recording as the matcher reads it, from 0.X's track keys.
@@ -554,6 +558,7 @@ impl Worker {
                         begin.elapsed().as_secs_f64(),
                     );
                 }
+                Err(Stop::Gone(_)) => return Err(Halt::Gone),
                 Err(_) => return Err(Halt::Failed),
             }
         }
@@ -576,6 +581,7 @@ impl Worker {
             item.detail.insert("decision".into(), json!("confirmed"));
             item.detail.insert("remembered".into(), json!(true));
         }
+        item.detail.remove("gone");
         let track = item.wanted().clone();
         let mut searched = false;
         let outcome = self.process(&mut item, &track, &mut searched, ticket).await;
@@ -607,7 +613,10 @@ impl Worker {
                     );
                 }
             }
-            Err(Halt::Failed) => {
+            Err(stopped @ (Halt::Failed | Halt::Gone)) => {
+                if matches!(stopped, Halt::Gone) {
+                    item.detail.insert("gone".into(), json!(true));
+                }
                 item.state = if item.state == "searching" {
                     "search_failed"
                 } else {
@@ -721,6 +730,15 @@ impl Worker {
         self.save(vec![(item.clone(), *searched)], Vec::new())
             .await?;
         *searched = false;
+        // The second position with this recording waits for the first, and then finds it saved.
+        let recording = Arc::clone(
+            self.recordings
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .entry(video)
+                .or_default(),
+        );
+        let _alone = recording.lock().await;
         let _slot = self.downloads.acquire().await.map_err(|_| Halt::Failed)?;
         self.active().await?;
         self.stage(Some(item), "audio_total", self.download(&selected, track))
@@ -1050,6 +1068,7 @@ impl Worker {
                     && i.reason.as_deref() == Some("provider_unavailable")
                     && i.selected().is_some()
                     && i.detail.get("retried_later") != Some(&json!(true))
+                    && i.detail.get("gone") != Some(&json!(true))
             })
             .collect();
         if late.is_empty() {
@@ -1332,6 +1351,7 @@ pub(super) fn spawn(
             round_over: std::sync::atomic::AtomicBool::new(false),
             searches: tokio::sync::Semaphore::new(SLOTS),
             downloads: tokio::sync::Semaphore::new(SLOTS),
+            recordings: std::sync::Mutex::default(),
         };
         let started = Instant::now();
         let outcome = worker.work().await;

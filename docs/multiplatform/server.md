@@ -660,9 +660,11 @@ A YouTube video saved into the person's own library, with 0.X's routes, answers 
     (`Ola Lenta/Song [id].m4a`), not the server's own absolute path. No client reads them.
   - **Reasons.** A download stopped by a permission revoked meanwhile, or by a song saved
     meanwhile, says so instead of 0.X's generic `download unavailable`.
-  - **Album edition.** 0.X could look up the album edition of a single in iTunes when
-    `MUSIC_METADATA_PROXY_ENABLED` was set. 1.0 does that through the provider broker (#86),
-    not yet connected to downloads: until then a single keeps the album the provider states.
+  - **Album edition of a single.** A song YouTube Music files under its own title is tagged with
+    the album that carries it, when iTunes knows exactly one: same title, whole credit and length
+    within two seconds. 0.X did it only with `MUSIC_METADATA_PROXY_ENABLED`; 1.0 asks through the
+    provider broker (#86), so it obeys the installation's and the person's switches. An album the
+    source itself states is never changed, and a doubt or a silent store leaves the single as it was.
 - **Covered by** `library::downloads_tests` with the helper's fake download, which makes a real
   AAC file and thumbnail with ffmpeg. The tests check:
   - the tags, the shared copy and privacy;
