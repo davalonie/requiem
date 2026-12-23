@@ -322,6 +322,31 @@ struct Callback {
     #[serde(default)]
     code: String,
 }
+/// Where the browser goes when a sign-in does not end well, for the page or the app to say it in
+/// words: `denied` when the identity may not enter or has no music account, else `failed`.
+fn refused(s: &Server, mobile: Option<&Mobile>, error: &ApiError) -> Response {
+    let why = if error.status() == StatusCode::FORBIDDEN {
+        "denied"
+    } else {
+        "failed"
+    };
+    Redirect::to(&match mobile {
+        Some(mobile) => format!("{}?error={why}", app_address(s, mobile)),
+        None => format!("/?oidc={why}"),
+    })
+    .into_response()
+}
+fn app_address(s: &Server, mobile: &Mobile) -> String {
+    let suffix = if mobile.client == "android-debug" {
+        ".debug"
+    } else {
+        ""
+    };
+    format!(
+        "{}{suffix}://oidc/callback",
+        s.config.access.android_package
+    )
+}
 async fn callback(
     State(s): State<App>,
     headers: HeaderMap,
@@ -334,43 +359,50 @@ async fn callback(
         .filter_map(|v| v.to_str().ok())
         .flat_map(|v| v.split(';'))
         .find_map(|v| v.trim().strip_prefix(BROWSER))
-        .ok_or_else(invalid)?;
-    let Payload::Login {
+        .unwrap_or("");
+    let ticket = p.take(&query.state, &digest(binding), false).await;
+    let Ok(Payload::Login {
         nonce,
         verifier,
         mobile,
-    } = p.take(&query.state, &digest(binding), false).await?
+    }) = ticket
     else {
-        return Err(invalid());
+        // Too late, used already or begun in another browser. The cookie stays: it may belong to a
+        // sign-in in progress.
+        return Ok(refused(&s, None, &invalid()));
     };
-    if query.code.is_empty() || query.code.len() > 8192 {
-        return Err(forbidden());
-    }
-    let subject = p.verify(&s, query.code, nonce, verifier).await?;
-    let mut response = if let Some(mobile) = mobile {
-        let code = p
-            .put(mobile.challenge, Payload::Grant { subject }, 90)
-            .await?;
-        let suffix = if mobile.client == "android-debug" {
-            ".debug"
-        } else {
-            ""
-        };
-        Redirect::to(&format!(
-            "{}{suffix}://oidc/callback?code={code}",
-            s.config.access.android_package
-        ))
-        .into_response()
-    } else {
-        let issued = session_for(&s, p, subject).await?;
-        let mut r = Redirect::to("/?oidc=done").into_response();
-        r.headers_mut()
-            .insert(header::SET_COOKIE, cookie(&s, &issued.token)?);
-        r
-    };
+    let mut response = accept(&s, p, query.code, nonce, verifier, mobile.as_ref())
+        .await
+        .unwrap_or_else(|error| refused(&s, mobile.as_ref(), &error));
     response
         .headers_mut()
         .append(header::SET_COOKIE, browser_cookie(&s, "")?);
+    Ok(response)
+}
+async fn accept(
+    s: &Server,
+    p: &Provider,
+    code: String,
+    nonce: Nonce,
+    verifier: PkceCodeVerifier,
+    mobile: Option<&Mobile>,
+) -> Result<Response> {
+    if code.is_empty() || code.len() > 8192 {
+        return Err(forbidden());
+    }
+    let subject = p.verify(s, code, nonce, verifier).await?;
+    if let Some(mobile) = mobile {
+        let code = p
+            .put(mobile.challenge.clone(), Payload::Grant { subject }, 90)
+            .await?;
+        let address = format!("{}?code={code}", app_address(s, mobile));
+        return Ok(Redirect::to(&address).into_response());
+    }
+    let issued = session_for(s, p, subject).await?;
+    let mut response = Redirect::to("/?oidc=done").into_response();
+    response
+        .headers_mut()
+        .insert(header::SET_COOKIE, cookie(s, &issued.token)?);
     Ok(response)
 }
 #[derive(Deserialize)]
@@ -497,5 +529,66 @@ mod tests {
                 .check_endpoint("https://other.example/token")
                 .is_err()
         );
+    }
+
+    /// #2: whoever may not enter reads why, on the page or in the app, and never a bare JSON.
+    #[tokio::test]
+    async fn a_refused_sign_in_goes_back_to_the_page_or_the_app() {
+        use tower::ServiceExt;
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("client");
+        fs::write(&file, "fixture").unwrap();
+        let s = Server::open(Config {
+            data: dir.path().join("data"),
+            public_origin: Some("https://music.example".into()),
+            access: AccessConfig {
+                oidc_issuer: Some("https://issuer.example/".into()),
+                client_id: "music".into(),
+                client_secret_file: Some(file),
+                android_package: "org.example.music".into(),
+                ..Default::default()
+            },
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+        // The person said no at the provider, which comes back without a code.
+        let back = async |state: &str, browser: &str| {
+            let request = axum::http::Request::get(format!("{CALLBACK}?state={state}&error=no"))
+                .header(header::COOKIE, format!("{BROWSER}{browser}"))
+                .body(axum::body::Body::empty())
+                .unwrap();
+            let r = s.router().oneshot(request).await.unwrap();
+            assert_eq!(r.status(), StatusCode::SEE_OTHER);
+            let cookies = r.headers().get_all(header::SET_COOKIE).iter().count();
+            let place = r.headers()[header::LOCATION].to_str().unwrap().to_owned();
+            (place, cookies)
+        };
+        for (client, place) in [
+            (None, "/?oidc=denied"),
+            (
+                Some("android"),
+                "org.example.music://oidc/callback?error=denied",
+            ),
+            (
+                Some("android-debug"),
+                "org.example.music.debug://oidc/callback?error=denied",
+            ),
+        ] {
+            let login = Payload::Login {
+                nonce: Nonce::new_random(),
+                verifier: PkceCodeChallenge::new_random_sha256().1,
+                mobile: client.map(|c| Mobile {
+                    client: c.into(),
+                    challenge: "c".repeat(43),
+                }),
+            };
+            let provider = s.access.oidc.as_ref().unwrap();
+            let state = provider.put(digest("mine"), login, 600).await.unwrap();
+            // Another browser learns nothing, and does not end the sign-in in progress.
+            assert_eq!(back(&state, "other").await, ("/?oidc=failed".into(), 0));
+            assert_eq!(back(&state, "mine").await, (place.into(), 1));
+            assert_eq!(back(&state, "mine").await, ("/?oidc=failed".into(), 0));
+        }
     }
 }

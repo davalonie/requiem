@@ -10,6 +10,8 @@ export default {
   'login.create': ['Crear cuenta', 'Create account'],
   'login.creating': ['Creando…', 'Creating…'],
   'login.authentik': ['Entrar con Authentik', 'Sign in with Authentik'],
+  'login.oidcDenied': ['Esa cuenta de Authentik no puede entrar en Requiem, o todavía no está enlazada con una cuenta de música. Habla con quien administra el servidor.', 'That Authentik account may not use Requiem, or is not linked to a music account yet. Ask whoever runs the server.'],
+  'login.oidcFailed': ['No se pudo completar el acceso con Authentik. Inténtalo de nuevo.', 'Could not complete the Authentik sign-in. Try again.'],
   'login.hint': ['Usa tu usuario y contraseña de Navidrome', 'Use your Navidrome user name and password'],
   'login.setupHint': ['Usa al menos 8 caracteres para la contraseña. Esta cuenta podrá dar de alta a otras personas.', 'Use at least 8 characters for the password. This account can add other people.'],
   'login.wrong': ['Usuario o contraseña incorrectos.', 'Wrong user name or password.'],

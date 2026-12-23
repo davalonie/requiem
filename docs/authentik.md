@@ -73,7 +73,8 @@ the music password changes; run the link command again to renew it.
 | --- | --- |
 | Authentik to Requiem (all clients) | `https://music.example/api/oidc/callback` |
 | Web, after the code is accepted | `https://music.example/?oidc=done` |
-| Android release / debug | `io.github.davalonie.requiem://oidc/callback` / `io.github.davalonie.requiem.debug://oidc/callback` |
+| Web, refused | `https://music.example/?oidc=denied`, or `failed` when it can be tried again |
+| Android release / debug | `io.github.davalonie.requiem://oidc/callback` / `io.github.davalonie.requiem.debug://oidc/callback`, with a code or with the same word in `error` |
 
 Only the HTTPS return to the server is registered in Authentik. The transaction lasts ten minutes and uses state,
 nonce, PKCE S256 and a temporary HttpOnly SameSite=Lax cookie bound to the browser. The web session stays in an
@@ -84,3 +85,14 @@ custom `-PmusicApplicationId`, set the same base ID in `MUSIC_ANDROID_APPLICATIO
 
 Signing out of Requiem revokes the Requiem session. Authentik keeps its own browser session and may reuse it on the
 next sign-in; to pick another identity, switch user or sign out in Authentik.
+
+## When it does not let someone in
+
+| What the person sees | Why |
+| --- | --- |
+| Authentik's own «Permission denied» page | The application has a binding that leaves them out |
+| «That Authentik account may not use Requiem…» | They are not in `MUSIC_OIDC_GROUP`, their identity has no music account linked, or they cancelled |
+| «Could not complete the Authentik sign-in» | It took over ten minutes, was finished in another browser, or Authentik did not answer. Try again |
+
+Tried on 23-12-2026 with Authentik 2026.11.1, set up as above: web, and the way back to the Android app, with
+someone in the group and someone out of it.

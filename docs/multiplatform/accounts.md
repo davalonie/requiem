@@ -90,7 +90,9 @@ Repeat binding after a password change. Reset is limited to managed accounts.
 The browser starts at `POST /api/oidc/web`. Android starts at `GET /api/oidc/mobile`
 with `client=android` or `android-debug` and a [PKCE S256 challenge](https://datatracker.ietf.org/doc/html/rfc7636#section-4.6).
 The callback uses a browser-bound ticket lasting ten minutes. The web session returns
-to `/?oidc=done`. Android receives an intermediate code at the chosen application ID
+to `/?oidc=done`. A refused one returns to `/?oidc=denied` (outside the group, without a linked
+account, or cancelled by the person) or `/?oidc=failed` (anything that can be tried again), and to the
+app with the same word in `error`. Android receives an intermediate code at the chosen application ID
 with the matching debug suffix. `POST /api/oidc/exchange` redeems it once with the
 original verifier within 90 seconds. At most 2,048 tickets live in memory. Restarting
 the server cancels unfinished sign-ins. Completed links stay in SQLite.

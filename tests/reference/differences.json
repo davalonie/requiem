@@ -230,6 +230,12 @@
    "covered_by": "library::tests::whoever_performs_on_anothers_album_has_a_page"
   },
   {
+   "id": "refused-oidc-sign-in-is-told-in-words",
+   "issue": "#2",
+   "reason": "When a sign-in with Authentik does not end well, 0.X left the browser on a JSON answer (401, 403 or 422). In 1.0 the callback always goes back: to /?oidc=denied or /?oidc=failed on the web, and to the app's own address with error=denied or error=failed. The page and the app say what happened. Nothing about the identity is told. The captures have no provider.",
+   "covered_by": "access::oidc::tests::a_refused_sign_in_goes_back_to_the_page_or_the_app, tools/lab/oidc_smoke.py"
+  },
+  {
    "id": "library-isrc-identifies-the-song",
    "issue": "#93",
    "reason": "An import recognises the library file that carries the ISRC asked for, also among others of the same title, album and length or with an addition in its title. 0.X left out the ISRC Navidrome reports, tied those files and searched outside. Every other case is judged as in 0.X. The songs of the captures carry no ISRC.",

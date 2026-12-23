@@ -111,7 +111,10 @@ def running():
             assert all(value.encode() not in output for value in (password, "music_session=", "transient", "code=", secret))
 
 
-def flow(case, status, mobile=None):
+APPS = {"android": "io.github.davalonie.requiem", "android-debug": "io.github.davalonie.requiem.debug"}
+
+
+def flow(case, outcome, mobile=None):
     global nonce, challenge
     verifier = secrets.token_urlsafe(32)
     if mobile:
@@ -127,10 +130,20 @@ def flow(case, status, mobile=None):
     assert params["code_challenge_method"] == ["S256"]
     assert params["redirect_uri"] == [origin + "/api/oidc/callback"]
     path = "oidc/callback?" + urlencode(dict(state=params["state"][0], code=case))
-    api(path, 422, cookie="requiem_oidc_browser=other")
-    response, _ = api(path, status, cookie=browser)
-    api(path, 422, cookie=browser)
-    if status != 303:
+
+    def refused(answer, why):
+        """The browser is told in words, and gets no session."""
+        assert answer["Location"] == why
+        assert not any(c.startswith("music_session=") for c in answer.get_all("Set-Cookie") or [])
+
+    refused(api(path, 303, cookie="requiem_oidc_browser=other")[0], "/?oidc=failed")
+    response, _ = api(path, 303, cookie=browser)
+    refused(api(path, 303, cookie=browser)[0], "/?oidc=failed")
+    if outcome != "done" and mobile:
+        refused(response, f"{APPS[mobile]}://oidc/callback?error={outcome}")
+        return
+    if outcome != "done":
+        refused(response, f"/?oidc={outcome}")
         return
     if not mobile:
         assert response["Location"] == "/?oidc=done"
@@ -138,7 +151,7 @@ def flow(case, status, mobile=None):
         assert api("me", cookie=cookie)[1]["userId"] == "native-1"
         return
     location = urlsplit(response["Location"])
-    assert location.scheme == ("io.github.davalonie.requiem.debug" if mobile == "android-debug" else "io.github.davalonie.requiem")
+    assert location.scheme == APPS[mobile]
     assert location.netloc == "oidc" and location.path == "/callback"
     code = parse_qs(location.query)["code"][0]
     api("oidc/exchange", 422, dict(code=code, verifier=secrets.token_urlsafe(32)))
@@ -153,7 +166,8 @@ if __name__ == "__main__":
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     password, secret = secrets.token_urlsafe(24), secrets.token_urlsafe(32)
     cases = {"ok": {}, "unlinked": {"sub": "other"}, "group": {"groups": []}, "nonce": {"nonce": "wrong"},
-             "expired": {"exp": 1}, "audience": {"aud": "other"}, "issuer": {"iss": "https://other.invalid"}}
+             "expired": {"exp": 1}, "audience": {"aud": "other"}, "issuer": {"iss": "https://other.invalid"},
+             "": {}}  # the person said no at the provider
     with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as service:
         threading.Thread(target=service.serve_forever, daemon=True).start()
         issuer = f"http://127.0.0.1:{service.server_port}"
@@ -183,8 +197,11 @@ if __name__ == "__main__":
             assert password.encode() not in credential
         with running():
             for case in cases:
-                flow(case, 303 if case == "ok" else 403 if case in ("unlinked", "group") else 401)
-            for client in ("android", "android-debug"):
-                flow("ok", 303, client)
+                flow(case, "done" if case == "ok" else "denied" if case in ("unlinked", "group", "") else "failed")
+            for client in APPS:
+                flow("ok", "done", client)
+                # Who has no music account linked is known only when the app redeems its code.
+                flow("group", "denied", client)
+                flow("nonce", "failed", client)
         service.shutdown()
         print("OIDC web, Android, debug, account link, rejected claims and one-use tickets passed")

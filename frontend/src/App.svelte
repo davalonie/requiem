@@ -81,6 +81,7 @@
   let authed = false;
   let checking = true;
   let checkError = '';
+  let loginNotice = '';
   let audioEl;
   let audioInitialized = false;
 
@@ -103,11 +104,12 @@
       checking = false;
       return;
     }
-    const returning = new URLSearchParams(location.search).get('oidc') === 'done';
-    if (returning) {
-      history.replaceState(null, '', location.pathname);
-      setSession(null);
-    }
+    // Back from Authentik: signed in, or the reason why not.
+    const oidc = new URLSearchParams(location.search).get('oidc');
+    const returning = oidc === 'done';
+    if (oidc) history.replaceState(null, '', location.pathname);
+    if (returning) setSession(null);
+    if (oidc && !returning) loginNotice = oidc === 'denied' ? 'login.oidcDenied' : 'login.oidcFailed';
     const session = getSession();
     if (!session && !returning) { checking = false; return; }
     try {
@@ -131,7 +133,7 @@
     return ()=>{window.removeEventListener('storage',changed);window.removeEventListener('requiem-back',phoneBack);};
   });
 
-  function onLoginSuccess() { authed = true; }
+  function onLoginSuccess() { authed = true; loginNotice = ''; }
 
   $: if (authed && (mobile || audioEl) && !audioInitialized) {
     audioInitialized = true;
@@ -152,7 +154,7 @@
 {:else if checkError}
   <section class="music-page"><p role="alert">{checkError}</p><button on:click={checkSession}>{$t('app.retryConnection')}</button></section>
 {:else if !authed}
-  <Login on:success={onLoginSuccess} />
+  <Login notice={loginNotice} on:success={onLoginSuccess} />
 {:else}
   <div class="bg-requiem-bg text-requiem-text font-sans h-screen w-full overflow-hidden flex flex-col selection:bg-requiem-accent selection:text-white antialiased">
     <div class="flex-1 flex overflow-hidden">

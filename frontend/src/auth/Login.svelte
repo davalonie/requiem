@@ -7,10 +7,13 @@
 
   const dispatch = createEventDispatcher();
 
+  /** Why a sign-in outside this page did not end well: a key of the texts. */
+  export let notice = '';
+
   let username = '';
   let password = '';
   let loading = false;
-  let error = '';
+  let error = notice ? tr(notice) : '';
   let passEl;
   let authentik = false;
   // A new install with no administrator yet (#20): the same form creates the first account.
