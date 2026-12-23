@@ -91,14 +91,16 @@ All changes to `main` go through a pull request. Checks run on the pull request 
 | Workflow | Runs on | What it does |
 | --- | --- | --- |
 | [Pull request validation](../.github/workflows/pull-request.yml) | Every pull request | Selects the checks below by path and reports their combined result as the required `validate` check |
-| [Backend and web validation](../.github/workflows/middleware-ci.yml) | Pull requests that touch `middleware/`, `frontend/` or `tests/reference/` | Ruff, pytest, web tests and build, reference captures, Python helper |
-| [Rust validation](../.github/workflows/rust-ci.yml) | Pull requests that touch the Cargo workspace, `crates/`, `server/`, `tests/contracts/` or the 0.X captures | rustfmt, clippy, tests, and a WASM build that must not depend on the server |
+| [Backend and web validation](../.github/workflows/middleware-ci.yml) | Pull requests that touch 0.X, the web, the Core, the helper, the captures, or a client whose calls the route inventory reads | Ruff, pytest, web tests and build, reference captures, Python helper |
+| [Rust validation](../.github/workflows/rust-ci.yml) | Pull requests that touch the Cargo workspace, `crates/`, `server/`, `middleware/`, `tests/contracts/` or the 0.X captures | rustfmt, clippy, tests, and a WASM build that must not depend on the server |
 | [Android validation](../.github/workflows/android-build.yml) | Pull requests that touch `android/`, `src-tauri/`, `plugins/`, `frontend/`, `crates/` or `tests/contracts/` | Requiem Core for Android, debug APK, JVM tests and the instrumentation APK, without signing secrets |
 | [iOS validation](../.github/workflows/ios-ci.yml) | Pull requests that touch `ios/` | Checks the package manifest and Swift syntax on Linux |
 | [Build iOS for simulator](../.github/workflows/ios-build.yml) | Manual | Builds the Swift package with Xcode on macOS without signing |
-| [Validate Docker image](../.github/workflows/docker-publish.yml) | Pull requests that touch the image, the Compose files or `tools/release/`, and manual | Builds the image without pushing, checks it alone and walks through a clean installation |
+| [Validate Docker image](../.github/workflows/docker-publish.yml) | Pull requests that touch the image, the Compose files or `tools/release/`, and manual | Builds the image without pushing, checks it alone and walks through a clean installation and the three modes of the Python helper |
+| [Installed app validation](../.github/workflows/app-build.yml) | Pull requests that touch `src-tauri/`, `plugins/`, `frontend/`, `crates/` or `tests/contracts/`, and manual | The Tauri app on Linux and for the iOS simulator, debug builds without signing |
+| [Release candidate](../.github/workflows/candidate.yml) | Manual | Everything of one revision to install and try, with checksums. It publishes nothing ([how to use it](multiplatform/build-and-release.md#candidate)) |
 
-Changes to a validation workflow also trigger its checks. Changes to the pull request workflow run all of
+`CHECKS`, in `tools/ci/checks.py`, is the list of paths of each check. Changes to a validation workflow also trigger its checks. Changes to the pull request workflow run all of
 them. For a docs-only pull request, `validate` passes once path selection succeeds. You can also run each
 component workflow manually for diagnostics. The iOS syntax check does not type-check Apple APIs.
 To compile for the simulator, select **Actions → Build iOS for simulator → Run workflow**.

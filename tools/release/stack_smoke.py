@@ -4,7 +4,7 @@ In a throwaway project with its own folders and port, it never touches another i
 
 - Install: from an empty folder, creates the first administrator (#19, #20), adds a second person from the panel and
   checks their library, records a listen of theirs and checks that the administrator's history stays empty (#22). Then
-  it recreates everything over the same folders and checks again.
+  it recreates everything over the same folders and checks again, and tries the three modes of the Python helper.
 - Update (--update-from): does the same with the Compose file of a published 0.X, stops it, puts the new file in its
   place and checks that people, passwords, libraries, history, lists and favourites are there, that 0.X's data was not
   touched, and that going back to 0.X still works.
@@ -20,6 +20,7 @@ import shutil
 import socket
 import subprocess
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -27,6 +28,24 @@ import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+# Ends the helper as a crash would, and waits until it is gone. Read from the standard input: as an argument, its own
+# command line would name the helper too.
+KILL = """
+import os, signal, time
+from pathlib import Path
+
+def helper(process):
+    try:
+        return b'requiem_helper.py' in (process / 'cmdline').read_bytes()
+    except OSError:
+        return False
+
+found = [p for p in Path('/proc').iterdir() if p.name.isdigit() and helper(p)]
+for process in found:
+    os.kill(int(process.name), signal.SIGKILL)
+while any(map(helper, found)):
+    time.sleep(.05)
+"""
 PASSWORDS = {"admin": "smoke-admin-1", "bea": "smoke-bea-12"}
 
 
@@ -54,6 +73,16 @@ class Stack:
         self.env = {**os.environ, "MUSIC_IMAGE": image, "MUSIC_PORT": str(self.port), "MUSIC_COOKIE_SECURE": "false",
                     "MUSIC_UID": str(os.getuid()), "MUSIC_GID": str(os.getgid())}
         self.env.pop("COMPOSE_FILE", None)
+
+    def configure(self, **settings):
+        """Starts Requiem again with these variables besides the ones of the Compose file."""
+        extra = self.dir / "settings.yaml"
+        extra.write_text(json.dumps({"services": {"music": {"environment": settings}}}))
+        self.run("-f", str(extra), "up", "-d", "--no-build", "--no-deps", "--wait", "--wait-timeout", "120", "music")
+
+    def helpers(self):
+        """How many Python helpers run in Requiem's container."""
+        return self.run("top", "music").count("requiem_helper.py")
 
     def run(self, *args, input=None):
         result = subprocess.run([*self.compose, *args], env=self.env, capture_output=True, text=True, input=input)
@@ -163,6 +192,52 @@ def install(stack, compose, image):
     stack.run("down")
     stack.up()
     recheck(stack, bea, "after recreating it")
+    helper_modes(stack)
+
+
+def becomes(stack, helpers, seconds):
+    end = time.monotonic() + seconds
+    while stack.helpers() != helpers:
+        if time.monotonic() > end:
+            return False
+        time.sleep(.2)
+    return True
+
+
+def helper_modes(stack):
+    """When the helper is there in each mode. It is asked for a search, and YouTube may well refuse to answer it."""
+    answers = []
+
+    def search():
+        request = urllib.request.Request(f"http://127.0.0.1:{stack.port}/api/search", method="POST",
+                                         data=json.dumps({"query": f"prueba {uuid.uuid4().hex[:6]}", "limit": 1}).encode(),
+                                         headers={"Content-Type": "application/json", "X-Session-Id": session})
+        try:
+            with urllib.request.urlopen(request, timeout=90) as response:
+                answers.append(response.status)
+        except urllib.error.HTTPError as exc:
+            answers.append(exc.code)
+
+    # One session for all: it outlives each restart, and signing in too often is refused.
+    session = stack.login("bea")
+    search()
+    check(answers == [200] and stack.helpers() == 0, "with YouTube off, as it comes, a search needs no helper")
+    for mode, idle in (("ondemand", 60), ("idle", 4), ("persistent", 1)):
+        stack.configure(MUSIC_YOUTUBE_CAPABILITIES="stream", REQUIEM_HELPER_MODE=mode,
+                        REQUIEM_HELPER_IDLE_SECONDS=str(idle))
+        rest = 1 if mode == "persistent" else 0
+        check(becomes(stack, rest, 15), f"{mode}: {'the helper waits ready' if rest else 'no helper before it is needed'}")
+        asking = threading.Thread(target=search)
+        asking.start()
+        check(becomes(stack, 1, 30), f"{mode}: a search has its helper")
+        asking.join()
+        check(answers and (answers[-1] == 200 or answers[-1] >= 500), f"{mode}: Requiem takes the search ({answers[-1:]})")
+        if mode == "idle":
+            check(stack.helpers() == 1, "idle: the helper stays for the next request")
+        time.sleep(3 if mode == "persistent" else 0)
+        check(becomes(stack, rest, 15), f"{mode}: {'it stays' if rest else 'it leaves by itself'}")
+    stack.run("exec", "-T", "music", "python3", "-", input=KILL)
+    check(becomes(stack, 1, 30), "persistent: it comes back after a crash")
 
 
 def update(stack, compose, image, old):

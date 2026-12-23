@@ -16,30 +16,13 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with: {persist-credentials: false, fetch-depth: 2}
+      # What each check watches, and its tests, are in tools/ci. The first parent of GitHub's test merge is the base.
       - name: Select checks for the changes introduced by the PR merge
         id: paths
-        shell: bash
         run: |
-          # The first parent of GitHub's test merge is the base branch.
-          select_check() {
-            local job=$1
-            shift
-            if git diff --quiet --no-renames HEAD^1 HEAD -- .github/workflows/pull-request.yml "$@"; then
-              echo "$job=false"
-            else
-              status=$?
-              [[ $status == 1 ]] || return "$status"
-              echo "$job=true"
-            fi
-          }
-          {
-            select_check backend middleware frontend crates Cargo.toml Cargo.lock rust-toolchain.toml tests/contracts tests/reference tools/lab/provider_study.py tools/lab/test_provider_study.py tools/lab/calendar_study.py tools/lab/test_calendar_study.py .github/workflows/middleware-ci.yml
-            select_check android android frontend crates plugins src-tauri Cargo.lock rust-toolchain.toml tests/contracts tools/android .github/workflows/android-build.yml
-            select_check ios ios .github/workflows/ios-ci.yml
-            select_check image server/Dockerfile server/src/setup.rs server/helper .dockerignore compose.yaml compose.minimo.yaml compose.dev.yaml compose.authentik.yaml tools/release .github/workflows/docker-publish.yml
-            select_check app src-tauri plugins frontend crates rust-toolchain.toml .github/workflows/app-build.yml
-            select_check rust Cargo.toml Cargo.lock rust-toolchain.toml crates server tests/contracts tests/reference/captures .github/workflows/rust-ci.yml
-          } >> "$GITHUB_OUTPUT"
+          python3 tools/ci/test_checks.py
+          python3 tools/ci/test_candidate.py
+          python3 tools/ci/checks.py select HEAD^1 HEAD | tee -a "$GITHUB_OUTPUT"
 
   backend:
     needs: changes
@@ -77,12 +60,8 @@ jobs:
     needs: [changes, backend, android, ios, rust, image, app]
     runs-on: ubuntu-24.04
     steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: {persist-credentials: false}
       - name: Require every selected check to pass
-        run: |
-          test "${{ needs.changes.result }}" = success
-          test "${{ needs.backend.result }}" = "${{ needs.changes.outputs.backend == 'true' && 'success' || 'skipped' }}"
-          test "${{ needs.android.result }}" = "${{ needs.changes.outputs.android == 'true' && 'success' || 'skipped' }}"
-          test "${{ needs.ios.result }}" = "${{ needs.changes.outputs.ios == 'true' && 'success' || 'skipped' }}"
-          test "${{ needs.rust.result }}" = "${{ needs.changes.outputs.rust == 'true' && 'success' || 'skipped' }}"
-          test "${{ needs.image.result }}" = "${{ needs.changes.outputs.image == 'true' && 'success' || 'skipped' }}"
-          test "${{ needs.app.result }}" = "${{ needs.changes.outputs.app == 'true' && 'success' || 'skipped' }}"
+        env: {NEEDS: "${{ toJSON(needs) }}"}
+        run: python3 tools/ci/checks.py require
