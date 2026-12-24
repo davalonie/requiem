@@ -13,7 +13,7 @@ be announced here once the whole stack has been checked on it.
 | You already have a 0.X | [Updating from 0.X](#from-0x-to-10) |
 | You already have a Navidrome and only want Requiem in front of it | [Your own Navidrome](#your-own-navidrome) |
 
-**1.0.0-rc.1 is a release candidate**, to try: 1.0 is not finished. The stable version is 0.9.1, with
+**1.0.0-rc.2 is a release candidate**, to try: 1.0 is not finished. The stable version is 0.9.1, with
 [its own guide](https://github.com/davalonie/requiem/blob/v0.9.1/docs/installation.md). If you
 already use 0.9.1, copy its data before trying this one, as [Updating from 0.X](#from-0x-to-10) says.
 
@@ -23,7 +23,7 @@ Download the files of the version you install into an empty folder and start it:
 
 ```sh
 mkdir requiem && cd requiem
-V=1.0.0-rc.1   # the version you install
+V=1.0.0-rc.2   # the version you install
 curl -fLO "https://github.com/davalonie/requiem/releases/download/v$V/compose.yaml"
 docker compose up -d --wait
 ```

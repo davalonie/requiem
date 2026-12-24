@@ -38,7 +38,7 @@ required check may fail, and that the workflow declares the same checks.
 ## Candidate
 
 **Actions → Release candidate → Run workflow**, on the branch to try, with a pre-release version such
-as `1.0.0-rc.1`. It builds and tests everything of that revision again, and leaves one download for 14
+as `1.0.0-rc.2`. It builds and tests everything of that revision again, and leaves one download for 14
 days, `requiem-candidate-<version>`:
 
 | File | How to try it |
@@ -53,7 +53,7 @@ days, `requiem-candidate-<version>`:
 GitHub serves downloads of a run only to a signed-in person. The same can be made on one machine:
 
 ```sh
-V=1.0.0-rc.1; IMAGE=ghcr.io/davalonie/requiem:$V
+V=1.0.0-rc.2; IMAGE=ghcr.io/davalonie/requiem:$V
 python3 tools/release/assets.py $V --out candidate
 docker build --build-arg REQUIEM_COMMIT=$(git rev-parse HEAD) --build-arg REQUIEM_VERSION=$V -f server/Dockerfile -t $IMAGE .
 python3 tools/release/smoke.py $IMAGE

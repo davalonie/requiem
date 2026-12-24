@@ -5,9 +5,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Pre-release version, as 1.0.0-rc.1
+        description: Pre-release version, as 1.0.0-rc.2
         required: true
-        default: 1.0.0-rc.1
+        default: 1.0.0-rc.2
 permissions:
   contents: read
 jobs:
