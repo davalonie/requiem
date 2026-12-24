@@ -97,7 +97,8 @@ All changes to `main` go through a pull request. Checks run on the pull request 
 | [iOS validation](../.github/workflows/ios-ci.yml) | Pull requests that touch `ios/` | Checks the package manifest and Swift syntax on Linux |
 | [Build iOS for simulator](../.github/workflows/ios-build.yml) | Manual | Builds the Swift package with Xcode on macOS without signing |
 | [Validate Docker image](../.github/workflows/docker-publish.yml) | Pull requests that touch the image, the Compose files or `tools/release/`, and manual | Builds the image without pushing, checks it alone and walks through a clean installation and the three modes of the Python helper |
-| [Installed app validation](../.github/workflows/app-build.yml) | Pull requests that touch `src-tauri/`, `plugins/`, `frontend/`, `crates/` or `tests/contracts/`, and manual | The Tauri app on Linux and for the iOS simulator, debug builds without signing |
+| [Installed app validation](../.github/workflows/app-build.yml) | Pull requests that touch `src-tauri/`, `plugins/`, `frontend/`, `crates/` or `tests/contracts/`, and manual | The Tauri app on Linux, a debug build without signing |
+| [iOS app validation](../.github/workflows/app-ios.yml) | With the previous one, and manual | The Tauri app for the iOS simulator on macOS, a debug build without signing. `validate` does not wait for it |
 | [Release candidate](../.github/workflows/candidate.yml) | Manual | Everything of one revision to install and try, with checksums. It publishes nothing ([how to use it](multiplatform/build-and-release.md#candidate)) |
 
 `CHECKS`, in `tools/ci/checks.py`, is the list of paths of each check. Changes to a validation workflow also trigger its checks. Changes to the pull request workflow run all of

@@ -47,6 +47,10 @@ jobs:
   app:
     uses: ./.github/workflows/app-build.yml
 
+  # No file of the candidate comes from it, so it does not hold the rest.
+  app-ios:
+    uses: ./.github/workflows/app-ios.yml
+
   # One download with everything, what each file is, and its checksums.
   candidate:
     needs: [image, android, app]

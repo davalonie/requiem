@@ -11,7 +11,7 @@ key, pushes an image or creates a release, and none of them knows a secret.
 | API and web | Linux | Server image with matching Vite assets and WASM, clean installation, update from 0.9.1 and back | [Docker image](../../.github/workflows/docker-publish.yml), [candidate](../../.github/workflows/candidate.yml) |
 | Core | Linux plus native client builds | Native tests, WASM build and identical fixture results | [Rust](../../.github/workflows/rust-ci.yml) and each client |
 | Android | Linux | Debug APK, JVM and device tests, separately signed upgrade rehearsal | [Android](../../.github/workflows/android-build.yml). Device tests and signing by hand |
-| iOS | macOS | Simulator result and unsigned device IPA, then a separate signed install on an iPhone | [App](../../.github/workflows/app-build.yml), simulator only. The IPA is [#55](https://github.com/davalonie/requiem/issues/55) |
+| iOS | macOS | Simulator result and unsigned device IPA, then a separate signed install on an iPhone | [iOS app](../../.github/workflows/app-ios.yml), simulator only and not required. The IPA is [#55](https://github.com/davalonie/requiem/issues/55) |
 | Linux | Linux | Clean installation, libmpv loading and media keys | [App](../../.github/workflows/app-build.yml), a debug binary. The package is [#66](https://github.com/davalonie/requiem/issues/66) |
 | Windows | Windows | Installer, dependency loading and tray controls | Not built: [#66](https://github.com/davalonie/requiem/issues/66) |
 | macOS | macOS | App and DMG checks, signing and distribution status | Not built: [#66](https://github.com/davalonie/requiem/issues/66) |
@@ -26,6 +26,11 @@ key, pushes an image or creates a release, and none of them knows a secret.
   check starts to read it.
 - **`require`** fails unless `changes` succeeded, every selected check passed and every other one was
   skipped. A cancelled or missing check does not pass.
+
+The iOS app is built in the same cases as the Linux one, but `validate` does not wait for it
+(`INFORMATIVE`). GitHub does not always have a free Mac: after 15 minutes in the queue it cancels the
+job, which says nothing about the change. Before merging, look at its result. If the job never
+started, run it again; if it ran and failed, it is a real error.
 
 `tools/ci/test_checks.py` runs first in every pull request. It tries representative paths, each way a
 required check may fail, and that the workflow declares the same checks.

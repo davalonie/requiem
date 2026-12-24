@@ -110,13 +110,17 @@ class Workflow(unittest.TestCase):
     """The pull request workflow runs, and waits for, exactly the checks that are chosen here."""
 
     def test_every_check_has_its_job_and_validate_waits_for_all(self):
-        jobs = set(re.findall(r"^  ([a-z]+):$", WORKFLOW.split("\njobs:\n")[1], re.M))
-        self.assertEqual(jobs, ALL | {"changes", "validate"})
+        jobs = set(re.findall(r"^  ([a-z-]+):$", WORKFLOW.split("\njobs:\n")[1], re.M))
+        self.assertEqual(jobs, ALL | set(checks.INFORMATIVE) | {"changes", "validate"})
         waited = re.search(r"  validate:.*?needs: \[([^\]]+)\]", WORKFLOW, re.S).group(1)
         self.assertEqual({name.strip() for name in waited.split(",")}, ALL | {"changes"})
         for name in ALL:
             self.assertIn(f"      {name}: ${{{{ steps.paths.outputs.{name} }}}}\n", WORKFLOW)
             self.assertIn(f"    if: needs.changes.outputs.{name} == 'true'\n", WORKFLOW)
+
+    def test_an_informative_job_runs_with_its_check(self):
+        for job, name in checks.INFORMATIVE.items():
+            self.assertIn(f"  {job}:\n    needs: changes\n    if: needs.changes.outputs.{name} == 'true'\n", WORKFLOW)
 
 
 if __name__ == "__main__":

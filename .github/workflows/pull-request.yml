@@ -54,6 +54,12 @@ jobs:
     if: needs.changes.outputs.app == 'true'
     uses: ./.github/workflows/app-build.yml
 
+  # Informative: `validate` does not wait for it, because GitHub does not always have a free Mac.
+  app-ios:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    uses: ./.github/workflows/app-ios.yml
+
   # Branch protection requires this single check, including on docs-only PRs.
   validate:
     if: always()

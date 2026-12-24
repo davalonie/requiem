@@ -70,4 +70,4 @@ npx tauri ios init && npx tauri ios dev # needs macOS and Xcode
 | --- | --- |
 | Linux | Lints and tests in the container. The app opens without a server, shows the server picker and reads the test session |
 | Android | Debug build on an API 35 emulator (x86_64), JDK 25. Same screen. When Android made the screen again the page loaded anew and the session kept its identity |
-| iOS, Windows, macOS | Not tried here. The workflow `app-build.yml` builds the iOS simulator app on macOS |
+| iOS, Windows, macOS | Not tried here. The workflow `app-ios.yml` builds the iOS simulator app on macOS |
