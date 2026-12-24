@@ -130,6 +130,6 @@ the one measured, and none asks the player to wait more than in 0.9.1.
 | --- | --- | --- |
 | Server | Linux x86-64 | arm64 |
 | Browser | Chromium and WebKit through Playwright ([detail](web.md)) | Firefox, Safari on a real iPhone or Mac |
-| Android | Emulator with Android 15, x86-64 ([detail](android.md)) | A real phone, a real car, Bluetooth headphones |
+| Android | A real phone; emulator with Android 15, x86-64 ([detail](android.md)) | A real car, Bluetooth headphones |
 | Linux app | The base opens in a container ([detail](app.md)) | Playback ([#66](https://github.com/davalonie/requiem/issues/66)) |
 | iOS, Windows, macOS | Nothing here | Everything ([#55](https://github.com/davalonie/requiem/issues/55), [#66](https://github.com/davalonie/requiem/issues/66)) |

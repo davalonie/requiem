@@ -4,8 +4,11 @@
 //!   person's songs came from (`song_videos`, `video_artists`). In a collaboration each performer
 //!   has their own. Without one, a song or an artist's page found by name, and only when it has
 //!   titles this person has.
-//! - **What is not an artist.** The channel of a person or a label, a page with another name, and
-//!   the names that stand for nobody («Various Artists»).
+//! - **Its name.** A page may be called otherwise («TOTE KING» for «ToteKing»). The one credited
+//!   under this artist's name on the person's own songs is theirs whatever it is called; one found
+//!   by searching has to have this very name.
+//! - **What is not an artist.** The channel of a person or a label, and the names that stand for
+//!   nobody («Various Artists»).
 //! - **When it is not clear**, no page: two that fit are none.
 //! - **What failed** is told apart from what is not there. A video that is gone is not a failure.
 //!
@@ -107,6 +110,7 @@ pub(super) type Answers<T> = HashMap<String, Option<T>>;
 pub(super) struct Asking<'a> {
     s: &'a App,
     account: i64,
+    priority: Priority,
     /// What went without an answer since the last one. A single item may be at fault itself.
     silent: AtomicUsize,
 }
@@ -115,6 +119,7 @@ impl<'a> Asking<'a> {
         Self {
             s,
             account,
+            priority: Priority::Prefetch,
             silent: AtomicUsize::new(0),
         }
     }
@@ -138,7 +143,7 @@ impl<'a> Asking<'a> {
         let answer = self
             .s
             .helper
-            .call(self.account, Priority::Prefetch, op, args, PATIENCE, None)
+            .call(self.account, self.priority, op, args, PATIENCE, None)
             .await;
         let (answers, silent): (Answers<T>, usize) = match answer {
             Ok(Value::Object(map)) => {
@@ -195,13 +200,17 @@ impl Search<'_> {
         self.page.is_none() && self.wanted.channel.is_none()
     }
 
-    /// Takes the page of the channel most songs point to; none when two have the same support.
-    fn choose(&mut self, pages: &Answers<Page>) {
-        let mut fit: Vec<(usize, &String, &Page)> = Vec::new();
+    /// Takes the page of the channel most songs point to, one with this artist's name first; none
+    /// when two have the same support. Only a `credited` page may have another name.
+    fn choose(&mut self, pages: &Answers<Page>, credited: bool) {
+        let mut fit: Vec<((bool, usize), &String, &Page)> = Vec::new();
         for (id, support) in &self.channels {
             match pages.get(id) {
-                Some(Some(page)) if page.artist && same(&page.name, &self.wanted.who.name) => {
-                    fit.push((*support, id, page));
+                Some(Some(page)) if page.artist && !nobody(&page.name) => {
+                    let named = same(&page.name, &self.wanted.who.name);
+                    if named || credited {
+                        fit.push(((named, *support), id, page));
+                    }
                 }
                 Some(Some(_)) => {}
                 _ => self.unanswered = true,
@@ -295,7 +304,7 @@ async fn from_songs(ask: &Asking<'_>, all: &mut [Search<'_>]) {
         one.unanswered =
             one.channels.is_empty() && one.wanted.videos.iter().any(|v| silent.contains(v));
     }
-    choose(ask, all).await;
+    choose(ask, all, true).await;
 }
 
 /// The channel credited on a song with this name and one of the person's titles.
@@ -337,7 +346,7 @@ async fn from_titles(ask: &Asking<'_>, all: &mut [Search<'_>]) {
             }
         }
     }
-    choose(ask, all).await;
+    choose(ask, all, false).await;
 }
 
 /// The artist's page with this very name, when its songs include one of the person's.
@@ -378,15 +387,32 @@ async fn from_names(ask: &Asking<'_>, all: &mut [Search<'_>]) {
             // Not answered: `choose` says so.
             _ => true,
         });
-        one.choose(&pages);
+        one.choose(&pages, false);
     }
 }
 
-async fn choose(ask: &Asking<'_>, all: &mut [Search<'_>]) {
+async fn choose(ask: &Asking<'_>, all: &mut [Search<'_>], credited: bool) {
     let ids = all.iter().flat_map(|one| one.channels.keys().cloned());
     let pages = ask.pages(ids.collect(), false).await;
     for one in all.iter_mut().filter(|one| !one.channels.is_empty()) {
-        one.choose(&pages);
+        one.choose(&pages, credited);
+    }
+}
+
+/// The address of an artist's page.
+pub(super) fn address(channel: &str) -> String {
+    format!("https://music.youtube.com/channel/{channel}")
+}
+
+/// The photo of one page, for a person who waits for it.
+pub(super) async fn photo_of(s: &App, account: i64, channel: &str) -> Found {
+    let mut ask = Asking::new(s, account);
+    ask.priority = Priority::Browse;
+    let pages = ask.pages(BTreeSet::from([channel.to_owned()]), false).await;
+    match pages.get(channel) {
+        Some(Some(page)) if page.artist => photo(s, channel, page.clone()).await,
+        Some(Some(_)) => Found::Nothing,
+        _ => Found::Unanswered,
     }
 }
 
@@ -412,7 +438,7 @@ async fn photo(s: &App, id: &str, page: Page) -> Found {
         Ok(Some(sizes)) => {
             let credit = Credit {
                 name: Some(page.name),
-                page: format!("https://music.youtube.com/channel/{id}"),
+                page: address(id),
                 ..Credit::default()
             };
             keep(s, subject.clone(), Some((credit, sizes))).await;

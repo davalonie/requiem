@@ -106,6 +106,16 @@ impl Index {
         songs.collect()
     }
 
+    /// The name of an artist as the index joins it.
+    pub(super) fn key_of(&self, id: &str) -> String {
+        let entry = self.entries.get(id).map(|(entry, _)| entry);
+        key(entry.and_then(|e| e["name"].as_str()).unwrap_or(""))
+    }
+
+    pub(super) fn count_of(&self, id: &str) -> usize {
+        self.entries.get(id).map_or(0, |(_, songs)| songs.len())
+    }
+
     /// The artists whose page lists each of these songs.
     fn credits_of(&self, songs: &HashSet<String>) -> HashMap<String, Vec<String>> {
         let ids: Vec<Option<String>> = self
@@ -124,14 +134,15 @@ impl Index {
         out
     }
 
-    /// Each artist in order: name, the count of songs it is sent with, and its songs.
+    /// Each artist in order: name, whether it is only a guest, and its songs.
     #[cfg(test)]
-    pub(super) fn summary(&self) -> Vec<(String, Value, usize)> {
+    pub(super) fn summary(&self) -> Vec<(String, bool, usize)> {
         let entries = self.order.iter().map(|id| &self.entries[id]);
         entries
             .map(|(e, songs)| {
                 let name = e["name"].as_str().unwrap_or("").to_owned();
-                (name, e["songCount"].clone(), songs.len())
+                assert_eq!(e["songCount"], json!(songs.len()));
+                (name, e["guest"] == json!(true), songs.len())
             })
             .collect()
     }
@@ -259,6 +270,7 @@ pub(crate) fn artist_index(
     };
     let mut titles: Vec<String> = Vec::with_capacity(songs.len());
     let mut seen_song: HashMap<String, HashSet<String>> = HashMap::new();
+    let mut leads: HashSet<String> = HashSet::new();
     for song in songs {
         let artist = song.f.artist.as_deref().unwrap_or("").trim().to_owned();
         let credits: Vec<String> = names(&song.f.artists)
@@ -271,6 +283,12 @@ pub(crate) fn artist_index(
             compound.insert(key(&artist));
         }
         let credits = performers(&artist, song.f.title.as_deref().unwrap_or(""), credits);
+        let lead = match credits.as_slice() {
+            [] | [_] if artist.contains(',') => split(&artist, &mut compound).swap_remove(0),
+            [] => artist.clone(),
+            [first, ..] => first.clone(),
+        };
+        let lead = key(&lead);
         let album_artist = song
             .f
             .album_artist
@@ -358,6 +376,9 @@ pub(crate) fn artist_index(
                 }
             };
             let id = entry["id"].as_str().unwrap_or_default().to_owned();
+            if name == lead {
+                leads.insert(id.clone());
+            }
             let slot = index.entries.entry(id.clone()).or_insert_with(|| {
                 index.order.push(id.clone());
                 (entry, Vec::new())
@@ -384,10 +405,14 @@ pub(crate) fn artist_index(
             index.faceless.push((id.clone(), evidence));
         }
     }
-    // What there is to see of an artist without albums.
-    for (entry, positions) in index.entries.values_mut() {
-        if entry["albumCount"].as_u64().unwrap_or(0) == 0 && !positions.is_empty() {
-            entry["songCount"] = json!(positions.len());
+    // How many songs there are, and who is only on somebody else's: a guest (#95).
+    for (id, (entry, positions)) in &mut index.entries {
+        if positions.is_empty() {
+            continue;
+        }
+        entry["songCount"] = json!(positions.len());
+        if entry["albumCount"].as_u64().unwrap_or(0) == 0 && !leads.contains(id) {
+            entry["guest"] = json!(true);
         }
     }
     index
@@ -426,7 +451,12 @@ async fn build(
     s: &Server,
     grant: &Credential,
 ) -> Result<(Vec<Value>, Vec<Box<RawValue>>, HashMap<String, String>)> {
-    let listed: Vec<Value> = subsonic(s, grant, "getArtists", &[]).await?["artists"]["index"]
+    let answer = match subsonic_answer(s, grant, "getArtists", &[]).await? {
+        // «Library not found or empty»: how Navidrome answers for a library with no songs yet.
+        Err(Some(70)) => Value::Null,
+        answer => answer.map_err(refusal)?,
+    };
+    let listed: Vec<Value> = answer["artists"]["index"]
         .as_array()
         .map(|groups| {
             groups
@@ -547,6 +577,18 @@ pub(crate) async fn performers_of(
     }
 }
 
+/// The name of an artist of the library, as the index joins it.
+pub(super) async fn name_of(
+    s: &Server,
+    p: &session::Principal,
+    grant: &Credential,
+    id: &str,
+) -> Result<String> {
+    let index = index(s, p, grant).await?;
+    let known = index.entries.contains_key(id).then(|| index.key_of(id));
+    known.ok_or_else(|| not_found("artist not found"))
+}
+
 pub(super) async fn browse(
     s: &App,
     p: &session::Principal,
@@ -554,22 +596,29 @@ pub(super) async fn browse(
     id: Option<String>,
 ) -> Result<Value> {
     let data = index(s, p, grant).await?;
+    let chosen = photos::chosen::of(s, p.id).await?;
     let Some(id) = id else {
-        let faces = photos::find(s, p.id, &data, None).await;
+        let mark = now_ms();
+        let (faces, pending) = photos::find(s, p.id, &data, &chosen, None).await;
         let artists: Vec<Cow<Value>> = data
             .order
             .iter()
             .map(|id| {
                 let mut entry = Cow::Borrowed(&data.entries[id].0);
-                if let Some(photo) = faces.get(id).and_then(|f| f.photo.as_ref()) {
+                let theirs = (!chosen.is_empty()).then(|| chosen.get(&data.key_of(id)));
+                let found = || faces.get(id).and_then(|f| f.photo.as_ref());
+                if let Some(photo) = theirs.flatten().or_else(found) {
                     entry.to_mut()["coverArt"] = json!(photo.cover);
                 }
                 entry
             })
             .collect();
-        return Ok(
-            json!({"subsonic-response":{"status":"ok","artists":{"index":[{"name":"","artist":artists}]}}}),
-        );
+        let mut list = json!({"index": [{"name": "", "artist": artists}]});
+        if pending {
+            // `requiemArtistPhotos?since=…` tells the ones found after this.
+            list["photosSince"] = json!(mark);
+        }
+        return Ok(json!({"subsonic-response": {"status": "ok", "artists": list}}));
     };
     let (entry, positions) = data
         .entries
@@ -585,7 +634,12 @@ pub(super) async fn browse(
     }
     let songs: Vec<&RawValue> = positions.iter().map(|&i| &*data.songs[i]).collect();
     let mut artist = entry.clone();
-    if let Some(face) = photos::find(s, p.id, &data, Some(&id)).await.remove(&id) {
+    let (mut faces, _) = photos::find(s, p.id, &data, &chosen, Some(&id)).await;
+    if let Some(photo) = chosen.get(&data.key_of(&id)) {
+        artist["coverArt"] = json!(photo.cover);
+        artist["photoCredit"] = photo.credit.clone();
+        artist["photoChosen"] = json!(true);
+    } else if let Some(face) = faces.remove(&id) {
         if let Some(photo) = face.photo {
             artist["coverArt"] = json!(photo.cover);
             artist["photoCredit"] = photo.credit;

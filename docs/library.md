@@ -59,6 +59,19 @@ exactly that proposal and keeps the whole original file at `--copia`. Rescan the
 For albums split by collaborators in files imported before that fix, `python -m tools.repair_album_artists ROOT`
 simulates the repair, `--aplicar --copia backup.json` writes it and `--restaurar backup.json` undoes it.
 
+## Artists and their photos
+
+**Biblioteca → Artistas** shows the main artists of your songs: whoever has an album or is the first performer of a
+song. **Colaboradores** shows who only appears as a guest on somebody else's. The search looks at both.
+
+An artist without a picture in Navidrome gets one by itself: from their page on YouTube Music or, failing that, a free
+one from Wikimedia Commons. The first time in a large library takes a while, about 25 artists a minute, and the open
+list fills in as they come. When it is not clear who an artist is, they keep the initial.
+
+To put another one, open the artist and choose **Cambiar foto**: paste the link of their page on YouTube Music
+(*Compartir* gives it) or pick an image of up to 8 MiB. Only you see it, it goes before any other, and an update does
+not lose it. **Quitar la foto elegida** goes back to the automatic one.
+
 ## Removing songs
 
 **Quitar de tu biblioteca** removes a song from your library and your playlists. For now it only removes songs nobody

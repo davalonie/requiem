@@ -62,12 +62,13 @@ def register(op, Job, Failure):
         downloads(op, Failure)
     if os.environ.get("REQUIEM_HELPER_FAKE_RESOLVE") != "1":
         return
-    resolved = {"count": 0}
+    resolved = {"count": 0, "session": 1}
 
     @op("resolve")
     def resolve(job, args):
-        """Stands in for yt-dlp: a URL that names how many resolutions this helper made."""
+        """Stands in for yt-dlp: a URL that names the session and how many resolutions this helper made."""
         resolved["count"] += 1
+        resolved["session"] += bool(args.get("refused"))
         time.sleep(0.05)
         if args["videoId"].startswith("gone"):
             raise Failure("unavailable", "video unavailable", False)
@@ -76,7 +77,7 @@ def register(op, Job, Failure):
         base = os.environ.get("REQUIEM_HELPER_FAKE_MEDIA", "https://fixture.invalid")
         if args["videoId"].startswith("evil"):
             base = "https://media.example.org"
-        return {"url": f"{base}/{args['videoId']}?expire={expires}&n={resolved['count']}",
+        return {"url": f"{base}/{args['videoId']}?expire={expires}&session={resolved['session']}&n={resolved['count']}",
                 "headers": {"User-Agent": "fixture"}, "expires": expires, "ext": "m4a"}
 
 

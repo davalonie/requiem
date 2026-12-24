@@ -342,7 +342,7 @@ async fn artist_photos_expire_and_leave_first() -> Result<()> {
                 let mbid = format!("{n:08}-0000-4000-8000-000000000000");
                 let (key, size) = (vec![n as u8; 16], 60_000);
                 c.execute(
-                    "INSERT INTO artist_portraits VALUES(?,?,?)",
+                    "INSERT INTO artist_portraits(evidence,subject,expires_at_ms) VALUES(?,?,?)",
                     rusqlite::params![key, mbid, expires],
                 )?;
                 c.execute(

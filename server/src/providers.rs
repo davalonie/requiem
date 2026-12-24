@@ -99,6 +99,9 @@ pub(crate) struct Providers {
     /// Tests only: answers in place of the network.
     #[cfg(test)]
     pub(crate) fake: Mutex<Option<Fake>>,
+    /// As if Wikimedia Commons were off.
+    #[cfg(test)]
+    pub(crate) no_photos: AtomicBool,
 }
 
 impl Providers {
@@ -148,6 +151,8 @@ impl Providers {
             fake: Mutex::new(Some(std::sync::Arc::new(|_: &HttpRequest| {
                 Err(TransportError::Unreachable)
             }))),
+            #[cfg(test)]
+            no_photos: AtomicBool::new(false),
         }
     }
 
@@ -159,6 +164,10 @@ impl Providers {
     pub(crate) fn photos(&self) -> bool {
         use ProviderId as P;
         let on = |p: P| self.settings.providers.get(&p).is_some_and(|p| p.enabled);
+        #[cfg(test)]
+        if self.no_photos.load(Ordering::Relaxed) {
+            return false;
+        }
         self.settings.external
             && [P::MusicBrainz, P::Wikidata, P::WikimediaCommons].map(on) == [true; 3]
     }

@@ -3,7 +3,7 @@
 
 use super::{Failure, Helper, Priority};
 use crate::library::KeyedLocks;
-use indexmap::IndexMap;
+use indexmap::{IndexMap, IndexSet};
 use serde_json::json;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -54,6 +54,9 @@ pub(crate) struct Streams {
     /// Videos the provider refused for good (removed, private, blocked here), with when to ask
     /// again: a queue that keeps offering one does not run yt-dlp in a loop.
     denied: Mutex<IndexMap<String, (Failure, Instant)>>,
+    /// Videos whose last location was refused: the next one is asked for in another session, since
+    /// the provider refuses every location of the same one.
+    refusals: Mutex<IndexSet<String>>,
     locks: KeyedLocks<String>,
 }
 
@@ -63,6 +66,7 @@ impl Streams {
             capacity,
             cache: Mutex::default(),
             denied: Mutex::default(),
+            refusals: Mutex::default(),
             locks: KeyedLocks::default(),
         }
     }
@@ -123,12 +127,13 @@ impl Streams {
         if let Some(refused) = self.refused(video) {
             return Err(refused);
         }
+        let again = self.refusals.lock().unwrap().shift_remove(video);
         let answer = helper
             .call(
                 account,
                 priority,
                 "resolve",
-                json!({"videoId": video}),
+                json!({"videoId": video, "refused": again}),
                 DEADLINE,
                 None,
             )
@@ -197,6 +202,11 @@ impl Streams {
     /// Forgets a location the provider refused (e.g. 403 on the first byte).
     pub(crate) fn forget(&self, video: &str) {
         self.cache.lock().unwrap().shift_remove(video);
+        let mut refusals = self.refusals.lock().unwrap();
+        refusals.insert(video.to_owned());
+        while refusals.len() > self.capacity {
+            refusals.shift_remove_index(0);
+        }
     }
 
     #[cfg(test)]

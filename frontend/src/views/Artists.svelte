@@ -1,14 +1,16 @@
 <script>
-  import {locale,t,tr} from '../lib/i18n.js';
+  import {t,tr} from '../lib/i18n.js';
   import MaterialIcon from '../components/MaterialIcon.svelte';
   import {pullRefresh} from '../lib/pullRefresh.js';
   import {libraryArtist,showView} from '../lib/stores/viewStore.js';
   import LocalArtist from '../components/LocalArtist.svelte';
   import PlaylistDetail from '../components/PlaylistDetail.svelte';
   import {artistColor,artistCount,artistInitial} from '../lib/artistPage.js';
+  import {artistGroups,artistOrders,shownArtists} from '../lib/artistList.js';
+  import {followPhotos} from '../lib/artistPhoto.js';
   import {localRow,albumEntry} from '../lib/lists.js';
   import {mobile} from '../lib/native.js';
-  import {createEventDispatcher} from 'svelte';
+  import {createEventDispatcher,onDestroy} from 'svelte';
   import PhoneAlbum from '../components/PhoneAlbum.svelte';
   const dispatch=createEventDispatcher();
   import FastScroll from '../components/FastScroll.svelte';
@@ -24,8 +26,11 @@
   let artists = [];
   let artistFilter = '';
   let artistSort = 'name';
+  let artistGroup = 'main';
+  let stopPhotos = () => {};
+  onDestroy(() => stopPhotos());
   let artistList;
-  $: artistLabels = filteredArtists.map(a => artistSort === 'albums' ? `${a.albumCount || 0} alb.` : scrollInitial(a.name));
+  $: artistLabels = filteredArtists.map(a => order === 'albums' ? `${a.albumCount || 0} alb.` : order === 'songs' ? String(a.songCount || 0) : scrollInitial(a.name));
   // Artists whose picture could not be loaded show their initial instead of a broken image.
   let noPicture = new Set();
   let songs = [];
@@ -36,13 +41,10 @@
   }
   $: top = stack[stack.length - 1];
   $: dispatch('detail',stack.length>1);
-  const fold = text => (text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  // The filter looks inside whole names only; a name is never split on commas, "y" or "&".
-  $: filteredArtists = artists
-    .filter(a => !artistFilter || fold(a.name).includes(fold(artistFilter)))
-    .sort((a, b) => artistSort === 'albums'
-      ? (b.albumCount || 0) - (a.albumCount || 0) || a.name.localeCompare(b.name, locale())
-      : a.name.localeCompare(b.name, locale()));
+  $: groups = artistGroups(artists);
+  $: filteredArtists = shownArtists(artists, {group: artistGroup, text: artistFilter, order: artistSort});
+  $: orders = artistOrders(filteredArtists);
+  $: order = orders.includes(artistSort) ? artistSort : 'name';
 
   $: top, loadCurrent();
 
@@ -60,6 +62,11 @@
     artists = (r.artists?.index || []).flatMap(i => i.artist || []);
     artistFilter = '';
     noPicture = new Set();
+    stopPhotos();
+    stopPhotos = followPhotos(r.artists?.photosSince, found => {
+      artists = artists.map(a => found[a.id] ? {...a, coverArt: found[a.id]} : a);
+      noPicture = new Set([...noPicture].filter(id => !found[id]));
+    });
   }
 
   // The album opened from an artist's page, on the web: its cover once in the header, like Biblioteca → Albumes.
@@ -120,11 +127,19 @@
         <input type="search" bind:value={artistFilter} placeholder={$t('artists.filter')} aria-label={$t('artists.filter')}
           class="w-full bg-requiem-surface text-requiem-text placeholder-requiem-muted rounded-xl py-2.5 pl-11 pr-4 focus:outline-hidden focus:ring-2 focus:ring-requiem-accent/50 border border-white/10 text-sm">
       </div>
+      {#if groups.main && groups.guests && !artistFilter.trim()}
+        <div class="artist-filters flex items-center gap-2 mb-2 text-sm flex-wrap" role="group" aria-label={$t('artists.groups')}>
+          {#each [['main', $t('artists.main', {count: groups.main})], ['guests', $t('artists.guests', {count: groups.guests})]] as [id, label]}
+            <button type="button" aria-pressed={artistGroup === id} on:click={() => artistGroup = id}
+              class="px-3 py-1.5 rounded-lg border border-white/10 {artistGroup === id ? 'bg-white/10 text-requiem-text' : 'text-requiem-muted'}">{label}</button>
+          {/each}
+        </div>
+      {/if}
       <div class="artist-filters flex items-center gap-2 mb-3 text-sm flex-wrap">
-        <span class="text-requiem-muted mr-auto" role="status">{$t('artists.count', {count: filteredArtists.length})}</span>
-        {#each [['name', $t('playlists.byName')], ['albums', $t('artists.mostAlbums')]] as [id, label]}
-          <button type="button" aria-pressed={artistSort === id} on:click={() => artistSort = id}
-            class="px-3 py-1.5 rounded-lg border border-white/10 {artistSort === id ? 'bg-white/10 text-requiem-text' : 'text-requiem-muted'}">{label}</button>
+        <span class="text-requiem-muted mr-auto max-sm:order-1 max-sm:w-full" role="status">{$t('artists.count', {count: filteredArtists.length})}</span>
+        {#each [['name', $t('playlists.byName')], ['songs', $t('artists.mostSongs')], ['albums', $t('artists.mostAlbums')]].filter(([id]) => orders.includes(id)) as [id, label]}
+          <button type="button" aria-pressed={order === id} on:click={() => artistSort = id}
+            class="px-3 py-1.5 rounded-lg border border-white/10 {order === id ? 'bg-white/10 text-requiem-text' : 'text-requiem-muted'}">{label}</button>
         {/each}
       </div>
       {#if !filteredArtists.length}
@@ -148,7 +163,7 @@
               {/if}
               <div class="flex-1 min-w-0">
                 <p class="font-medium truncate">{artist.name}</p>
-                <p class="text-sm text-requiem-muted">{artistCount(artist)}</p>
+                <p class="text-sm text-requiem-muted">{order === 'songs' && artist.songCount ? $t('common.songs', {count: artist.songCount}) : artistCount(artist)}</p>
               </div>
               <i class="ph ph-caret-right text-requiem-muted opacity-0 group-hover:opacity-100 transition-opacity"></i>
             </div>

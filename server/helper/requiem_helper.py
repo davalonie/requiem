@@ -24,6 +24,7 @@ import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from types import SimpleNamespace
 
 PROTOCOL = 1
 VIDEO_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
@@ -99,29 +100,43 @@ class Resolver:
     """One long-lived extractor per worker thread (0.X kept one for all, behind a lock): a fresh
     one per song repeats the provider's start-up work, about 1.7 s against 0.9 s, and one shared
     extractor resolves one song at a time. YoutubeDL is not safe across threads, so each thread
-    has its own. Replaced after a failure and after 20 minutes so that refreshed cookies are
-    read."""
+    has its own. Replaced after a failure, after 20 minutes so that refreshed cookies are read,
+    and when YouTube refused the audio of a location it gave: it does so to all the locations of a
+    session or to none (24-12-2026: 8 of 8 in two sessions, none in the other six)."""
 
     REUSE_SECONDS = 20 * 60
     OPTS = {"quiet": True, "no_warnings": True, "noconfig": True, "noprogress": True,
             "format": "bestaudio[ext=m4a]/bestaudio", "noplaylist": True, "cachedir": False}
 
+    REMEMBERED = 500
+
     def __init__(self):
         self.local = threading.local()
+        self.lock = threading.Lock()
+        self.given = {}  # Which session gave the last location of each video.
 
     def close(self):
-        ydl, self.local.ydl = getattr(self.local, "ydl", None), None
-        if ydl is not None:
+        session, self.local.session = getattr(self.local, "session", None), None
+        if session is not None:
             try:
-                ydl.close()
+                session.ydl.close()
             except Exception:  # Closing a broken extractor must not hide the first error.
                 pass
+
+    def refused(self, video):
+        """The session that gave this location is not used again, whatever thread it belongs to."""
+        with self.lock:
+            session = self.given.pop(video, None)
+        if session is None:
+            self.close()
+        else:
+            session.spent = True  # Its own thread closes it.
 
     def resolve(self, video):
         from yt_dlp import YoutubeDL
 
-        local = self.local
-        if getattr(local, "ydl", None) is None or time.monotonic() - local.born > self.REUSE_SECONDS:
+        session = getattr(self.local, "session", None)
+        if session is None or session.spent or time.monotonic() - session.born > self.REUSE_SECONDS:
             self.close()
             opts = dict(self.OPTS)
             cookies = os.environ.get("REQUIEM_HELPER_COOKIES")
@@ -131,12 +146,19 @@ class Resolver:
                 with open(cookies, "rb") as src, open(copy, "wb") as dst:
                     dst.write(src.read())
                 opts["cookiefile"] = copy
-            local.ydl, local.born = YoutubeDL(opts), time.monotonic()
+            session = SimpleNamespace(ydl=YoutubeDL(opts), born=time.monotonic(), spent=False)
+            self.local.session = session
         try:
-            return local.ydl.extract_info(f"https://www.youtube.com/watch?v={video}", download=False)
+            info = session.ydl.extract_info(f"https://www.youtube.com/watch?v={video}", download=False)
         except BaseException:
             self.close()  # Never reuse an extractor that just failed.
             raise
+        with self.lock:
+            self.given.pop(video, None)
+            self.given[video] = session
+            while len(self.given) > self.REMEMBERED:
+                del self.given[next(iter(self.given))]
+        return info
 
 
 _resolver = Resolver()
@@ -148,6 +170,8 @@ def resolve(job, args):
     if not isinstance(video, str) or not VIDEO_ID.fullmatch(video):
         raise Failure("invalid", "videoId must be 11 characters")
     job.check()
+    if args.get("refused"):
+        _resolver.refused(video)
     try:
         info = _resolver.resolve(video)
     except Exception as exc:

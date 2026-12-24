@@ -35,8 +35,8 @@ android {
         minSdk = 26
         targetSdk = 36
         // Above every earlier build (0.9.1 is 10091), so it installs as an update. 1.0.0 will be 10100.
-        versionCode = Integer.parseInt(providers.gradleProperty("musicVersionCode").orElse('10095').get())
-        versionName = "1.0.0-rc.1"
+        versionCode = Integer.parseInt(providers.gradleProperty("musicVersionCode").orElse('10096').get())
+        versionName = "1.0.0-rc.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

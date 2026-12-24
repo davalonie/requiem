@@ -95,8 +95,11 @@ route forwards a credential sent by the client.
   playlist. Deleting the playlist deletes its cover.
 - `requiemArtists` and `requiemArtist` give each performer of a song their own page, also on somebody
   else's album. 0.X listed album artists only. A performer is who the song shows, in its artist or
-  as a guest in its title: downloads may also list who wrote it, and they get no page. An artist
-  without albums is listed with `songCount`.
+  as a guest in its title: downloads may also list who wrote it, and they get no page. Each one is
+  listed with `songCount`, and with `guest` when they have no album and are not the first performer
+  of any song (#95). The clients show the two groups apart, and a search finds both.
+  A library with no songs yet has an empty list. Navidrome refuses `getArtists` there with code 70,
+  which 0.X and 1.0.0-rc.1 passed on as an error.
   The index is built once per account, kept 60 s for at most four accounts and never above
   10,000 songs.
 - **Artist photos** (#51, `library::photos`). An artist with a picture in Navidrome keeps it. For
@@ -112,8 +115,10 @@ route forwards a credential sent by the client.
       own photo and never another's.
     - **By name**, when no video tells: a song with that name and one of the person's titles, or an
       artist's page with that name that has one of those titles. Two that fit are none.
-    - **Not an artist:** the channel of a label or of a person, a page with another name, and the
-      names that stand for many («Various Artists», «Varios Artistas»…), which are never looked up.
+    - **The page's name** may be another («TOTE KING» for «ToteKing») when the page is the one
+      credited on a song this person has. One found by searching must have the very name.
+    - **Not an artist:** the channel of a label or of a person, and the names that stand for many
+      («Various Artists», «Varios Artistas»…), which are never looked up.
     - Songs with a guest in the title («Luz (feat. Mar)») credit only the main artist on YouTube
       Music. The guest is looked for by name.
   - **Whoever was only listened to** has the photo of the page their songs credit: see
@@ -122,17 +127,32 @@ route forwards a credential sent by the client.
     MusicBrainz id the files carry, or a MusicBrainz artist with that name and one of the titles
     this person has; then the photo of their Wikidata item, only with a free licence.
   - **Not clear in either:** the default picture. A name alone gives no photo.
-  - **When:** behind, up to 200 artists for each visit to the list. Nothing waits for it. YouTube
-    Music goes first and answers for up to 15 artists at once, so its helper is open for a short
-    while. Wikimedia takes about 10 s for each artist. An open page asks again with
-    `requiemArtistPhoto?key=…` for a while.
+  - **When:** behind, and nothing waits for it. One visit to the list asks for everybody it lacks,
+    the ones with more songs first (#95). At most 3,000 artists wait at a time, as many as photos
+    are kept; accounts take turns, and an open page or somebody's statistics go before any list.
+    YouTube Music goes first and answers for up to 15 artists at once: about 25 photos a minute in
+    a real library. Wikimedia takes about 10 s for each artist.
+  - **As they come:** an open page asks again with `requiemArtistPhoto?key=…` for a while. A list
+    with photos on their way carries `photosSince`, and `requiemArtistPhotos?since=…` answers with
+    the ones found after that (`found`, covers by artist id), the next `mark` and whether more are
+    `pending`. It does not read the library again.
+  - **After a restart** the next visit goes on with whoever is left. What YouTube Music answered is
+    kept, also that it has no photo while Wikimedia is still to be asked.
   - **Failures teach nothing.** «YouTube Music did not answer» is never kept as «no photo»: a
-    Wikimedia photo found meanwhile stays 6 hours, and without one the artist is looked for again
-    after 15 minutes. Two failures in a row stop asking that source for 15 minutes. A video that is
-    gone is not a failure.
+    Wikimedia photo found meanwhile stays 6 hours. Two failures in a row stop asking that source for
+    15 minutes. Then whoever has no photo yet is looked for again, without another visit. An artist
+    that fails three times, or everybody after four rests in a row, waits for the next visit. A
+    video that is gone is not a failure.
   - **Switches:** no photo is asked for or served with a person's providers, or the installation's,
     switched off. An empty `MUSIC_YOUTUBE_CAPABILITIES` leaves YouTube Music out; MusicBrainz,
     Wikidata or Wikimedia Commons switched off leave Wikimedia out. Only the server contacts them.
+  - **Chosen by the person** (#95, `photos::chosen`): `PUT /api/artist-photos/{artist id}` takes the
+    address of an artist's page on YouTube Music (`{"link": …}`) or an image (JPEG, PNG or WebP, at
+    most 8 MiB and 24 megapixels), and `DELETE` takes it back. It is of that account only, for an
+    artist of its library, and goes before any other photo, also Navidrome's; the page then says
+    `photoChosen`. Requiem keeps the image itself with the account's data, by the artist's name, so
+    it needs no provider afterwards. A page that is not an artist's, or has no photo, is refused
+    with 422; YouTube Music switched off, with 409; not answering, with 503.
 - `getAlbumList2` with `X-Requiem-Albums: 1` names the album of singles (`defaultAlbum`).
 - Requests to one playlist from one account are serialised, so two edits cannot interleave.
 - `GET|PUT /api/track-preferences`: favourites and ratings of tracks outside Navidrome. Each
@@ -520,13 +540,15 @@ Other crates:
     the same checks, and the new location is kept. A location the provider refuses is
     forgotten, and another one is resolved for the same request.
   - **A location that stops halfway.** YouTube refuses some locations with 403 as soon as a range
-    goes past the first megabyte, while a one-byte probe is answered. It is chance: 16 of 59
-    fresh locations of two songs on 23-12-2026. A refused location never recovered (asked again 2
-    and 6 seconds later), and the next one is as likely to work as any. So the copy goes on
-    from another location at the first missing byte, at most three times for one song, and
-    only when the new file has the very same size. Before this, the song did not play, and
-    neither did its retries while the location was kept. The same applies to a range that is
-    redirected to another server after the probe.
+    goes past the first megabyte, while a one-byte probe is answered: 16 of 59 locations of two
+    songs on 23-12-2026. A refused location never recovered (asked again 2 and 6 seconds later).
+    It goes with the session of yt-dlp that asked: of 8 sessions with 8 locations each, on
+    24-12-2026, 6 had all of them answered and 2 all refused. So the copy goes on from another
+    location, asked for in another session, at the first missing byte, at most three times for one
+    song, and only when the new file has the very same size. The refused session is not used again.
+    Until 1.0.0-rc.1 it was, and a song could fail for as long as the helper kept it. Not measured
+    with a cookies file (`YTDLP_COOKIES_FILE`), which a new session reads again. The same applies
+    to a range that is redirected to another server after the probe.
   - When too many wait to be resolved, the answer is 429, as in 0.X.
 - **Ranges of 2 MiB.** The provider throttles one unranged request to about real time, so
   audio is always fetched in ranges. Each range must come back exactly as asked.

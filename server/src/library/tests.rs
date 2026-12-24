@@ -377,6 +377,10 @@ async fn handle(
                     artists.push(artist);
                 }
             }
+            if artists.is_empty() {
+                // «Library not found or empty», as Navidrome answers.
+                return failed(70);
+            }
             ok(json!({"artists":{"index":[{"name":"#","artist":artists}]}}))
         }
         "getArtist" => {
@@ -883,6 +887,21 @@ async fn album_lists_name_the_default_album_only_when_asked() {
     );
 }
 
+/// A new account sees «no artists yet», not an error, whatever other accounts have.
+#[tokio::test]
+async fn an_empty_library_has_no_artists() {
+    let lab = Lab::new(None).await;
+    lab.song("s-9", 2, "Ajena", "Bruma Clara").await;
+    let ana = lab.login("ana").await;
+    let list = async || {
+        let path = "/api/library/requiemArtists";
+        let (status, body) = lab.json(Method::GET, path, &ana, None).await;
+        let artists = &body["subsonic-response"]["artists"]["index"][0]["artist"];
+        (status, artists.as_array().map_or(0, Vec::len))
+    };
+    assert_eq!(list().await, (200, 0));
+}
+
 #[tokio::test]
 async fn artist_index_gives_each_performer_their_page() {
     let lab = Lab::new(None).await;
@@ -1008,17 +1027,17 @@ fn whoever_performs_on_anothers_album_has_a_page() {
         artist["albumCount"] = json!(1);
     }
     let index = super::artists::artist_index(listed, songs, &HashMap::new());
-    let found: Vec<(String, Value, usize)> = index.summary();
+    let found: Vec<(String, bool, usize)> = index.summary();
     let expected = [
-        ("Faro Sur", Value::Null, 2),
-        ("Nube Gris", json!(1), 1),
-        ("Roto", json!(2), 2),
-        ("Mar", json!(1), 1),
-        ("Sal Fina", json!(1), 1),
-        ("Various Artists", Value::Null, 1),
-        ("Isla", json!(1), 1),
-        ("Eco Alto", Value::Null, 1),
-        ("Trío Uno, Dos & Tres", Value::Null, 1),
+        ("Faro Sur", false, 2),
+        ("Nube Gris", true, 1),
+        ("Roto", true, 2),
+        ("Mar", true, 1),
+        ("Sal Fina", true, 1),
+        ("Various Artists", false, 1),
+        ("Isla", false, 1),
+        ("Eco Alto", false, 1),
+        ("Trío Uno, Dos & Tres", false, 1),
     ];
     let expected = expected.map(|(name, songs, positions)| (name.to_owned(), songs, positions));
     assert_eq!(found, expected);

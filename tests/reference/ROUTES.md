@@ -151,5 +151,5 @@ The 1.0 proxy must allow at least these verbs (`stream` and `download` stay refu
 ## Client paths with no 0.X route
 
 Dead code or a removed route; check before porting the client.
-- web: `/api/admin/audio-cache`, `/api/home/blocks`, `/api/home/lists`, `/api/home/radio`, `/api/home/welcome`, `/api/{}/{}`
-- android: `/api/manual-inbox/[^/]+/upload`, `/api/stream`
+- web: `/api/admin/audio-cache`, `/api/artist-photos/{}`, `/api/home/blocks`, `/api/home/lists`, `/api/home/radio`, `/api/home/welcome`, `/api/{}/{}`
+- android: `/api/artist-photos/{}`, `/api/manual-inbox/[^/]+/upload`, `/api/stream`

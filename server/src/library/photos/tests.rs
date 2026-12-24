@@ -226,9 +226,14 @@ async fn an_open_page_gets_its_photo_when_it_is_found() {
     let ana = lab.login("ana").await;
     // Without opening the list first: the index is built, and no photo looked for.
     let index = "/api/library/requiemArtists";
-    lab.s.library.photos.pause_for_tests(true);
+    let switch = async |on: bool| {
+        let body = Some(json!({ "external": on }));
+        let (status, _) = lab.json(Method::PUT, "/api/home/welcome", &ana, body).await;
+        assert_eq!(status, 200);
+    };
+    switch(false).await;
     let (_, v) = lab.json(Method::GET, index, &ana, None).await;
-    lab.s.library.photos.pause_for_tests(false);
+    switch(true).await;
     let all = v["subsonic-response"]["artists"]["index"][0]["artist"].clone();
     let faro = all.as_array().unwrap().iter();
     let faro = faro.clone().find(|a| a["name"] == "Faro Sur").unwrap();
@@ -331,6 +336,10 @@ struct Tube {
 }
 impl Tube {
     async fn new(catalogue: Value) -> Self {
+        Self::with(catalogue, true).await
+    }
+    /// `commons`: whether Wikimedia Commons is on too.
+    async fn with(catalogue: Value, commons: bool) -> Self {
         let dir = tempfile::tempdir().unwrap();
         let path = |name: &str| dir.path().join(name).to_str().unwrap().to_owned();
         std::fs::write(path("catalogue"), catalogue.to_string()).unwrap();
@@ -340,6 +349,8 @@ impl Tube {
             ("REQUIEM_HELPER_FAKE_MUSIC_LOG".into(), path("log")),
         ];
         let lab = Lab::new_with(None, |cfg| cfg.helper.env.extend(env)).await;
+        let off = &lab.s.providers.no_photos;
+        off.store(!commons, std::sync::atomic::Ordering::Relaxed);
         let asked = connect(&lab);
         Self { lab, asked, dir }
     }
@@ -448,6 +459,38 @@ async fn each_performer_of_a_song_gets_the_photo_of_their_own_channel() {
     assert_eq!(tube.log().len(), 2, "{:?}", tube.log());
 }
 
+/// A page credited under an artist's name on one of the person's songs is theirs, whatever it is
+/// called; of two, the one with the name. Found only by searching, it has to have that name.
+#[tokio::test]
+async fn a_credited_page_may_have_another_name() {
+    let tube = Tube::new(json!({
+        "credits:spaced00001": [credit("ToteFaro", Some(FARO))],
+        format!("page:{FARO}"): person("TOTE FARO", &[]),
+        format!("page:{OTRO}"): person("Otra Gente", &["Salitre"]),
+        format!("page:{NUBE}"): person("Nube Gris", &[]),
+        "named:Isla": [credit("Isla", Some(OTRO))],
+        "songs of:Isla salitre": [{"title": "Salitre", "artists": [credit("Isla", Some(OTRO))]}],
+    }))
+    .await;
+    tube.saved("Uno", "ToteFaro", "spaced00001").await;
+    for n in 1..4 {
+        let video = format!("both000000{n}");
+        tube.saved(&format!("Dos {n}"), "Nube Gris", &video).await;
+        // Known since they were downloaded.
+        let credits = [youtube::Credited {
+            name: "Nube Gris".into(),
+            channel_id: Some(if n == 3 { NUBE } else { OTRO }.into()),
+        }];
+        youtube::keep_credits(&tube.lab.s, &video, &credits).await;
+    }
+    tube.lab.song("s-isla", 1, "Salitre", "Isla").await;
+    let ana = tube.lab.login("ana").await;
+    let found = tube.sources(&ana).await;
+    assert_eq!(found["ToteFaro"], channel_page(FARO));
+    assert_eq!(found["Nube Gris"], channel_page(NUBE));
+    assert_eq!(found["Isla"], None);
+}
+
 /// The channel of a label, of a person, of somebody else, or of nobody, gives no face; and the name
 /// that stands for many is not even asked about.
 #[tokio::test]
@@ -455,21 +498,18 @@ async fn a_channel_that_is_not_the_artists_gives_no_photo() {
     let tube = Tube::new(json!({
         "credits:label000001": [credit("Voz Perdida", Some(ROTO))],
         "credits:other000001": [credit("Sello Norte", Some(FARO)), credit("Isla", None)],
-        "credits:moved000001": [credit("Eco Alto", Some(OTRO))],
         "credits:many0000001": [credit("Varios Artistas", Some(NUBE))],
         format!("page:{ROTO}"): json!({"artist": false}),
         format!("page:{FARO}"): person("Sello Norte", &[]),
-        format!("page:{OTRO}"): person("Eco Bajo", &[]),
         format!("page:{NUBE}"): person("Varios Artistas", &["Muchos"]),
     }))
     .await;
     tube.saved("Uno", "Voz Perdida", "label000001").await;
     tube.saved("Dos", "Isla", "other000001").await;
-    tube.saved("Tres", "Eco Alto", "moved000001").await;
     tube.saved("Muchos", "Varios Artistas", "many0000001").await;
     let ana = tube.lab.login("ana").await;
     let found = tube.sources(&ana).await;
-    assert_eq!(found.len(), 4);
+    assert_eq!(found.len(), 3);
     assert!(found.values().all(Option::is_none), "{found:?}");
     let log = tube.log().join("\n");
     assert!(
@@ -683,7 +723,7 @@ async fn who_somebody_listened_to_gets_the_photo_of_their_own_page() {
             one("NUBE GRIS", Some(NUBE)),
             one("Sal Fina", None),
             one("Voz Perdida", None),
-            one("Isla", None),
+            one("Isla", Some(OTRO)),
         ]
     );
     let v = tube.statistics(&ana).await;
@@ -781,5 +821,376 @@ async fn videos_that_say_nothing_leave_their_place_to_the_rest() {
     assert!(
         videos.iter().all(|video| asked.matches(video).count() == 1),
         "{asked}"
+    );
+}
+
+// A whole library ----------------------------------------------------------------------------------
+
+/// One visit to the list looks for everybody it lacks, the ones with more songs first, and the
+/// next visits ask nothing again.
+#[tokio::test]
+async fn one_visit_looks_for_the_whole_library() {
+    const ARTISTS: usize = 1010;
+    let tube = Tube::with(json!({}), false).await;
+    for n in 0..ARTISTS + 9 {
+        // The last one of the library has ten songs.
+        let artist = format!("Isla {}", n.min(ARTISTS - 1));
+        let (id, title) = (format!("s-{n:05}"), format!("Canto {n}"));
+        tube.lab.song(&id, 1, &title, &artist).await;
+    }
+    let ana = tube.lab.login("ana").await;
+    let list = "/api/library/requiemArtists";
+    let (_, v) = tube.lab.json(Method::GET, list, &ana, None).await;
+    let sent = &v["subsonic-response"]["artists"];
+    assert_eq!(
+        sent["index"][0]["artist"].as_array().unwrap().len(),
+        ARTISTS
+    );
+    assert!(sent["photosSince"].is_i64(), "more are on their way");
+    idle(&tube.lab).await;
+    let log = tube.log();
+    let named: Vec<&str> = log
+        .iter()
+        .filter_map(|line| line.strip_prefix("named "))
+        .flat_map(|line| line.split(" | "))
+        .collect();
+    assert_eq!(named.iter().collect::<HashSet<_>>().len(), ARTISTS);
+    assert_eq!(named.len(), ARTISTS, "nobody twice");
+    let most = format!("Isla {}", ARTISTS - 1);
+    assert!(
+        named[..BATCH].contains(&most.as_str()),
+        "{:?}",
+        &named[..BATCH]
+    );
+    let (_, v) = tube.lab.json(Method::GET, list, &ana, None).await;
+    idle(&tube.lab).await;
+    assert_eq!(
+        v["subsonic-response"]["artists"]["photosSince"],
+        Value::Null
+    );
+    assert_eq!(tube.log().len(), log.len());
+}
+
+/// YouTube Music fails while a library is being looked for: everybody waits for it to rest, and goes
+/// on without another visit.
+#[tokio::test]
+async fn a_rest_does_not_need_another_visit() {
+    const ARTISTS: usize = 20;
+    let mut up = json!({});
+    for n in 10..10 + ARTISTS {
+        let id = format!("UCisla{n}0000000000000000");
+        up[format!("credits:isla00000{n}")] = json!([credit(&format!("Isla {n}"), Some(&id))]);
+        up[format!("page:{id}")] = person(&format!("Isla {n}"), &[]);
+    }
+    let mut down = up.clone();
+    down["down"] = json!(true);
+    let tube = Tube::with(down, false).await;
+    for n in 10..10 + ARTISTS {
+        let video = format!("isla00000{n}");
+        tube.saved(&format!("Canto {n}"), &format!("Isla {n}"), &video)
+            .await;
+    }
+    let ana = tube.lab.login("ana").await;
+    assert!(
+        artists(&tube.lab, &ana)
+            .await
+            .values()
+            .all(|a| a.1.is_none())
+    );
+    let asked = tube.log().len();
+    let news = async || {
+        let path = "/api/library/requiemArtistPhotos?since=0";
+        let (_, v) = tube.lab.json(Method::GET, path, &ana, None).await;
+        let v = &v["subsonic-response"]["photos"];
+        (v["found"].as_object().unwrap().len(), v["pending"].clone())
+    };
+    assert_eq!(news().await, (0, json!(true)), "they wait");
+    assert_eq!(tube.log().len(), asked, "and nobody insists");
+    tube.knows(up);
+    tube.lab.s.library.photos.pause_for_tests(false);
+    idle(&tube.lab).await;
+    assert_eq!(news().await, (ARTISTS, json!(false)));
+}
+
+/// A source that fails again and again is left alone until somebody comes back.
+#[tokio::test]
+async fn nobody_waits_for_ever() {
+    let tube = Tube::with(json!({"down": true}), false).await;
+    for n in 0..20 {
+        let (id, artist) = (format!("s-{n}"), format!("Isla {n}"));
+        tube.lab.song(&id, 1, "Canto", &artist).await;
+    }
+    let ana = tube.lab.login("ana").await;
+    artists(&tube.lab, &ana).await;
+    for _ in 0..RESTS + 2 {
+        tube.lab.s.library.photos.pause_for_tests(false);
+        idle(&tube.lab).await;
+    }
+    let photos = &tube.lab.s.library.photos;
+    let state = |waiting: &Waiting| (waiting.running, waiting.len());
+    assert_eq!(state(&photos.lock()), (false, 0));
+    let asked = tube.log().len();
+    assert!(asked <= 2 * RESTS, "{asked}");
+    photos.pause_for_tests(false);
+    artists(&tube.lab, &ana).await;
+    assert!(tube.log().len() > asked, "a visit asks again");
+}
+
+/// What somebody is looking at goes before the lists, whichever source it waits for.
+#[tokio::test]
+async fn what_somebody_looks_at_goes_first() {
+    let tube = Tube::new(json!({})).await;
+    let one = |n: u8, open: bool| Wanted {
+        account: 1,
+        evidence: [n; 16],
+        who: Heard::new(format!("Isla {n}"), Vec::new(), Vec::new()),
+        titles: Vec::new(),
+        videos: Vec::new(),
+        channel: None,
+        open,
+        failed: 0,
+    };
+    let order = || {
+        let turn = next(&tube.lab.s);
+        let now = tube.lab.s.library.photos.lock().now.clone();
+        (turn.is_some(), now.iter().map(|e| e[0]).collect::<Vec<_>>())
+    };
+    {
+        let mut waiting = tube.lab.s.library.photos.lock();
+        waiting.first.extend((1..=16).map(|n| one(n, false)));
+        waiting.second.push_back((one(20, true), true));
+        waiting.second.push_back((one(21, false), true));
+    }
+    assert_eq!(order(), (true, vec![20]));
+    let first: Vec<u8> = (1..=15).collect();
+    assert_eq!(order(), (true, first));
+    tube.lab
+        .s
+        .library
+        .photos
+        .lock()
+        .first
+        .push_front(one(30, true));
+    assert_eq!(order(), (true, vec![30, 16]));
+    assert_eq!(order(), (true, vec![21]));
+    assert_eq!(order(), (false, vec![]));
+}
+
+/// What YouTube Music said is not asked again after a restart, though Wikimedia was still to come.
+#[tokio::test]
+async fn a_restart_goes_on_where_it_was() {
+    let tube = Tube::new(json!({})).await;
+    tube.lab.song("s-1", 1, "Mar abierto", "Faro Sur").await;
+    let well = tube.lab.s.providers.fake.lock().unwrap().clone();
+    *tube.lab.s.providers.fake.lock().unwrap() =
+        Some(Arc::new(|_: &HttpRequest| Err(TransportError::TimedOut)));
+    let ana = tube.lab.login("ana").await;
+    assert_eq!(artists(&tube.lab, &ana).await["Faro Sur"].1, None);
+    let asked = tube.log().len();
+    assert!(asked > 0);
+    *tube.lab.s.providers.fake.lock().unwrap() = well;
+    *tube.lab.s.library.photos.lock() = Waiting::default();
+    assert!(artists(&tube.lab, &ana).await["Faro Sur"].1.is_some());
+    assert_eq!(tube.log().len(), asked, "{:?}", tube.log());
+}
+
+/// A list that is open gets the photos as they are found, without reading the library again, and
+/// only its own.
+#[tokio::test]
+async fn an_open_list_completes_itself() {
+    let tube = Tube::new(json!({
+        "credits:faro0000001": [credit("Faro Sur", Some(FARO))],
+        format!("page:{FARO}"): person("Faro Sur", &[]),
+    }))
+    .await;
+    tube.saved("Uno", "Faro Sur", "faro0000001").await;
+    let (ana, bruno) = (tube.lab.login("ana").await, tube.lab.login("bruno").await);
+    let list = "/api/library/requiemArtists";
+    let (_, v) = tube.lab.json(Method::GET, list, &ana, None).await;
+    let sent = v["subsonic-response"]["artists"].clone();
+    let artist = &sent["index"][0]["artist"][0];
+    assert_eq!(artist["coverArt"], Value::Null);
+    let since = sent["photosSince"].as_i64().expect("one is on its way");
+    idle(&tube.lab).await;
+    let walks = tube.lab.calls("search3").await.len();
+    tube.lab.s.library.artists.forget_for_tests();
+    let news = async |token: &str, since: i64| {
+        let path = format!("/api/library/requiemArtistPhotos?since={since}");
+        let (status, v) = tube.lab.json(Method::GET, &path, token, None).await;
+        assert_eq!(status, 200, "{v}");
+        v["subsonic-response"]["photos"].clone()
+    };
+    let told = news(&ana, since).await;
+    assert_eq!(told["pending"], json!(false));
+    let cover = told["found"][artist["id"].as_str().unwrap()].as_str();
+    assert_eq!(picture(&tube.lab, &ana, cover.unwrap(), 160).await.0, 200);
+    let mark = told["mark"].as_i64().unwrap();
+    assert!(mark >= since);
+    assert_eq!(news(&ana, mark + 2 * OVERLAP_MS).await["found"], json!({}));
+    assert_eq!(news(&bruno, 0).await["found"], json!({}));
+    assert_eq!(tube.lab.calls("search3").await.len(), walks);
+    let bad = "/api/library/requiemArtistPhotos";
+    assert_eq!(tube.lab.json(Method::GET, bad, &ana, None).await.0, 422);
+}
+
+/// Accounts take turns, and an open page goes first.
+#[test]
+fn a_big_library_does_not_make_the_rest_wait() {
+    let of = |one: &(i64, bool, u32)| (one.0, one.1);
+    let mut queue: VecDeque<(i64, bool, u32)> = (0..5).map(|n| (1, false, n)).collect();
+    queue.extend([(2, false, 5), (2, false, 6)]);
+    let mut order = Vec::new();
+    let mut last = 0;
+    while !queue.is_empty() {
+        if order.len() == 2 {
+            queue.push_front((1, true, 9));
+        }
+        let batch = one_account(&mut queue, 2, last, of);
+        last = batch[0].0;
+        order.push(batch.iter().map(|one| one.2).collect::<Vec<_>>());
+    }
+    assert_eq!(order, [vec![0, 1], vec![5, 6], vec![9, 2], vec![3, 4]]);
+}
+
+// Chosen by hand -----------------------------------------------------------------------------------
+
+/// Sends a photo for an artist, an address or an image, and gives the answer.
+async fn choose(lab: &Lab, token: &str, id: &str, kind: &str, body: Vec<u8>) -> (u16, Value) {
+    use tower::ServiceExt;
+    let request = axum::http::Request::builder()
+        .method(Method::PUT)
+        .uri(format!("/api/artist-photos/{id}"))
+        .header("x-session-id", token)
+        .header(header::CONTENT_TYPE, kind)
+        .body(axum::body::Body::from(body))
+        .unwrap();
+    let response = lab.s.router().oneshot(request).await.unwrap();
+    let status = response.status().as_u16();
+    let body = axum::body::to_bytes(response.into_body(), 1 << 20).await;
+    let body = serde_json::from_slice(&body.unwrap()).unwrap_or(Value::Null);
+    (status, body)
+}
+fn link(to: &str) -> Vec<u8> {
+    json!({ "link": to }).to_string().into_bytes()
+}
+fn png(width: u32, height: u32) -> Vec<u8> {
+    let mut out = std::io::Cursor::new(Vec::new());
+    let image = image::RgbImage::from_pixel(width, height, image::Rgb([9, 90, 200]));
+    image.write_to(&mut out, image::ImageFormat::Png).unwrap();
+    out.into_inner()
+}
+
+/// The photo a person chooses goes before any other, for them alone, and stays without a cache or
+/// a provider until they take it back.
+#[tokio::test]
+async fn a_chosen_photo_goes_first_and_stays() {
+    let tube = Tube::new(json!({
+        "credits:faro0000001": [credit("Faro Sur", Some(FARO))],
+        format!("page:{FARO}"): person("Faro Sur", &[]),
+        format!("page:{NUBE}"): person("Otro nombre", &[]),
+    }))
+    .await;
+    let lab = &tube.lab;
+    tube.saved("Uno", "Faro Sur", "faro0000001").await;
+    tube.saved("Propia", "Eco Alto", "propia00001").await;
+    lab.nd.songs.lock().await[1]["_portrait"] = json!("ar-eco_00");
+    lab.song("s-b", 2, "Uno", "Faro Sur").await;
+    let (ana, bruno) = (lab.login("ana").await, lab.login("bruno").await);
+    let before = artists(lab, &ana).await;
+    let (faro, eco) = (&before["Faro Sur"], &before["Eco Alto"]);
+    // The page has another name, and that is the person's to say.
+    let page_of = format!("https://music.youtube.com/channel/{NUBE}?si=abc");
+    let (status, v) = choose(lab, &ana, &faro.0, "application/json", link(&page_of)).await;
+    assert_eq!(status, 200, "{v}");
+    let (status, v) = choose(lab, &ana, &eco.0, "image/png", png(1200, 800)).await;
+    assert_eq!(status, 200, "{v}");
+    let now = artists(lab, &ana).await;
+    let chosen = now["Eco Alto"].1.clone().unwrap();
+    assert_eq!(json!(chosen), v["coverArt"], "before the library's own");
+    assert_ne!(now["Faro Sur"].1, faro.1);
+    assert_eq!(picture(lab, &ana, &chosen, 500).await, (200, 500, 333));
+    assert_eq!(picture(lab, &ana, &chosen, 160).await, (200, 256, 170));
+    let of = page(lab, &ana, &faro.0).await;
+    assert_eq!(of["photoChosen"], json!(true));
+    assert_eq!(of["photoCredit"]["page"], json!(channel_page(NUBE)));
+    assert_eq!(page(lab, &ana, &eco.0).await["photoCredit"], Value::Null);
+    // Nobody else's.
+    assert_eq!(picture(lab, &bruno, &chosen, 160).await.0, 404);
+    let theirs = artists(lab, &bruno).await["Faro Sur"].1.clone();
+    assert_eq!(theirs, faro.1);
+    // Without the cache, and with the providers off.
+    let empty = lab.s.store.cache.write(|c| {
+        c.execute("DELETE FROM artist_photos", [])?;
+        Ok(())
+    });
+    empty.unwrap().await.unwrap();
+    let off = Some(json!({"external": false}));
+    lab.json(Method::PUT, "/api/home/welcome", &ana, off).await;
+    let cover = now["Faro Sur"].1.clone().unwrap();
+    assert_eq!(
+        artists(lab, &ana).await["Faro Sur"].1.as_ref(),
+        Some(&cover)
+    );
+    assert_eq!(picture(lab, &ana, &cover, 500).await.0, 200);
+    let (status, _) = choose(lab, &ana, &faro.0, "application/json", link(&page_of)).await;
+    assert_eq!(status, 409, "no provider is asked");
+    let gone = format!("/api/artist-photos/{}", eco.0);
+    assert_eq!(lab.json(Method::DELETE, &gone, &ana, None).await.0, 200);
+    let after = artists(lab, &ana).await;
+    assert_eq!(after["Eco Alto"].1, eco.1);
+    assert_eq!(picture(lab, &ana, &chosen, 160).await.0, 404);
+}
+
+/// What cannot be a photo is refused with its reason, and changes nothing.
+#[tokio::test]
+async fn a_choice_that_is_no_photo_is_refused() {
+    let tube = Tube::new(json!({ format!("page:{ROTO}"): json!({"artist": false}) })).await;
+    let lab = &tube.lab;
+    lab.song("s-1", 1, "Uno", "Faro Sur").await;
+    let ana = lab.login("ana").await;
+    let id = artists(lab, &ana).await["Faro Sur"].0.clone();
+    let not_an_artist = format!("https://music.youtube.com/channel/{ROTO}");
+    let other_site = format!("https://example.org/channel/{FARO}");
+    let wide = png(6000, 4001);
+    for (kind, body, status, why) in [
+        ("application/json", link("hola"), 422, "not the address"),
+        (
+            "application/json",
+            link("https://youtu.be/abcdefghijk"),
+            422,
+            "not the address",
+        ),
+        (
+            "application/json",
+            link(&other_site),
+            422,
+            "not the address",
+        ),
+        (
+            "application/json",
+            link(&not_an_artist),
+            422,
+            "not of an artist",
+        ),
+        ("application/json", b"{}".to_vec(), 422, ""),
+        ("application/json", link(&"x".repeat(5000)), 422, ""),
+        ("image/png", b"hola".to_vec(), 422, "choose a JPEG"),
+        ("image/png", vec![0; (8 << 20) + 1], 413, "8 MiB"),
+        ("image/png", wide, 413, "24 megapixels"),
+    ] {
+        let (got, v) = choose(lab, &ana, &id, kind, body).await;
+        assert_eq!(got, status, "{why}: {v}");
+        assert!(v["detail"].as_str().unwrap_or("").contains(why), "{v}");
+    }
+    let (status, _) = choose(lab, &ana, "credit-none", "image/png", png(9, 9)).await;
+    assert_eq!(status, 404);
+    tube.knows(json!({"down": true}));
+    let address = format!("https://music.youtube.com/channel/{FARO}");
+    let (status, _) = choose(lab, &ana, &id, "application/json", link(&address)).await;
+    assert_eq!(status, 503);
+    let of = page(lab, &ana, &id).await;
+    assert_eq!(
+        (&of["coverArt"], &of["photoChosen"]),
+        (&Value::Null, &Value::Null)
     );
 }
