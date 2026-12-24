@@ -47,10 +47,13 @@ Only Requiem is published; Navidrome lives on an internal Docker network. See
 On Linux with Docker Engine and Compose, in an empty folder (no clone, build or Python needed):
 
 ```sh
-V=1.0.0   # the version you install
+V=1.0.0-rc.1   # the version you install
 curl -fLO "https://github.com/davalonie/requiem/releases/download/v$V/compose.yaml"
 docker compose up -d --wait
 ```
+
+**1.0.0-rc.1 is a release candidate**, to try: 1.0 is not finished ([roadmap](ROADMAP.md)). The stable version is
+0.9.1, with [its own installation guide](https://github.com/davalonie/requiem/blob/v0.9.1/docs/installation.md).
 
 Open `http://localhost:8000` and press **Crear cuenta de administrador** with a user name and a password. Do it
 before publishing the server: until then, anyone who reaches it can. The single [installation guide](docs/installation.md)

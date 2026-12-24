@@ -92,7 +92,7 @@ Build the image from a clean checkout of the commit you deploy:
 
 ```sh
 REVISION=$(git rev-parse HEAD)
-docker build --build-arg REQUIEM_COMMIT=$REVISION --build-arg REQUIEM_VERSION=1.0.0 \
+docker build --build-arg REQUIEM_COMMIT=$REVISION --build-arg REQUIEM_VERSION=1.0.0-rc.1 \
   -f server/Dockerfile -t requiem:local-${REVISION:0:12} .
 python tools/release/smoke.py requiem:local-${REVISION:0:12}
 ```
@@ -106,9 +106,13 @@ Before publishing a beta, once its image is pushed, prepare the Compose files, w
 and attach them to the release:
 
 ```sh
-python3 tools/release/assets.py 1.0.0
-NEW="--image ghcr.io/davalonie/requiem:1.0.0 --compose runtime/release/1.0.0/compose.yaml"
+V=1.0.0-rc.1
+python3 tools/release/assets.py $V
+NEW="--image ghcr.io/davalonie/requiem:$V --compose runtime/release/$V/compose.yaml"
 python3 tools/release/stack_smoke.py $NEW
 python3 tools/release/stack_smoke.py $NEW --update-from 0.9.1
-gh release upload v1.0.0 runtime/release/1.0.0/*.yaml
+gh release upload v$V runtime/release/$V/*.yaml
 ```
+
+A release candidate is created with `gh release create --prerelease`, and its image does not take the `latest` tag:
+both stay on the last stable version.
