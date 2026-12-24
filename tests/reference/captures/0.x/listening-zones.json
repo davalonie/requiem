@@ -1,0 +1,7824 @@
+{
+ "backend": "fastapi-0.x",
+ "epoch": 1796126400,
+ "final_state": {
+  "accounts": [
+   {
+    "role": "admin",
+    "state": "active",
+    "user_id": "u-ana",
+    "username": "ana"
+   },
+   {
+    "role": "user",
+    "state": "active",
+    "user_id": "u-bruno",
+    "username": "bruno"
+   },
+   {
+    "role": "user",
+    "state": "active",
+    "user_id": "u-carla",
+    "username": "carla"
+   },
+   {
+    "role": "user",
+    "state": "disabled",
+    "user_id": "u-dora",
+    "username": "dora"
+   }
+  ],
+  "downloads": [
+   {
+    "error": "interrupted by restart",
+    "id": "dl-half",
+    "owner": "nd:u-ana",
+    "status": "error",
+    "title": "A medias"
+   },
+   {
+    "error": null,
+    "id": "dl-done",
+    "owner": "nd:u-ana",
+    "status": "done",
+    "title": "Completa"
+   }
+  ],
+  "import_batches": [],
+  "imports": [],
+  "listens": [
+   {
+    "id": "91fa5a63-a795-4ff5-93e4-bdf220f40b14",
+    "listened_seconds": 200.0,
+    "owner": "u-ana",
+    "started_at": 1796101200,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a1"
+    }
+   },
+   {
+    "id": "b5eec9ae-605e-4a72-8625-f710c08d6d20",
+    "listened_seconds": 245.0,
+    "owner": "u-ana",
+    "started_at": 1795971600,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a2"
+    }
+   },
+   {
+    "id": "b0999c95-e192-4714-b6d3-1dbb70743e22",
+    "listened_seconds": 230.0,
+    "owner": "u-ana",
+    "started_at": 1795842000,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-sh1"
+    }
+   },
+   {
+    "id": "e7b28b48-f0b7-48c4-861d-b24ca7d8fc51",
+    "listened_seconds": 210.0,
+    "owner": "u-ana",
+    "started_at": 1795712400,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-ref-0001"
+    }
+   },
+   {
+    "id": "634bcf0d-3011-439f-aa1f-d6cae0998357",
+    "listened_seconds": 200.0,
+    "owner": "u-ana",
+    "started_at": 1795582800,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a1"
+    }
+   },
+   {
+    "id": "86d8495c-e257-4c42-a6e6-84e645bee538",
+    "listened_seconds": 245.0,
+    "owner": "u-ana",
+    "started_at": 1795453200,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a2"
+    }
+   },
+   {
+    "id": "c5487966-57b0-480d-a796-782bc2869570",
+    "listened_seconds": 230.0,
+    "owner": "u-ana",
+    "started_at": 1795323600,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-sh1"
+    }
+   },
+   {
+    "id": "8ed45fb8-b00c-4f7e-a4b9-56e489c62c68",
+    "listened_seconds": 210.0,
+    "owner": "u-ana",
+    "started_at": 1795194000,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-ref-0001"
+    }
+   },
+   {
+    "id": "2c2ccc42-2136-46de-9593-9efafc08a502",
+    "listened_seconds": 200.0,
+    "owner": "u-ana",
+    "started_at": 1795064400,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a1"
+    }
+   },
+   {
+    "id": "e66eba4d-b378-4527-9f4e-4a1d54343a5c",
+    "listened_seconds": 245.0,
+    "owner": "u-ana",
+    "started_at": 1794934800,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a2"
+    }
+   },
+   {
+    "id": "fa9523f6-0b8e-4a92-aea8-018246e94cae",
+    "listened_seconds": 230.0,
+    "owner": "u-ana",
+    "started_at": 1794805200,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-sh1"
+    }
+   },
+   {
+    "id": "3aaa0c5e-ff41-4f0c-86ed-187e526e54ea",
+    "listened_seconds": 210.0,
+    "owner": "u-ana",
+    "started_at": 1794675600,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-ref-0001"
+    }
+   },
+   {
+    "id": "0b33bdc0-fe05-439b-8d67-1e72b7ea23e3",
+    "listened_seconds": 200.0,
+    "owner": "u-ana",
+    "started_at": 1794546000,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a1"
+    }
+   },
+   {
+    "id": "13167841-6173-4a62-9608-5380d911f295",
+    "listened_seconds": 245.0,
+    "owner": "u-ana",
+    "started_at": 1794416400,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a2"
+    }
+   },
+   {
+    "id": "ae4aa7a3-bd81-4b5d-bdd9-459545affadc",
+    "listened_seconds": 230.0,
+    "owner": "u-ana",
+    "started_at": 1794286800,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-sh1"
+    }
+   },
+   {
+    "id": "e507ac8f-b67e-470c-9a96-ef77abc7ca36",
+    "listened_seconds": 210.0,
+    "owner": "u-ana",
+    "started_at": 1794157200,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-ref-0001"
+    }
+   },
+   {
+    "id": "8f6ac7c3-f457-4322-973d-00e5f2edee64",
+    "listened_seconds": 200.0,
+    "owner": "u-ana",
+    "started_at": 1794027600,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a1"
+    }
+   },
+   {
+    "id": "4709c047-3ba1-4385-be59-144c13af9762",
+    "listened_seconds": 245.0,
+    "owner": "u-ana",
+    "started_at": 1793898000,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a2"
+    }
+   },
+   {
+    "id": "48f495e9-379d-4abf-a9aa-5adf2013d4ae",
+    "listened_seconds": 230.0,
+    "owner": "u-ana",
+    "started_at": 1793768400,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-sh1"
+    }
+   },
+   {
+    "id": "56aa4de9-773e-4747-8af6-b25e47b6283d",
+    "listened_seconds": 210.0,
+    "owner": "u-ana",
+    "started_at": 1793638800,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-ref-0001"
+    }
+   },
+   {
+    "id": "77c7da09-1a9f-4d22-a292-7d7f7dd8ee9d",
+    "listened_seconds": 200.0,
+    "owner": "u-ana",
+    "started_at": 1793509200,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a1"
+    }
+   },
+   {
+    "id": "8b3f7e90-44f3-48be-8838-4e461dd3dfa8",
+    "listened_seconds": 245.0,
+    "owner": "u-ana",
+    "started_at": 1793379600,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a2"
+    }
+   },
+   {
+    "id": "ec6dfd1a-25a7-4ca3-8493-db355998e7c8",
+    "listened_seconds": 230.0,
+    "owner": "u-ana",
+    "started_at": 1793250000,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-sh1"
+    }
+   },
+   {
+    "id": "bb55ac14-5649-472e-808f-e194f17b8eb9",
+    "listened_seconds": 210.0,
+    "owner": "u-ana",
+    "started_at": 1793120400,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-ref-0001"
+    }
+   },
+   {
+    "id": "b7496913-b3d6-4154-9d78-3120d96b1380",
+    "listened_seconds": 200.0,
+    "owner": "u-ana",
+    "started_at": 1792990800,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a1"
+    }
+   },
+   {
+    "id": "bfa2a13e-97b7-46bd-812d-650c7434c692",
+    "listened_seconds": 245.0,
+    "owner": "u-ana",
+    "started_at": 1792861200,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a2"
+    }
+   },
+   {
+    "id": "77c47410-653d-4baf-a612-32f2a90be4c8",
+    "listened_seconds": 230.0,
+    "owner": "u-ana",
+    "started_at": 1792731600,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-sh1"
+    }
+   },
+   {
+    "id": "9e443e2f-e097-4ec2-b7ad-937ea9171eb4",
+    "listened_seconds": 210.0,
+    "owner": "u-ana",
+    "started_at": 1792602000,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-ref-0001"
+    }
+   },
+   {
+    "id": "7493d2a1-0e49-4b01-98bd-95fb6b768c59",
+    "listened_seconds": 200.0,
+    "owner": "u-ana",
+    "started_at": 1792472400,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a1"
+    }
+   },
+   {
+    "id": "b8af8bef-686a-46d9-9f4d-61bc0febf7c3",
+    "listened_seconds": 245.0,
+    "owner": "u-ana",
+    "started_at": 1792342800,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a2"
+    }
+   },
+   {
+    "id": "eb0c5175-8a4c-4525-a6bd-d5afb9221717",
+    "listened_seconds": 230.0,
+    "owner": "u-ana",
+    "started_at": 1792213200,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-sh1"
+    }
+   },
+   {
+    "id": "40f2243b-01fa-40c4-b7bf-790715ef2c18",
+    "listened_seconds": 210.0,
+    "owner": "u-ana",
+    "started_at": 1792083600,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-ref-0001"
+    }
+   },
+   {
+    "id": "cfa43128-9bcc-4bda-902b-a1e1826373f0",
+    "listened_seconds": 200.0,
+    "owner": "u-ana",
+    "started_at": 1791954000,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a1"
+    }
+   },
+   {
+    "id": "ff2f3bc8-d9e4-4f00-a715-be40e60f0818",
+    "listened_seconds": 245.0,
+    "owner": "u-ana",
+    "started_at": 1791824400,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a2"
+    }
+   },
+   {
+    "id": "252eaeb2-85e1-4bf7-b3dd-15640f1ae68f",
+    "listened_seconds": 230.0,
+    "owner": "u-ana",
+    "started_at": 1791694800,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-sh1"
+    }
+   },
+   {
+    "id": "d96366ba-fac9-4a01-9768-8b4f9df372db",
+    "listened_seconds": 210.0,
+    "owner": "u-ana",
+    "started_at": 1791565200,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-ref-0001"
+    }
+   },
+   {
+    "id": "a951982a-e264-4e14-9bde-f8e236b518ce",
+    "listened_seconds": 200.0,
+    "owner": "u-ana",
+    "started_at": 1791435600,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a1"
+    }
+   },
+   {
+    "id": "4517ad4f-ceaa-4896-a5fc-d8a2aac64ffe",
+    "listened_seconds": 245.0,
+    "owner": "u-ana",
+    "started_at": 1791306000,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-a2"
+    }
+   },
+   {
+    "id": "1d48a562-7fb2-4e4d-b2f7-58fb37035464",
+    "listened_seconds": 230.0,
+    "owner": "u-ana",
+    "started_at": 1791176400,
+    "track": {
+     "source": "navidrome",
+     "source_id": "s-sh1"
+    }
+   },
+   {
+    "id": "0a9cbc50-b01a-4f93-8bb5-45ac34a610a7",
+    "listened_seconds": 210.0,
+    "owner": "u-ana",
+    "started_at": 1791046800,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-ref-0001"
+    }
+   },
+   {
+    "id": "7a2e1c40-0000-4000-8000-00000000000a",
+    "listened_seconds": 240.0,
+    "owner": "u-bruno",
+    "started_at": 1792881000,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-zone-bajamar"
+    }
+   },
+   {
+    "id": "7a2e1c40-0000-4000-8000-00000000000b",
+    "listened_seconds": 200.0,
+    "owner": "u-bruno",
+    "started_at": 1792888200,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-zone-cristal"
+    }
+   },
+   {
+    "id": "7a2e1c40-0000-4000-8000-00000000000c",
+    "listened_seconds": 200.0,
+    "owner": "u-bruno",
+    "started_at": 1792891800,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-zone-cristal"
+    }
+   },
+   {
+    "id": "7a2e1c40-0000-4000-8000-00000000000d",
+    "listened_seconds": 180.0,
+    "owner": "u-bruno",
+    "started_at": 1792969140,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-zone-lisboa"
+    }
+   },
+   {
+    "id": "7a2e1c40-0000-4000-8000-00000000000e",
+    "listened_seconds": 220.0,
+    "owner": "u-bruno",
+    "started_at": 1793489400,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-zone-oporto"
+    }
+   },
+   {
+    "id": "7a2e1c40-0000-4000-8000-00000000000f",
+    "listened_seconds": 260.0,
+    "owner": "u-bruno",
+    "started_at": 1793511000,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-zone-salinas"
+    }
+   },
+   {
+    "id": "7a2e1c40-0000-4000-8000-000000000001",
+    "listened_seconds": 260.0,
+    "owner": "u-bruno",
+    "started_at": 1793514600,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-zone-salinas"
+    }
+   },
+   {
+    "id": "7a2e1c40-0000-4000-8000-000000000002",
+    "listened_seconds": 300.0,
+    "owner": "u-bruno",
+    "started_at": 1788609600,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-zone-garza"
+    }
+   },
+   {
+    "id": "7a2e1c40-0000-4000-8000-000000000003",
+    "listened_seconds": 250.0,
+    "owner": "u-bruno",
+    "started_at": 1796034600,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-zone-estero"
+    }
+   }
+  ],
+  "manual_inbox": [],
+  "mixed_playlists": [
+   {
+    "id": "6b1f0d5e-0000-4000-8000-00000000a001",
+    "items": [
+     {
+      "entry": "eca835a7-77f2-4e11-9456-9e9e08af18c7",
+      "source": "navidrome",
+      "source_id": "s-a1"
+     },
+     {
+      "entry": "569784dc-88ee-44d0-9c6f-8782a7db4c50",
+      "source": "youtube",
+      "source_id": "yt-ref-0001"
+     },
+     {
+      "entry": "49c7df7d-163c-4ac3-9b23-f2177b8e3bdb",
+      "source": "navidrome",
+      "source_id": "s-a1"
+     }
+    ],
+    "name": "Mezcla de ana",
+    "owner": "u-ana",
+    "revision": 3
+   }
+  ],
+  "navidrome": {
+   "playlists": [],
+   "starred": []
+  },
+  "oidc_links": [
+   {
+    "issuer": "https://id.reference.invalid/application/o/requiem/",
+    "subject": "sub-carla",
+    "user_id": "u-carla"
+   }
+  ],
+  "preferences": [
+   {
+    "key": "track:youtube:yt-ref-0001",
+    "owner": "u-ana",
+    "value": {
+     "favorite": true,
+     "rating": 4,
+     "track": {
+      "album": "",
+      "artist": "Ola Lenta",
+      "duration": 210,
+      "source": "youtube",
+      "source_id": "yt-ref-0001",
+      "title": "Remoto"
+     }
+    }
+   }
+  ],
+  "sessions": [
+   {
+    "count": 1,
+    "user_id": "u-bruno"
+   }
+  ]
+ },
+ "format": 1,
+ "scenario": "listening-zones",
+ "seed": 59074,
+ "steps": [
+  {
+   "body": {
+    "json": {
+     "sessionId": "i7w2X8ttwjmLwQhGbAAV_-RTEhJ6GicQMTiNoI0elQo",
+     "userId": "u-bruno",
+     "username": "bruno"
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": [
+     {
+      "params": {},
+      "user": "u-bruno",
+      "verb": "ping"
+     },
+     {
+      "params": {},
+      "user": null,
+      "verb": "/auth/login"
+     },
+     {
+      "params": {},
+      "user": null,
+      "verb": "/api/user/u-bruno"
+     },
+     {
+      "params": {
+       "username": "bruno"
+      },
+      "user": "u-bruno",
+      "verb": "getUser"
+     }
+    ]
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "login-bruno",
+   "request": {
+    "as": null,
+    "client": "app",
+    "method": "POST",
+    "path": "/api/login"
+   },
+   "state_changes": {
+    "sessions": {
+     "added": [
+      {
+       "count": 1,
+       "user_id": "u-bruno"
+      }
+     ],
+     "removed": []
+    }
+   },
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "accepted": true,
+     "duplicate": false
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "listen-bajamar-a",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "POST",
+    "path": "/api/listening/events"
+   },
+   "state_changes": {
+    "listens": {
+     "added": [
+      {
+       "id": "7a2e1c40-0000-4000-8000-00000000000a",
+       "listened_seconds": 240.0,
+       "owner": "u-bruno",
+       "started_at": 1792881000,
+       "track": {
+        "source": "youtube",
+        "source_id": "yt-zone-bajamar"
+       }
+      }
+     ],
+     "removed": []
+    }
+   },
+   "status": 202
+  },
+  {
+   "body": {
+    "json": {
+     "accepted": true,
+     "duplicate": false
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "listen-cristal-b",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "POST",
+    "path": "/api/listening/events"
+   },
+   "state_changes": {
+    "listens": {
+     "added": [
+      {
+       "id": "7a2e1c40-0000-4000-8000-00000000000b",
+       "listened_seconds": 200.0,
+       "owner": "u-bruno",
+       "started_at": 1792888200,
+       "track": {
+        "source": "youtube",
+        "source_id": "yt-zone-cristal"
+       }
+      }
+     ],
+     "removed": []
+    }
+   },
+   "status": 202
+  },
+  {
+   "body": {
+    "json": {
+     "accepted": true,
+     "duplicate": false
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "listen-cristal-c",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "POST",
+    "path": "/api/listening/events"
+   },
+   "state_changes": {
+    "listens": {
+     "added": [
+      {
+       "id": "7a2e1c40-0000-4000-8000-00000000000c",
+       "listened_seconds": 200.0,
+       "owner": "u-bruno",
+       "started_at": 1792891800,
+       "track": {
+        "source": "youtube",
+        "source_id": "yt-zone-cristal"
+       }
+      }
+     ],
+     "removed": []
+    }
+   },
+   "status": 202
+  },
+  {
+   "body": {
+    "json": {
+     "accepted": true,
+     "duplicate": false
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "listen-lisboa-d",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "POST",
+    "path": "/api/listening/events"
+   },
+   "state_changes": {
+    "listens": {
+     "added": [
+      {
+       "id": "7a2e1c40-0000-4000-8000-00000000000d",
+       "listened_seconds": 180.0,
+       "owner": "u-bruno",
+       "started_at": 1792969140,
+       "track": {
+        "source": "youtube",
+        "source_id": "yt-zone-lisboa"
+       }
+      }
+     ],
+     "removed": []
+    }
+   },
+   "status": 202
+  },
+  {
+   "body": {
+    "json": {
+     "accepted": true,
+     "duplicate": false
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "listen-oporto-e",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "POST",
+    "path": "/api/listening/events"
+   },
+   "state_changes": {
+    "listens": {
+     "added": [
+      {
+       "id": "7a2e1c40-0000-4000-8000-00000000000e",
+       "listened_seconds": 220.0,
+       "owner": "u-bruno",
+       "started_at": 1793489400,
+       "track": {
+        "source": "youtube",
+        "source_id": "yt-zone-oporto"
+       }
+      }
+     ],
+     "removed": []
+    }
+   },
+   "status": 202
+  },
+  {
+   "body": {
+    "json": {
+     "accepted": true,
+     "duplicate": false
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "listen-salinas-f",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "POST",
+    "path": "/api/listening/events"
+   },
+   "state_changes": {
+    "listens": {
+     "added": [
+      {
+       "id": "7a2e1c40-0000-4000-8000-00000000000f",
+       "listened_seconds": 260.0,
+       "owner": "u-bruno",
+       "started_at": 1793511000,
+       "track": {
+        "source": "youtube",
+        "source_id": "yt-zone-salinas"
+       }
+      }
+     ],
+     "removed": []
+    }
+   },
+   "status": 202
+  },
+  {
+   "body": {
+    "json": {
+     "accepted": true,
+     "duplicate": false
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "listen-salinas-1",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "POST",
+    "path": "/api/listening/events"
+   },
+   "state_changes": {
+    "listens": {
+     "added": [
+      {
+       "id": "7a2e1c40-0000-4000-8000-000000000001",
+       "listened_seconds": 260.0,
+       "owner": "u-bruno",
+       "started_at": 1793514600,
+       "track": {
+        "source": "youtube",
+        "source_id": "yt-zone-salinas"
+       }
+      }
+     ],
+     "removed": []
+    }
+   },
+   "status": 202
+  },
+  {
+   "body": {
+    "json": {
+     "accepted": true,
+     "duplicate": false
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "listen-garza-2",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "POST",
+    "path": "/api/listening/events"
+   },
+   "state_changes": {
+    "listens": {
+     "added": [
+      {
+       "id": "7a2e1c40-0000-4000-8000-000000000002",
+       "listened_seconds": 300.0,
+       "owner": "u-bruno",
+       "started_at": 1788609600,
+       "track": {
+        "source": "youtube",
+        "source_id": "yt-zone-garza"
+       }
+      }
+     ],
+     "removed": []
+    }
+   },
+   "status": 202
+  },
+  {
+   "body": {
+    "json": {
+     "accepted": true,
+     "duplicate": false
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "listen-estero-3",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "POST",
+    "path": "/api/listening/events"
+   },
+   "state_changes": {
+    "listens": {
+     "added": [
+      {
+       "id": "7a2e1c40-0000-4000-8000-000000000003",
+       "listened_seconds": 250.0,
+       "owner": "u-bruno",
+       "started_at": 1796034600,
+       "track": {
+        "source": "youtube",
+        "source_id": "yt-zone-estero"
+       }
+      }
+     ],
+     "removed": []
+    }
+   },
+   "status": 202
+  },
+  {
+   "body": {
+    "json": {
+     "albums": [],
+     "artists": [
+      {
+       "count": 1,
+       "name": "Niebla y Sal",
+       "seconds": 250.0,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      }
+     ],
+     "count": 1,
+     "distinct": 1,
+     "recent": [
+      {
+       "at": 1796034600,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      }
+     ],
+     "seconds": 250.0,
+     "series": [
+      {
+       "date": "2026-11-25",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-26",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-27",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-28",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-29",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-30",
+       "seconds": 250.0
+      },
+      {
+       "date": "2026-12-01",
+       "seconds": 0
+      }
+     ],
+     "songs": [
+      {
+       "count": 1,
+       "name": "Estero",
+       "seconds": 250.0,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      }
+     ]
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "summary-week-madrid",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/listening/summary?period=week&tz=Europe/Madrid"
+   },
+   "state_changes": {},
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "albums": [],
+     "artists": [
+      {
+       "count": 1,
+       "name": "Niebla y Sal",
+       "seconds": 250.0,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      }
+     ],
+     "count": 1,
+     "distinct": 1,
+     "recent": [
+      {
+       "at": 1796034600,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      }
+     ],
+     "seconds": 250.0,
+     "series": [
+      {
+       "date": "2026-11-02",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-03",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-04",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-05",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-06",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-07",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-08",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-09",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-10",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-11",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-12",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-13",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-14",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-15",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-16",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-17",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-18",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-19",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-20",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-21",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-22",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-23",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-24",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-25",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-26",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-27",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-28",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-29",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-30",
+       "seconds": 250.0
+      },
+      {
+       "date": "2026-12-01",
+       "seconds": 0
+      }
+     ],
+     "songs": [
+      {
+       "count": 1,
+       "name": "Estero",
+       "seconds": 250.0,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      }
+     ]
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "summary-month-madrid",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/listening/summary?period=month&tz=Europe/Madrid"
+   },
+   "state_changes": {},
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "albums": [
+      {
+       "count": 3,
+       "name": "Sal",
+       "seconds": 820.0,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "count": 3,
+       "name": "Mareas",
+       "seconds": 640.0,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 240.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-bajamar",
+        "title": "Bajamar"
+       }
+      },
+      {
+       "count": 2,
+       "name": "Postales",
+       "seconds": 400.0,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano feat. Lúa Norte",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-lisboa",
+        "title": "Lisboa"
+       }
+      }
+     ],
+     "artists": [
+      {
+       "count": 4,
+       "name": "Niebla y Sal",
+       "seconds": 1070.0,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "count": 3,
+       "name": "Lúa Norte",
+       "seconds": 640.0,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 200.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-cristal",
+        "title": "Cristal"
+       }
+      },
+      {
+       "count": 2,
+       "name": "Vera Solano",
+       "seconds": 400.0,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano feat. Lúa Norte",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-lisboa",
+        "title": "Lisboa"
+       }
+      }
+     ],
+     "count": 9,
+     "distinct": 3,
+     "recent": [
+      {
+       "at": 1796034600,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      },
+      {
+       "at": 1793514600,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "at": 1793511000,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "at": 1793489400,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano",
+        "artist_mbids": [],
+        "duration": 220.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-oporto",
+        "title": "Oporto"
+       }
+      },
+      {
+       "at": 1792969140,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano feat. Lúa Norte",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-lisboa",
+        "title": "Lisboa"
+       }
+      },
+      {
+       "at": 1792891800,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 200.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-cristal",
+        "title": "Cristal"
+       }
+      },
+      {
+       "at": 1792888200,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 200.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-cristal",
+        "title": "Cristal"
+       }
+      },
+      {
+       "at": 1792881000,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 240.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-bajamar",
+        "title": "Bajamar"
+       }
+      },
+      {
+       "at": 1788609600,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 300.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-garza",
+        "title": "Garza"
+       }
+      }
+     ],
+     "seconds": 2110.0,
+     "series": [
+      {
+       "date": "2025-12-01",
+       "seconds": 0
+      },
+      {
+       "date": "2025-12-08",
+       "seconds": 0
+      },
+      {
+       "date": "2025-12-15",
+       "seconds": 0
+      },
+      {
+       "date": "2025-12-22",
+       "seconds": 0
+      },
+      {
+       "date": "2025-12-29",
+       "seconds": 0
+      },
+      {
+       "date": "2026-01-05",
+       "seconds": 0
+      },
+      {
+       "date": "2026-01-12",
+       "seconds": 0
+      },
+      {
+       "date": "2026-01-19",
+       "seconds": 0
+      },
+      {
+       "date": "2026-01-26",
+       "seconds": 0
+      },
+      {
+       "date": "2026-02-02",
+       "seconds": 0
+      },
+      {
+       "date": "2026-02-09",
+       "seconds": 0
+      },
+      {
+       "date": "2026-02-16",
+       "seconds": 0
+      },
+      {
+       "date": "2026-02-23",
+       "seconds": 0
+      },
+      {
+       "date": "2026-03-02",
+       "seconds": 0
+      },
+      {
+       "date": "2026-03-09",
+       "seconds": 0
+      },
+      {
+       "date": "2026-03-16",
+       "seconds": 0
+      },
+      {
+       "date": "2026-03-23",
+       "seconds": 0
+      },
+      {
+       "date": "2026-03-30",
+       "seconds": 0
+      },
+      {
+       "date": "2026-04-06",
+       "seconds": 0
+      },
+      {
+       "date": "2026-04-13",
+       "seconds": 0
+      },
+      {
+       "date": "2026-04-20",
+       "seconds": 0
+      },
+      {
+       "date": "2026-04-27",
+       "seconds": 0
+      },
+      {
+       "date": "2026-05-04",
+       "seconds": 0
+      },
+      {
+       "date": "2026-05-11",
+       "seconds": 0
+      },
+      {
+       "date": "2026-05-18",
+       "seconds": 0
+      },
+      {
+       "date": "2026-05-25",
+       "seconds": 0
+      },
+      {
+       "date": "2026-06-01",
+       "seconds": 0
+      },
+      {
+       "date": "2026-06-08",
+       "seconds": 0
+      },
+      {
+       "date": "2026-06-15",
+       "seconds": 0
+      },
+      {
+       "date": "2026-06-22",
+       "seconds": 0
+      },
+      {
+       "date": "2026-06-29",
+       "seconds": 0
+      },
+      {
+       "date": "2026-07-06",
+       "seconds": 0
+      },
+      {
+       "date": "2026-07-13",
+       "seconds": 0
+      },
+      {
+       "date": "2026-07-20",
+       "seconds": 0
+      },
+      {
+       "date": "2026-07-27",
+       "seconds": 0
+      },
+      {
+       "date": "2026-08-03",
+       "seconds": 0
+      },
+      {
+       "date": "2026-08-10",
+       "seconds": 0
+      },
+      {
+       "date": "2026-08-17",
+       "seconds": 0
+      },
+      {
+       "date": "2026-08-24",
+       "seconds": 0
+      },
+      {
+       "date": "2026-08-31",
+       "seconds": 300.0
+      },
+      {
+       "date": "2026-09-07",
+       "seconds": 0
+      },
+      {
+       "date": "2026-09-14",
+       "seconds": 0
+      },
+      {
+       "date": "2026-09-21",
+       "seconds": 0
+      },
+      {
+       "date": "2026-09-28",
+       "seconds": 0
+      },
+      {
+       "date": "2026-10-05",
+       "seconds": 0
+      },
+      {
+       "date": "2026-10-12",
+       "seconds": 0
+      },
+      {
+       "date": "2026-10-19",
+       "seconds": 820.0
+      },
+      {
+       "date": "2026-10-26",
+       "seconds": 740.0
+      },
+      {
+       "date": "2026-11-02",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-09",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-16",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-23",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-30",
+       "seconds": 250.0
+      }
+     ],
+     "songs": [
+      {
+       "count": 2,
+       "name": "Salinas",
+       "seconds": 520.0,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "count": 2,
+       "name": "Cristal",
+       "seconds": 400.0,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 200.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-cristal",
+        "title": "Cristal"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Garza",
+       "seconds": 300.0,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 300.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-garza",
+        "title": "Garza"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Estero",
+       "seconds": 250.0,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Bajamar",
+       "seconds": 240.0,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 240.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-bajamar",
+        "title": "Bajamar"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Oporto",
+       "seconds": 220.0,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano",
+        "artist_mbids": [],
+        "duration": 220.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-oporto",
+        "title": "Oporto"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Lisboa",
+       "seconds": 180.0,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano feat. Lúa Norte",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-lisboa",
+        "title": "Lisboa"
+       }
+      }
+     ]
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "summary-year-madrid",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/listening/summary?period=year&tz=Europe/Madrid"
+   },
+   "state_changes": {},
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "albums": [
+      {
+       "count": 3,
+       "name": "Sal",
+       "seconds": 820.0,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "count": 3,
+       "name": "Mareas",
+       "seconds": 640.0,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 240.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-bajamar",
+        "title": "Bajamar"
+       }
+      },
+      {
+       "count": 2,
+       "name": "Postales",
+       "seconds": 400.0,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano feat. Lúa Norte",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-lisboa",
+        "title": "Lisboa"
+       }
+      }
+     ],
+     "artists": [
+      {
+       "count": 4,
+       "name": "Niebla y Sal",
+       "seconds": 1070.0,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "count": 3,
+       "name": "Lúa Norte",
+       "seconds": 640.0,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 200.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-cristal",
+        "title": "Cristal"
+       }
+      },
+      {
+       "count": 2,
+       "name": "Vera Solano",
+       "seconds": 400.0,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano feat. Lúa Norte",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-lisboa",
+        "title": "Lisboa"
+       }
+      }
+     ],
+     "count": 9,
+     "distinct": 3,
+     "recent": [
+      {
+       "at": 1796034600,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      },
+      {
+       "at": 1793514600,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "at": 1793511000,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "at": 1793489400,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano",
+        "artist_mbids": [],
+        "duration": 220.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-oporto",
+        "title": "Oporto"
+       }
+      },
+      {
+       "at": 1792969140,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano feat. Lúa Norte",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-lisboa",
+        "title": "Lisboa"
+       }
+      },
+      {
+       "at": 1792891800,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 200.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-cristal",
+        "title": "Cristal"
+       }
+      },
+      {
+       "at": 1792888200,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 200.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-cristal",
+        "title": "Cristal"
+       }
+      },
+      {
+       "at": 1792881000,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 240.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-bajamar",
+        "title": "Bajamar"
+       }
+      },
+      {
+       "at": 1788609600,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 300.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-garza",
+        "title": "Garza"
+       }
+      }
+     ],
+     "seconds": 2110.0,
+     "series": [
+      {
+       "date": "2026-09-01",
+       "seconds": 300.0
+      },
+      {
+       "date": "2026-10-01",
+       "seconds": 820.0
+      },
+      {
+       "date": "2026-11-01",
+       "seconds": 990.0
+      },
+      {
+       "date": "2026-12-01",
+       "seconds": 0
+      }
+     ],
+     "songs": [
+      {
+       "count": 2,
+       "name": "Salinas",
+       "seconds": 520.0,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "count": 2,
+       "name": "Cristal",
+       "seconds": 400.0,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 200.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-cristal",
+        "title": "Cristal"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Garza",
+       "seconds": 300.0,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 300.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-garza",
+        "title": "Garza"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Estero",
+       "seconds": 250.0,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Bajamar",
+       "seconds": 240.0,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 240.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-bajamar",
+        "title": "Bajamar"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Oporto",
+       "seconds": 220.0,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano",
+        "artist_mbids": [],
+        "duration": 220.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-oporto",
+        "title": "Oporto"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Lisboa",
+       "seconds": 180.0,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano feat. Lúa Norte",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-lisboa",
+        "title": "Lisboa"
+       }
+      }
+     ]
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "summary-always-madrid",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/listening/summary?period=always&tz=Europe/Madrid"
+   },
+   "state_changes": {},
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "albums": [],
+     "artists": [
+      {
+       "count": 1,
+       "name": "Niebla y Sal",
+       "seconds": 250.0,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      }
+     ],
+     "count": 1,
+     "distinct": 1,
+     "recent": [
+      {
+       "at": 1796034600,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      }
+     ],
+     "seconds": 250.0,
+     "series": [
+      {
+       "date": "2026-11-25",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-26",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-27",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-28",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-29",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-30",
+       "seconds": 250.0
+      },
+      {
+       "date": "2026-12-01",
+       "seconds": 0
+      }
+     ],
+     "songs": [
+      {
+       "count": 1,
+       "name": "Estero",
+       "seconds": 250.0,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      }
+     ]
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "summary-week-new_york",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/listening/summary?period=week&tz=America/New_York"
+   },
+   "state_changes": {},
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "albums": [],
+     "artists": [
+      {
+       "count": 1,
+       "name": "Niebla y Sal",
+       "seconds": 250.0,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      }
+     ],
+     "count": 1,
+     "distinct": 1,
+     "recent": [
+      {
+       "at": 1796034600,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      }
+     ],
+     "seconds": 250.0,
+     "series": [
+      {
+       "date": "2026-11-02",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-03",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-04",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-05",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-06",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-07",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-08",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-09",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-10",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-11",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-12",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-13",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-14",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-15",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-16",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-17",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-18",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-19",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-20",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-21",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-22",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-23",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-24",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-25",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-26",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-27",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-28",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-29",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-30",
+       "seconds": 250.0
+      },
+      {
+       "date": "2026-12-01",
+       "seconds": 0
+      }
+     ],
+     "songs": [
+      {
+       "count": 1,
+       "name": "Estero",
+       "seconds": 250.0,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      }
+     ]
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "summary-month-new_york",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/listening/summary?period=month&tz=America/New_York"
+   },
+   "state_changes": {},
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "albums": [
+      {
+       "count": 3,
+       "name": "Sal",
+       "seconds": 820.0,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "count": 3,
+       "name": "Mareas",
+       "seconds": 640.0,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 240.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-bajamar",
+        "title": "Bajamar"
+       }
+      },
+      {
+       "count": 2,
+       "name": "Postales",
+       "seconds": 400.0,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano feat. Lúa Norte",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-lisboa",
+        "title": "Lisboa"
+       }
+      }
+     ],
+     "artists": [
+      {
+       "count": 4,
+       "name": "Niebla y Sal",
+       "seconds": 1070.0,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "count": 3,
+       "name": "Lúa Norte",
+       "seconds": 640.0,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 200.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-cristal",
+        "title": "Cristal"
+       }
+      },
+      {
+       "count": 2,
+       "name": "Vera Solano",
+       "seconds": 400.0,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano feat. Lúa Norte",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-lisboa",
+        "title": "Lisboa"
+       }
+      }
+     ],
+     "count": 9,
+     "distinct": 3,
+     "recent": [
+      {
+       "at": 1796034600,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      },
+      {
+       "at": 1793514600,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "at": 1793511000,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "at": 1793489400,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano",
+        "artist_mbids": [],
+        "duration": 220.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-oporto",
+        "title": "Oporto"
+       }
+      },
+      {
+       "at": 1792969140,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano feat. Lúa Norte",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-lisboa",
+        "title": "Lisboa"
+       }
+      },
+      {
+       "at": 1792891800,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 200.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-cristal",
+        "title": "Cristal"
+       }
+      },
+      {
+       "at": 1792888200,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 200.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-cristal",
+        "title": "Cristal"
+       }
+      },
+      {
+       "at": 1792881000,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 240.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-bajamar",
+        "title": "Bajamar"
+       }
+      },
+      {
+       "at": 1788609600,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 300.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-garza",
+        "title": "Garza"
+       }
+      }
+     ],
+     "seconds": 2110.0,
+     "series": [
+      {
+       "date": "2025-12-01",
+       "seconds": 0
+      },
+      {
+       "date": "2025-12-08",
+       "seconds": 0
+      },
+      {
+       "date": "2025-12-15",
+       "seconds": 0
+      },
+      {
+       "date": "2025-12-22",
+       "seconds": 0
+      },
+      {
+       "date": "2025-12-29",
+       "seconds": 0
+      },
+      {
+       "date": "2026-01-05",
+       "seconds": 0
+      },
+      {
+       "date": "2026-01-12",
+       "seconds": 0
+      },
+      {
+       "date": "2026-01-19",
+       "seconds": 0
+      },
+      {
+       "date": "2026-01-26",
+       "seconds": 0
+      },
+      {
+       "date": "2026-02-02",
+       "seconds": 0
+      },
+      {
+       "date": "2026-02-09",
+       "seconds": 0
+      },
+      {
+       "date": "2026-02-16",
+       "seconds": 0
+      },
+      {
+       "date": "2026-02-23",
+       "seconds": 0
+      },
+      {
+       "date": "2026-03-02",
+       "seconds": 0
+      },
+      {
+       "date": "2026-03-09",
+       "seconds": 0
+      },
+      {
+       "date": "2026-03-16",
+       "seconds": 0
+      },
+      {
+       "date": "2026-03-23",
+       "seconds": 0
+      },
+      {
+       "date": "2026-03-30",
+       "seconds": 0
+      },
+      {
+       "date": "2026-04-06",
+       "seconds": 0
+      },
+      {
+       "date": "2026-04-13",
+       "seconds": 0
+      },
+      {
+       "date": "2026-04-20",
+       "seconds": 0
+      },
+      {
+       "date": "2026-04-27",
+       "seconds": 0
+      },
+      {
+       "date": "2026-05-04",
+       "seconds": 0
+      },
+      {
+       "date": "2026-05-11",
+       "seconds": 0
+      },
+      {
+       "date": "2026-05-18",
+       "seconds": 0
+      },
+      {
+       "date": "2026-05-25",
+       "seconds": 0
+      },
+      {
+       "date": "2026-06-01",
+       "seconds": 0
+      },
+      {
+       "date": "2026-06-08",
+       "seconds": 0
+      },
+      {
+       "date": "2026-06-15",
+       "seconds": 0
+      },
+      {
+       "date": "2026-06-22",
+       "seconds": 0
+      },
+      {
+       "date": "2026-06-29",
+       "seconds": 0
+      },
+      {
+       "date": "2026-07-06",
+       "seconds": 0
+      },
+      {
+       "date": "2026-07-13",
+       "seconds": 0
+      },
+      {
+       "date": "2026-07-20",
+       "seconds": 0
+      },
+      {
+       "date": "2026-07-27",
+       "seconds": 0
+      },
+      {
+       "date": "2026-08-03",
+       "seconds": 0
+      },
+      {
+       "date": "2026-08-10",
+       "seconds": 0
+      },
+      {
+       "date": "2026-08-17",
+       "seconds": 0
+      },
+      {
+       "date": "2026-08-24",
+       "seconds": 0
+      },
+      {
+       "date": "2026-08-31",
+       "seconds": 300.0
+      },
+      {
+       "date": "2026-09-07",
+       "seconds": 0
+      },
+      {
+       "date": "2026-09-14",
+       "seconds": 0
+      },
+      {
+       "date": "2026-09-21",
+       "seconds": 0
+      },
+      {
+       "date": "2026-09-28",
+       "seconds": 0
+      },
+      {
+       "date": "2026-10-05",
+       "seconds": 0
+      },
+      {
+       "date": "2026-10-12",
+       "seconds": 0
+      },
+      {
+       "date": "2026-10-19",
+       "seconds": 820.0
+      },
+      {
+       "date": "2026-10-26",
+       "seconds": 740.0
+      },
+      {
+       "date": "2026-11-02",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-09",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-16",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-23",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-30",
+       "seconds": 250.0
+      }
+     ],
+     "songs": [
+      {
+       "count": 2,
+       "name": "Salinas",
+       "seconds": 520.0,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "count": 2,
+       "name": "Cristal",
+       "seconds": 400.0,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 200.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-cristal",
+        "title": "Cristal"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Garza",
+       "seconds": 300.0,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 300.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-garza",
+        "title": "Garza"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Estero",
+       "seconds": 250.0,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Bajamar",
+       "seconds": 240.0,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 240.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-bajamar",
+        "title": "Bajamar"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Oporto",
+       "seconds": 220.0,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano",
+        "artist_mbids": [],
+        "duration": 220.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-oporto",
+        "title": "Oporto"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Lisboa",
+       "seconds": 180.0,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano feat. Lúa Norte",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-lisboa",
+        "title": "Lisboa"
+       }
+      }
+     ]
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "summary-year-new_york",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/listening/summary?period=year&tz=America/New_York"
+   },
+   "state_changes": {},
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "albums": [
+      {
+       "count": 3,
+       "name": "Sal",
+       "seconds": 820.0,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "count": 3,
+       "name": "Mareas",
+       "seconds": 640.0,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 240.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-bajamar",
+        "title": "Bajamar"
+       }
+      },
+      {
+       "count": 2,
+       "name": "Postales",
+       "seconds": 400.0,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano feat. Lúa Norte",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-lisboa",
+        "title": "Lisboa"
+       }
+      }
+     ],
+     "artists": [
+      {
+       "count": 4,
+       "name": "Niebla y Sal",
+       "seconds": 1070.0,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "count": 3,
+       "name": "Lúa Norte",
+       "seconds": 640.0,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 200.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-cristal",
+        "title": "Cristal"
+       }
+      },
+      {
+       "count": 2,
+       "name": "Vera Solano",
+       "seconds": 400.0,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano feat. Lúa Norte",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-lisboa",
+        "title": "Lisboa"
+       }
+      }
+     ],
+     "count": 9,
+     "distinct": 3,
+     "recent": [
+      {
+       "at": 1796034600,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      },
+      {
+       "at": 1793514600,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "at": 1793511000,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "at": 1793489400,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano",
+        "artist_mbids": [],
+        "duration": 220.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-oporto",
+        "title": "Oporto"
+       }
+      },
+      {
+       "at": 1792969140,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano feat. Lúa Norte",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-lisboa",
+        "title": "Lisboa"
+       }
+      },
+      {
+       "at": 1792891800,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 200.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-cristal",
+        "title": "Cristal"
+       }
+      },
+      {
+       "at": 1792888200,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 200.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-cristal",
+        "title": "Cristal"
+       }
+      },
+      {
+       "at": 1792881000,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 240.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-bajamar",
+        "title": "Bajamar"
+       }
+      },
+      {
+       "at": 1788609600,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 300.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-garza",
+        "title": "Garza"
+       }
+      }
+     ],
+     "seconds": 2110.0,
+     "series": [
+      {
+       "date": "2026-09-01",
+       "seconds": 300.0
+      },
+      {
+       "date": "2026-10-01",
+       "seconds": 1040.0
+      },
+      {
+       "date": "2026-11-01",
+       "seconds": 770.0
+      },
+      {
+       "date": "2026-12-01",
+       "seconds": 0
+      }
+     ],
+     "songs": [
+      {
+       "count": 2,
+       "name": "Salinas",
+       "seconds": 520.0,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "count": 2,
+       "name": "Cristal",
+       "seconds": 400.0,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 200.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-cristal",
+        "title": "Cristal"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Garza",
+       "seconds": 300.0,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 300.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-garza",
+        "title": "Garza"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Estero",
+       "seconds": 250.0,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Bajamar",
+       "seconds": 240.0,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 240.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-bajamar",
+        "title": "Bajamar"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Oporto",
+       "seconds": 220.0,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano",
+        "artist_mbids": [],
+        "duration": 220.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-oporto",
+        "title": "Oporto"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Lisboa",
+       "seconds": 180.0,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano feat. Lúa Norte",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-lisboa",
+        "title": "Lisboa"
+       }
+      }
+     ]
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "summary-always-new_york",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/listening/summary?period=always&tz=America/New_York"
+   },
+   "state_changes": {},
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "albums": [],
+     "artists": [
+      {
+       "count": 1,
+       "name": "Niebla y Sal",
+       "seconds": 250.0,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      }
+     ],
+     "count": 1,
+     "distinct": 1,
+     "recent": [
+      {
+       "at": 1796034600,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      }
+     ],
+     "seconds": 250.0,
+     "series": [
+      {
+       "date": "2026-11-26",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-27",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-28",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-29",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-30",
+       "seconds": 0
+      },
+      {
+       "date": "2026-12-01",
+       "seconds": 250.0
+      },
+      {
+       "date": "2026-12-02",
+       "seconds": 0
+      }
+     ],
+     "songs": [
+      {
+       "count": 1,
+       "name": "Estero",
+       "seconds": 250.0,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      }
+     ]
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "summary-week-chatham",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/listening/summary?period=week&tz=Pacific/Chatham"
+   },
+   "state_changes": {},
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "albums": [],
+     "artists": [
+      {
+       "count": 1,
+       "name": "Niebla y Sal",
+       "seconds": 250.0,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      }
+     ],
+     "count": 1,
+     "distinct": 1,
+     "recent": [
+      {
+       "at": 1796034600,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      }
+     ],
+     "seconds": 250.0,
+     "series": [
+      {
+       "date": "2026-11-03",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-04",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-05",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-06",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-07",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-08",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-09",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-10",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-11",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-12",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-13",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-14",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-15",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-16",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-17",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-18",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-19",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-20",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-21",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-22",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-23",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-24",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-25",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-26",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-27",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-28",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-29",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-30",
+       "seconds": 0
+      },
+      {
+       "date": "2026-12-01",
+       "seconds": 250.0
+      },
+      {
+       "date": "2026-12-02",
+       "seconds": 0
+      }
+     ],
+     "songs": [
+      {
+       "count": 1,
+       "name": "Estero",
+       "seconds": 250.0,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      }
+     ]
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "summary-month-chatham",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/listening/summary?period=month&tz=Pacific/Chatham"
+   },
+   "state_changes": {},
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "albums": [
+      {
+       "count": 3,
+       "name": "Sal",
+       "seconds": 820.0,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "count": 3,
+       "name": "Mareas",
+       "seconds": 640.0,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 240.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-bajamar",
+        "title": "Bajamar"
+       }
+      },
+      {
+       "count": 2,
+       "name": "Postales",
+       "seconds": 400.0,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano feat. Lúa Norte",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-lisboa",
+        "title": "Lisboa"
+       }
+      }
+     ],
+     "artists": [
+      {
+       "count": 4,
+       "name": "Niebla y Sal",
+       "seconds": 1070.0,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "count": 3,
+       "name": "Lúa Norte",
+       "seconds": 640.0,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 200.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-cristal",
+        "title": "Cristal"
+       }
+      },
+      {
+       "count": 2,
+       "name": "Vera Solano",
+       "seconds": 400.0,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano feat. Lúa Norte",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-lisboa",
+        "title": "Lisboa"
+       }
+      }
+     ],
+     "count": 9,
+     "distinct": 3,
+     "recent": [
+      {
+       "at": 1796034600,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      },
+      {
+       "at": 1793514600,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "at": 1793511000,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "at": 1793489400,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano",
+        "artist_mbids": [],
+        "duration": 220.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-oporto",
+        "title": "Oporto"
+       }
+      },
+      {
+       "at": 1792969140,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano feat. Lúa Norte",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-lisboa",
+        "title": "Lisboa"
+       }
+      },
+      {
+       "at": 1792891800,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 200.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-cristal",
+        "title": "Cristal"
+       }
+      },
+      {
+       "at": 1792888200,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 200.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-cristal",
+        "title": "Cristal"
+       }
+      },
+      {
+       "at": 1792881000,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 240.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-bajamar",
+        "title": "Bajamar"
+       }
+      },
+      {
+       "at": 1788609600,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 300.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-garza",
+        "title": "Garza"
+       }
+      }
+     ],
+     "seconds": 2110.0,
+     "series": [
+      {
+       "date": "2025-12-01",
+       "seconds": 0
+      },
+      {
+       "date": "2025-12-08",
+       "seconds": 0
+      },
+      {
+       "date": "2025-12-15",
+       "seconds": 0
+      },
+      {
+       "date": "2025-12-22",
+       "seconds": 0
+      },
+      {
+       "date": "2025-12-29",
+       "seconds": 0
+      },
+      {
+       "date": "2026-01-05",
+       "seconds": 0
+      },
+      {
+       "date": "2026-01-12",
+       "seconds": 0
+      },
+      {
+       "date": "2026-01-19",
+       "seconds": 0
+      },
+      {
+       "date": "2026-01-26",
+       "seconds": 0
+      },
+      {
+       "date": "2026-02-02",
+       "seconds": 0
+      },
+      {
+       "date": "2026-02-09",
+       "seconds": 0
+      },
+      {
+       "date": "2026-02-16",
+       "seconds": 0
+      },
+      {
+       "date": "2026-02-23",
+       "seconds": 0
+      },
+      {
+       "date": "2026-03-02",
+       "seconds": 0
+      },
+      {
+       "date": "2026-03-09",
+       "seconds": 0
+      },
+      {
+       "date": "2026-03-16",
+       "seconds": 0
+      },
+      {
+       "date": "2026-03-23",
+       "seconds": 0
+      },
+      {
+       "date": "2026-03-30",
+       "seconds": 0
+      },
+      {
+       "date": "2026-04-06",
+       "seconds": 0
+      },
+      {
+       "date": "2026-04-13",
+       "seconds": 0
+      },
+      {
+       "date": "2026-04-20",
+       "seconds": 0
+      },
+      {
+       "date": "2026-04-27",
+       "seconds": 0
+      },
+      {
+       "date": "2026-05-04",
+       "seconds": 0
+      },
+      {
+       "date": "2026-05-11",
+       "seconds": 0
+      },
+      {
+       "date": "2026-05-18",
+       "seconds": 0
+      },
+      {
+       "date": "2026-05-25",
+       "seconds": 0
+      },
+      {
+       "date": "2026-06-01",
+       "seconds": 0
+      },
+      {
+       "date": "2026-06-08",
+       "seconds": 0
+      },
+      {
+       "date": "2026-06-15",
+       "seconds": 0
+      },
+      {
+       "date": "2026-06-22",
+       "seconds": 0
+      },
+      {
+       "date": "2026-06-29",
+       "seconds": 0
+      },
+      {
+       "date": "2026-07-06",
+       "seconds": 0
+      },
+      {
+       "date": "2026-07-13",
+       "seconds": 0
+      },
+      {
+       "date": "2026-07-20",
+       "seconds": 0
+      },
+      {
+       "date": "2026-07-27",
+       "seconds": 0
+      },
+      {
+       "date": "2026-08-03",
+       "seconds": 0
+      },
+      {
+       "date": "2026-08-10",
+       "seconds": 0
+      },
+      {
+       "date": "2026-08-17",
+       "seconds": 0
+      },
+      {
+       "date": "2026-08-24",
+       "seconds": 0
+      },
+      {
+       "date": "2026-08-31",
+       "seconds": 300.0
+      },
+      {
+       "date": "2026-09-07",
+       "seconds": 0
+      },
+      {
+       "date": "2026-09-14",
+       "seconds": 0
+      },
+      {
+       "date": "2026-09-21",
+       "seconds": 0
+      },
+      {
+       "date": "2026-09-28",
+       "seconds": 0
+      },
+      {
+       "date": "2026-10-05",
+       "seconds": 0
+      },
+      {
+       "date": "2026-10-12",
+       "seconds": 0
+      },
+      {
+       "date": "2026-10-19",
+       "seconds": 640.0
+      },
+      {
+       "date": "2026-10-26",
+       "seconds": 920.0
+      },
+      {
+       "date": "2026-11-02",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-09",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-16",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-23",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-30",
+       "seconds": 250.0
+      }
+     ],
+     "songs": [
+      {
+       "count": 2,
+       "name": "Salinas",
+       "seconds": 520.0,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "count": 2,
+       "name": "Cristal",
+       "seconds": 400.0,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 200.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-cristal",
+        "title": "Cristal"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Garza",
+       "seconds": 300.0,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 300.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-garza",
+        "title": "Garza"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Estero",
+       "seconds": 250.0,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Bajamar",
+       "seconds": 240.0,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 240.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-bajamar",
+        "title": "Bajamar"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Oporto",
+       "seconds": 220.0,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano",
+        "artist_mbids": [],
+        "duration": 220.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-oporto",
+        "title": "Oporto"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Lisboa",
+       "seconds": 180.0,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano feat. Lúa Norte",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-lisboa",
+        "title": "Lisboa"
+       }
+      }
+     ]
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "summary-year-chatham",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/listening/summary?period=year&tz=Pacific/Chatham"
+   },
+   "state_changes": {},
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "albums": [
+      {
+       "count": 3,
+       "name": "Sal",
+       "seconds": 820.0,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "count": 3,
+       "name": "Mareas",
+       "seconds": 640.0,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 240.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-bajamar",
+        "title": "Bajamar"
+       }
+      },
+      {
+       "count": 2,
+       "name": "Postales",
+       "seconds": 400.0,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano feat. Lúa Norte",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-lisboa",
+        "title": "Lisboa"
+       }
+      }
+     ],
+     "artists": [
+      {
+       "count": 4,
+       "name": "Niebla y Sal",
+       "seconds": 1070.0,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "count": 3,
+       "name": "Lúa Norte",
+       "seconds": 640.0,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 200.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-cristal",
+        "title": "Cristal"
+       }
+      },
+      {
+       "count": 2,
+       "name": "Vera Solano",
+       "seconds": 400.0,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano feat. Lúa Norte",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-lisboa",
+        "title": "Lisboa"
+       }
+      }
+     ],
+     "count": 9,
+     "distinct": 3,
+     "recent": [
+      {
+       "at": 1796034600,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      },
+      {
+       "at": 1793514600,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "at": 1793511000,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "at": 1793489400,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano",
+        "artist_mbids": [],
+        "duration": 220.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-oporto",
+        "title": "Oporto"
+       }
+      },
+      {
+       "at": 1792969140,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano feat. Lúa Norte",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-lisboa",
+        "title": "Lisboa"
+       }
+      },
+      {
+       "at": 1792891800,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 200.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-cristal",
+        "title": "Cristal"
+       }
+      },
+      {
+       "at": 1792888200,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 200.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-cristal",
+        "title": "Cristal"
+       }
+      },
+      {
+       "at": 1792881000,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 240.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-bajamar",
+        "title": "Bajamar"
+       }
+      },
+      {
+       "at": 1788609600,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 300.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-garza",
+        "title": "Garza"
+       }
+      }
+     ],
+     "seconds": 2110.0,
+     "series": [
+      {
+       "date": "2026-09-01",
+       "seconds": 300.0
+      },
+      {
+       "date": "2026-10-01",
+       "seconds": 820.0
+      },
+      {
+       "date": "2026-11-01",
+       "seconds": 740.0
+      },
+      {
+       "date": "2026-12-01",
+       "seconds": 250.0
+      }
+     ],
+     "songs": [
+      {
+       "count": 2,
+       "name": "Salinas",
+       "seconds": 520.0,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "count": 2,
+       "name": "Cristal",
+       "seconds": 400.0,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 200.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-cristal",
+        "title": "Cristal"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Garza",
+       "seconds": 300.0,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 300.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-garza",
+        "title": "Garza"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Estero",
+       "seconds": 250.0,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Bajamar",
+       "seconds": 240.0,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 240.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-bajamar",
+        "title": "Bajamar"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Oporto",
+       "seconds": 220.0,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano",
+        "artist_mbids": [],
+        "duration": 220.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-oporto",
+        "title": "Oporto"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Lisboa",
+       "seconds": 180.0,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano feat. Lúa Norte",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-lisboa",
+        "title": "Lisboa"
+       }
+      }
+     ]
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "summary-always-chatham",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/listening/summary?period=always&tz=Pacific/Chatham"
+   },
+   "state_changes": {},
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "albums": [],
+     "artists": [
+      {
+       "count": 1,
+       "name": "Niebla y Sal",
+       "seconds": 250.0,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      }
+     ],
+     "count": 1,
+     "distinct": 1,
+     "recent": [
+      {
+       "at": 1796034600,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      }
+     ],
+     "seconds": 250.0,
+     "series": [
+      {
+       "date": "2026-11-25",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-26",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-27",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-28",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-29",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-30",
+       "seconds": 250.0
+      },
+      {
+       "date": "2026-12-01",
+       "seconds": 0
+      }
+     ],
+     "songs": [
+      {
+       "count": 1,
+       "name": "Estero",
+       "seconds": 250.0,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      }
+     ]
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "summary-week-kolkata",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/listening/summary?period=week&tz=Asia/Kolkata"
+   },
+   "state_changes": {},
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "albums": [],
+     "artists": [
+      {
+       "count": 1,
+       "name": "Niebla y Sal",
+       "seconds": 250.0,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      }
+     ],
+     "count": 1,
+     "distinct": 1,
+     "recent": [
+      {
+       "at": 1796034600,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      }
+     ],
+     "seconds": 250.0,
+     "series": [
+      {
+       "date": "2026-11-02",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-03",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-04",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-05",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-06",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-07",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-08",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-09",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-10",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-11",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-12",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-13",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-14",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-15",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-16",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-17",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-18",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-19",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-20",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-21",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-22",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-23",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-24",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-25",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-26",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-27",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-28",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-29",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-30",
+       "seconds": 250.0
+      },
+      {
+       "date": "2026-12-01",
+       "seconds": 0
+      }
+     ],
+     "songs": [
+      {
+       "count": 1,
+       "name": "Estero",
+       "seconds": 250.0,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      }
+     ]
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "summary-month-kolkata",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/listening/summary?period=month&tz=Asia/Kolkata"
+   },
+   "state_changes": {},
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "albums": [
+      {
+       "count": 3,
+       "name": "Sal",
+       "seconds": 820.0,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "count": 3,
+       "name": "Mareas",
+       "seconds": 640.0,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 240.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-bajamar",
+        "title": "Bajamar"
+       }
+      },
+      {
+       "count": 2,
+       "name": "Postales",
+       "seconds": 400.0,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano feat. Lúa Norte",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-lisboa",
+        "title": "Lisboa"
+       }
+      }
+     ],
+     "artists": [
+      {
+       "count": 4,
+       "name": "Niebla y Sal",
+       "seconds": 1070.0,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "count": 3,
+       "name": "Lúa Norte",
+       "seconds": 640.0,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 200.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-cristal",
+        "title": "Cristal"
+       }
+      },
+      {
+       "count": 2,
+       "name": "Vera Solano",
+       "seconds": 400.0,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano feat. Lúa Norte",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-lisboa",
+        "title": "Lisboa"
+       }
+      }
+     ],
+     "count": 9,
+     "distinct": 3,
+     "recent": [
+      {
+       "at": 1796034600,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      },
+      {
+       "at": 1793514600,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "at": 1793511000,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "at": 1793489400,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano",
+        "artist_mbids": [],
+        "duration": 220.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-oporto",
+        "title": "Oporto"
+       }
+      },
+      {
+       "at": 1792969140,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano feat. Lúa Norte",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-lisboa",
+        "title": "Lisboa"
+       }
+      },
+      {
+       "at": 1792891800,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 200.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-cristal",
+        "title": "Cristal"
+       }
+      },
+      {
+       "at": 1792888200,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 200.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-cristal",
+        "title": "Cristal"
+       }
+      },
+      {
+       "at": 1792881000,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 240.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-bajamar",
+        "title": "Bajamar"
+       }
+      },
+      {
+       "at": 1788609600,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 300.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-garza",
+        "title": "Garza"
+       }
+      }
+     ],
+     "seconds": 2110.0,
+     "series": [
+      {
+       "date": "2025-12-01",
+       "seconds": 0
+      },
+      {
+       "date": "2025-12-08",
+       "seconds": 0
+      },
+      {
+       "date": "2025-12-15",
+       "seconds": 0
+      },
+      {
+       "date": "2025-12-22",
+       "seconds": 0
+      },
+      {
+       "date": "2025-12-29",
+       "seconds": 0
+      },
+      {
+       "date": "2026-01-05",
+       "seconds": 0
+      },
+      {
+       "date": "2026-01-12",
+       "seconds": 0
+      },
+      {
+       "date": "2026-01-19",
+       "seconds": 0
+      },
+      {
+       "date": "2026-01-26",
+       "seconds": 0
+      },
+      {
+       "date": "2026-02-02",
+       "seconds": 0
+      },
+      {
+       "date": "2026-02-09",
+       "seconds": 0
+      },
+      {
+       "date": "2026-02-16",
+       "seconds": 0
+      },
+      {
+       "date": "2026-02-23",
+       "seconds": 0
+      },
+      {
+       "date": "2026-03-02",
+       "seconds": 0
+      },
+      {
+       "date": "2026-03-09",
+       "seconds": 0
+      },
+      {
+       "date": "2026-03-16",
+       "seconds": 0
+      },
+      {
+       "date": "2026-03-23",
+       "seconds": 0
+      },
+      {
+       "date": "2026-03-30",
+       "seconds": 0
+      },
+      {
+       "date": "2026-04-06",
+       "seconds": 0
+      },
+      {
+       "date": "2026-04-13",
+       "seconds": 0
+      },
+      {
+       "date": "2026-04-20",
+       "seconds": 0
+      },
+      {
+       "date": "2026-04-27",
+       "seconds": 0
+      },
+      {
+       "date": "2026-05-04",
+       "seconds": 0
+      },
+      {
+       "date": "2026-05-11",
+       "seconds": 0
+      },
+      {
+       "date": "2026-05-18",
+       "seconds": 0
+      },
+      {
+       "date": "2026-05-25",
+       "seconds": 0
+      },
+      {
+       "date": "2026-06-01",
+       "seconds": 0
+      },
+      {
+       "date": "2026-06-08",
+       "seconds": 0
+      },
+      {
+       "date": "2026-06-15",
+       "seconds": 0
+      },
+      {
+       "date": "2026-06-22",
+       "seconds": 0
+      },
+      {
+       "date": "2026-06-29",
+       "seconds": 0
+      },
+      {
+       "date": "2026-07-06",
+       "seconds": 0
+      },
+      {
+       "date": "2026-07-13",
+       "seconds": 0
+      },
+      {
+       "date": "2026-07-20",
+       "seconds": 0
+      },
+      {
+       "date": "2026-07-27",
+       "seconds": 0
+      },
+      {
+       "date": "2026-08-03",
+       "seconds": 0
+      },
+      {
+       "date": "2026-08-10",
+       "seconds": 0
+      },
+      {
+       "date": "2026-08-17",
+       "seconds": 0
+      },
+      {
+       "date": "2026-08-24",
+       "seconds": 0
+      },
+      {
+       "date": "2026-08-31",
+       "seconds": 300.0
+      },
+      {
+       "date": "2026-09-07",
+       "seconds": 0
+      },
+      {
+       "date": "2026-09-14",
+       "seconds": 0
+      },
+      {
+       "date": "2026-09-21",
+       "seconds": 0
+      },
+      {
+       "date": "2026-09-28",
+       "seconds": 0
+      },
+      {
+       "date": "2026-10-05",
+       "seconds": 0
+      },
+      {
+       "date": "2026-10-12",
+       "seconds": 0
+      },
+      {
+       "date": "2026-10-19",
+       "seconds": 640.0
+      },
+      {
+       "date": "2026-10-26",
+       "seconds": 920.0
+      },
+      {
+       "date": "2026-11-02",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-09",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-16",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-23",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-30",
+       "seconds": 250.0
+      }
+     ],
+     "songs": [
+      {
+       "count": 2,
+       "name": "Salinas",
+       "seconds": 520.0,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "count": 2,
+       "name": "Cristal",
+       "seconds": 400.0,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 200.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-cristal",
+        "title": "Cristal"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Garza",
+       "seconds": 300.0,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 300.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-garza",
+        "title": "Garza"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Estero",
+       "seconds": 250.0,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Bajamar",
+       "seconds": 240.0,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 240.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-bajamar",
+        "title": "Bajamar"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Oporto",
+       "seconds": 220.0,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano",
+        "artist_mbids": [],
+        "duration": 220.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-oporto",
+        "title": "Oporto"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Lisboa",
+       "seconds": 180.0,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano feat. Lúa Norte",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-lisboa",
+        "title": "Lisboa"
+       }
+      }
+     ]
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "summary-year-kolkata",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/listening/summary?period=year&tz=Asia/Kolkata"
+   },
+   "state_changes": {},
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "albums": [
+      {
+       "count": 3,
+       "name": "Sal",
+       "seconds": 820.0,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "count": 3,
+       "name": "Mareas",
+       "seconds": 640.0,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 240.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-bajamar",
+        "title": "Bajamar"
+       }
+      },
+      {
+       "count": 2,
+       "name": "Postales",
+       "seconds": 400.0,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano feat. Lúa Norte",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-lisboa",
+        "title": "Lisboa"
+       }
+      }
+     ],
+     "artists": [
+      {
+       "count": 4,
+       "name": "Niebla y Sal",
+       "seconds": 1070.0,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "count": 3,
+       "name": "Lúa Norte",
+       "seconds": 640.0,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 200.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-cristal",
+        "title": "Cristal"
+       }
+      },
+      {
+       "count": 2,
+       "name": "Vera Solano",
+       "seconds": 400.0,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano feat. Lúa Norte",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-lisboa",
+        "title": "Lisboa"
+       }
+      }
+     ],
+     "count": 9,
+     "distinct": 3,
+     "recent": [
+      {
+       "at": 1796034600,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      },
+      {
+       "at": 1793514600,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "at": 1793511000,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "at": 1793489400,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano",
+        "artist_mbids": [],
+        "duration": 220.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-oporto",
+        "title": "Oporto"
+       }
+      },
+      {
+       "at": 1792969140,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano feat. Lúa Norte",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-lisboa",
+        "title": "Lisboa"
+       }
+      },
+      {
+       "at": 1792891800,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 200.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-cristal",
+        "title": "Cristal"
+       }
+      },
+      {
+       "at": 1792888200,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 200.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-cristal",
+        "title": "Cristal"
+       }
+      },
+      {
+       "at": 1792881000,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 240.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-bajamar",
+        "title": "Bajamar"
+       }
+      },
+      {
+       "at": 1788609600,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 300.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-garza",
+        "title": "Garza"
+       }
+      }
+     ],
+     "seconds": 2110.0,
+     "series": [
+      {
+       "date": "2026-09-01",
+       "seconds": 300.0
+      },
+      {
+       "date": "2026-10-01",
+       "seconds": 820.0
+      },
+      {
+       "date": "2026-11-01",
+       "seconds": 990.0
+      },
+      {
+       "date": "2026-12-01",
+       "seconds": 0
+      }
+     ],
+     "songs": [
+      {
+       "count": 2,
+       "name": "Salinas",
+       "seconds": 520.0,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "count": 2,
+       "name": "Cristal",
+       "seconds": 400.0,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 200.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-cristal",
+        "title": "Cristal"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Garza",
+       "seconds": 300.0,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 300.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-garza",
+        "title": "Garza"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Estero",
+       "seconds": 250.0,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Bajamar",
+       "seconds": 240.0,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 240.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-bajamar",
+        "title": "Bajamar"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Oporto",
+       "seconds": 220.0,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano",
+        "artist_mbids": [],
+        "duration": 220.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-oporto",
+        "title": "Oporto"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Lisboa",
+       "seconds": 180.0,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano feat. Lúa Norte",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-lisboa",
+        "title": "Lisboa"
+       }
+      }
+     ]
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "summary-always-kolkata",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/listening/summary?period=always&tz=Asia/Kolkata"
+   },
+   "state_changes": {},
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "albums": [],
+     "artists": [
+      {
+       "count": 1,
+       "name": "Niebla y Sal",
+       "seconds": 250.0,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      }
+     ],
+     "count": 1,
+     "distinct": 1,
+     "recent": [
+      {
+       "at": 1796034600,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      }
+     ],
+     "seconds": 250.0,
+     "series": [
+      {
+       "date": "2026-11-25",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-26",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-27",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-28",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-29",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-30",
+       "seconds": 250.0
+      },
+      {
+       "date": "2026-12-01",
+       "seconds": 0
+      }
+     ],
+     "songs": [
+      {
+       "count": 1,
+       "name": "Estero",
+       "seconds": 250.0,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      }
+     ]
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "summary-week-zone",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/listening/summary?period=week&tz=Bogus/Zone"
+   },
+   "state_changes": {},
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "albums": [],
+     "artists": [
+      {
+       "count": 1,
+       "name": "Niebla y Sal",
+       "seconds": 250.0,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      }
+     ],
+     "count": 1,
+     "distinct": 1,
+     "recent": [
+      {
+       "at": 1796034600,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      }
+     ],
+     "seconds": 250.0,
+     "series": [
+      {
+       "date": "2026-11-02",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-03",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-04",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-05",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-06",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-07",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-08",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-09",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-10",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-11",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-12",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-13",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-14",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-15",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-16",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-17",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-18",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-19",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-20",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-21",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-22",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-23",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-24",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-25",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-26",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-27",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-28",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-29",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-30",
+       "seconds": 250.0
+      },
+      {
+       "date": "2026-12-01",
+       "seconds": 0
+      }
+     ],
+     "songs": [
+      {
+       "count": 1,
+       "name": "Estero",
+       "seconds": 250.0,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      }
+     ]
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "summary-month-zone",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/listening/summary?period=month&tz=Bogus/Zone"
+   },
+   "state_changes": {},
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "albums": [
+      {
+       "count": 3,
+       "name": "Sal",
+       "seconds": 820.0,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "count": 3,
+       "name": "Mareas",
+       "seconds": 640.0,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 240.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-bajamar",
+        "title": "Bajamar"
+       }
+      },
+      {
+       "count": 2,
+       "name": "Postales",
+       "seconds": 400.0,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano feat. Lúa Norte",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-lisboa",
+        "title": "Lisboa"
+       }
+      }
+     ],
+     "artists": [
+      {
+       "count": 4,
+       "name": "Niebla y Sal",
+       "seconds": 1070.0,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "count": 3,
+       "name": "Lúa Norte",
+       "seconds": 640.0,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 200.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-cristal",
+        "title": "Cristal"
+       }
+      },
+      {
+       "count": 2,
+       "name": "Vera Solano",
+       "seconds": 400.0,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano feat. Lúa Norte",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-lisboa",
+        "title": "Lisboa"
+       }
+      }
+     ],
+     "count": 9,
+     "distinct": 3,
+     "recent": [
+      {
+       "at": 1796034600,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      },
+      {
+       "at": 1793514600,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "at": 1793511000,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "at": 1793489400,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano",
+        "artist_mbids": [],
+        "duration": 220.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-oporto",
+        "title": "Oporto"
+       }
+      },
+      {
+       "at": 1792969140,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano feat. Lúa Norte",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-lisboa",
+        "title": "Lisboa"
+       }
+      },
+      {
+       "at": 1792891800,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 200.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-cristal",
+        "title": "Cristal"
+       }
+      },
+      {
+       "at": 1792888200,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 200.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-cristal",
+        "title": "Cristal"
+       }
+      },
+      {
+       "at": 1792881000,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 240.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-bajamar",
+        "title": "Bajamar"
+       }
+      },
+      {
+       "at": 1788609600,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 300.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-garza",
+        "title": "Garza"
+       }
+      }
+     ],
+     "seconds": 2110.0,
+     "series": [
+      {
+       "date": "2025-12-01",
+       "seconds": 0
+      },
+      {
+       "date": "2025-12-08",
+       "seconds": 0
+      },
+      {
+       "date": "2025-12-15",
+       "seconds": 0
+      },
+      {
+       "date": "2025-12-22",
+       "seconds": 0
+      },
+      {
+       "date": "2025-12-29",
+       "seconds": 0
+      },
+      {
+       "date": "2026-01-05",
+       "seconds": 0
+      },
+      {
+       "date": "2026-01-12",
+       "seconds": 0
+      },
+      {
+       "date": "2026-01-19",
+       "seconds": 0
+      },
+      {
+       "date": "2026-01-26",
+       "seconds": 0
+      },
+      {
+       "date": "2026-02-02",
+       "seconds": 0
+      },
+      {
+       "date": "2026-02-09",
+       "seconds": 0
+      },
+      {
+       "date": "2026-02-16",
+       "seconds": 0
+      },
+      {
+       "date": "2026-02-23",
+       "seconds": 0
+      },
+      {
+       "date": "2026-03-02",
+       "seconds": 0
+      },
+      {
+       "date": "2026-03-09",
+       "seconds": 0
+      },
+      {
+       "date": "2026-03-16",
+       "seconds": 0
+      },
+      {
+       "date": "2026-03-23",
+       "seconds": 0
+      },
+      {
+       "date": "2026-03-30",
+       "seconds": 0
+      },
+      {
+       "date": "2026-04-06",
+       "seconds": 0
+      },
+      {
+       "date": "2026-04-13",
+       "seconds": 0
+      },
+      {
+       "date": "2026-04-20",
+       "seconds": 0
+      },
+      {
+       "date": "2026-04-27",
+       "seconds": 0
+      },
+      {
+       "date": "2026-05-04",
+       "seconds": 0
+      },
+      {
+       "date": "2026-05-11",
+       "seconds": 0
+      },
+      {
+       "date": "2026-05-18",
+       "seconds": 0
+      },
+      {
+       "date": "2026-05-25",
+       "seconds": 0
+      },
+      {
+       "date": "2026-06-01",
+       "seconds": 0
+      },
+      {
+       "date": "2026-06-08",
+       "seconds": 0
+      },
+      {
+       "date": "2026-06-15",
+       "seconds": 0
+      },
+      {
+       "date": "2026-06-22",
+       "seconds": 0
+      },
+      {
+       "date": "2026-06-29",
+       "seconds": 0
+      },
+      {
+       "date": "2026-07-06",
+       "seconds": 0
+      },
+      {
+       "date": "2026-07-13",
+       "seconds": 0
+      },
+      {
+       "date": "2026-07-20",
+       "seconds": 0
+      },
+      {
+       "date": "2026-07-27",
+       "seconds": 0
+      },
+      {
+       "date": "2026-08-03",
+       "seconds": 0
+      },
+      {
+       "date": "2026-08-10",
+       "seconds": 0
+      },
+      {
+       "date": "2026-08-17",
+       "seconds": 0
+      },
+      {
+       "date": "2026-08-24",
+       "seconds": 0
+      },
+      {
+       "date": "2026-08-31",
+       "seconds": 300.0
+      },
+      {
+       "date": "2026-09-07",
+       "seconds": 0
+      },
+      {
+       "date": "2026-09-14",
+       "seconds": 0
+      },
+      {
+       "date": "2026-09-21",
+       "seconds": 0
+      },
+      {
+       "date": "2026-09-28",
+       "seconds": 0
+      },
+      {
+       "date": "2026-10-05",
+       "seconds": 0
+      },
+      {
+       "date": "2026-10-12",
+       "seconds": 0
+      },
+      {
+       "date": "2026-10-19",
+       "seconds": 820.0
+      },
+      {
+       "date": "2026-10-26",
+       "seconds": 740.0
+      },
+      {
+       "date": "2026-11-02",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-09",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-16",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-23",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-30",
+       "seconds": 250.0
+      }
+     ],
+     "songs": [
+      {
+       "count": 2,
+       "name": "Salinas",
+       "seconds": 520.0,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "count": 2,
+       "name": "Cristal",
+       "seconds": 400.0,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 200.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-cristal",
+        "title": "Cristal"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Garza",
+       "seconds": 300.0,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 300.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-garza",
+        "title": "Garza"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Estero",
+       "seconds": 250.0,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Bajamar",
+       "seconds": 240.0,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 240.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-bajamar",
+        "title": "Bajamar"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Oporto",
+       "seconds": 220.0,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano",
+        "artist_mbids": [],
+        "duration": 220.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-oporto",
+        "title": "Oporto"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Lisboa",
+       "seconds": 180.0,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano feat. Lúa Norte",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-lisboa",
+        "title": "Lisboa"
+       }
+      }
+     ]
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "summary-year-zone",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/listening/summary?period=year&tz=Bogus/Zone"
+   },
+   "state_changes": {},
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "albums": [
+      {
+       "count": 3,
+       "name": "Sal",
+       "seconds": 820.0,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "count": 3,
+       "name": "Mareas",
+       "seconds": 640.0,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 240.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-bajamar",
+        "title": "Bajamar"
+       }
+      },
+      {
+       "count": 2,
+       "name": "Postales",
+       "seconds": 400.0,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano feat. Lúa Norte",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-lisboa",
+        "title": "Lisboa"
+       }
+      }
+     ],
+     "artists": [
+      {
+       "count": 4,
+       "name": "Niebla y Sal",
+       "seconds": 1070.0,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "count": 3,
+       "name": "Lúa Norte",
+       "seconds": 640.0,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 200.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-cristal",
+        "title": "Cristal"
+       }
+      },
+      {
+       "count": 2,
+       "name": "Vera Solano",
+       "seconds": 400.0,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano feat. Lúa Norte",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-lisboa",
+        "title": "Lisboa"
+       }
+      }
+     ],
+     "count": 9,
+     "distinct": 3,
+     "recent": [
+      {
+       "at": 1796034600,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      },
+      {
+       "at": 1793514600,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "at": 1793511000,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "at": 1793489400,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano",
+        "artist_mbids": [],
+        "duration": 220.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-oporto",
+        "title": "Oporto"
+       }
+      },
+      {
+       "at": 1792969140,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano feat. Lúa Norte",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-lisboa",
+        "title": "Lisboa"
+       }
+      },
+      {
+       "at": 1792891800,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 200.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-cristal",
+        "title": "Cristal"
+       }
+      },
+      {
+       "at": 1792888200,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 200.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-cristal",
+        "title": "Cristal"
+       }
+      },
+      {
+       "at": 1792881000,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 240.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-bajamar",
+        "title": "Bajamar"
+       }
+      },
+      {
+       "at": 1788609600,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 300.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-garza",
+        "title": "Garza"
+       }
+      }
+     ],
+     "seconds": 2110.0,
+     "series": [
+      {
+       "date": "2026-09-01",
+       "seconds": 300.0
+      },
+      {
+       "date": "2026-10-01",
+       "seconds": 1040.0
+      },
+      {
+       "date": "2026-11-01",
+       "seconds": 770.0
+      },
+      {
+       "date": "2026-12-01",
+       "seconds": 0
+      }
+     ],
+     "songs": [
+      {
+       "count": 2,
+       "name": "Salinas",
+       "seconds": 520.0,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 260.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-salinas",
+        "title": "Salinas"
+       }
+      },
+      {
+       "count": 2,
+       "name": "Cristal",
+       "seconds": 400.0,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 200.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-cristal",
+        "title": "Cristal"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Garza",
+       "seconds": 300.0,
+       "track": {
+        "album": "Sal",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 300.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-garza",
+        "title": "Garza"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Estero",
+       "seconds": 250.0,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Bajamar",
+       "seconds": 240.0,
+       "track": {
+        "album": "Mareas",
+        "artist": "Lúa Norte",
+        "artist_mbids": [],
+        "duration": 240.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-bajamar",
+        "title": "Bajamar"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Oporto",
+       "seconds": 220.0,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano",
+        "artist_mbids": [],
+        "duration": 220.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-oporto",
+        "title": "Oporto"
+       }
+      },
+      {
+       "count": 1,
+       "name": "Lisboa",
+       "seconds": 180.0,
+       "track": {
+        "album": "Postales",
+        "artist": "Vera Solano feat. Lúa Norte",
+        "artist_mbids": [],
+        "duration": 180.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-lisboa",
+        "title": "Lisboa"
+       }
+      }
+     ]
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "summary-always-zone",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/listening/summary?period=always&tz=Bogus/Zone"
+   },
+   "state_changes": {},
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "albums": [],
+     "artists": [
+      {
+       "count": 1,
+       "name": "Niebla y Sal",
+       "seconds": 250.0,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      }
+     ],
+     "count": 1,
+     "distinct": 1,
+     "recent": [
+      {
+       "at": 1796034600,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      }
+     ],
+     "seconds": 250.0,
+     "series": [
+      {
+       "date": "2026-11-02",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-03",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-04",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-05",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-06",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-07",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-08",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-09",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-10",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-11",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-12",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-13",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-14",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-15",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-16",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-17",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-18",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-19",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-20",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-21",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-22",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-23",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-24",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-25",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-26",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-27",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-28",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-29",
+       "seconds": 0
+      },
+      {
+       "date": "2026-11-30",
+       "seconds": 250.0
+      },
+      {
+       "date": "2026-12-01",
+       "seconds": 0
+      }
+     ],
+     "songs": [
+      {
+       "count": 1,
+       "name": "Estero",
+       "seconds": 250.0,
+       "track": {
+        "album": "",
+        "artist": "Niebla y Sal",
+        "artist_mbids": [],
+        "duration": 250.0,
+        "isrc": null,
+        "recording_mbid": null,
+        "source": "youtube",
+        "source_id": "yt-zone-estero",
+        "title": "Estero"
+       }
+      }
+     ]
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "summary-default",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/listening/summary"
+   },
+   "state_changes": {},
+   "status": 200
+  },
+  {
+   "body": {
+    "json": {
+     "detail": [
+      {
+       "ctx": {
+        "expected": "'week', 'month', 'year' or 'always'"
+       },
+       "input": "quarter",
+       "loc": [
+        "query",
+        "period"
+       ],
+       "msg": "Input should be 'week', 'month', 'year' or 'always'",
+       "type": "literal_error"
+      }
+     ]
+    }
+   },
+   "effects": {
+    "external": [],
+    "navidrome": []
+   },
+   "headers": {
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' ; font-src 'self' ; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "content-type": "application/json",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "id": "summary-unknown-period",
+   "request": {
+    "as": "bruno",
+    "client": "app",
+    "method": "GET",
+    "path": "/api/listening/summary?period=quarter"
+   },
+   "state_changes": {},
+   "status": 422
+  }
+ ]
+}

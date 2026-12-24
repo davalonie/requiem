@@ -1,0 +1,20 @@
+[package]
+name = "requiem-store"
+description = "SQLite storage of Requiem 1.0 (#76): versioned migrations, one writer with a bounded queue, read-only readers, limits and maintenance"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+sha2 = "0.11.3"
+tokio = { version = "1.55.0", default-features = false, features = ["sync"] }
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+tempfile = "3.27.0"
+tokio = { version = "1.55.0", features = ["rt", "macros"] }

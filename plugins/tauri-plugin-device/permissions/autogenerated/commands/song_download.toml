@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-song-download"
+description = "Enables the song_download command without any pre-configured scope."
+commands.allow = ["song_download"]
+
+[[permission]]
+identifier = "deny-song-download"
+description = "Denies the song_download command without any pre-configured scope."
+commands.deny = ["song_download"]

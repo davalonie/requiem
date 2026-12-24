@@ -1,7 +1,8 @@
 """Compila la app Android en Linux con Bubblewrap y el wrapper de Gradle del proyecto.
 
-La web empaquetada (middleware/frontend en modo capacitor) se compila antes, fuera del aislamiento,
-con el Node del sistema; Gradle la recibe ya hecha con -PmusicPrebuiltWeb."""
+La interfaz dentro de Tauri (frontend/ y src-tauri/) y Requiem Core (crates/requiem-ffi) se compilan antes,
+fuera del aislamiento, con el Node, el Rust y el NDK del sistema (build-rust.sh); Gradle los recibe ya hechos con
+-PmusicPrebuiltRust."""
 import os
 from pathlib import Path
 import shutil
@@ -36,12 +37,11 @@ def main():
             ".gradle", ".kotlin", "build", "local.properties", "keystore.properties",
             "*.jks", "*.keystore", "*.password", "*.apk"))
         (work / "home").mkdir()
-        frontend = ROOT / "middleware/frontend"
-        if not (frontend / "node_modules").is_dir():
-            sys.exit("Instala antes las dependencias de la web: npm ci en middleware/frontend.")
-        subprocess.run(["npm", "run", "build", "--", "--mode", "capacitor", "--outDir",
-                        str(work / "web/public"), "--emptyOutDir"], cwd=frontend, check=True,
-                       env={**os.environ, "VITE_APP_NAME": "Requiem"})
+        if not (ROOT / "frontend/node_modules").is_dir():
+            sys.exit("Instala antes las dependencias de la web: npm ci en frontend/.")
+        subprocess.run([str(ROOT / "tools/android/build-rust.sh"), str(work / "rust")], check=True,
+                       env={**os.environ, "ANDROID_HOME": str(sdk), "VITE_APP_NAME": "Requiem"})
+        shutil.copytree(ROOT / "tests/contracts", work / "tests/contracts")
         args = ["bwrap", "--unshare-all", "--die-with-parent", "--new-session"]
         for path in ("/usr", "/bin", "/lib", "/lib64", "/etc/ssl", "/etc/alternatives"):
             if Path(path).exists():
@@ -61,7 +61,8 @@ def main():
                 env["MUSIC_KEYSTORE_PASSWORD"] = Path(os.environ["MUSIC_KEYSTORE_PASSWORD_FILE"]).read_text().rstrip("\r\n")
         bridge = ('/usr/bin/python3 /work/proxy.py bridge >/dev/null 2>&1 & '
                   'exec ./gradlew --no-daemon -Dorg.gradle.workers.max=1 --console=plain "$@"')
-        args.extend(["/bin/sh", "-c", bridge, "gradle", "-PmusicPrebuiltWeb=/work/web", *(sys.argv[1:] or TASKS)])
+        args.extend(["/bin/sh", "-c", bridge, "gradle", "-PmusicPrebuiltRust=/work/rust",
+                     *(sys.argv[1:] or TASKS)])
         proxy = subprocess.Popen([sys.executable, str(PROXY), "host", str(work / "proxy.sock")],
                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:

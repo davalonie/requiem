@@ -1,0 +1,1260 @@
+{
+ "exports": [
+  {
+   "label": "exportify",
+   "text": "Track Name,Artist Name(s),Album Name,Album Artist Name(s),Duration (ms),ISRC,Track Number,Disc Number,Release Date,Track URI\nBrisa,Faro Sur,Costa,Faro Sur,200000,ESA011500001,3,1,2015-04-02,spotify:track:aaa\n\"Luz, otra vez\",\"Ola Lenta, Mar\",Costa,\"Ola Lenta\",245500,,12,2,2015,spotify:track:bbb\n",
+   "name": "Mi lista",
+   "answer": {
+    "ok": {
+     "name": "Mi lista",
+     "tracks": [
+      {
+       "title": "Brisa",
+       "artist": "Faro Sur",
+       "artists": [
+        "Faro Sur"
+       ],
+       "album_artist": "Faro Sur",
+       "album": "Costa",
+       "duration": 200.0,
+       "source_position": 0,
+       "source_id": "spotify:track:aaa",
+       "isrc": "ESA011500001",
+       "details": {
+        "track": 3,
+        "disc": 1,
+        "date": "2015-04-02"
+       },
+       "source_unavailable": false
+      },
+      {
+       "title": "Luz, otra vez",
+       "artist": "Ola Lenta, Mar",
+       "artists": [
+        "Ola Lenta",
+        "Mar"
+       ],
+       "album_artist": "Ola Lenta",
+       "album": "Costa",
+       "duration": 245.5,
+       "source_position": 1,
+       "source_id": "spotify:track:bbb",
+       "isrc": null,
+       "details": {
+        "track": 12,
+        "disc": 2,
+        "date": "2015"
+       },
+       "source_unavailable": false
+      }
+     ],
+     "source_total": 2,
+     "retrieved": 2,
+     "source_complete": true,
+     "source_warning": null,
+     "metadata_source": "file",
+     "snapshot": null
+    }
+   }
+  },
+  {
+   "label": "bom and crlf",
+   "text": "﻿Track Name,Artist Name(s),Album Name,Album Artist Name(s),Duration (ms),ISRC,Track Number,Disc Number,Release Date,Track URI\r\nBrisa,Faro Sur,Costa,,200000,,,,,\r\n",
+   "name": "   ",
+   "answer": {
+    "ok": {
+     "name": "Playlist importada",
+     "tracks": [
+      {
+       "title": "Brisa",
+       "artist": "Faro Sur",
+       "artists": [
+        "Faro Sur"
+       ],
+       "album_artist": null,
+       "album": "Costa",
+       "duration": 200.0,
+       "source_position": 0,
+       "source_id": null,
+       "isrc": null,
+       "details": {},
+       "source_unavailable": false
+      }
+     ],
+     "source_total": 1,
+     "retrieved": 1,
+     "source_complete": true,
+     "source_warning": null,
+     "metadata_source": "file",
+     "snapshot": null
+    }
+   }
+  },
+  {
+   "label": "escaped comma",
+   "text": "Track Name,Artist Name(s)\nCalle,Tyler\\, the Creator;Kali\n",
+   "name": "  Con espacios  ",
+   "answer": {
+    "ok": {
+     "name": "Con espacios",
+     "tracks": [
+      {
+       "title": "Calle",
+       "artist": "Tyler\\",
+       "artists": [
+        "Tyler\\"
+       ],
+       "album_artist": null,
+       "album": "",
+       "duration": null,
+       "source_position": 0,
+       "source_id": null,
+       "isrc": null,
+       "details": {},
+       "source_unavailable": false
+      }
+     ],
+     "source_total": 1,
+     "retrieved": 1,
+     "source_complete": true,
+     "source_warning": null,
+     "metadata_source": "file",
+     "snapshot": null
+    }
+   }
+  },
+  {
+   "label": "missing title keeps position",
+   "text": "Track Name,Artist Name(s),Duration (ms)\n,,\nBrisa,Faro Sur,0\n,Solo artista,abc\n",
+   "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "answer": {
+    "ok": {
+     "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "tracks": [
+      {
+       "title": "Brisa",
+       "artist": "Faro Sur",
+       "artists": [
+        "Faro Sur"
+       ],
+       "album_artist": null,
+       "album": "",
+       "duration": null,
+       "source_position": 0,
+       "source_id": null,
+       "isrc": null,
+       "details": {},
+       "source_unavailable": false
+      },
+      {
+       "title": "Elemento no disponible",
+       "artist": "Solo artista",
+       "artists": [
+        "Solo artista"
+       ],
+       "album_artist": null,
+       "album": "",
+       "duration": null,
+       "source_position": 1,
+       "source_id": null,
+       "isrc": null,
+       "details": {},
+       "source_unavailable": true
+      }
+     ],
+     "source_total": 2,
+     "retrieved": 2,
+     "source_complete": true,
+     "source_warning": null,
+     "metadata_source": "file",
+     "snapshot": null
+    }
+   }
+  },
+  {
+   "label": "blank rows skipped",
+   "text": "Track Name,Artist Name(s)\n\n  ,  \nBrisa,Faro Sur\n",
+   "name": "Mi lista",
+   "answer": {
+    "ok": {
+     "name": "Mi lista",
+     "tracks": [
+      {
+       "title": "Brisa",
+       "artist": "Faro Sur",
+       "artists": [
+        "Faro Sur"
+       ],
+       "album_artist": null,
+       "album": "",
+       "duration": null,
+       "source_position": 0,
+       "source_id": null,
+       "isrc": null,
+       "details": {},
+       "source_unavailable": false
+      }
+     ],
+     "source_total": 1,
+     "retrieved": 1,
+     "source_complete": true,
+     "source_warning": null,
+     "metadata_source": "file",
+     "snapshot": null
+    }
+   }
+  },
+  {
+   "label": "quoted newline",
+   "text": "Track Name,Artist Name(s)\n\"Dos\nlíneas\",Faro Sur\n",
+   "name": "   ",
+   "answer": {
+    "ok": {
+     "name": "Playlist importada",
+     "tracks": [
+      {
+       "title": "Dos\nlíneas",
+       "artist": "Faro Sur",
+       "artists": [
+        "Faro Sur"
+       ],
+       "album_artist": null,
+       "album": "",
+       "duration": null,
+       "source_position": 0,
+       "source_id": null,
+       "isrc": null,
+       "details": {},
+       "source_unavailable": false
+      }
+     ],
+     "source_total": 1,
+     "retrieved": 1,
+     "source_complete": true,
+     "source_warning": null,
+     "metadata_source": "file",
+     "snapshot": null
+    }
+   }
+  },
+  {
+   "label": "quote inside field",
+   "text": "Track Name,Artist Name(s)\nab\"cd,Faro Sur\n\"ab\"cd,Faro Sur\n",
+   "name": "  Con espacios  ",
+   "answer": {
+    "ok": {
+     "name": "Con espacios",
+     "tracks": [
+      {
+       "title": "ab\"cd",
+       "artist": "Faro Sur",
+       "artists": [
+        "Faro Sur"
+       ],
+       "album_artist": null,
+       "album": "",
+       "duration": null,
+       "source_position": 0,
+       "source_id": null,
+       "isrc": null,
+       "details": {},
+       "source_unavailable": false
+      },
+      {
+       "title": "abcd",
+       "artist": "Faro Sur",
+       "artists": [
+        "Faro Sur"
+       ],
+       "album_artist": null,
+       "album": "",
+       "duration": null,
+       "source_position": 1,
+       "source_id": null,
+       "isrc": null,
+       "details": {},
+       "source_unavailable": false
+      }
+     ],
+     "source_total": 2,
+     "retrieved": 2,
+     "source_complete": true,
+     "source_warning": null,
+     "metadata_source": "file",
+     "snapshot": null
+    }
+   }
+  },
+  {
+   "label": "unterminated quote",
+   "text": "Track Name,Artist Name(s)\nBrisa,\"Faro Sur\n",
+   "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "answer": {
+    "ok": {
+     "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "tracks": [
+      {
+       "title": "Brisa",
+       "artist": "Faro Sur",
+       "artists": [
+        "Faro Sur"
+       ],
+       "album_artist": null,
+       "album": "",
+       "duration": null,
+       "source_position": 0,
+       "source_id": null,
+       "isrc": null,
+       "details": {},
+       "source_unavailable": false
+      }
+     ],
+     "source_total": 1,
+     "retrieved": 1,
+     "source_complete": true,
+     "source_warning": null,
+     "metadata_source": "file",
+     "snapshot": null
+    }
+   }
+  },
+  {
+   "label": "short rows",
+   "text": "Track Name,Artist Name(s),Album Name\nBrisa\nMarea,Faro Sur\n",
+   "name": "Mi lista",
+   "answer": {
+    "ok": {
+     "name": "Mi lista",
+     "tracks": [
+      {
+       "title": "Brisa",
+       "artist": "Unknown",
+       "artists": [],
+       "album_artist": null,
+       "album": "",
+       "duration": null,
+       "source_position": 0,
+       "source_id": null,
+       "isrc": null,
+       "details": {},
+       "source_unavailable": false
+      },
+      {
+       "title": "Marea",
+       "artist": "Faro Sur",
+       "artists": [
+        "Faro Sur"
+       ],
+       "album_artist": null,
+       "album": "",
+       "duration": null,
+       "source_position": 1,
+       "source_id": null,
+       "isrc": null,
+       "details": {},
+       "source_unavailable": false
+      }
+     ],
+     "source_total": 2,
+     "retrieved": 2,
+     "source_complete": true,
+     "source_warning": null,
+     "metadata_source": "file",
+     "snapshot": null
+    }
+   }
+  },
+  {
+   "label": "spanish headers",
+   "text": "Nombre de la canción,Nombre(s) del artista,Nombre del álbum,Duración de la canción (ms),URI de la canción\nBrisa,Faro Sur,Costa,200000,spotify:track:aaa\n",
+   "name": "   ",
+   "answer": {
+    "ok": {
+     "name": "Playlist importada",
+     "tracks": [
+      {
+       "title": "Brisa",
+       "artist": "Faro Sur",
+       "artists": [
+        "Faro Sur"
+       ],
+       "album_artist": null,
+       "album": "Costa",
+       "duration": 200.0,
+       "source_position": 0,
+       "source_id": "spotify:track:aaa",
+       "isrc": null,
+       "details": {},
+       "source_unavailable": false
+      }
+     ],
+     "source_total": 1,
+     "retrieved": 1,
+     "source_complete": true,
+     "source_warning": null,
+     "metadata_source": "file",
+     "snapshot": null
+    }
+   }
+  },
+  {
+   "label": "header case and spaces",
+   "text": " TRACK NAME , ARTIST ,Duration_ms\nBrisa,Faro Sur,1e5\n",
+   "name": "  Con espacios  ",
+   "answer": {
+    "ok": {
+     "name": "Con espacios",
+     "tracks": [
+      {
+       "title": "Brisa",
+       "artist": "Faro Sur",
+       "artists": [
+        "Faro Sur"
+       ],
+       "album_artist": null,
+       "album": "",
+       "duration": 100.0,
+       "source_position": 0,
+       "source_id": null,
+       "isrc": null,
+       "details": {},
+       "source_unavailable": false
+      }
+     ],
+     "source_total": 1,
+     "retrieved": 1,
+     "source_complete": true,
+     "source_warning": null,
+     "metadata_source": "file",
+     "snapshot": null
+    }
+   }
+  },
+  {
+   "label": "odd durations",
+   "text": "Track Name,Artist Name(s),Duration (ms)\nA,B,inf\nC,D,nan\nE,F,-5\nG,H,86400001\nI,J,86400000\nK,L, 1500.5 \nM,N,1_000\n",
+   "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "answer": {
+    "ok": {
+     "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "tracks": [
+      {
+       "title": "A",
+       "artist": "B",
+       "artists": [
+        "B"
+       ],
+       "album_artist": null,
+       "album": "",
+       "duration": null,
+       "source_position": 0,
+       "source_id": null,
+       "isrc": null,
+       "details": {},
+       "source_unavailable": false
+      },
+      {
+       "title": "C",
+       "artist": "D",
+       "artists": [
+        "D"
+       ],
+       "album_artist": null,
+       "album": "",
+       "duration": null,
+       "source_position": 1,
+       "source_id": null,
+       "isrc": null,
+       "details": {},
+       "source_unavailable": false
+      },
+      {
+       "title": "E",
+       "artist": "F",
+       "artists": [
+        "F"
+       ],
+       "album_artist": null,
+       "album": "",
+       "duration": null,
+       "source_position": 2,
+       "source_id": null,
+       "isrc": null,
+       "details": {},
+       "source_unavailable": false
+      },
+      {
+       "title": "G",
+       "artist": "H",
+       "artists": [
+        "H"
+       ],
+       "album_artist": null,
+       "album": "",
+       "duration": null,
+       "source_position": 3,
+       "source_id": null,
+       "isrc": null,
+       "details": {},
+       "source_unavailable": false
+      },
+      {
+       "title": "I",
+       "artist": "J",
+       "artists": [
+        "J"
+       ],
+       "album_artist": null,
+       "album": "",
+       "duration": 86400.0,
+       "source_position": 4,
+       "source_id": null,
+       "isrc": null,
+       "details": {},
+       "source_unavailable": false
+      },
+      {
+       "title": "K",
+       "artist": "L",
+       "artists": [
+        "L"
+       ],
+       "album_artist": null,
+       "album": "",
+       "duration": 1.5005,
+       "source_position": 5,
+       "source_id": null,
+       "isrc": null,
+       "details": {},
+       "source_unavailable": false
+      },
+      {
+       "title": "M",
+       "artist": "N",
+       "artists": [
+        "N"
+       ],
+       "album_artist": null,
+       "album": "",
+       "duration": 1.0,
+       "source_position": 6,
+       "source_id": null,
+       "isrc": null,
+       "details": {},
+       "source_unavailable": false
+      }
+     ],
+     "source_total": 7,
+     "retrieved": 7,
+     "source_complete": true,
+     "source_warning": null,
+     "metadata_source": "file",
+     "snapshot": null
+    }
+   }
+  },
+  {
+   "label": "odd details",
+   "text": "Track Name,Artist Name(s),Track Number,Disc Number,Release Date\nA,B,0,100,2015-13\nC,D,999,99,999\nE,F, 07 ,x,2015-02-31\nG,H,1000,1,1999-12\n",
+   "name": "Mi lista",
+   "answer": {
+    "ok": {
+     "name": "Mi lista",
+     "tracks": [
+      {
+       "title": "A",
+       "artist": "B",
+       "artists": [
+        "B"
+       ],
+       "album_artist": null,
+       "album": "",
+       "duration": null,
+       "source_position": 0,
+       "source_id": null,
+       "isrc": null,
+       "details": {},
+       "source_unavailable": false
+      },
+      {
+       "title": "C",
+       "artist": "D",
+       "artists": [
+        "D"
+       ],
+       "album_artist": null,
+       "album": "",
+       "duration": null,
+       "source_position": 1,
+       "source_id": null,
+       "isrc": null,
+       "details": {
+        "track": 999,
+        "disc": 99
+       },
+       "source_unavailable": false
+      },
+      {
+       "title": "E",
+       "artist": "F",
+       "artists": [
+        "F"
+       ],
+       "album_artist": null,
+       "album": "",
+       "duration": null,
+       "source_position": 2,
+       "source_id": null,
+       "isrc": null,
+       "details": {
+        "track": 7,
+        "date": "2015-02-31"
+       },
+       "source_unavailable": false
+      },
+      {
+       "title": "G",
+       "artist": "H",
+       "artists": [
+        "H"
+       ],
+       "album_artist": null,
+       "album": "",
+       "duration": null,
+       "source_position": 3,
+       "source_id": null,
+       "isrc": null,
+       "details": {
+        "disc": 1,
+        "date": "1999-12"
+       },
+       "source_unavailable": false
+      }
+     ],
+     "source_total": 4,
+     "retrieved": 4,
+     "source_complete": true,
+     "source_warning": null,
+     "metadata_source": "file",
+     "snapshot": null
+    }
+   }
+  },
+  {
+   "label": "lines",
+   "text": "Faro Sur - Brisa\n\n  Ola Lenta  -  Luz  \nDJ - Uno - Dos\n",
+   "name": "   ",
+   "answer": {
+    "ok": {
+     "name": "Playlist importada",
+     "tracks": [
+      {
+       "title": "Brisa",
+       "artist": "Faro Sur",
+       "album": "",
+       "duration": null,
+       "source_position": 0,
+       "source_id": null,
+       "isrc": null,
+       "source_unavailable": false
+      },
+      {
+       "title": "Luz",
+       "artist": "Ola Lenta",
+       "album": "",
+       "duration": null,
+       "source_position": 1,
+       "source_id": null,
+       "isrc": null,
+       "source_unavailable": false
+      },
+      {
+       "title": "Uno - Dos",
+       "artist": "DJ",
+       "album": "",
+       "duration": null,
+       "source_position": 2,
+       "source_id": null,
+       "isrc": null,
+       "source_unavailable": false
+      }
+     ],
+     "source_total": 3,
+     "retrieved": 3,
+     "source_complete": true,
+     "source_warning": null,
+     "metadata_source": "file",
+     "snapshot": null
+    }
+   }
+  },
+  {
+   "label": "lines bad",
+   "text": "Faro Sur - Brisa\nsolo un titulo\n",
+   "name": "  Con espacios  ",
+   "answer": {
+    "error": "Linea 2: se esperaba \"Artista - Titulo\" o un CSV con cabecera"
+   }
+  },
+  {
+   "label": "lines dash only",
+   "text": " - Brisa\n",
+   "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "answer": {
+    "error": "Linea 1: se esperaba \"Artista - Titulo\" o un CSV con cabecera"
+   }
+  },
+  {
+   "label": "long line fields",
+   "text": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA - TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT\n",
+   "name": "Mi lista",
+   "answer": {
+    "ok": {
+     "name": "Mi lista",
+     "tracks": [
+      {
+       "title": "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+       "artist": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+       "album": "",
+       "duration": null,
+       "source_position": 0,
+       "source_id": null,
+       "isrc": null,
+       "source_unavailable": false
+      }
+     ],
+     "source_total": 1,
+     "retrieved": 1,
+     "source_complete": true,
+     "source_warning": null,
+     "metadata_source": "file",
+     "snapshot": null
+    }
+   }
+  },
+  {
+   "label": "only blanks",
+   "text": " \n\t\n",
+   "name": "   ",
+   "answer": {
+    "error": "El archivo no contiene canciones"
+   }
+  },
+  {
+   "label": "separators",
+   "text": "Faro Sur - Brisa Ola - Luz\u000bMar - Sal\u001cRío - AguaFin - Uno\r\nÚltimo - Dos",
+   "name": "  Con espacios  ",
+   "answer": {
+    "ok": {
+     "name": "Con espacios",
+     "tracks": [
+      {
+       "title": "Brisa",
+       "artist": "Faro Sur",
+       "album": "",
+       "duration": null,
+       "source_position": 0,
+       "source_id": null,
+       "isrc": null,
+       "source_unavailable": false
+      },
+      {
+       "title": "Luz",
+       "artist": "Ola",
+       "album": "",
+       "duration": null,
+       "source_position": 1,
+       "source_id": null,
+       "isrc": null,
+       "source_unavailable": false
+      },
+      {
+       "title": "Sal",
+       "artist": "Mar",
+       "album": "",
+       "duration": null,
+       "source_position": 2,
+       "source_id": null,
+       "isrc": null,
+       "source_unavailable": false
+      },
+      {
+       "title": "Agua",
+       "artist": "Río",
+       "album": "",
+       "duration": null,
+       "source_position": 3,
+       "source_id": null,
+       "isrc": null,
+       "source_unavailable": false
+      },
+      {
+       "title": "Uno",
+       "artist": "Fin",
+       "album": "",
+       "duration": null,
+       "source_position": 4,
+       "source_id": null,
+       "isrc": null,
+       "source_unavailable": false
+      },
+      {
+       "title": "Dos",
+       "artist": "Último",
+       "album": "",
+       "duration": null,
+       "source_position": 5,
+       "source_id": null,
+       "isrc": null,
+       "source_unavailable": false
+      }
+     ],
+     "source_total": 6,
+     "retrieved": 6,
+     "source_complete": true,
+     "source_warning": null,
+     "metadata_source": "file",
+     "snapshot": null
+    }
+   }
+  },
+  {
+   "label": "header only",
+   "text": "Track Name,Artist Name(s),Album Name,Album Artist Name(s),Duration (ms),ISRC,Track Number,Disc Number,Release Date,Track URI\n",
+   "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "answer": {
+    "error": "El archivo no contiene canciones"
+   }
+  },
+  {
+   "label": "header after blank line",
+   "text": "\nTrack Name,Artist Name(s)\nBrisa,Faro Sur\n",
+   "name": "Mi lista",
+   "answer": {
+    "ok": {
+     "name": "Mi lista",
+     "tracks": [
+      {
+       "title": "Track Name",
+       "artist": "Artist Name(s)",
+       "artists": [
+        "Artist Name(s)"
+       ],
+       "album_artist": null,
+       "album": "",
+       "duration": null,
+       "source_position": 0,
+       "source_id": null,
+       "isrc": null,
+       "details": {},
+       "source_unavailable": false
+      },
+      {
+       "title": "Brisa",
+       "artist": "Faro Sur",
+       "artists": [
+        "Faro Sur"
+       ],
+       "album_artist": null,
+       "album": "",
+       "duration": null,
+       "source_position": 1,
+       "source_id": null,
+       "isrc": null,
+       "details": {},
+       "source_unavailable": false
+      }
+     ],
+     "source_total": 2,
+     "retrieved": 2,
+     "source_complete": true,
+     "source_warning": null,
+     "metadata_source": "file",
+     "snapshot": null
+    }
+   }
+  },
+  {
+   "label": "unicode spaces",
+   "text": "　Faro Sur　-　Brisa\u001f\n",
+   "name": "   ",
+   "answer": {
+    "error": "Linea 1: se esperaba \"Artista - Titulo\" o un CSV con cabecera"
+   }
+  },
+  {
+   "label": "nul",
+   "text": "Track Name,Artist Name(s)\nBri\u0000sa,Faro\n",
+   "name": "  Con espacios  ",
+   "answer": {
+    "ok": {
+     "name": "Con espacios",
+     "tracks": [
+      {
+       "title": "Bri\u0000sa",
+       "artist": "Faro",
+       "artists": [
+        "Faro"
+       ],
+       "album_artist": null,
+       "album": "",
+       "duration": null,
+       "source_position": 0,
+       "source_id": null,
+       "isrc": null,
+       "details": {},
+       "source_unavailable": false
+      }
+     ],
+     "source_total": 1,
+     "retrieved": 1,
+     "source_complete": true,
+     "source_warning": null,
+     "metadata_source": "file",
+     "snapshot": null
+    }
+   }
+  },
+  {
+   "label": "not csv header",
+   "text": "Title;Artist\nBrisa;Faro Sur\n",
+   "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "answer": {
+    "error": "Linea 1: se esperaba \"Artista - Titulo\" o un CSV con cabecera"
+   }
+  }
+ ],
+ "embeds": [
+  {
+   "label": "complete",
+   "html": "<html><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\": {\"pageProps\": {\"state\": {\"data\": {\"entity\": {\"name\": \"Viaje\", \"totalCount\": 2, \"trackList\": [{\"title\": \"Brisa\", \"subtitle\": \"Faro Sur\", \"duration\": 200000, \"uri\": \"spotify:track:aaa\"}, {\"title\": \"Luz\", \"subtitle\": \"Ola Lenta\", \"duration\": 245500.5, \"uri\": \"spotify:track:bbb\", \"artists\": [{\"name\": \"Ola Lenta\"}, {\"name\": \"Mar\"}]}]}}}}}}</script></html>",
+   "answer": {
+    "ok": {
+     "name": "Viaje",
+     "tracks": [
+      {
+       "title": "Brisa",
+       "artist": "Faro Sur",
+       "artists": [],
+       "album_artist": null,
+       "album": "",
+       "duration": 200.0,
+       "source_position": 0,
+       "source_id": "spotify:track:aaa",
+       "isrc": null,
+       "details": {},
+       "source_unavailable": false
+      },
+      {
+       "title": "Luz",
+       "artist": "Ola Lenta, Mar",
+       "artists": [
+        "Ola Lenta",
+        "Mar"
+       ],
+       "album_artist": null,
+       "album": "",
+       "duration": 245.5005,
+       "source_position": 1,
+       "source_id": "spotify:track:bbb",
+       "isrc": null,
+       "details": {},
+       "source_unavailable": false
+      }
+     ],
+     "source_total": 2,
+     "retrieved": 2,
+     "source_complete": true,
+     "source_warning": null,
+     "metadata_source": "embed",
+     "snapshot": null
+    }
+   }
+  },
+  {
+   "label": "partial",
+   "html": "<html><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\": {\"pageProps\": {\"state\": {\"data\": {\"entity\": {\"title\": \"Sin nombre\", \"trackCount\": 9, \"trackList\": [{\"title\": \"Brisa\", \"subtitle\": \"Faro Sur\", \"duration\": true}]}}}}}}</script></html>",
+   "answer": {
+    "ok": {
+     "name": "Sin nombre",
+     "tracks": [
+      {
+       "title": "Brisa",
+       "artist": "Faro Sur",
+       "artists": [],
+       "album_artist": null,
+       "album": "",
+       "duration": null,
+       "source_position": 0,
+       "source_id": null,
+       "isrc": null,
+       "details": {},
+       "source_unavailable": false
+      }
+     ],
+     "source_total": 9,
+     "retrieved": 1,
+     "source_complete": false,
+     "source_warning": "embed_partial_or_unknown",
+     "metadata_source": "embed",
+     "snapshot": null
+    }
+   }
+  },
+  {
+   "label": "unknown total",
+   "html": "<html><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\": {\"pageProps\": {\"state\": {\"data\": {\"entity\": {\"name\": \"\", \"totalTracks\": 0, \"trackList\": [{\"title\": \"\", \"uri\": \"\", \"id\": \"x1\"}, {}, \"raro\"]}}}}}}</script></html>",
+   "answer": {
+    "ok": {
+     "name": "Imported playlist",
+     "tracks": [
+      {
+       "title": "Elemento no disponible",
+       "artist": "Unknown",
+       "artists": [],
+       "album_artist": null,
+       "album": "",
+       "duration": null,
+       "source_position": 0,
+       "source_id": "x1",
+       "isrc": null,
+       "details": {},
+       "source_unavailable": true
+      },
+      {
+       "title": "Elemento no disponible",
+       "artist": "Unknown",
+       "artists": [],
+       "album_artist": null,
+       "album": "",
+       "duration": null,
+       "source_position": 1,
+       "source_id": null,
+       "isrc": null,
+       "details": {},
+       "source_unavailable": true
+      },
+      {
+       "title": "Elemento no disponible",
+       "artist": "Unknown",
+       "artists": [],
+       "album_artist": null,
+       "album": "",
+       "duration": null,
+       "source_position": 2,
+       "source_id": null,
+       "isrc": null,
+       "details": {},
+       "source_unavailable": true
+      }
+     ],
+     "source_total": null,
+     "retrieved": 3,
+     "source_complete": false,
+     "source_warning": "embed_partial_or_unknown",
+     "metadata_source": "embed",
+     "snapshot": null
+    }
+   }
+  },
+  {
+   "label": "no tracks",
+   "html": "<html><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\": {\"pageProps\": {\"state\": {\"data\": {\"entity\": {\"name\": \"Vac\\u00eda\", \"trackList\": []}}}}}}</script></html>",
+   "answer": {
+    "error": "Playlist has no tracks, or it isn't public"
+   }
+  },
+  {
+   "label": "too many",
+   "html": "<html><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\": {\"pageProps\": {\"state\": {\"data\": {\"entity\": {\"name\": \"Grande\", \"trackList\": [{\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}, {\"title\": \"T\"}]}}}}}}</script></html>",
+   "answer": {
+    "error": "Import is limited to 500 tracks"
+   }
+  },
+  {
+   "label": "no data",
+   "html": "<html></html>",
+   "answer": {
+    "error": "Couldn't read playlist data from Spotify (page format may have changed)"
+   }
+  },
+  {
+   "label": "bad json",
+   "html": "<script id=\"__NEXT_DATA__\">{oops</script>",
+   "answer": {
+    "error": "Couldn't read playlist data from Spotify (page format may have changed)"
+   }
+  },
+  {
+   "label": "wrong shape",
+   "html": "<html><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\": {\"pageProps\": {\"state\": {\"data\": {\"entity\": null}}}}}</script></html>",
+   "answer": {
+    "error": "Couldn't find the tracks — make sure the playlist is public"
+   }
+  }
+ ],
+ "api_tracks": [
+  {
+   "label": "full",
+   "track": {
+    "name": "Brisa",
+    "duration_ms": 200000,
+    "uri": "spotify:track:aaa",
+    "type": "track",
+    "artists": [
+     {
+      "name": "Faro Sur"
+     },
+     {
+      "name": ""
+     },
+     {
+      "x": 1
+     }
+    ],
+    "external_ids": {
+     "isrc": "ESA011500001"
+    },
+    "track_number": 3,
+    "disc_number": 1,
+    "album": {
+     "name": "Costa",
+     "release_date": "2015-04-02",
+     "artists": [
+      {
+       "name": "Faro Sur"
+      }
+     ]
+    }
+   },
+   "answer": {
+    "title": "Brisa",
+    "artist": "Faro Sur",
+    "artists": [
+     "Faro Sur"
+    ],
+    "album_artist": "Faro Sur",
+    "album": "Costa",
+    "duration": 200.0,
+    "source_position": 7,
+    "source_id": "spotify:track:aaa",
+    "isrc": "ESA011500001",
+    "details": {
+     "track": 3,
+     "disc": 1,
+     "date": "2015-04-02"
+    },
+    "source_unavailable": false
+   }
+  },
+  {
+   "label": "episode",
+   "track": {
+    "name": "Charla",
+    "type": "episode",
+    "duration_ms": 1000
+   },
+   "answer": {
+    "title": "Charla",
+    "artist": "Unknown",
+    "artists": [],
+    "album_artist": null,
+    "album": "",
+    "duration": 1.0,
+    "source_position": 7,
+    "source_id": null,
+    "isrc": null,
+    "details": {},
+    "source_unavailable": true
+   }
+  },
+  {
+   "label": "local file",
+   "track": {
+    "name": "",
+    "id": "y",
+    "track_number": true,
+    "disc_number": 1.0,
+    "album": {
+     "release_date": 2015
+    }
+   },
+   "answer": {
+    "title": "Elemento no disponible",
+    "artist": "Unknown",
+    "artists": [],
+    "album_artist": null,
+    "album": "",
+    "duration": null,
+    "source_position": 7,
+    "source_id": "y",
+    "isrc": null,
+    "details": {},
+    "source_unavailable": true
+   }
+  },
+  {
+   "label": "null",
+   "track": null,
+   "answer": {
+    "title": "Elemento no disponible",
+    "artist": "Unknown",
+    "artists": [],
+    "album_artist": null,
+    "album": "",
+    "duration": null,
+    "source_position": 7,
+    "source_id": null,
+    "isrc": null,
+    "details": {},
+    "source_unavailable": true
+   }
+  },
+  {
+   "label": "type null",
+   "track": {
+    "name": "Sin tipo",
+    "type": null
+   },
+   "answer": {
+    "title": "Sin tipo",
+    "artist": "Unknown",
+    "artists": [],
+    "album_artist": null,
+    "album": "",
+    "duration": null,
+    "source_position": 7,
+    "source_id": null,
+    "isrc": null,
+    "details": {},
+    "source_unavailable": true
+   }
+  }
+ ],
+ "ids": [
+  {
+   "url": "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M?si=1",
+   "id": "37i9dQZF1DXcBWIGoYBM5M"
+  },
+  {
+   "url": "spotify:playlist:abc123",
+   "id": "abc123"
+  },
+  {
+   "url": "https://open.spotify.com/intl-es/playlist/AbC",
+   "id": "AbC"
+  },
+  {
+   "url": "https://example.com/lista",
+   "id": null
+  },
+  {
+   "url": "",
+   "id": null
+  },
+  {
+   "url": "  playlist/ ",
+   "id": null
+  }
+ ]
+}

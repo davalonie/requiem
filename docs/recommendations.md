@@ -1,7 +1,8 @@
 # Recommendations
 
-Recommendations come from **Aurral**; Requiem only feeds it your top artists and turns its results into playlists
-you can play. Your listening history stays in Requiem, separate for each account.
+Requiem chooses the music it suggests on your own server, from your listening history. The history stays in Requiem,
+separate for each account, and is never sent anywhere. The rules and their measurements are in
+[Recommendation engine](multiplatform/recommendations.md).
 
 ## Listening history
 
@@ -10,39 +11,68 @@ never count). The web and the app keep listens in a durable queue until Requiem 
 also when the phone was offline when you listened. A listen sent twice counts once. Days, weeks and months of
 «Historial y estadísticas» start at midnight in the device's time zone.
 
+## A new account
+
+Without listens there is nothing to start from, so Inicio offers a short, optional welcome: up to ten artists you
+like, some genres and how much new music you want. What you listen to takes its place little by little. You can change
+it later in **Personalizar Inicio**, where you also hide the lists you do not want.
+
 ## Seeds
 
-Requiem ranks your most played artists of the last month (by number of plays; a shared credit counts for each
-performer) and identifies them in MusicBrainz (only artist and title
-queries; never users, counts or times). Up to **5** identified artists become the *seeds*. Aurral gets the
-seeds' MusicBrainz IDs and names, never your history: it reads them from Requiem's internal port through a
-private per-user address (see [architecture.md](architecture.md#ports-inside-music)).
+Requiem takes your five most played artists of the last month (a shared credit counts for each performer) and finds
+out who they are in MusicBrainz. Two artists with the same name are told apart by the songs you played; if that is not
+enough, Requiem leaves the artist out instead of guessing. ListenBrainz then says which artists are similar.
+
+What goes out is an artist's name or identifier. Users, counts, dates and lists never do.
 
 ## Generated playlists (Inicio → Hecho para ti)
 
 | Playlist | Built from | Renewed |
 | --- | --- | --- |
-| **Requiem semanal** | Aurral's weekly flow for your account: songs by artists similar to your seeds (focus mix, all similar artists) | Aurral runs it every **Friday at 00:00** (Aurral's clock, UTC in the stack). Requiem also asks for a new run when your seeds change, and when you press *Regenerar* |
-| **Mix *Artist*** (one per seed) | Artists similar to that seed according to Aurral, up to 3 songs per artist | Re-read daily, rebuilt weekly |
+| **Mix diario** | What you played in the last year, your favourites, and new songs of the other lists. It asks no provider | Each day |
+| **Requiem semanal** (you activate it) | Recordings of artists similar to your seeds | Each week, and with *Regenerar* |
+| **Mix *Artist*** (one per seed) | Up to 3 songs by each of its 10 most similar artists | Each week |
+| **Mix *genre*** (up to 3, or 5 if you chose them) | Your artists and similar ones of that genre | Each week |
+| **Radar de novedades** | Songs of your artists' new releases | Every Friday |
+| **En bucle**, **Vuelve a escuchar** | What you play most this month, and what you stopped playing 60 days ago | Each day |
 
-Each list holds 30 songs by default (`MUSIC_GENERATED_PLAYLIST_SIZE`, 10–50). Every candidate is resolved to your
-library first and to an administrator-permitted external source (YouTube) otherwise; candidates with neither are
+Each list holds 30 songs by default (`MUSIC_GENERATED_PLAYLIST_SIZE`, 10–50). Every candidate is looked for in your
+library first and in an administrator-permitted external source (YouTube) otherwise; candidates with neither are
 left out. **Nothing is downloaded or written to Navidrome** (see [library.md](library.md)). A refresh never touches
-a queue that is already playing.
+a queue that is already playing, and a list you save as your own no longer changes.
 
-If the weekly list is empty, Inicio says whether Aurral is still building it or found nothing for your artists
-this week; *Regenerar* asks Aurral for a new run and waits up to two minutes for it.
+## New releases
 
-With the [metadata Compose file](../compose.metadata.yaml) and a Last.fm key, Aurral finds similar artists through
-Last.fm; Requiem passes each seed's name as well as its MusicBrainz ID, because Last.fm does not know every MBID.
+**Novedades para ti** shows what your most played artists, and artists similar to them, released in the last four
+weeks or will release in the next four. Dates come from Apple's iTunes Search and MusicBrainz, for the country of
+`MUSIC_STOREFRONT`. Reissues, and records that only the store knows and nothing else confirms, are left out.
+
+## Radios
+
+**Radio de la canción**, in the menu of any song, and **Radio del artista**, on an artist's page, start a queue of up
+to 30 songs related to it. They come from your library, your artist mixes and, when the administrator allows it,
+YouTube Music's own radio of that song or artist.
 
 ## Continue with similar music
 
-When a queue ends, Requiem adds a small batch of 5 related songs and keeps playing: songs from your generated
-lists that involve the artists you just heard come first, then the rest. A YouTube recording you picked can also
-seed its own radio. It is on by default and can be turned off in **Ajustes**.
+When a queue ends, Requiem adds a small batch of 5 related songs and keeps playing. They follow the song that ended:
+its artist, similar artists and the same kind of music. YouTube Music is asked only when what Requiem already has is not
+enough. If nothing fits, the queue ends. It is on by default and can
+be turned off in **Ajustes**.
 
-## Similar artists on Inicio
+## Not recommending something
 
-*Artistas similares a los que escuchas* shows the artists Aurral relates to your seeds; each one opens its artist
-page.
+**No recomendar**, in the menu of a song or on an artist's page, keeps that song or artist out of your lists, radios,
+new releases and continuations. It is only for you, takes effect at once, and you can still search for it and play it.
+**Ajustes → No recomendar** shows what you left out, with **Volver a recomendar**.
+
+## Shuffle
+
+**Ajustes → Reproducción** offers two kinds. *Clásico* puts every song in any order. *Inteligente* is random too, but
+avoids playing the same artist or album twice in a row when the queue allows it.
+
+## Without the internet, or without providers
+
+With `MUSIC_EXTERNAL_PROVIDERS=off`, or for a person who turned them off in **Personalizar Inicio**, Requiem keeps the
+lists that need only the history and the library: the daily mix, «En bucle» and «Vuelve a escuchar». When a provider
+fails, the lists you had stay and Requiem tries again later.

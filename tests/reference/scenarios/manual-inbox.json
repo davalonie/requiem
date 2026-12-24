@@ -1,0 +1,227 @@
+{
+ "name": "manual-inbox",
+ "description": "The owner's own MP3 for a song of the manual inbox: refusals before anything is converted or written (session, revision, ownership, content type, an empty or undecodable file) and a refresh with nothing uploaded. Saving and indexing a real upload is covered by library::imports::tests.",
+ "routes": [
+  "POST /api/manual-inbox/{ident}/refresh",
+  "POST /api/manual-inbox/{ident}/upload"
+ ],
+ "steps": [
+  {
+   "id": "login-ana",
+   "method": "POST",
+   "path": "/api/login",
+   "json": {
+    "username": "ana",
+    "password": "ana-reference-pass"
+   },
+   "save": {
+    "ana": "$.sessionId"
+   }
+  },
+  {
+   "id": "login-bruno",
+   "method": "POST",
+   "path": "/api/login",
+   "json": {
+    "username": "bruno",
+    "password": "bruno-reference-pass"
+   },
+   "save": {
+    "bruno": "$.sessionId"
+   }
+  },
+  {
+   "id": "ana-import-file",
+   "method": "POST",
+   "path": "/api/import/file",
+   "as": "ana",
+   "json": {
+    "name": "Suelta",
+    "content": "Track Name,Artist Name(s),Album Name,Duration (ms),Track URI\nDesconocida,Ola Lenta,,180000,spotify:track:ccc\n"
+   },
+   "save": {
+    "imp": "$.importId"
+   }
+  },
+  {
+   "id": "after-import",
+   "tick": 60
+  },
+  {
+   "id": "ana-import-detail",
+   "method": "GET",
+   "path": "/api/import/{imp}",
+   "as": "ana",
+   "save": {
+    "rev": "$.revision",
+    "irev": "$.items.0.choiceRevision"
+   }
+  },
+  {
+   "id": "ana-skip",
+   "method": "POST",
+   "path": "/api/import/{imp}/decision",
+   "as": "ana",
+   "json": {
+    "revision": "{rev}",
+    "itemRevision": "{irev}",
+    "action": "skip",
+    "index": 0
+   }
+  },
+  {
+   "id": "ana-manual-inbox",
+   "method": "GET",
+   "path": "/api/manual-inbox",
+   "as": "ana",
+   "save": {
+    "ref": "$.items.0.id"
+   }
+  },
+  {
+   "id": "anonymous-refresh",
+   "method": "POST",
+   "path": "/api/manual-inbox/{ref}/refresh",
+   "json": {
+    "revision": 0
+   }
+  },
+  {
+   "id": "ana-refresh-invalid",
+   "method": "POST",
+   "path": "/api/manual-inbox/{ref}/refresh",
+   "as": "ana",
+   "json": {
+    "revision": -1
+   }
+  },
+  {
+   "id": "ana-refresh-unknown",
+   "method": "POST",
+   "path": "/api/manual-inbox/00000000-0000-4000-8000-000000000000/refresh",
+   "as": "ana",
+   "json": {
+    "revision": 0
+   }
+  },
+  {
+   "id": "bruno-refresh-foreign",
+   "method": "POST",
+   "path": "/api/manual-inbox/{ref}/refresh",
+   "as": "bruno",
+   "json": {
+    "revision": 0
+   }
+  },
+  {
+   "id": "ana-refresh-stale",
+   "method": "POST",
+   "path": "/api/manual-inbox/{ref}/refresh",
+   "as": "ana",
+   "json": {
+    "revision": 4
+   }
+  },
+  {
+   "id": "ana-refresh-nothing",
+   "method": "POST",
+   "path": "/api/manual-inbox/{ref}/refresh",
+   "as": "ana",
+   "json": {
+    "revision": 0
+   }
+  },
+  {
+   "id": "anonymous-upload",
+   "method": "POST",
+   "path": "/api/manual-inbox/{ref}/upload",
+   "headers": {
+    "x-item-revision": "0",
+    "content-type": "audio/mpeg"
+   },
+   "body_b64": "bm90IGFuIG1wMywgb25seSB0ZXh0"
+  },
+  {
+   "id": "ana-upload-no-revision",
+   "method": "POST",
+   "path": "/api/manual-inbox/{ref}/upload",
+   "as": "ana",
+   "headers": {
+    "content-type": "audio/mpeg"
+   },
+   "body_b64": "bm90IGFuIG1wMywgb25seSB0ZXh0"
+  },
+  {
+   "id": "ana-upload-bad-revision",
+   "method": "POST",
+   "path": "/api/manual-inbox/{ref}/upload",
+   "as": "ana",
+   "headers": {
+    "x-item-revision": "-1",
+    "content-type": "audio/mpeg"
+   },
+   "body_b64": "bm90IGFuIG1wMywgb25seSB0ZXh0"
+  },
+  {
+   "id": "ana-upload-stale",
+   "method": "POST",
+   "path": "/api/manual-inbox/{ref}/upload",
+   "as": "ana",
+   "headers": {
+    "x-item-revision": "4",
+    "content-type": "audio/mpeg"
+   },
+   "body_b64": "bm90IGFuIG1wMywgb25seSB0ZXh0"
+  },
+  {
+   "id": "bruno-upload-foreign",
+   "method": "POST",
+   "path": "/api/manual-inbox/{ref}/upload",
+   "as": "bruno",
+   "headers": {
+    "x-item-revision": "0",
+    "content-type": "audio/mpeg"
+   },
+   "body_b64": "bm90IGFuIG1wMywgb25seSB0ZXh0"
+  },
+  {
+   "id": "ana-upload-wrong-type",
+   "method": "POST",
+   "path": "/api/manual-inbox/{ref}/upload",
+   "as": "ana",
+   "headers": {
+    "x-item-revision": "0",
+    "content-type": "audio/wav"
+   },
+   "body_b64": "bm90IGFuIG1wMywgb25seSB0ZXh0"
+  },
+  {
+   "id": "ana-upload-not-mp3",
+   "method": "POST",
+   "path": "/api/manual-inbox/{ref}/upload",
+   "as": "ana",
+   "headers": {
+    "x-item-revision": "0",
+    "content-type": "audio/mpeg; charset=binary"
+   },
+   "body_b64": "bm90IGFuIG1wMywgb25seSB0ZXh0"
+  },
+  {
+   "id": "ana-upload-empty",
+   "method": "POST",
+   "path": "/api/manual-inbox/{ref}/upload",
+   "as": "ana",
+   "headers": {
+    "x-item-revision": "+0",
+    "content-type": "audio/mpeg"
+   },
+   "body_b64": ""
+  },
+  {
+   "id": "ana-manual-inbox-unchanged",
+   "method": "GET",
+   "path": "/api/manual-inbox",
+   "as": "ana"
+  }
+ ]
+}

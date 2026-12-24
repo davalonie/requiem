@@ -1,0 +1,75 @@
+name: Rust validation
+on:
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rust:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: {persist-credentials: false}
+      # rustup reads rust-toolchain.toml and installs the pinned compiler, components and wasm32 target.
+      - name: Install the pinned toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: cargo-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+      - name: Format and lints
+        run: |
+          cargo fmt --all --check
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+      # The data-saving audio copies (#83) and the fake downloads (#85) are made with ffmpeg in the server tests:
+      # the static one of the image, cached by its pinned reference.
+      - name: Find the image's FFmpeg
+        id: ffmpeg
+        run: echo "ref=$(grep -m1 -oE 'mwader/static-ffmpeg:[^ ]+' server/Dockerfile)" >> "$GITHUB_OUTPUT"
+      - name: Restore FFmpeg from the cache
+        id: ffmpeg-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/ffmpeg
+          key: ffmpeg-${{ steps.ffmpeg.outputs.ref }}
+      - name: Copy FFmpeg out of its image
+        if: steps.ffmpeg-cache.outputs.cache-hit != 'true'
+        env: {FFMPEG_REF: "${{ steps.ffmpeg.outputs.ref }}"}
+        run: |
+          mkdir -p ~/ffmpeg
+          id=$(docker create "$FFMPEG_REF")
+          docker cp "$id:/ffmpeg" ~/ffmpeg/ffmpeg
+          docker cp "$id:/ffprobe" ~/ffmpeg/ffprobe
+          docker rm "$id"
+      - name: Put FFmpeg on the path
+        run: |
+          echo "$HOME/ffmpeg" >> "$GITHUB_PATH"
+          ~/ffmpeg/ffmpeg -version | head -1
+      # Core, contract examples (tests/contracts) and the server's differential checks against tests/reference.
+      - name: Tests
+        run: cargo test --workspace --locked
+      # #78, #92: the built server replays every frozen 0.X scenario; differences must be declared.
+      # #90: its data is written by 0.X's own code and converted, and what each scenario leaves in 0.X is
+      # converted too and asked the same questions on both sides.
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with: {python-version: "3.12"}
+      - name: Differential replay against 0.X captures
+        run: |
+          cargo build --locked -p requiem-server
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends faketime
+          pip install -r middleware/requirements-dev.txt
+          mkdir -p frontend/dist  # 0.X does not start without the web's folder; no scenario reads it.
+          cd tests/reference
+          REQUIEM_SERVER_BINARY="$GITHUB_WORKSPACE/target/debug/requiem-server" pytest -q -p no:cacheprovider test_rust_differential.py test_conversion.py
+      # #60: the browser build compiles alone and pulls in neither the server nor its runtime.
+      - name: WASM build stays independent of the server
+        run: |
+          cargo build -p requiem-wasm --target wasm32-unknown-unknown --release --locked
+          if cargo tree -p requiem-wasm --target wasm32-unknown-unknown -e normal | grep -Ei 'tokio|axum|hyper|requiem-server'; then
+            echo 'The WASM build depends on server crates.' >&2
+            exit 1
+          fi

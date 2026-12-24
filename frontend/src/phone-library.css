@@ -1,0 +1,140 @@
+/* The Android app shares Compose's type sizes and layout grid. */
+.android .phone-toolbar{height:64px;display:flex;align-items:center;gap:4px}
+.android .phone-toolbar h1,.android .stats h1,.android .settings h1,.android .inbox h1{font-size:24px;line-height:30px;font-weight:700;letter-spacing:0;margin:0}
+.android .phone-toolbar h1{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.android .phone-toolbar .phone-back{margin-left:4px}
+.android .phone-play{flex:none;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:5px;border-radius:12px;background:#c4a3ff;color:#121015;font-size:14px;font-weight:600;padding:8px 16px}
+.android .phone-play:disabled{opacity:.45}
+.android .collection.body{padding:0 16px 16px}
+.android .collection.body .toolbar{display:grid;gap:6px;margin:0 0 16px}
+.android .collection.body .filter,.android .artist-browser input[type=search]{height:56px;width:100%;border:0;background:#242424;color:#eee;border-radius:28px;font-size:16px}
+.android .collection.body .filter{gap:16px;padding:0 16px}
+.android .collection.body .filter i{font-size:24px}
+.android .collection.body .filter input{font-size:16px}
+.android .collection.body input::placeholder,.android .artist-browser input::placeholder,.android .phone-song-filter input::placeholder{color:#eee}
+.android .phone-chips,.android .artist-filters,.android .stats .chips{display:flex;align-items:center;gap:8px;min-height:48px}
+.android .phone-chips button,.android .artist-filters button,.android .stats .chip{min-height:32px;height:32px;background:transparent;color:#eee;border:1px solid #2e2e2e;border-radius:8px;padding:0 16px;font-size:14px;font-weight:500;line-height:20px}
+.android .phone-chips [aria-pressed=true],.android .artist-filters [aria-pressed=true],.android .stats .chip.on{background:#1e1e1e;border-color:#1e1e1e;color:#eee}
+.android .collection .total,.android .artist-filters [role=status]{font-size:12px;line-height:16px;color:#aaa}
+.android .collection .grid{grid-template-columns:repeat(auto-fill,minmax(min(150px,100%),1fr));gap:16px 14px}
+.android .collection .album{padding:0;gap:2px}
+.android .collection .album .cover{background:#2e2e2e;border-radius:10px;box-shadow:none}
+.android .collection .album .placeholder{font-size:40px}
+.android .collection .album b{font-size:14px;line-height:20px;margin-top:6px}
+.android .collection .album small{font-size:12px}
+.android .artist-browser{padding:0 16px 16px}
+.android .artist-browser:has(.phone-toolbar){padding:0}
+.android .artist-filters{flex-wrap:wrap;padding:6px 0 0;margin-bottom:4px}
+.android .artist-filters [role=status]{order:1;width:100%;margin:4px 0 0}
+.android .artist-browser .group[role=button]{padding:8px 0;gap:12px;min-height:72px}
+.android .artist-browser .artist-avatar,.android .artist-browser .group img{height:56px;width:56px}
+.android .artist-avatar{font-size:22px;color:white}
+.android .artist-tracks button,.android .artist-album{width:100%;display:block;text-align:left;padding:12px 16px}
+.android .artist-tracks button{background:#211c29}
+.android .artist-tracks b,.android .artist-album b{font-size:16px;font-weight:500}
+.android .artist-tracks small,.android .artist-album small{display:block;font-size:12px;color:#aaa}
+.android .artist-album{display:flex;align-items:center;gap:12px;padding:8px 16px}
+.android .artist-album>span{width:64px;height:64px;background:#1e1e1e;border-radius:6px;overflow:hidden}
+.android .artist-album img,.android .album-info img{width:100%;height:100%;object-fit:cover}
+.android .songs-pane,.android .likes-pane{padding:0 16px 16px}
+.android .likes-pane .phone-toolbar{margin:0 -12px 0 -16px}
+.android .phone-song-filter{height:56px;display:flex;align-items:center;gap:16px;padding:0 14px;margin:4px 0;border:1px solid #444;border-radius:4px;color:#eee;font-size:24px}
+.android .phone-song-filter input{font-size:16px;min-width:0;flex:1;outline:none}
+.android .song-actions,.android .album-actions{display:flex;align-items:center;gap:8px;min-height:64px}
+.android .song-actions label{flex:1;font-size:14px;color:#bbb;min-width:0}
+.android .song-actions select{max-width:100%;color:inherit}
+.android .phone-tracks .track-row{min-height:72px;padding:8px 0;border-radius:0}
+.android .phone-tracks .track-cover{width:52px;height:52px;border-radius:8px;background:#2e2e2e}
+.android .phone-tracks .track-cover>span:first-child{display:none}
+.android .phone-tracks .track-row .font-medium{font-size:14px}
+.android .phone-tracks .track-row .text-sm.text-requiem-muted{font-size:12px}
+.android .phone-empty,.android .offline-empty{min-height:calc(100dvh - var(--mob-nav-h) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 100px);display:grid;place-content:center;text-align:center;color:#aaa}
+.android .offline-empty{min-height:calc(100dvh - var(--mob-nav-h) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 165px);gap:5px;justify-items:center}
+.android .offline-empty i{font-size:48px;color:#777}
+.android .offline-empty b{font-weight:500;color:#eee}
+.android .offline-empty small{max-width:32ch}
+.android .phone-album{padding:0 16px 16px}
+.android :is(.phone-album,.phone-artist) .phone-toolbar{margin:0 -16px;color:#c4a3ff}
+.android :is(.phone-album,.phone-artist) .phone-back{color:#eee}
+.android .phone-artist{padding:0 16px 24px}
+.android .album-info{text-align:center;margin:16px 0 4px}
+.android .album-info .sleeve{width:min(240px,100%);aspect-ratio:1;margin:0 auto 12px;overflow:hidden;border-radius:8px;background:#1e1e1e}
+.android .album-info h2{font-size:20px;font-weight:700}
+.android .album-info p{font-size:14px;color:#ccc}
+.android .album-info small{font-size:12px;color:#999}
+.android .album-actions>.pin{margin-right:auto}
+.android .settings{padding:0 16px 24px;max-width:none}
+.android .settings header{position:sticky;top:0;z-index:1;background:#121015;height:64px;gap:6px;margin:0}
+.android .settings header .logo{border-radius:0}
+.android .settings h2{border-radius:12px 12px 0 0;background:#211c29;color:#c4a3ff;padding:12px 16px;margin:16px 0 0;border-bottom:1px solid #ffffff14;font-size:12px;line-height:16px;letter-spacing:.5px;text-transform:none;font-weight:500}
+.android .settings .card{background:#211c29;border-radius:0 0 12px 12px;color:#eee}
+.android .settings .card.pad{padding:16px;display:grid;gap:12px;font-size:14px;line-height:20px}
+.android .settings .card .muted,.android .settings .card small{display:block;color:#aaa;font-size:12px;line-height:16px}
+.android .settings .row{padding:16px;gap:12px}
+.android .settings .row b{font-size:16px;line-height:24px;font-weight:400}
+.android .settings .switch{width:52px;height:32px;flex:none;border:2px solid #888;border-radius:20px;background:#242424;display:grid;align-items:center;padding:0 6px}
+.android .settings .switch span{display:block;width:16px;height:16px;border-radius:50%;background:#aaa}
+.android .settings .switch.on{background:#c4a3ff;border-color:#c4a3ff}
+.android .settings .switch.on span{width:24px;height:24px;transform:translateX(16px);background:#21112e}
+.android .settings .track{height:4px;background:#ffffff15}
+.android .settings .track div,.android .settings .track div.warn{background:#c4a3ff}
+.android .settings .meter p{margin-bottom:4px}
+.android .settings .meter p span:last-child{font-size:12px;color:#aaa}
+.android .settings .meter:last-child .track{display:none}
+.android .settings .meter:last-child span:last-child{color:#c4a3ff;font-size:14px}
+.android .settings .segmented{display:flex;padding:0;border-radius:24px;background:#1a191d;overflow:hidden}
+.android .settings .segmented button{flex:1;min-height:40px;border:1px solid #37333c;border-radius:0;background:transparent;color:#eee;font-size:12px;font-weight:500}
+.android .settings .segmented button:first-child{border-radius:24px 0 0 24px}
+.android .settings .segmented button:last-child{border-radius:0 24px 24px 0}
+.android .settings .segmented button.on{background:#242424}
+.android .settings .segmented button.on::before{content:'✓';margin-right:8px}
+.android .settings .device-switch{display:flex;text-align:left;align-items:center;justify-content:space-between;gap:12px}
+.android .settings .outline{color:#c4a3ff;border:1px solid #39353e;min-height:40px;border-radius:24px}
+.android .settings .outline:disabled{opacity:.4}
+.android .stats{padding:16px;gap:10px;max-width:none}
+.android .stats .big{font-size:57px;line-height:64px}
+.android .stats .sub,.android .stats .lead b{font-size:20px;line-height:26px;font-weight:700}
+.android .stats .card{border-radius:16px}
+.android .stats .range{font-size:16px;line-height:24px}
+.android .stats .chart span{min-height:0}
+.android .phone-import{padding:0 16px 20px}
+.android .phone-import .phone-toolbar{margin:0 -16px 4px}
+.android .phone-import .import-review>.card{background:#211c29;border-radius:12px;padding:16px}
+.android .phone-import .card h3,.android .phone-import .section{font-size:16px;font-weight:500}
+.android .phone-import .field input,.android .phone-import .field select{height:56px;font-size:16px;border-radius:4px}
+.android .phone-import .filled:disabled{background:#ffffff1a;color:#aaa}
+.android .phone-import .hint{font-size:12px;line-height:16px}
+.android .inbox.music-page{padding:0 16px 16px;max-width:none}
+.android .inbox .back,.android .inbox .refresh{width:max-content;color:#c4a3ff;border:0;background:none;border-radius:0;font-size:14px;font-weight:500;padding:0 12px}
+.android .inbox .heading{margin:0}
+.android .inbox .intro,.android .inbox .empty{font-size:16px;line-height:24px;margin:0;color:#eee;padding:0;text-align:left}
+.android .inbox small{font-size:12px;color:#aaa}
+.android .inbox .refresh{display:block}
+html.android .settings{padding:0 16px 24px}
+html.android .stats{padding:16px}
+.android .settings .segmented button.on{color:#eee}
+.android .settings .card .row>span:first-child{gap:0}
+.android .settings .card .row small{font-size:12px;line-height:16px;font-weight:400}
+.android .phone-import .new{position:relative}
+.android .phone-import .new .file:not([open]){position:absolute;right:12px;top:8px}
+.android .phone-import .new .file:not([open]) summary{font-size:20px;display:grid;place-items:center;width:40px;height:36px}
+.android .phone-import .new .file:not([open]) summary>span{display:none}
+.android .phone-import .new .file[open] summary i{display:none}
+.android .phone-import .new .field{position:relative}
+.android .phone-import .new .field:has(input[placeholder^="https"])>span{position:absolute;top:0;left:12px;transform:translateY(-50%);background:#211c29;padding:0 4px}
+.android .phone-import .new .field:has(input:placeholder-shown:not(:focus))>span{top:50%;font-size:16px;color:#eee}
+.android .phone-import .new .field input:placeholder-shown:not(:focus)::placeholder{color:transparent}
+.android .phone-import .new input{background:transparent;border-color:#39343d}
+.android .phone-import .new .field:has(select)>span{position:absolute;top:5px;left:14px}
+.android .phone-import .new select{padding-top:20px;background:#302e31}
+.android .phone-import .new .filled:disabled{color:#aaa;background:#ffffff1c;opacity:1}
+.android .phone-import .import-review .new h3{padding-right:40px}
+.android .song-actions label{display:flex;align-items:center;gap:4px}
+.android .song-actions select{min-width:0;width:auto;max-width:100%;text-overflow:ellipsis}
+.android .likes-pane:has(+ .music-page) .phone-empty{display:none}
+.android .offline-actions{display:flex;align-items:center;gap:12px;padding:8px 0 16px;border-bottom:1px solid #343037}
+.android .offline-actions .all-songs{margin-left:auto;width:44px;height:44px;color:#bbb;font-size:22px}
+.android .offline-collection{display:flex;align-items:center;width:100%;gap:12px;padding:10px 0;text-align:left}
+.android .offline-collection .cover{background:#2e2e2e;box-shadow:none;border-radius:8px}
+.android .offline-collection b{font-weight:600}
+.android .offline-collection small{display:block;color:#aaa;font-size:12px;line-height:16px}

@@ -1,0 +1,40 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Requiem",
+  "identifier": "io.github.davalonie.requiem",
+  "build": {
+    "beforeDevCommand": { "script": "npm run dev -- --mode tauri --port 1420 --strictPort", "cwd": "../frontend" },
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": { "script": "npm run build -- --mode tauri --outDir dist-tauri", "cwd": "../frontend" },
+    "frontendDist": "../frontend/dist-tauri"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Requiem",
+        "width": 1100,
+        "height": 760,
+        "minWidth": 360,
+        "minHeight": 480
+      }
+    ],
+    "security": {
+      "csp": {
+        "default-src": "'self'",
+        "connect-src": "'self' ipc: http://ipc.localhost",
+        "img-src": "'self' data: blob:",
+        "font-src": "'self' data:",
+        "style-src": "'self' 'unsafe-inline'",
+        "object-src": "'none'"
+      },
+      "capabilities": ["desktop", "ios"]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "category": "Music",
+    "license": "GPL-3.0-only",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"]
+  }
+}

@@ -1,17 +1,19 @@
-"""Actualiza unicamente el servicio music de un stack ya instalado."""
+"""Updates only the `music` service of an installed 1.0 stack, with an encrypted copy of its data first.
+
+From 0.X, follow docs/installation.md instead: that update also changes the Compose file and converts the data."""
 import argparse
 import base64
 import fcntl
 import io
 import json
 import os
-from pathlib import Path
 import re
 import sqlite3
 import subprocess
 import tarfile
 import tempfile
 import time
+from pathlib import Path
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
@@ -27,11 +29,9 @@ def capture(args, cwd, env=None):
 
 
 def check_idle(stack):
-    with sqlite3.connect((stack / "runtime/music-app/requiem.db").as_uri() + "?mode=ro", uri=True) as db:
-        downloads = db.execute("SELECT 1 FROM downloads WHERE status IN "
-                               "('pending','queued','downloading','running','processing','tagging','scanning') LIMIT 1").fetchone()
-        imports = db.execute("SELECT 1 FROM playlist_imports WHERE json_extract(payload,'$.status')='running' LIMIT 1").fetchone()
-        if downloads or imports:
+    # A finished server leaves no journal; a running one is read with it, as SQLite does.
+    with sqlite3.connect((stack / "runtime/data/requiem.db").as_uri() + "?mode=ro", uri=True) as db:
+        if db.execute("SELECT 1 FROM jobs WHERE state IN ('queued','running') LIMIT 1").fetchone():
             raise RuntimeError("Hay una descarga o importacion activa.")
 
 
@@ -46,6 +46,12 @@ def replace_env(path, contents):
             Path(tmp.name).unlink(missing_ok=True)
 
 
+def without_caches(member):
+    """What the server makes again by itself, and the copy of 0.X's databases that the conversion kept."""
+    name = member.name.removeprefix("runtime/data/")
+    return None if name.startswith(("cache.db", "cache/", "helper", "from-0.x")) else member
+
+
 def archive_before_upgrade(stack, files):
     key = base64.urlsafe_b64decode((stack / "secrets/backup.key").read_bytes().strip())
     cipher = AESGCM(key)
@@ -53,7 +59,7 @@ def archive_before_upgrade(stack, files):
     with tarfile.open(fileobj=buf, mode="w:gz") as tar:
         for path in files:
             if path.exists():
-                tar.add(path, arcname=path.relative_to(stack))
+                tar.add(path, arcname=path.relative_to(stack), filter=without_caches)
     nonce = os.urandom(12)
     folder = stack / "backups"
     folder.mkdir(mode=0o700, exist_ok=True)
@@ -132,7 +138,7 @@ def main():
         changed = False
         try:
             check_idle(stack)
-            backup = archive_before_upgrade(stack, [stack / "runtime/music-app", *files, env_file, stack / "config", *mounted])
+            backup = archive_before_upgrade(stack, [stack / "runtime/data", *files, env_file, stack / "config", *mounted])
             if (env_file.read_bytes() if env_file.exists() else None) != previous:
                 raise RuntimeError("El archivo .env cambio durante la actualizacion.")
             replace_env(env_file, updated)
@@ -149,7 +155,7 @@ def main():
                     replace_env(env_file, previous)
             run(restart)
             if container()["Image"] != args.expected:
-                raise RuntimeError("La reversion requiere revision manual.")
+                raise RuntimeError("La reversion requiere revision manual.") from None
             raise
         print("Servicio music actualizado. Copia de recuperacion:", backup.name)
 

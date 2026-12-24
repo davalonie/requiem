@@ -1,0 +1,47 @@
+name: Installed app validation
+# The Tauri app (src-tauri, plugins) on Linux (#64). A debug build, without signing or publishing.
+# iOS and Android have their own workflows: app-ios.yml and android-build.yml.
+on:
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v5
+        with: {node-version: "24"}
+      - name: Install the pinned toolchain and WebKitGTK
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libxdo-dev librsvg2-dev
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            src-tauri/target
+          key: app-linux-${{ hashFiles('rust-toolchain.toml', 'src-tauri/Cargo.lock') }}
+      - name: Bundled interface and Tauri command line
+        run: |
+          npm ci --prefix frontend --ignore-scripts --no-audit --no-fund
+          npm ci --prefix src-tauri --no-audit --no-fund
+          npm run --prefix frontend build -- --mode tauri --outDir dist-tauri
+      - name: Format, lints and tests
+        working-directory: src-tauri
+        run: |
+          cargo fmt --all --check
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+          cargo test --workspace --locked
+      - name: Debug app
+        working-directory: src-tauri
+        run: npx tauri build --debug --no-bundle
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: requiem-app-linux-${{ github.sha }}
+          path: src-tauri/target/debug/requiem-app
+          retention-days: 7

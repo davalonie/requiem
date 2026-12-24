@@ -14,9 +14,24 @@ jobs:
         with: {python-version: "3.12"}
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with: {node-version: "24"}
-      # Importing the FastAPI app during pytest collection requires frontend/dist.
+      # The web carries Requiem Core as WebAssembly (#68): the pinned toolchain and Cargo.lock's wasm-bindgen.
+      - name: Install the pinned toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ~/.cargo/bin/wasm-bindgen
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: web-core-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+      - name: wasm-bindgen of Cargo.lock
+        run: |
+          version=$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/[^0-9.]/,""); print; exit}' Cargo.lock)
+          [[ $(wasm-bindgen --version 2>/dev/null) == "wasm-bindgen $version" ]] || cargo install wasm-bindgen-cli --version "$version" --locked
+      # Importing the FastAPI app during pytest collection requires frontend/dist at the repository root.
       - name: Web checks
-        working-directory: middleware/frontend
+        working-directory: frontend
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           npm test
@@ -24,7 +39,7 @@ jobs:
       # The audio tests use the same static FFmpeg as the image, cached by its pinned reference.
       - name: Find the image's FFmpeg
         id: ffmpeg
-        run: echo "ref=$(grep -m1 -oE 'mwader/static-ffmpeg:[^ ]+' middleware/Dockerfile)" >> "$GITHUB_OUTPUT"
+        run: echo "ref=$(grep -m1 -oE 'mwader/static-ffmpeg:[^ ]+' server/Dockerfile)" >> "$GITHUB_OUTPUT"
       - name: Restore FFmpeg from the cache
         id: ffmpeg-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
@@ -52,3 +67,21 @@ jobs:
           pip install -r requirements-dev.txt
           ruff check .
           pytest -q tests
+      # Frozen 0.X behaviour for the 1.0 migration (#74): reproducible captures, comparator and guard.
+      - name: Reference captures
+        working-directory: tests/reference
+        run: |
+          python -m harness.inventory --check
+          ruff check .
+          pytest -q
+      # The #86 provider and calendar studies; their tests use fakes, no network.
+      - name: Provider study analysis
+        run: |
+          ruff check --config middleware/pyproject.toml tools/lab/provider_study.py tools/lab/calendar_study.py tools/lab/test_provider_study.py tools/lab/test_calendar_study.py
+          (cd tools/lab && pytest -q -p no:cacheprovider test_provider_study.py test_calendar_study.py)
+      # The 1.0 Python helper (#81, #82, #85): its YouTube Music answers equal 0.X's for the same
+      # data, its download reports limits, cancellations and refusals, and the image installs what it needs.
+      - name: Python helper parity
+        run: |
+          ruff check --config middleware/pyproject.toml server/helper
+          pytest -q -p no:cacheprovider server/helper

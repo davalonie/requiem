@@ -1,0 +1,11 @@
+{
+  "name": "requiem-app-tools",
+  "private": true,
+  "description": "The Tauri command line, at the version of this lock file",
+  "scripts": {
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.1"
+  }
+}

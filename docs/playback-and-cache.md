@@ -12,21 +12,26 @@ seek.
 
 ## Variants of a song
 
-The Android app can ask for one of three files of the same song. Each one has its own cache key on the phone,
-and the server never answers one variant with another.
+The app and the browser ask for one of three files of the same song. The app asks with the `X-Requiem-Variante`
+header and keeps each one under its own key. The browser asks with `?variante=` in the address, so its own cache
+keeps them apart. The server never answers one variant with another.
 
-| Variant | What it is | When the app asks for it |
+| Variant | What it is | When it is asked for |
 | --- | --- | --- |
 | `original` | The file as stored | When neither of the others applies or can be served |
 | `ligera` (light) | The same MP4/M4A audio without the cover embedded in its header, rebuilt in memory; nothing on disk changes | By default. All library songs carried their cover in the header (median 456 KB), and a player cannot make a sound before it has the whole header: without it a song needs a median of 133 KB instead of 588 KB to start (measured 18-11-2026) |
 | `ahorro` (data saving) | Opus 64 kbit/s in MP4, without the embedded cover, made with ffmpeg the first time it is asked for | When the listener saves data on this network, and on any bad connection whatever the choice |
 
-**Data saving** (Settings → *Ahorro de datos*): *never*, *on mobile data* (the default) or *always*. Below
-200 kbit/s measured, every song asks for the data-saving copy whatever the setting; below 2 Mbit/s the app also asks
+**Data saving** (Settings → *Ahorro de datos*): *never*, *on mobile data* (the default) or *always*. The app and
+each browser have their own. Below 200 kbit/s measured, every song asks for the data-saving copy whatever the setting; below 2 Mbit/s the app also asks
 for smaller covers. The choice is made when a song starts and kept for that song: a change of network applies from
 the next one.
 
 On mobile data the player stops loading once 30 s of the song are buffered ahead, and goes on as it plays down.
+
+Not every browser says what network it uses. In those, *on mobile data* cannot tell, and Settings says so. A browser
+that cannot play Opus in MP4 asks for the light copy. If the server cannot start a copy, the player asks for the next
+one before any sound: data saving, light, original.
 
 The data-saving copies are kept on the server for later requests and removed after four days without use or
 when they pass 500 MB in total (`REQUIEM_LOW_MAX_DAYS`, `REQUIEM_LOW_MAX_MB`). Nothing is converted in advance.
@@ -36,8 +41,13 @@ when they pass 500 MB in total (`REQUIEM_LOW_MAX_DAYS`, `REQUIEM_LOW_MAX_MB`). N
 | Cache | Contents | Limits |
 | --- | --- | --- |
 | `runtime/cache/requiem-ahorro/` | Data-saving copies | 4 days unused / 500 MB |
-| `runtime/cache/` (audio cache) | Audio from administrator-authorized HTTP sources (`config/sources.json`) | 256 MB, one day (`MUSIC_CACHE_MAX_BYTES`, `MUSIC_CACHE_TTL_SECONDS`) |
+| `runtime/cache/audio/` | Songs from YouTube or your own HTTP sources, for the person who played them, only when the source has the `cache` permission | 2 GiB in total and 512 MiB per account / 7 days unused |
+| The server's memory | Songs from outside being played, when they cannot be on disk | 32 MiB in total and 8 MiB per account / 20 minutes unused |
 | In the browser / app | Covers, sent with long-lived cache headers (versioned covers: one year) | — |
+
+An account may use more than its share while nobody else needs the room. Songs of your own library are not copied:
+they are already on this server. The administrator sees how much there is, and can empty it, in **Ajustes**. The
+variables are in [Memory and disk](installation.md#memory-and-disk).
 
 ## Phone: cache, prefill and downloads
 

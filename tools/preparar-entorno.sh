@@ -8,6 +8,22 @@ venv=${ARMONIA_VENV:-"$root/.venv"}
 export ANDROID_HOME="$sdk"
 export PLAYWRIGHT_BROWSERS_PATH=${PLAYWRIGHT_BROWSERS_PATH:-"$root/runtime/browsers"}
 [[ $(node -p 'process.versions.node.split(".")[0]') == 24 ]] || { echo 'Se necesita Node 24.' >&2; exit 1; }
+# Ubuntu 26.04 ya no trae Python 3.12: si falta, uv instala uno propio dentro de runtime/herramientas.
+if ! command -v "$python" >/dev/null 2>&1; then
+    tools="$root/runtime/herramientas"
+    [[ -x "$tools/uv/bin/uv" ]] || { python3 -m venv "$tools/uv" && "$tools/uv/bin/pip" install --quiet uv==0.14.0; }
+    export UV_PYTHON_INSTALL_DIR="$tools/python"
+    "$tools/uv/bin/uv" python install 3.12
+    python=$(ls -d "$tools"/python/cpython-3.12.*/bin/python3.12 | sort -V | tail -1)
+fi
+# El workspace de Rust de 1.0 usa el compilador de rust-toolchain.toml; rustup lo instala si falta.
+command -v rustup >/dev/null 2>&1 || { echo 'Instala rustup (https://rustup.rs) para el servidor y Requiem Core.' >&2; exit 1; }
+(cd "$root" && { rustup show active-toolchain >/dev/null 2>&1 || rustup toolchain install; })
+# La web carga Requiem Core como WebAssembly: wasm-bindgen debe ser la misma versión que fija Cargo.lock.
+wasm_bindgen=$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/[^0-9.]/,""); print; exit}' "$root/Cargo.lock")
+if [[ $(wasm-bindgen --version 2>/dev/null) != "wasm-bindgen $wasm_bindgen" ]]; then
+    CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-2} cargo install wasm-bindgen-cli --version "$wasm_bindgen" --locked
+fi
 "$python" -c 'import sys; assert sys.version_info[:2] == (3,12), "Se necesita Python 3.12"'
 # Prepara el ZIP en la cache compartida con build_android.py antes de entrar en Bubblewrap.
 "$python" - "$root" "${GRADLE_USER_HOME:-$root/runtime/android/gradle-cache}" <<'PYGRADLE'
@@ -137,7 +153,7 @@ revision "$sdk/emulator" "$emulator_version"
 
 [[ -x "$venv/bin/python" ]] || "$python" -m venv "$venv"
 "$venv/bin/python" -m pip install -r "$root/middleware/requirements-dev.txt" playwright==1.65.0
-(cd "$root/middleware/frontend" && npm ci --no-fund --no-audit && npm run build)
+(cd "$root/frontend" && npm ci --no-fund --no-audit && npm run build)
 "$venv/bin/python" -m playwright install chromium --only-shell
 "$venv/bin/python" -m playwright install webkit
 (cd "$root/tools/lab" && "$venv/bin/python" -c 'import lab, canciones_datos, nueva_importacion; lab.fixtures(); canciones_datos.make(scan=False); nueva_importacion.make()')

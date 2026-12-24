@@ -23,24 +23,20 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
-import androidx.media3.common.ForwardingSimpleBasePlayer
 import androidx.media3.common.MediaItem
-import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import androidx.media3.exoplayer.source.ShuffleOrder
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
-import com.google.common.util.concurrent.Futures
-import com.google.common.util.concurrent.ListenableFuture
 import com.requiem.app.AppEntry
 import com.requiem.app.R
+import com.requiem.app.data.api.Song
 import com.requiem.app.data.repository.LibraryRepository
 import com.requiem.app.data.repository.PreferencesRepository
+import com.google.gson.Gson
 import com.requiem.app.homelab.MusicApi
 import com.requiem.app.homelab.checked
 import dagger.hilt.android.AndroidEntryPoint
@@ -50,14 +46,15 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
-import kotlin.random.Random
 
+/**
+ * Media3's service: it owns the sound (ExoPlayer) and the session the car, the headset and the notification use.
+ * What to play is Requiem Core's (PlaybackSession), so it goes on the same with every screen closed (#67).
+ */
 @UnstableApi
 @AndroidEntryPoint
 class PlaybackService : MediaLibraryService() {
@@ -67,13 +64,15 @@ class PlaybackService : MediaLibraryService() {
     private var noisyReceiver: BroadcastReceiver? = null
     private var mediaSession: MediaLibrarySession? = null
     private var nextPreparation: NextTrackPreparation? = null
-    private val recovery = PlaybackRecovery()
-    private var recoveryJob: Job? = null
+    private var corePlayer: CorePlayer? = null
+    private var engine: CoreEngine? = null
+    private var exoPlayer: ExoPlayer? = null
     private val preload = NextSongPreload()
     private var preloadJob: Job? = null
     // Whether the listener is going through the queue in order (next, or a song ending), not picking songs.
     private var inOrder = false
-    private var expectedNext = C.INDEX_UNSET
+    private var playingEntry: String? = null
+    private var expectedEntry: String? = null
     @Inject lateinit var musicApi: MusicApi
 
     @Inject
@@ -88,7 +87,9 @@ class PlaybackService : MediaLibraryService() {
     @Inject
     lateinit var repository: LibraryRepository
 
-    @Inject lateinit var listenOutbox: com.requiem.app.homelab.ListenOutbox
+    @Inject lateinit var playback: PlaybackSession
+
+    @Inject lateinit var gson: Gson
 
     @Inject lateinit var network: NetworkMonitor
 
@@ -105,7 +106,7 @@ class PlaybackService : MediaLibraryService() {
         notificationProvider.setSmallIcon(R.drawable.ic_requiem_notification)
         setMediaNotificationProvider(notificationProvider)
 
-        val player = ExoPlayer.Builder(this)
+        val player: ExoPlayer = ExoPlayer.Builder(this)
             // Route every stream through the on-device cache (see StreamCache).
             // Songs check every 64 KB whether to go on loading, so the limit below holds (SongMediaSourceFactory).
             .setMediaSourceFactory(streamCache.dataSourceFactory().let { source ->
@@ -125,6 +126,7 @@ class PlaybackService : MediaLibraryService() {
             // it the radio may doze between buffer refills and the song stops half-way.
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
+        exoPlayer = player
 
         val sessionActivity = PendingIntent.getActivity(
             this,
@@ -133,19 +135,45 @@ class PlaybackService : MediaLibraryService() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
-        // On Android 15 a cold service must be in the foreground before ExoPlayer
-        // requests audio focus. A car or Bluetooth controller can play with no activity.
-        val sessionPlayer = if (Build.VERSION.SDK_INT >= 35) object : ForwardingSimpleBasePlayer(player), WrapsExoPlayer {
-            override val exoPlayer = player
-            override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
-                if (playWhenReady && !prepareBackgroundPlayback()) return Futures.immediateVoidFuture()
-                return super.handleSetPlayWhenReady(playWhenReady)
-            }
-        } else player
-        mediaSession = MediaLibrarySession.Builder(this, sessionPlayer, callback)
+        val host = playback.host
+        val sounds = CorePlayer(player, host,
+            item = { playableItem(it, repository, gson) },
+            songOf = { songOf(it, gson) },
+            message = { t("No se pudo reproducir esta canción", "Could not play this song") },
+            shuffleChosen = { on -> serviceScope.launch { prefs.saveShuffle(on) } },
+            mayPlay = { !routeGuard.blocked },
+        )
+        corePlayer = sounds
+        mediaSession = MediaLibrarySession.Builder(this, sounds, callback)
             .setSessionActivity(sessionActivity)
             .setBitmapLoader(CoilBitmapLoader(this))
             .build()
+
+        fun tellSound() {
+            playback.sound.value = PlaybackSession.Sound(
+                playing = player.isPlaying,
+                waiting = player.playbackState == Player.STATE_BUFFERING,
+                reconnecting = engine?.reconnecting == true)
+            sounds.changed()
+        }
+        val engine = CoreEngine(player, host, playerScope,
+            source = { song -> playableItem(song, repository, gson).buildUpon().setUri(repository.getStreamUrl(song.id)).build() },
+            // On Android 15 a cold service must be in the foreground before ExoPlayer requests audio
+            // focus. A car or Bluetooth controller can play with no activity.
+            mayStart = { !routeGuard.blocked && (Build.VERSION.SDK_INT < 35 || prepareBackgroundPlayback()) },
+            online = { network.online },
+            unreachable = { playback.serverUnreachable() },
+            // Media requests carry a session header. A delayed failure belongs only to that session;
+            // it must never clear a newer login.
+            refused = { failure ->
+                failure.dataSpec.httpRequestHeaders["X-Session-Id"]?.let { failed ->
+                    serviceScope.launch { prefs.clearSessionIfCurrent(failed) }
+                }
+            },
+            songEnded = { playback.songEnded() },
+            changed = ::tellSound,
+        )
+        this.engine = engine
 
         nextPreparation = NextTrackPreparation(playerScope, { prefs.cachedAuth }, prepare = { id, auth ->
             val result = musicApi.prepare(id, auth.userId, auth).checked()
@@ -156,25 +184,20 @@ class PlaybackService : MediaLibraryService() {
             }
         })
 
+        // The next songs as Core will play them: shuffle, repeat, songs queued by hand and those on the phone included.
+        var next = emptyList<Song>()
         fun updateNextPreparation() {
-            val nextIndex = player.nextMediaItemIndex // Uses the real shuffle/repeat order, not current + 1.
-            val next = if (nextIndex in 0 until player.mediaItemCount) player.getMediaItemAt(nextIndex) else null
-            val scheme = next?.localConfiguration?.uri?.scheme
-            val id = NextTrackPreparation.eligibleVideoId(
-                next?.mediaId, active = player.isPlaying && !routeGuard.blocked,
-                audition = player.currentMediaItem?.mediaMetadata?.extras?.getBoolean("audition") == true,
-                repeatOne = player.repeatMode == Player.REPEAT_MODE_ONE,
-                localFile = scheme == "file" || scheme == "content",
-            )
-            nextPreparation?.update(prefs.cachedAuth, id)
+            val view = host.view
+            nextPreparation?.update(prefs.cachedAuth, NextTrackPreparation.eligibleVideoId(
+                next.firstOrNull()?.id, active = player.isPlaying && !routeGuard.blocked,
+                audition = view.preview != null, repeatOne = view.repeat == "one", localFile = false))
         }
 
         fun routeLost() {
-            recoveryJob?.cancel()
             nextPreparation?.cancel()
             routeGuard.disconnect()
             callback.cancelPending()
-            player.pause() // Keeps media items, current position and shuffle/repeat state.
+            engine.routeLost() // Keeps the queue, the position and shuffle/repeat.
         }
         noisyReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
@@ -193,17 +216,6 @@ class PlaybackService : MediaLibraryService() {
             // No onAudioDevicesAdded auto-resume. Ear detection is not a route loss.
         }.also { audioManager?.registerAudioDeviceCallback(it, Handler(Looper.getMainLooper())) }
 
-        playerScope.launch {
-            var previous = prefs.accountNamespace
-            prefs.authState.distinctUntilChanged().collect { auth ->
-                nextPreparation?.update(auth, null)
-                if (auth.sessionId.isBlank() || auth.namespace != previous) { player.stop(); player.clearMediaItems() }
-                previous = auth.namespace
-            }
-        }
-        // A cold start (the process was closed) comes back with the user's last choice of «Aleatorio» (#30).
-        playerScope.launch { player.shuffleModeEnabled = prefs.shuffle.first() }
-        Scrobbler(player, repository, playerScope, prefs, listenOutbox).attach()
         playerScope.launch { prefs.dataSaver.collect { DataSaving.choice = it } }
 
         // Saving data: the server makes the next songs' copies while this one plays (see SavingPreparation).
@@ -214,16 +226,8 @@ class PlaybackService : MediaLibraryService() {
             }
         }
         fun updateSavingPreparation() {
-            val timeline = player.currentTimeline
-            if (timeline.isEmpty || !player.isPlaying) return
-            val mode = if (player.repeatMode == Player.REPEAT_MODE_ONE) Player.REPEAT_MODE_OFF else player.repeatMode
-            val uris = mutableListOf<String>()
-            var index = player.currentMediaItemIndex
-            for (step in 0 until SavingPreparation.COUNT) {
-                index = timeline.getNextWindowIndex(index, mode, player.shuffleModeEnabled)
-                if (index == C.INDEX_UNSET) break
-                player.getMediaItemAt(index).localConfiguration?.uri?.toString()?.let { uris += it }
-            }
+            if (!player.isPlaying) return
+            val uris = next.map { repository.getStreamUrl(it.id) }
             val wanted = DataSaving.wanted()
             serviceScope.launch {
                 val onPhone = uris.associateWith { runCatching { streamCache.isOnPhone(it) }.getOrDefault(false) }
@@ -233,14 +237,12 @@ class PlaybackService : MediaLibraryService() {
 
         // The start of the next song, kept while this one plays (see NextSongPreload).
         fun updatePreload() {
-            val nextIndex = player.nextMediaItemIndex
-            val next = if (nextIndex in 0 until player.mediaItemCount) player.getMediaItemAt(nextIndex) else null
             val duration = player.duration
             val uri = preload.next(
                 playing = player.isPlaying && !routeGuard.blocked,
                 bufferedAheadMs = player.totalBufferedDuration,
                 loadedToEnd = duration != C.TIME_UNSET && player.bufferedPosition >= duration - 1_000,
-                nextUri = next?.localConfiguration?.uri?.toString(),
+                nextUri = next.firstOrNull()?.let { repository.getStreamUrl(it.id) },
                 slow = PathRate.slow(),
                 inOrder = inOrder,
             ) ?: return
@@ -264,14 +266,13 @@ class PlaybackService : MediaLibraryService() {
         // start, every rebuffer and every failure. No addresses, accounts or song identifiers.
         var waitingSince = 0L
         var startedItem = false
-        fun kind() = if (player.currentMediaItem?.mediaId?.contains("preview|") == true) "external" else "library"
+        fun kind() = if (host.view.current?.isPreview() == true) "external" else "library"
         player.addListener(object : Player.Listener {
             override fun onEvents(player: Player, events: Player.Events) {
                 updateNextPreparation()
                 updatePreload()
-                if (events.containsAny(Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_IS_PLAYING_CHANGED,
-                        Player.EVENT_TIMELINE_CHANGED, Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED)) updateSavingPreparation()
-                expectedNext = player.nextMediaItemIndex
+                if (events.containsAny(Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_IS_PLAYING_CHANGED)) updateSavingPreparation()
+                tellSound()
             }
             override fun onPlaybackStateChanged(state: Int) {
                 val now = SystemClock.elapsedRealtime()
@@ -284,125 +285,48 @@ class PlaybackService : MediaLibraryService() {
                     waitingSince = 0L
                 }
             }
-            override fun onIsPlayingChanged(isPlaying: Boolean) {
-                if (isPlaying) recovery.onPlaying(SystemClock.elapsedRealtime())
-            }
-            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-                if (playWhenReady && routeGuard.blocked) player.pause()
-            }
-            // Keep the shuffle/repeat buttons in sync when the state changes anywhere
-            // (e.g. toggled from the phone UI), so Android Auto reflects it.
-            override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
-                if (shuffleModeEnabled) reseedShuffle(player, shuffledBefore = false)
-                mediaSession?.let { it.setMediaButtonPreferences(callback.buildMediaButtons(it.player)) }
-            }
-
-            // A freshly set queue gets a blind random order from ExoPlayer; re-seed so
-            // shuffle starts from the item that was chosen and covers the whole queue.
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 startedItem = false
                 waitingSince = if (player.playbackState == Player.STATE_BUFFERING) SystemClock.elapsedRealtime() else 0L
                 if (player.playbackState == Player.STATE_BUFFERING && player.playWhenReady) PlaybackStart.begin()
-                inOrder = reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
-                    (reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK && player.currentMediaItemIndex == expectedNext)
                 // From here the player reads that song itself; a preload still going would only download it twice.
                 preloadJob?.cancel()
-                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED && player.shuffleModeEnabled) {
-                    reseedShuffle(player, shuffledBefore = true)
-                }
-            }
-
-            override fun onRepeatModeChanged(repeatMode: Int) {
-                mediaSession?.let { it.setMediaButtonPreferences(callback.buildMediaButtons(it.player)) }
-            }
-
-            // Media requests carry a session header. A delayed failure belongs
-            // only to that session; it must never clear a newer login.
-            override fun onPlayerError(error: PlaybackException) {
-                val cause = error.cause
-                if (cause is HttpDataSource.InvalidResponseCodeException && cause.responseCode == 401) {
-                    cause.dataSpec.httpRequestHeaders["X-Session-Id"]?.let { failed ->
-                        serviceScope.launch { prefs.clearSessionIfCurrent(failed) }
-                    }
-                }
-                // A connection that stayed lost beyond ExoPlayer's own retries: resume from the
-                // same position, a few times, unless the listener paused or the route was lost.
-                val status = (cause as? HttpDataSource.InvalidResponseCodeException)?.responseCode
-                val item = player.currentMediaItem?.mediaId
-                val wait = recovery.onError(item, error.errorCode, status, player.playWhenReady,
-                    routeGuard.blocked, SystemClock.elapsedRealtime(), network.online)
-                Log.w(TAG, "error kind=${kind()} code=${error.errorCodeName} http=${status ?: "-"} pos=${player.currentPosition / 1000}s retry_ms=${wait ?: "-"} online=${network.online}")
-                recoveryJob?.cancel()
-                if (wait != null) recoveryJob = playerScope.launch {
-                    delay(wait)
-                    if (player.playerError != null && player.playWhenReady && !routeGuard.blocked &&
-                        player.currentMediaItem?.mediaId == item) player.prepare()
-                } else if (player.playWhenReady && !routeGuard.blocked &&
-                    PlaybackRecovery.retryable(error.errorCode, status)) {
-                    recoveryJob = skipToSongOnPhone(player, item)
-                }
             }
         })
-    }
-
-    /**
-     * The connection did not come back: go on with the next song of the queue that is already
-     * on the phone, in play order (shuffle and repeat-all included), and say how many were
-     * passed over. With none, playback stays where it failed, to be resumed when there is network.
-     */
-    private fun skipToSongOnPhone(player: ExoPlayer, failed: String?): Job {
-        val timeline = player.currentTimeline
-        val repeat = if (player.repeatMode == Player.REPEAT_MODE_ALL) Player.REPEAT_MODE_ALL else Player.REPEAT_MODE_OFF
-        val upcoming = mutableListOf<Int>()
-        val uris = mutableMapOf<Int, String>()
-        var index = player.currentMediaItemIndex
-        for (step in 1 until player.mediaItemCount) {
-            index = timeline.getNextWindowIndex(index, repeat, player.shuffleModeEnabled)
-            if (index == androidx.media3.common.C.INDEX_UNSET || index == player.currentMediaItemIndex) break
-            upcoming += index
-            player.getMediaItemAt(index).localConfiguration?.uri?.let { uris[index] = it.toString() }
-        }
-        return playerScope.launch {
-            val jump = withContext(Dispatchers.IO) {
-                OfflineSkip.next(upcoming) { i -> uris[i]?.let { runCatching { streamCache.isOnPhone(it) }.getOrDefault(false) } == true }
+        // The shuffle/repeat buttons follow the state wherever it changes (e.g. from the phone), so Android Auto shows it.
+        sounds.addListener(object : Player.Listener {
+            override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = updateButtons()
+            override fun onRepeatModeChanged(repeatMode: Int) = updateButtons()
+        })
+        playerScope.launch {
+            var seen: Triple<Any, Any, String?>? = null
+            playback.view.collect { view ->
+                val current = view.entries.getOrNull(view.currentIndex)?.entryId
+                val now = Triple<Any, Any, String?>(view.entries, view.order, "$current ${view.repeat}")
+                if (seen?.first !== now.first || seen?.second !== now.second || seen?.third != now.third) {
+                    seen = now
+                    if (current != playingEntry) { inOrder = current == expectedEntry; playingEntry = current }
+                    expectedEntry = view.entries.getOrNull(view.neighbour(1))?.entryId
+                    next = host.upcoming(SavingPreparation.COUNT)
+                    updateNextPreparation(); updatePreload(); updateSavingPreparation()
+                }
+                sounds.changed()
             }
-            // Only if nothing changed meanwhile: still failed on that song and still meant to play.
-            if (player.playerError == null || !player.playWhenReady || routeGuard.blocked ||
-                player.currentMediaItem?.mediaId != failed) return@launch
-            if (jump == null) { notices.post(OfflineSkip.nothingOnPhone()); return@launch }
-            Log.w(TAG, "offline skip=${jump.skipped}")
-            player.seekTo(jump.target, 0)
-            player.prepare()
-            player.play()
-            notices.post(OfflineSkip.notice(jump.skipped))
         }
+
+        playback.progress = { engine.progress() }
+        host.attach(engine)
+        playback.engineReady()
     }
 
-    /**
-     * ExoPlayer's default shuffle order is a plain random permutation, which leaves
-     * the current track at an arbitrary point in it — with repeat off, playback can
-     * stop after a handful of songs. Use an order that starts at the current track.
-     * Songs queued by hand that were coming next still come next (HandPickedQueue):
-     * read in the queue's own order when shuffle has just been turned on, in the
-     * shuffle order when the queue changed under it.
-     */
-    private fun reseedShuffle(player: ExoPlayer, shuffledBefore: Boolean) {
-        val count = player.mediaItemCount
-        if (count < 2) return
-        val current = player.currentMediaItemIndex
-        val handPicked = player.handPickedIndices()
-        // A new list arrives with a blind random order: songs carried over from the old queue
-        // (MusicPlayer.playQueue) sit right after its first song in the queue's own order.
-        val next = handPickedRun(player.currentTimeline.playOrder(shuffledBefore), current, handPicked)
-            .ifEmpty { handPickedRun(player.currentTimeline.playOrder(false), current, handPicked) }
-        val order = shuffledOrderStartingAt(count, current, next = next)
-        player.setShuffleOrder(ShuffleOrder.DefaultShuffleOrder(order, Random.nextLong()))
+    private fun updateButtons() {
+        mediaSession?.let { it.setMediaButtonPreferences(callback.buildMediaButtons(it.player)) }
     }
 
     @androidx.annotation.RequiresApi(35)
     private fun prepareBackgroundPlayback(): Boolean {
         val session = mediaSession ?: return false
-        if (session.player.mediaItemCount == 0 || foregroundServiceType != ServiceInfo.FOREGROUND_SERVICE_TYPE_NONE) return true
+        if (foregroundServiceType != ServiceInfo.FOREGROUND_SERVICE_TYPE_NONE) return true
         val process = ActivityManager.RunningAppProcessInfo()
         ActivityManager.getMyMemoryState(process)
         if (process.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND) return true
@@ -429,9 +353,11 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? {
-        // Media3 binds the platform MediaBrowser before it knows the caller's UID.
-        // LibrarySessionCallback.onConnect then authorizes the actual controller.
-        if (controllerInfo.uid < 0 && controllerInfo.packageName == MediaSession.ControllerInfo.LEGACY_CONTROLLER_PACKAGE_NAME) {
+        // Media3 asks before it knows who calls (no UID, which nobody else can claim) in two cases: when it binds
+        // the platform MediaBrowser, whose actual controller LibrarySessionCallback.onConnect authorizes, and for a
+        // key of the headphones that woke the service, which can only play, pause and skip.
+        if (controllerInfo.uid < 0 &&
+            controllerInfo.packageName in setOf(MediaSession.ControllerInfo.LEGACY_CONTROLLER_PACKAGE_NAME, packageName)) {
             return mediaSession
         }
         return if (com.requiem.app.security.AccountScope.controllerAllowed(
@@ -444,11 +370,13 @@ class PlaybackService : MediaLibraryService() {
     // The interface language changed (#17): the shuffle/repeat names are the app's, Media3 renames its own.
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
-        mediaSession?.let { it.setMediaButtonPreferences(callback.buildMediaButtons(it.player)) }
+        updateButtons()
     }
 
     override fun onDestroy() {
-        recoveryJob?.cancel()
+        engine?.let { playback.host.detach(it); it.release() }
+        playback.progress = { null }
+        playback.sound.value = PlaybackSession.Sound()
         preloadJob?.cancel()
         PlaybackStart.end()
         routeCallback?.let { audioManager?.unregisterAudioDeviceCallback(it) }
@@ -462,6 +390,7 @@ class PlaybackService : MediaLibraryService() {
             release()
             mediaSession = null
         }
+        exoPlayer?.release()
         super.onDestroy()
     }
 

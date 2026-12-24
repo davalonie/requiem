@@ -66,6 +66,7 @@ class LibrarySessionCallback @Inject constructor(
     private val gson: Gson,
     private val routeGuard: RoutePauseGuard,
     private val connectionLog: com.requiem.app.auto.AutoConnectionLog,
+    private val playback: PlaybackSession,
 ) : MediaLibraryService.MediaLibrarySession.Callback {
 
     private val imageLoader get() = coil.Coil.imageLoader(context)
@@ -77,12 +78,6 @@ class LibrarySessionCallback @Inject constructor(
     companion object {
         private const val CMD_SHUFFLE = "com.requiem.app.SHUFFLE"
         private const val CMD_REPEAT = "com.requiem.app.REPEAT"
-        /** From the phone UI only (checked by uid): queue a song by hand, see HandPickedQueue. */
-        const val CMD_ADD_TO_QUEUE = "requiem.ADD_TO_QUEUE"
-        /** From the phone UI only: «Añadir al final de la cola» (arg "at": where the controller wants it). */
-        const val CMD_ADD_TO_END = "requiem.ADD_TO_END"
-        /** With shuffle on, moves a song in the play order (see moveInPlayOrder). */
-        const val CMD_MOVE_IN_ORDER = "requiem.MOVE_IN_ORDER"
         /** Above this many songs the "Songs" folder splits into A–Z sub-folders. */
         private const val FLAT_SONG_LIST_MAX = 150
     }
@@ -113,10 +108,6 @@ class LibrarySessionCallback @Inject constructor(
         val sessionCommands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
             .add(SessionCommand(CMD_SHUFFLE, Bundle.EMPTY))
             .add(SessionCommand(CMD_REPEAT, Bundle.EMPTY))
-            .add(SessionCommand("requiem.PLAY_NEXT", Bundle.EMPTY))
-            .add(SessionCommand(CMD_ADD_TO_QUEUE, Bundle.EMPTY))
-            .add(SessionCommand(CMD_ADD_TO_END, Bundle.EMPTY))
-            .add(SessionCommand(CMD_MOVE_IN_ORDER, Bundle.EMPTY))
             .build()
         return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
             .setAvailableSessionCommands(sessionCommands)
@@ -133,37 +124,7 @@ class LibrarySessionCallback @Inject constructor(
     ): ListenableFuture<SessionResult> {
         val player = session.player
         when (customCommand.customAction) {
-            "requiem.PLAY_NEXT", CMD_ADD_TO_QUEUE, CMD_ADD_TO_END -> {
-                if (controller.uid != android.os.Process.myUid())
-                    return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_PERMISSION_DENIED))
-                val encoded = args.getString("song") ?: return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_BAD_VALUE))
-                if (encoded.length > 16384) return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_BAD_VALUE))
-                val song = runCatching { gson.fromJson(encoded, Song::class.java) }.getOrNull()
-                    ?: return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_BAD_VALUE))
-                val token = args.getString("token")?.takeIf { it.isNotBlank() && it.length <= 64 }
-                    ?: java.util.UUID.randomUUID().toString()
-                if (customCommand.customAction == CMD_ADD_TO_END) {
-                    val item = resolveUris(listOf(createPlayableItem(song,null,"").queuedAtEnd(token))).single()
-                    queueAtEnd(player, item, args.getInt("at", player.mediaItemCount))
-                } else {
-                    val item = resolveUris(listOf(createPlayableItem(song,null,"").handPicked(token))).single()
-                    queueByHand(player, item, next = customCommand.customAction == "requiem.PLAY_NEXT")
-                }
-            }
-            CMD_MOVE_IN_ORDER -> {
-                if (controller.uid != android.os.Process.myUid())
-                    return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_PERMISSION_DENIED))
-                if (!player.shuffleModeEnabled) return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_BAD_VALUE))
-                val order = moveInPlayOrder(player.currentTimeline.playOrder(true), args.getInt("item", -1), args.getInt("target", -1))
-                    ?: return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_BAD_VALUE))
-                val exo = player.exoPlayer() ?: return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED))
-                exo.setShuffleOrder(androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder(order, kotlin.random.Random.nextLong()))
-            }
-            CMD_SHUFFLE -> {
-                player.shuffleModeEnabled = !player.shuffleModeEnabled
-                val on = player.shuffleModeEnabled
-                scope.launch { prefs.saveShuffle(on) }
-            }
+            CMD_SHUFFLE -> player.shuffleModeEnabled = !player.shuffleModeEnabled
             CMD_REPEAT -> player.repeatMode = when (player.repeatMode) {
                 Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
                 Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
@@ -173,38 +134,6 @@ class LibrarySessionCallback @Inject constructor(
         }
         session.setMediaButtonPreferences(buildMediaButtons(player))
         return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
-    }
-
-    /**
-     * Puts a song queued by hand where HandPickedQueue says: «Reproducir a continuacion» right
-     * after the song playing, «Añadir a la cola» behind the songs already queued by hand that come
-     * next. With shuffle on, the play order is set so it plays there too (ExoPlayer alone would
-     * put it at a random point of the shuffle).
-     */
-    private fun queueByHand(player: Player, item: MediaItem, next: Boolean) {
-        val shuffle = player.shuffleModeEnabled
-        val plan = planQueueInsert(
-            order = player.currentTimeline.playOrder(shuffle),
-            current = player.currentMediaItemIndex,
-            count = player.mediaItemCount,
-            handPicked = player.handPickedIndices(),
-            next = next,
-            shuffle = shuffle,
-        )
-        player.addMediaItem(plan.index, item)
-        val order = plan.shuffleOrder
-        if (order != null) player.exoPlayer()?.setShuffleOrder(
-            androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder(order, kotlin.random.Random.nextLong()))
-    }
-
-    private fun queueAtEnd(player: Player, item: MediaItem, at: Int) {
-        val shuffle = player.shuffleModeEnabled
-        val plan = planQueueAppend(player.currentTimeline.playOrder(shuffle), player.currentMediaItemIndex,
-            player.mediaItemCount, at, shuffle)
-        player.addMediaItem(plan.index, item)
-        val order = plan.shuffleOrder
-        if (order != null) player.exoPlayer()?.setShuffleOrder(
-            androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder(order, kotlin.random.Random.nextLong()))
     }
 
     /** Builds the shuffle + repeat command buttons reflecting the player's current state. */
@@ -260,7 +189,7 @@ class LibrarySessionCallback @Inject constructor(
         )
     }
 
-    /** Resumes the queue saved by the phone UI when Auto/Bluetooth/system UI asks us to play. */
+    /** Goes on with the session's queue when Auto/Bluetooth/system UI asks for it, without the phone's screen. */
     override fun onPlaybackResumption(
         mediaSession: MediaSession,
         controller: MediaSession.ControllerInfo,
@@ -269,19 +198,17 @@ class LibrarySessionCallback @Inject constructor(
         val epoch = routeGuard.epoch
         return scope.future {
             check(routeGuard.permits(epoch)) { "Playback paused after output disconnect" }
-            val account = browseSession() ?: throw IllegalStateException("sign in required")
-            val saved = SavedQueue.parse(prefs.lastTrackJson.first(), gson)
-                ?: throw IllegalStateException("nothing to resume")
-            check(account == browseSession()) { "account changed while resuming" }
-            val items = resolveUris(saved.songs.mapIndexed { i, song ->
-                createPlayableItem(song, contextType = null, contextId = "")
-                    .let { if (i in saved.handPicked) it.handPicked(java.util.UUID.randomUUID().toString()) else it }
-            })
+            check(playback.ready()) { "sign in required" }
             check(routeGuard.permits(epoch)) { "Output changed while resuming" }
+            val view = playback.host.view
+            check(view.queue.isNotEmpty()) { "nothing to resume" }
+            // The same entries: the player recognises its own queue and does not start it again.
             MediaSession.MediaItemsWithStartPosition(
-                ImmutableList.copyOf(items),
-                saved.currentIndex,
-                saved.positionMs,
+                ImmutableList.copyOf(view.queue.mapIndexed { i, song ->
+                    playableItem(song, repository, gson).inEntry(view.entries[i].entryId)
+                }),
+                view.currentIndex.coerceAtLeast(0),
+                view.positionMs,
             )
         }
     }
@@ -360,7 +287,12 @@ class LibrarySessionCallback @Inject constructor(
                                     .setIsBrowsable(true)
                                     .setIsPlayable(false)
                                     .setTitle(artist.name)
-                                    .setSubtitle(if (artist.albumCount == 1) "1 album" else "${artist.albumCount} albumes")
+                                    .setSubtitle(when {
+                                        artist.albumCount == 1 -> t("1 álbum", "1 album")
+                                        artist.albumCount > 0 -> t("${artist.albumCount} álbumes", "${artist.albumCount} albums")
+                                        artist.songCount == 1 -> t("1 canción", "1 song")
+                                        else -> t("${artist.songCount} canciones", "${artist.songCount} songs")
+                                    })
                                     .setArtworkUri(Uri.parse(repository.getCoverArtUrl(artist.coverArt ?: "")))
                                     .setExtras(Bundle().apply { putString("coverArt", artist.coverArt) })
                                     .build()
@@ -503,30 +435,7 @@ class LibrarySessionCallback @Inject constructor(
         contextId: String,
     ): MediaItem {
         val mediaId = if (contextType != null) "track|$contextType|$contextId|${song.id}" else song.id
-        // Carry the fields the phone UI needs so it can rebuild a Song when playback
-        // is driven externally (Android Auto). See MusicPlayer.songFromMediaItem.
-        val extras = Bundle().apply {
-            putString("coverArt", song.coverArt)
-            putInt("duration", song.duration)
-            putString("starred", song.starred)
-            putString("albumId", song.albumId)
-            putString("artistId", song.artistId)
-            putString("musicTrack",gson.toJson(song.asMusicTrack()))
-        }
-        return MediaItem.Builder()
-            .setMediaId(mediaId)
-            .setMediaMetadata(
-                MediaMetadata.Builder()
-                    .setIsBrowsable(false)
-                    .setIsPlayable(true)
-                    .setTitle(song.title)
-                    .setArtist(song.artist)
-                    .setAlbumTitle(song.album ?: "")
-                    .setArtworkUri(Uri.parse(repository.getCoverArtUrl(song.coverArt ?: "")))
-                    .setExtras(extras)
-                    .build()
-            )
-            .build()
+        return playableItem(song, repository, gson, mediaId)
     }
 
     /** Loads the full song list backing a context, for queue expansion. */
@@ -591,18 +500,6 @@ class LibrarySessionCallback @Inject constructor(
             }
         } ?: items
 
-    /** Attaches resolved stream URIs to a list of playable items. */
-    private fun resolveUris(items: List<MediaItem>): List<MediaItem> =
-        items.map { item ->
-            val mediaId = item.mediaId
-            val uri = if (mediaId.startsWith("preview|")) {
-                repository.previewUrl(mediaId.removePrefix("preview|"))
-            } else {
-                repository.getStreamUrl(realTrackId(mediaId))
-            }
-            item.buildUpon().setUri(uri).build()
-        }
-
     // Cache the last search so onGetSearchResult doesn't re-query the server.
     private val searchCache = ScopedSearchCache<MediaItem>()
 
@@ -635,7 +532,7 @@ class LibrarySessionCallback @Inject constructor(
         return attachArtwork(local + online)
     }
 
-    /** A YouTube/YT Music search hit that streams a preview (mediaId resolved by resolveUris). */
+    /** A YouTube/YT Music search hit that streams from outside. */
     private fun createPreviewItem(result: SearchResult): MediaItem {
         return MediaItem.Builder()
             .setMediaId("preview|${result.videoId}")
@@ -646,6 +543,7 @@ class LibrarySessionCallback @Inject constructor(
                     .setTitle(result.title)
                     .setArtist(result.channel)
                     .setArtworkUri(if (result.thumbnail.isNotBlank()) Uri.parse(result.thumbnail) else null)
+                    .setExtras(Bundle().apply { putString("coverArt", result.thumbnail.ifBlank { null }) })
                     .build()
             )
             .build()
@@ -696,7 +594,7 @@ class LibrarySessionCallback @Inject constructor(
     ): ListenableFuture<MutableList<MediaItem>> {
         return scope.future {
             check(browseSession() != null) { "sign in required" }
-            resolveUris(mediaItems).toMutableList()
+            mediaItems
         }
     }
 
@@ -715,7 +613,9 @@ class LibrarySessionCallback @Inject constructor(
         startIndex: Int,
         startPositionMs: Long,
     ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
-        val epoch = routeGuard.epoch
+        // Choosing a song is asking for it, also after the headphones went away. Only a Play alone is not obeyed then.
+        val epoch = routeGuard.explicitPlay()
+        playback.tryServerAgain()
         val single = mediaItems.singleOrNull()
         val track = single?.mediaId?.let(::trackContext)
         if (track != null) {
@@ -728,13 +628,11 @@ class LibrarySessionCallback @Inject constructor(
                 check(account == browseSession()) { "account changed while loading queue" }
                 check(routeGuard.permits(epoch)) { "Output changed while loading queue" }
                 if (songs.isEmpty()) {
-                    val resolved = resolveUris(mediaItems)
-                    MediaSession.MediaItemsWithStartPosition(ImmutableList.copyOf(resolved), 0, startPositionMs)
+                    MediaSession.MediaItemsWithStartPosition(ImmutableList.copyOf(mediaItems), 0, startPositionMs)
                 } else {
                     val items = songs.map { createPlayableItem(it, contextType, contextId) }
                     val index = songs.indexOfFirst { it.id == tappedTrackId }.coerceAtLeast(0)
-                    val resolved = resolveUris(items)
-                    MediaSession.MediaItemsWithStartPosition(ImmutableList.copyOf(resolved), index, C.TIME_UNSET)
+                    MediaSession.MediaItemsWithStartPosition(ImmutableList.copyOf(items), index, C.TIME_UNSET)
                 }
             }
         }

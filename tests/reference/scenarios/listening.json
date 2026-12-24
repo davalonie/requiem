@@ -1,0 +1,23 @@
+{
+ "name": "listening",
+ "description": "Listen events per account: a resend counts once, the same event id in two accounts stays separate, reused ids with other content, thresholds and the veteran history in the summary.",
+ "routes": ["POST /api/listening/events", "GET /api/listening/summary"],
+ "steps": [
+  {"id": "login-ana", "method": "POST", "path": "/api/login", "json": {"username": "ana", "password": "ana-reference-pass"}, "save": {"ana": "$.sessionId"}},
+  {"id": "login-bruno", "method": "POST", "path": "/api/login", "json": {"username": "bruno", "password": "bruno-reference-pass"}, "save": {"bruno": "$.sessionId"}},
+  {"id": "summary-ana-veteran", "as": "ana", "method": "GET", "path": "/api/listening/summary?period=month&tz=Europe/Madrid"},
+  {"id": "summary-bruno-new", "as": "bruno", "method": "GET", "path": "/api/listening/summary?period=month&tz=Europe/Madrid"},
+  {"id": "ana-local-listen", "as": "ana", "method": "POST", "path": "/api/listening/events", "json": {"id": "5f0c3a52-0000-4000-8000-000000000001", "started_at": 1796125800, "listened_seconds": 200, "track": {"source": "navidrome", "source_id": "s-a1", "title": "Brisa", "artist": "Faro Sur", "album": "Costa", "duration": 200}}},
+  {"id": "ana-resend-same-event", "as": "ana", "method": "POST", "path": "/api/listening/events", "json": {"id": "5f0c3a52-0000-4000-8000-000000000001", "started_at": 1796125800, "listened_seconds": 200, "track": {"source": "navidrome", "source_id": "s-a1", "title": "Brisa", "artist": "Faro Sur", "album": "Costa", "duration": 200}}},
+  {"id": "ana-reused-id-other-content", "as": "ana", "method": "POST", "path": "/api/listening/events", "json": {"id": "5f0c3a52-0000-4000-8000-000000000001", "started_at": 1796125800, "listened_seconds": 150, "track": {"source": "navidrome", "source_id": "s-a1", "title": "Brisa", "artist": "Faro Sur", "album": "Costa", "duration": 200}}},
+  {"id": "bruno-same-id-own-account", "as": "bruno", "method": "POST", "path": "/api/listening/events", "json": {"id": "5f0c3a52-0000-4000-8000-000000000001", "started_at": 1796125500, "listened_seconds": 230, "track": {"source": "navidrome", "source_id": "s-sh2", "title": "Compartida", "artist": "Bruma Clara", "album": "Puente", "duration": 230}}},
+  {"id": "bruno-other-library-track", "as": "bruno", "method": "POST", "path": "/api/listening/events", "json": {"id": "5f0c3a52-0000-4000-8000-000000000002", "started_at": 1796125500, "listened_seconds": 200, "track": {"source": "navidrome", "source_id": "s-a1", "title": "Brisa", "artist": "Faro Sur", "album": "Costa", "duration": 200}}},
+  {"id": "ana-below-threshold", "as": "ana", "method": "POST", "path": "/api/listening/events", "json": {"id": "5f0c3a52-0000-4000-8000-000000000003", "started_at": 1796125800, "listened_seconds": 60, "track": {"source": "youtube", "source_id": "yt-ref-0001", "title": "Remoto", "artist": "Ola Lenta", "duration": 210}}},
+  {"id": "ana-short-preview", "as": "ana", "method": "POST", "path": "/api/listening/events", "json": {"id": "5f0c3a52-0000-4000-8000-000000000004", "started_at": 1796125800, "listened_seconds": 21, "track": {"source": "navidrome", "source_id": "s-a3", "title": "Intro", "artist": "Faro Sur", "duration": 21}}},
+  {"id": "ana-future-start", "as": "ana", "method": "POST", "path": "/api/listening/events", "json": {"id": "5f0c3a52-0000-4000-8000-000000000005", "started_at": 1796127000, "listened_seconds": 240, "track": {"source": "youtube", "source_id": "yt-ref-0001", "title": "Remoto", "artist": "Ola Lenta", "duration": 210}}},
+  {"id": "ana-listened-longer-than-elapsed", "as": "ana", "method": "POST", "path": "/api/listening/events", "json": {"id": "5f0c3a52-0000-4000-8000-000000000006", "started_at": 1796126300, "listened_seconds": 200, "track": {"source": "youtube", "source_id": "yt-ref-0001", "title": "Remoto", "artist": "Ola Lenta", "duration": 210}}},
+  {"id": "anonymous-listen", "method": "POST", "path": "/api/listening/events", "json": {"id": "5f0c3a52-0000-4000-8000-000000000007", "started_at": 1796125800, "listened_seconds": 200, "track": {"source": "youtube", "source_id": "yt-ref-0001", "title": "Remoto", "artist": "Ola Lenta", "duration": 210}}},
+  {"id": "summary-ana-after", "as": "ana", "method": "GET", "path": "/api/listening/summary?period=week&tz=Europe/Madrid"},
+  {"id": "summary-bruno-after", "as": "bruno", "method": "GET", "path": "/api/listening/summary?period=always&tz=UTC"}
+ ]
+}

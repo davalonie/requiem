@@ -1,0 +1,45 @@
+# Requiem 1.0 Rust workspace (#60). Add a member only when it has code and tests.
+# Members never depend upward: contract <- core <- wasm/native. The server never depends on wasm.
+[workspace]
+resolver = "3"
+members = [
+    "crates/requiem-contract",
+    "crates/requiem-core",
+    "crates/requiem-engine",
+    "crates/requiem-ffi",
+    "crates/requiem-providers",
+    "crates/requiem-store",
+    "crates/requiem-wasm",
+    "server",
+]
+# The installed app has its own workspace: its interface libraries stay out of the server's lock file and checks.
+exclude = ["src-tauri", "plugins"]
+
+[workspace.package]
+version = "1.0.0-rc.1"
+edition = "2024"
+rust-version = "1.100"
+license = "GPL-3.0-only"
+publish = false
+
+[workspace.dependencies]
+requiem-contract = { path = "crates/requiem-contract" }
+requiem-core = { path = "crates/requiem-core" }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "tokio", "query"] }
+tokio = { version = "1.55.0", features = ["rt-multi-thread", "macros", "net", "signal", "time"] }
+tower = { version = "0.5.3", features = ["util"] }
+http-body-util = "0.1.5"
+wasm-bindgen = "0.2.130"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+dbg_macro = "warn"
+todo = "warn"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

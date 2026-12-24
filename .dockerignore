@@ -1,0 +1,22 @@
+# The image is built from the repository root: docker build -f server/Dockerfile .
+# Only the server, Requiem Core and the web enter the build context (classic builder and BuildKit alike).
+*
+!frontend/
+# The workspace and its members.
+!Cargo.toml
+!Cargo.lock
+!rust-toolchain.toml
+!crates/
+!server/
+
+**/__pycache__
+**/*.pyc
+**/*.pyo
+**/.pytest_cache
+**/.ruff_cache
+**/node_modules
+frontend/dist
+frontend/dist-tauri
+frontend/dist-android
+frontend/src/lib/playback/pkg
+**/target

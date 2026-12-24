@@ -38,6 +38,11 @@ CLAUDE.md
 
 node_modules/
 dist/
+/frontend/dist-tauri/
+/frontend/dist-android/
+/src-tauri/gen/
+/src-tauri/target/
+/plugins/*/permissions/schemas/
 build/
 .build/
 /ios/xtool/
@@ -68,3 +73,6 @@ runtime/
 
 # Local Compose overrides of an install (docs/installation.md)
 /compose.local.yaml
+
+# Rust
+/target/

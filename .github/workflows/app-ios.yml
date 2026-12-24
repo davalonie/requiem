@@ -1,0 +1,30 @@
+name: iOS app validation
+# The Tauri app (src-tauri, plugins) for the iOS simulator (#64). A debug build, without signing or publishing.
+# Nothing waits for it: GitHub sometimes has no free Mac and cancels the job after 15 minutes without starting it.
+# A job that did run and failed is a real error to look at.
+on:
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v5
+        with: {node-version: "24"}
+      - name: Install the pinned toolchain
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustup target add aarch64-apple-ios-sim
+      - name: Bundled interface and Tauri command line
+        run: |
+          npm ci --prefix frontend --ignore-scripts --no-audit --no-fund
+          npm ci --prefix src-tauri --no-audit --no-fund
+      - name: Simulator app
+        working-directory: src-tauri
+        run: |
+          npx tauri ios init --ci --skip-targets-install
+          npx tauri ios build --debug --target aarch64-sim

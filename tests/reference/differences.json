@@ -1,0 +1,277 @@
+{
+ "about": "Deliberate differences between 0.X and 1.0 (#59, #74). An entry with scenario and where patterns turns a matching difference into an accepted one, reported with its id. Entries without where document a difference the captures never meet, and say why. Add an entry only with the issue that approves it.",
+ "differences": [
+  {
+   "id": "continuation-from-first-song",
+   "issue": "#63",
+   "reason": "0.X starts the endless continuation only near the end (last 25 s on Android, natural end on the web). In 1.0 the Core requests continuation from the first song, so Next works on a one-song queue at second zero. Covered by Core scenarios, not by HTTP captures.",
+   "covered_by": "Core scenarios in tests/contracts/playback (#61, #63)"
+  },
+  {
+   "id": "aurral-retired",
+   "issue": "#54",
+   "reason": "1.0 removes Aurral: /api/integrations/aurral, the Aurral-backed /api/discover routes, the private 8001 listener and the metadata gateway on 8002 are retired after the Rust engine covers similar artists, weekly list and blocks. The route inventory marks them retire; no capture replays them against 1.0.",
+   "covered_by": "routes marked retire in routes.json; no capture replays them against 1.0"
+  },
+  {
+   "id": "storage-redesign",
+   "issue": "#76",
+   "reason": "1.0 redesigns tables, keys and ownership columns (#76). Captures compare the logical state built by harness/state.py, so storage layout never reaches the comparison; the 1.0 adapter must produce the same collections. Known 0.X quirks to drop: downloads.username holds 'nd:' + Navidrome id; preferences, recents and track favourites share music_preferences keyed by string prefixes.",
+   "covered_by": "harness/state.py: captures compare the logical state, never tables"
+  },
+  {
+   "id": "login-navidrome-calls",
+   "issue": "#77",
+   "scenario": "*",
+   "where": "steps.login-*.effects.navidrome*",
+   "reason": "0.X pinged with the typed password, then asked the native API and getUser for the role. 1.0 signs in with the native API first, reads the role and libraries from /api/user/{id} and then pings with the derived Subsonic token: getUser is no longer called and a wrong password never reaches the Subsonic endpoint."
+  },
+  {
+   "id": "error-code-and-retryable",
+   "issue": "#75",
+   "scenario": "*",
+   "where": [
+    "steps.*.body.json.code",
+    "steps.*.body.json.retryable"
+   ],
+   "reason": "1.0 errors carry the shared ContractError fields code and retryable. Where 0.X clients show the reason, detail keeps the 0.X text, so 0.X clients read the same message."
+  },
+  {
+   "id": "retry-after-on-retryable",
+   "issue": "#83",
+   "scenario": "stream",
+   "where": [
+    "steps.retired-variant.headers.retry-after",
+    "steps.while-navidrome-down.headers.retry-after"
+   ],
+   "reason": "1.0 marks every retryable 503 with Retry-After: 1, so a player waits before asking again. 0.X sent none. The status and the detail text are the same."
+  },
+  {
+   "id": "preference-track-full-shape",
+   "issue": "#78",
+   "scenario": "*",
+   "where": [
+    "steps.ana-preferences.body.json.items[[]*].track.artist_mbids",
+    "steps.ana-preferences.body.json.items[[]*].track.isrc",
+    "steps.ana-preferences.body.json.items[[]*].track.recording_mbid",
+    "final_state.preferences[[]*].value.track.artist_mbids",
+    "final_state.preferences[[]*].value.track.isrc",
+    "final_state.preferences[[]*].value.track.recording_mbid"
+   ],
+   "reason": "0.X returned a stored preference exactly as written. Every 0.X write went through the Track model, so real data already has artist_mbids, isrc and recording_mbid; only the fixture's hand-written favourite lacks them. 1.0 always answers the validated Track shape from the account's own report."
+  },
+  {
+   "id": "session-error-detail",
+   "issue": "#77",
+   "scenario": "sessions",
+   "where": "steps.*.body.json.detail",
+   "reason": "Session and sign-in errors answer the ContractError code without the 0.X detail text. The web (frontend/src/lib/api.js) and Android map these statuses to their own translated messages and never read this detail; docs/multiplatform/accounts.md."
+  },
+  {
+   "id": "external-navidrome-grants-no-admin",
+   "issue": "#77",
+   "scenario": "sessions",
+   "where": "steps.me-ana-app.body.json.admin",
+   "reason": "The 0.X world shares one library between several people, which a managed 1.0 installation refuses, so harness/rust.py runs it against an external Navidrome. There Requiem grants no administrative power from an upstream role (docs/multiplatform/accounts.md). Managed administrators are covered by the server's access tests."
+  },
+  {
+   "id": "logout-cookie-empty-value",
+   "issue": "#77",
+   "scenario": "sessions",
+   "where": "steps.logout-*.headers.set-cookie",
+   "reason": "Both expire the cookie at once with Max-Age=0, which takes precedence over Expires (RFC 6265 5.3). 1.0 sends an empty value and no Expires instead of FastAPI's literal empty-quotes value and a date."
+  },
+  {
+   "id": "library-verb-allowlist",
+   "issue": "#78",
+   "scenario": "library",
+   "where": [
+    "steps.admin-verb.status",
+    "steps.admin-verb.body.json.*",
+    "steps.admin-verb.effects.navidrome"
+   ],
+   "reason": "0.X forwarded any Subsonic verb with the person's credential. 1.0 forwards only the verbs the clients use and read-only browsing verbs; administration, scanning, sharing, podcasts, radio and jukebox answer 400 without calling Navidrome (docs/multiplatform/server.md)."
+  },
+  {
+   "id": "external-navidrome-scans-as-the-person",
+   "issue": "#78",
+   "scenario": "library",
+   "where": [
+    "steps.rescan*.effects.navidrome*",
+    "steps.rescan-bruno.status",
+    "steps.rescan-bruno.body.json.*"
+   ],
+   "reason": "The library scenario runs against an external Navidrome in harness/rust.py (see external-navidrome-grants-no-admin). There no technical administrator exists, so the scan is asked with the person's own credential and only a Navidrome administrator may scan. On a managed installation 1.0 scans as the technical administrator like 0.X; the server's library tests cover it."
+  },
+  {
+   "id": "generic-error-detail",
+   "issue": "#75",
+   "scenario": "*",
+   "where": [
+    "steps.*anonymous*.body.json.detail",
+    "steps.cover-unknown-playlist-art.body.json.detail",
+    "steps.cover-read-after-delete.body.json.detail"
+   ],
+   "reason": "FastAPI's default texts (\"not authenticated\", \"Not Found\") are not sent. Clients show their own message per status (frontend/src/lib/api.js) and covers are loaded as images."
+  },
+  {
+   "id": "scan-refusal-text",
+   "issue": "#78",
+   "reason": "0.X appended Navidrome's own error message to \"Navidrome rechazó el escaneo\". 1.0 answers the fixed sentence and never forwards upstream text. The captures do not meet it: in 0.X the technical administrator always may scan.",
+   "covered_by": "server/src/library/tests.rs (rescan)"
+  },
+  {
+   "id": "listen-millisecond-precision",
+   "issue": "#80",
+   "reason": "0.X kept listened_seconds as a float and the start in seconds. 1.0 keeps both in milliseconds (listened_ms rounded), so a listened time finer than a millisecond is rounded. Summaries add the same seconds within a millisecond per play. The captures do not meet it: their plays use whole seconds.",
+   "covered_by": "server/src/listening/tests.rs"
+  },
+  {
+   "id": "listen-counts-every-performer",
+   "issue": "#80",
+   "reason": "0.X counted a play for the first name of the credit. 1.0 counts it for every performer: the ones YouTube Music credits on the video, or the artists whose library page lists the song. Without either it is the first name, as in 0.X. The artists with a page on YouTube Music add channelId and coverArt, and the summary adds pending while they are being looked for. The totals, songs and albums do not change. The captures do not meet it: each of their songs has one performer, and no video of theirs is known.",
+   "covered_by": "listening::tests::a_play_counts_whole_for_each_performer_and_once_in_total, library::photos::tests::who_somebody_listened_to_gets_the_photo_of_their_own_page"
+  },
+  {
+   "id": "listen-no-aurral-identities",
+   "issue": "#80",
+   "reason": "0.X also stored each Navidrome play's artist identities (artist_identities) and the discovery quarantine that fed Aurral's recommendations. Aurral is retired; 1.0 keeps the library's description of the song (resolved_report_id) and nothing else. The recommendation engine (#81) reads listens directly.",
+   "covered_by": "docs/multiplatform/server.md (Listening history)"
+  },
+  {
+   "id": "cover-jpeg-encoder",
+   "issue": "#79",
+   "scenario": "playlists-native",
+   "where": [
+    "steps.cover-read.body.bytes",
+    "steps.cover-read.body.sha256"
+   ],
+   "reason": "A custom cover is re-encoded as a JPEG of at most 640x640 at quality 85, as in 0.X, but by the image crate instead of PIL, so the bytes differ for the same picture. Size, orientation and format are checked in server/src/playlists/tests.rs.",
+   "covered_by": "server/src/playlists/tests.rs"
+  },
+  {
+   "id": "download-path-relative",
+   "issue": "#85",
+   "scenario": "jobs",
+   "where": [
+    "steps.ana-downloads.body.json.downloads[[]*].file_path"
+   ],
+   "reason": "0.X reported where a downloaded song was saved as the server's own absolute path (/music/<library>/...). 1.0 reports it relative to the person's library (Artist/Song.m4a): no client reads it, and a server path says nothing useful to the person. /api/status/{job} names the file the same way."
+  },
+  {
+   "id": "job-ids-are-uuids",
+   "issue": "#85",
+   "reason": "1.0 names every job with a UUID, as a real 0.X installation did (uuid4). The reference world seeds readable ids (dl-half, dl-done) that cannot exist in 1.0, so harness/rust.py seeds them under fixed UUIDs (ALIASES), sends the UUID in requests and names the world id again in answers and state before comparing. An id that is not a UUID names no job in 1.0 (404), as an unknown id did in 0.X.",
+   "covered_by": "harness/rust.py ALIASES"
+  },
+  {
+   "id": "import-timings-measured",
+   "issue": "#85",
+   "scenario": ["import*", "manual-inbox"],
+   "where": ["steps.*.body.json.timings*", "steps.*.body.json.items[[]*].timings*",
+             "steps.*.body.json.imports[[]*].timings*"],
+   "reason": "Stage timings are measured seconds, different on every run of either backend. 1.0 measures the same stages (playlist, library_lookup, search, acoustic, audio_total, indexing, playlist_update, retry_backoff, wall); 0.X also split out search_provider_http inside search, which 1.0's helper does not time separately."
+  },
+  {
+   "id": "import-list-same-instant-order",
+   "issue": "#85",
+   "scenario": "import-batches",
+   "where": ["steps.ana-imports*.body.json.imports[[]*]*"],
+   "reason": "Both backends list imports newest first. A batch starts its two imports within one step of the frozen reference clock, so both were updated at the same instant: 0.X then kept insertion order, 1.0 breaks the tie by the later job first, as a real clock would order them."
+  },
+  {
+   "id": "external-navidrome-has-no-assigned-library",
+   "issue": "#85",
+   "scenario": "manual-inbox",
+   "where": ["steps.ana-refresh-nothing.*", "steps.ana-upload-wrong-type.*", "steps.ana-upload-not-mp3.*",
+             "steps.ana-upload-empty.*"],
+   "reason": "Both refuse with 403 before reading the upload or writing anything. The 0.X world's library path lies outside MUSIC_DIR, so 0.X refuses after asking Navidrome for the person's folders (\"assigned music directory unavailable\"); harness/rust.py runs an external Navidrome (see external-navidrome-grants-no-admin), where nobody has an assigned library and 1.0 refuses before asking (\"assigned library required; sign in again\"). On a managed installation the upload is received, converted, tagged, published and indexed: library::imports::tests::an_owners_mp3_is_saved_and_found_again_by_its_marker covers it."
+  },
+  {
+   "id": "calendar-switched-off-prepares-nothing",
+   "issue": "#89",
+   "scenario": "home-releases",
+   "where": "steps.ana-releases.body.json.preparing",
+   "reason": "The reference runs 1.0 with MUSIC_EXTERNAL_PROVIDERS=off, so nothing may leave it: the calendar is empty and says it is not being prepared. 0.X answered preparing:true and started a pass whose lookups it then refused one by one. With the providers on, 1.0 answers preparing:true on the first load too: home::releases::tests cover it."
+  },
+  {
+   "id": "daily-mix-reads-favourites",
+   "issue": "#88",
+   "scenario": "home-lists",
+   "where": [
+    "steps.ana-playlists.effects.navidrome",
+    "steps.bruno-refresh.effects.navidrome"
+   ],
+   "reason": "1.0 makes a daily mix, which 0.X did not have, and an update reads the person's own Navidrome favourites for it (getStarred2, read-only). Neither account has listens, so no list comes of it and the answers are equal."
+  },
+  {
+   "id": "conversion-external-navidrome",
+   "issue": "#90",
+   "scenario": "conversion",
+   "where": [
+    "steps.ana-me.body.json.admin",
+    "steps.dora-login.body.json.detail"
+   ],
+   "reason": "test_conversion.py asks a restarted 0.X and a 1.0 on the converted data the same questions. Its world has managed accounts that share one library, which 1.0 refuses, so 1.0 runs with an external Navidrome: there nobody is an administrator of Requiem, and a disabled account is refused with 1.0's bare error, as in the sessions scenario. Role and state are compared in the final state."
+  },
+  {
+   "id": "conversion-shapes",
+   "issue": "#90",
+   "scenario": "conversion",
+   "where": [
+    "steps.*-favourites.body.json.items[[]*].track.artist_mbids",
+    "steps.*-favourites.body.json.items[[]*].track.isrc",
+    "steps.*-favourites.body.json.items[[]*].track.recording_mbid",
+    "final_state.preferences[[]*].value.track.artist_mbids",
+    "final_state.preferences[[]*].value.track.isrc",
+    "final_state.preferences[[]*].value.track.recording_mbid",
+    "steps.*-downloads.body.json.downloads[[]*].file_path"
+   ],
+   "reason": "The differences preference-track-full-shape and download-path-relative, met by the questions of test_conversion.py."
+  },
+  {
+   "id": "performers-have-a-page",
+   "issue": "#51",
+   "reason": "requiemArtists lists whoever performs on somebody else's album, with songCount when they have no album, and requiemArtist gives their page with those songs. 0.X listed album artists only, so a guest had no page and no place for a photo. Who only wrote the song, whom downloads list by their legal name, is no longer listed. 0.X did list them on albums credited like the song. The fictitious library of the captures has no such song.",
+   "covered_by": "library::tests::whoever_performs_on_anothers_album_has_a_page"
+  },
+  {
+   "id": "refused-oidc-sign-in-is-told-in-words",
+   "issue": "#2",
+   "reason": "When a sign-in with Authentik does not end well, 0.X left the browser on a JSON answer (401, 403 or 422). In 1.0 the callback always goes back: to /?oidc=denied or /?oidc=failed on the web, and to the app's own address with error=denied or error=failed. The page and the app say what happened. Nothing about the identity is told. The captures have no provider.",
+   "covered_by": "access::oidc::tests::a_refused_sign_in_goes_back_to_the_page_or_the_app, tools/lab/oidc_smoke.py"
+  },
+  {
+   "id": "library-isrc-identifies-the-song",
+   "issue": "#93",
+   "reason": "An import recognises the library file that carries the ISRC asked for, also among others of the same title, album and length or with an addition in its title. 0.X left out the ISRC Navidrome reports, tied those files and searched outside. Every other case is judged as in 0.X. The songs of the captures carry no ISRC.",
+   "covered_by": "library::imports::tests::the_isrc_of_a_library_file_identifies_the_song, requiem-engine matching::unit"
+  },
+  {
+   "id": "youtube-cache-permission",
+   "issue": "#84",
+   "scenario": "library",
+   "where": [
+    "steps.capabilities-youtube.body.json.cache"
+   ],
+   "reason": "MUSIC_YOUTUBE_CAPABILITIES may hold cache in 1.0: the server then keeps an account's YouTube songs on disk, within its share and for seven days without use. 0.X ignored the word for YouTube and kept nothing. It is not in the default list."
+  },
+  {
+   "id": "queue-end-keeps-to-its-context",
+   "issue": "#63",
+   "reason": "When a queue ends, 1.0 proposes only songs the engine finds to fit its artists, and an empty batch when there are none. 0.X completed the batch with songs of any generated list. The accounts of the captures have no lists, so their answers match.",
+   "covered_by": "home::tests::a_finished_queue_goes_on_with_what_fits_its_artists, home::tests::a_queue_without_lists_follows_the_radio_or_the_library"
+  },
+  {
+   "id": "queue-end-reads-the-library",
+   "issue": "#63",
+   "scenario": "home-continue",
+   "where": [
+    "steps.ana-continue-library.effects.navidrome",
+    "steps.ana-continue-artist-only.effects.navidrome",
+    "steps.ana-continue-video.effects.navidrome"
+   ],
+   "reason": "The end of a queue goes through the engine, which chooses with the songs the library has by its artists and with the account's favourites, so both are read each time. 0.X read the library only when the queue had library songs, and never the favourites. Only reads: the answers match."
+  }
+ ]
+}

@@ -15,8 +15,22 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v5
         with: {node-version: "24"}
       - name: Install bundled web dependencies
-        working-directory: middleware/frontend
+        working-directory: frontend
         run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install the pinned toolchain and the NDK for the Rust half
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;29.0.14206865"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/29.0.14206865" >> "$GITHUB_ENV"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+            src-tauri/target
+          key: android-rust-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock', 'src-tauri/Cargo.lock') }}
       - name: Build debug and run tests without publishing or release secrets
         working-directory: android
         run: |

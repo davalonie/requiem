@@ -1,0 +1,13 @@
+[
+  {"note": "kept", "status": 202, "delivery": "confirmed"},
+  {"note": "kept by an earlier attempt whose answer was lost", "status": 202, "duplicate": true, "delivery": "confirmed"},
+  {"note": "no connection or no answer", "status": null, "delivery": "later"},
+  {"note": "the session expired", "status": 401, "delivery": "later"},
+  {"note": "the account was blocked", "status": 403, "delivery": "later"},
+  {"note": "another account is signed in now", "status": 409, "detail": "account changed; reload before retrying", "delivery": "later"},
+  {"note": "the id belongs to another play", "status": 409, "detail": "event id already used with different content", "delivery": "refused"},
+  {"note": "the play breaks a rule", "status": 422, "detail": "listening threshold not reached", "delivery": "refused"},
+  {"note": "too many requests", "status": 429, "delivery": "later"},
+  {"note": "the server failed", "status": 500, "delivery": "later"},
+  {"note": "the library could not describe the song", "status": 502, "delivery": "later"}
+]

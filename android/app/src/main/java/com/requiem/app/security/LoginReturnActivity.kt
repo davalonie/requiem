@@ -16,17 +16,21 @@ import javax.inject.Inject
 class LoginReturnActivity : ComponentActivity() {
     @Inject lateinit var prefs: PreferencesRepository
 
+    private fun say(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         lifecycleScope.launch {
             try {
                 BrowserLogin.finish(requireNotNull(intent.data), prefs)
-                AppEntry.restart(this@LoginReturnActivity)
+            } catch (_: BrowserLogin.Denied) { // Android shows two lines at most
+                say(t("Esa cuenta de Authentik no tiene acceso a Requiem", "That Authentik account has no access to Requiem"))
             } catch (_: Exception) {
-                Toast.makeText(this@LoginReturnActivity, t("No se pudo completar el acceso con Authentik", "Could not complete the Authentik sign-in"), Toast.LENGTH_LONG).show()
-            } finally {
-                finish()
+                say(t("No se pudo completar el acceso con Authentik", "Could not complete the Authentik sign-in"))
             }
+            // Signed in or not, the person goes back to the app and not to the browser.
+            AppEntry.open(this@LoginReturnActivity)
+            finish()
         }
     }
 }

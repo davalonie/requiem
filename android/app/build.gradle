@@ -4,9 +4,9 @@ plugins {
     id 'com.google.dagger.hilt.android'
 }
 
-// Requiem for Android: the web interface (middleware/frontend, built in `capacitor` mode) bundled in a
-// Capacitor WebView, on top of a Kotlin core (src/main/java) that does playback (Media3), downloads,
-// cache, session and Android Auto.
+// Requiem for Android: the web interface (frontend/, built in `android` mode) inside Tauri (src-tauri/), on top of the
+// Kotlin services (src/main/java) that do playback (Media3), downloads, cache, session and Android Auto. What to play is
+// decided by Requiem Core (crates/), called through JNI.
 
 def musicName = providers.gradleProperty('musicAppName').orElse('Requiem').get()
 if (!(musicName ==~ /[\p{L}\p{N} ._-]{1,50}/)) throw new GradleException('Invalid musicAppName')
@@ -34,9 +34,9 @@ android {
         buildConfigField "String", "OIDC_CLIENT", '"android"'
         minSdk = 26
         targetSdk = 36
-        // Above every earlier build (Kotlin app 10020, Capacitor test app 10021), so it installs as an update.
-        versionCode = Integer.parseInt(providers.gradleProperty("musicVersionCode").orElse('10091').get())
-        versionName = "0.9.1"
+        // Above every earlier build (0.9.1 is 10091), so it installs as an update. 1.0.0 will be 10100.
+        versionCode = Integer.parseInt(providers.gradleProperty("musicVersionCode").orElse('10095').get())
+        versionName = "1.0.0-rc.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -81,7 +81,8 @@ android {
         }
     }
     sourceSets {
-        main.assets.srcDir layout.buildDirectory.dir('web-assets').get().asFile
+        main.jniLibs.srcDir layout.buildDirectory.dir('rust/jniLibs').get().asFile
+        main.kotlin.srcDir layout.buildDirectory.dir('rust/kotlin').get().asFile
     }
 }
 
@@ -91,7 +92,13 @@ dependencies {
     implementation 'androidx.core:core-ktx:1.19.0'
     implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.11.0'
     implementation 'androidx.appcompat:appcompat:1.7.1'
-    implementation 'com.capacitorjs:core:8.6.2'
+
+    // Tauri: its own classes are compiled with the app's (tools/android/build-rust.sh)
+    implementation 'androidx.activity:activity-ktx:1.13.0'
+    implementation 'androidx.webkit:webkit:1.16.0'
+    implementation 'androidx.lifecycle:lifecycle-process:2.11.0'
+    implementation 'com.fasterxml.jackson.core:jackson-databind:2.15.3'
+    implementation('com.fasterxml.jackson.datatype:jackson-datatype-json-org:2.15.3') { exclude group: 'org.json', module: 'json' }
 
     // Media3
     implementation "androidx.media3:media3-exoplayer:1.11.1"
@@ -122,27 +129,39 @@ dependencies {
     androidTestImplementation 'androidx.test.espresso:espresso-core:3.7.0'
 }
 
-// The phone always starts from the bundled web, including after a cold offline launch. Gradle builds it
-// with npm unless -PmusicPrebuiltWeb points to a folder that already holds it in `public/` (the sandboxed
-// tools/android/build_android.py builds it outside the sandbox and passes it in).
-def web = rootProject.file('../middleware/frontend')
-def packaged = layout.buildDirectory.dir('web-assets')
-def prebuilt = providers.gradleProperty('musicPrebuiltWeb')
-def bundleWeb = prebuilt.isPresent()
-    ? tasks.register('bundleWeb', Copy) {
-        from(prebuilt.get())
-        into packaged
-    }
-    : tasks.register('bundleWeb', Exec) {
-        workingDir web
-        environment 'VITE_APP_NAME', musicName
-        inputs.property 'appName', musicName
-        inputs.files(fileTree(web) { exclude 'dist/**', 'node_modules/**' })
-        outputs.dir packaged
-        commandLine 'npm', 'run', 'build', '--', '--mode', 'capacitor', '--outDir',
-            packaged.get().dir('public').asFile.absolutePath, '--emptyOutDir'
-    }
-tasks.named('preBuild') { dependsOn bundleWeb }
+// The Rust half: the interface inside Tauri's library, and Requiem Core for each kind of phone and for the computer's
+// unit tests. Gradle builds it with npm, cargo and the NDK unless -PmusicPrebuiltRust points to a folder that
+// tools/android/build-rust.sh already filled (the sandboxed tools/android/build_android.py does it outside).
+def prebuiltRust = providers.gradleProperty('musicPrebuiltRust')
+def rustAbis = providers.gradleProperty('musicAbis').orElse('arm64-v8a,armeabi-v7a,x86_64').get().split(',').toList()
+def rustTask = { String name, String place, List<String> wanted, List<String> folders ->
+    def out = layout.buildDirectory.dir(place)
+    prebuiltRust.isPresent()
+        ? tasks.register(name, Sync) {
+            folders.each { folder -> from("${prebuiltRust.get()}/$folder") { into folder } }
+            into out
+        }
+        : tasks.register(name, Exec) {
+            def repo = rootProject.file('..')
+            workingDir repo
+            environment 'VITE_APP_NAME', musicName
+            inputs.property 'appName', musicName
+            inputs.files(fileTree("$repo/crates"), "$repo/Cargo.lock", "$repo/rust-toolchain.toml", "$repo/tools/android/build-rust.sh")
+            if (wanted != ['host']) inputs.files(fileTree("$repo/frontend") { exclude 'dist*/**', 'node_modules/**' },
+                fileTree("$repo/src-tauri") { exclude 'target/**', 'gen/**', 'node_modules/**' }, fileTree("$repo/plugins"))
+            outputs.dir out
+            commandLine(['tools/android/build-rust.sh', out.get().asFile.absolutePath] + wanted)
+        }
+}
+def bundleRust = rustTask('bundleRust', 'rust', rustAbis, ['jniLibs', 'kotlin'])
+def hostCore = rustTask('hostCore', 'rust-host', ['host'], ['host'])
+tasks.named('preBuild') { dependsOn bundleRust }
+tasks.withType(Test).configureEach {
+    dependsOn hostCore
+    systemProperty 'java.library.path', layout.buildDirectory.dir('rust-host/host').get().asFile.absolutePath
+    systemProperty 'requiem.contracts', rootProject.file('../tests/contracts').absolutePath
+    inputs.dir rootProject.file('../tests/contracts')
+}
 
 // Never accidentally distribute an unsigned release. Debug is a separate app.
 tasks.matching { it.name == 'preReleaseBuild' }.configureEach {

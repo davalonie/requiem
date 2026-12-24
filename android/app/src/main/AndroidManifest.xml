@@ -20,24 +20,21 @@
         android:localeConfig="@xml/locales_config"
         android:theme="@style/Theme.Requiem">
 
-        <!-- The whole interface is the bundled web app (middleware/frontend) inside Capacitor; the
-             Kotlin core does playback, downloads, cache, session and Android Auto. -->
-        <activity android:name=".web.LaunchActivity" android:exported="true"
-            android:theme="@style/Theme.Requiem">
+        <!-- The whole interface is the web app (frontend/) inside Tauri (src-tauri/); the Kotlin services do playback,
+             downloads, cache, session and Android Auto. adjustNothing: the keyboard covers the bottom bar, and
+             MainActivity tells the page how much. -->
+        <activity android:name=".web.MainActivity" android:exported="true"
+            android:theme="@style/Theme.Requiem" android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustNothing"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|density|uiMode|locale|layoutDirection|navigation" />
+        <!-- The launcher keeps the name it has always had, so home screens keep the icon where it is. -->
+        <activity-alias android:name=".web.LaunchActivity" android:exported="true"
+            android:targetActivity=".web.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
-        <activity android:name=".web.LoginActivity" android:exported="false"
-            android:theme="@style/AppTheme.NoActionBar" android:windowSoftInputMode="adjustResize"
-            android:configChanges="locale|layoutDirection" />
-        <!-- adjustNothing: the keyboard covers the bottom bar; LibraryActivity tells the page how much
-             it covers instead of Capacitor shrinking the WebView. -->
-        <activity android:name=".web.LibraryActivity" android:exported="false"
-            android:theme="@style/AppTheme.NoActionBar" android:launchMode="singleTop"
-            android:windowSoftInputMode="adjustNothing"
-            android:configChanges="locale|layoutDirection" />
+        </activity-alias>
 
         <activity android:name=".security.LoginReturnActivity" android:exported="true"
             android:excludeFromRecents="true">
@@ -68,6 +65,13 @@
                 <action android:name="android.intent.action.MEDIA_BUTTON" />
             </intent-filter>
         </service>
+
+        <!-- Play on the headphones or the car after Android closed the app (HeadsetReceiver). -->
+        <receiver android:name=".playback.HeadsetReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
 
         <!-- Keeps "Keep offline" downloads running in the background (Media3 DownloadService). -->
         <service

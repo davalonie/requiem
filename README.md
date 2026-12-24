@@ -1,13 +1,10 @@
 # Requiem
 
-Requiem is a self-hosted music stack with a web app and an Android app (with Android Auto). It puts three
-services behind one interface:
+Requiem is a self-hosted music stack with a web app and an Android app (with Android Auto). It has two parts:
 
 - **Navidrome** keeps the accounts and the music libraries.
-- **Aurral** suggests music: a weekly list and artist mixes built from what you listen to.
-- **Requiem** (this repository) is the server and the interface that brings them together, keeps each user's
-  listening history, and imports
-  from Spotify playlists and YouTube.
+- **Requiem** (this repository) is the server and the interface: it keeps each user's listening history, suggests
+  music from it, and imports from Spotify playlists and YouTube.
 
 ![Albums in the web app's library, with the lab's fictitious music](docs/screenshots/web-library.png)
 
@@ -18,8 +15,9 @@ services behind one interface:
 - Import a Spotify playlist from its link or from an Exportify CSV/ZIP. Review the matches and pick between
   recordings when there are several versions.
 - Search YouTube and YouTube Music, listen without saving, or save authorized recordings into your library.
-- Get a weekly list and artist mixes from your listening history, and keep the music going with similar songs
-  when a queue ends.
+- Get a daily mix, a weekly list, artist and genre mixes and your artists' new releases from your listening history,
+  and keep the music going with similar songs when a queue ends. Start a radio from a song or an artist, and say what
+  you do not want recommended. Your history never leaves the server.
 - On Android: offline downloads, a song cache that fills on Wi-Fi with what you play most, data saving on mobile
   networks, and playback from Android Auto.
 
@@ -35,14 +33,13 @@ The interface is in English and Spanish: it follows the browser or the phone, or
 ## How it fits together
 
 ```text
- Web browser ─┐                        ┌─ Navidrome   accounts, libraries, playlists (Subsonic API)
-              ├─ HTTPS ─ Requiem ──────┼─ Aurral      recommendations (weekly flow, similar artists)
- Android app ─┘   (server + web UI,    │
-                   listening history)  │
-                                       └─ YouTube, Spotify, Last.fm (optional, via yt-dlp and a metadata proxy)
+ Web browser ─┐                            ┌─ Navidrome   accounts, libraries, playlists (Subsonic API)
+              ├─ HTTPS ─ Requiem ──────────┤
+ Android app ─┘   (Rust server + web UI,   ├─ MusicBrainz, Wikimedia, iTunes…      optional, names and ids only
+                   history, suggestions)   └─ YouTube, Spotify   optional, yt-dlp in a helper that sleeps
 ```
 
-Only Requiem is published; the other services live on internal Docker networks. See
+Only Requiem is published; Navidrome lives on an internal Docker network. See
 [Architecture](docs/architecture.md).
 
 ## Quick start
@@ -50,15 +47,18 @@ Only Requiem is published; the other services live on internal Docker networks. 
 On Linux with Docker Engine and Compose, in an empty folder (no clone, build or Python needed):
 
 ```sh
-V=0.9.1   # the version you install
+V=1.0.0-rc.1   # the version you install
 curl -fLO "https://github.com/davalonie/requiem/releases/download/v$V/compose.yaml"
 docker compose up -d --wait
 ```
 
+**1.0.0-rc.1 is a release candidate**, to try: 1.0 is not finished ([roadmap](ROADMAP.md)). The stable version is
+0.9.1, with [its own installation guide](https://github.com/davalonie/requiem/blob/v0.9.1/docs/installation.md).
+
 Open `http://localhost:8000` and press **Crear cuenta de administrador** with a user name and a password. Do it
 before publishing the server: until then, anyone who reaches it can. The single [installation guide](docs/installation.md)
-has the options table, HTTPS for the Android app, Last.fm metadata, Authentik, development from the code, what to
-back up and how to update.
+has the options table, HTTPS for the Android app, your own Navidrome, Authentik, development from the code, what to
+back up and how to update, also from 0.X.
 
 The Android app is built with `python3 tools/android/build_android.py` and installed with
 `adb install -r`. See [Android app](docs/android.md).
@@ -71,7 +71,7 @@ and mobile clients. The diagram shows the target design.
 
 ```mermaid
 flowchart TD
-    UI["Shared Svelte interface"] <--> API["Requiem server · Python"]
+    UI["Shared Svelte interface"] <--> API["Requiem server · Rust"]
     UI <--> T["Tauri 2"]
     UI <--> W["Browser · HTML5 audio"]
     T <--> A["Android · Kotlin and Media3"]
@@ -83,8 +83,8 @@ flowchart TD
 
 | Client | Current status | Planned playback integration |
 | --- | --- | --- |
-| Browser | Available | Rust via WebAssembly |
-| Android | Available with Capacitor | Tauri 2 with Media3 and Android Auto |
+| Browser | Available, with Requiem Core | Rust via WebAssembly |
+| Android | Available, with Requiem Core, Tauri 2, Media3 and Android Auto | Done |
 | iOS | Swift prototype | Tauri 2 with AVPlayer |
 | Linux, Windows and macOS | Planned | Tauri 2 with libmpv |
 
@@ -96,13 +96,13 @@ and [contribution guide](CONTRIBUTING.md).
 | Guide | What it covers |
 | --- | --- |
 | [Architecture](docs/architecture.md) | Services, networks, accounts and where each request goes |
-| [Installation](docs/installation.md) | Full stack, optional metadata, older installs and an external Navidrome |
+| [Installation](docs/installation.md) | Full stack, options, your own Navidrome, backups and updating from 0.X |
 | [Access and files](docs/access.md) | Per-user libraries over one shared copy of each song, ports and backups |
 | [Authentik sign-in](docs/authentik.md) | Optional single sign-on with Authentik (OIDC) |
 | [Android app](docs/android.md) | How the app is built, signing, installing, Android Auto |
 | [Playback and cache](docs/playback-and-cache.md) | Streaming, light and data-saving copies, server and phone caches, downloads |
 | [Library](docs/library.md) | When a song is saved into Navidrome and when it is not |
-| [Recommendations](docs/recommendations.md) | Listening history, weekly list, mixes and similar songs |
+| [Recommendations](docs/recommendations.md) | Listening history, generated lists, new releases and similar songs |
 | [Development](docs/development.md) | Environment, lab, tests and CI |
 | [Tools](docs/tools.md) | Every script in `tools/` |
 

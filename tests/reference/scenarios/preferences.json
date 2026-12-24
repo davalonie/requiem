@@ -1,0 +1,21 @@
+{
+ "name": "preferences",
+ "description": "Per-account favourites of external tracks, the native-library refusal, stars kept in Navidrome and the recent playlists list.",
+ "routes": ["GET /api/track-preferences", "PUT /api/track-preferences", "POST /api/recent-playlists", "GET /api/recent-playlists", "GET /api/library/{subpath:path}"],
+ "steps": [
+  {"id": "login-ana", "method": "POST", "path": "/api/login", "json": {"username": "ana", "password": "ana-reference-pass"}, "save": {"ana": "$.sessionId"}},
+  {"id": "login-bruno", "method": "POST", "path": "/api/login", "json": {"username": "bruno", "password": "bruno-reference-pass"}, "save": {"bruno": "$.sessionId"}},
+  {"id": "ana-preferences", "as": "ana", "method": "GET", "path": "/api/track-preferences"},
+  {"id": "bruno-preferences-empty", "as": "bruno", "method": "GET", "path": "/api/track-preferences"},
+  {"id": "bruno-favorite-external", "as": "bruno", "method": "PUT", "path": "/api/track-preferences", "json": {"track": {"source": "youtube", "source_id": "yt-ref-0009", "title": "Lejos", "artist": "Ola Lenta", "duration": 180}, "favorite": true, "rating": 5}},
+  {"id": "bruno-favorite-native-refused", "as": "bruno", "method": "PUT", "path": "/api/track-preferences", "json": {"track": {"source": "navidrome", "source_id": "s-b1", "title": "Niebla", "artist": "Niebla y Sal"}, "favorite": true}},
+  {"id": "bruno-star-native", "as": "bruno", "method": "GET", "path": "/api/library/star?id=s-b1"},
+  {"id": "bruno-star-foreign", "as": "bruno", "method": "GET", "path": "/api/library/star?id=s-a1"},
+  {"id": "bruno-starred", "as": "bruno", "method": "GET", "path": "/api/library/getStarred2"},
+  {"id": "ana-recent-mixed", "as": "ana", "method": "POST", "path": "/api/recent-playlists", "json": {"kind": "mixed", "id": "6b1f0d5e-0000-4000-8000-00000000a001"}},
+  {"id": "bruno-recent-foreign-mixed", "as": "bruno", "method": "POST", "path": "/api/recent-playlists", "json": {"kind": "mixed", "id": "6b1f0d5e-0000-4000-8000-00000000a001"}},
+  {"id": "ana-recent", "as": "ana", "method": "GET", "path": "/api/recent-playlists"},
+  {"id": "bruno-unfavorite", "as": "bruno", "method": "PUT", "path": "/api/track-preferences", "json": {"track": {"source": "youtube", "source_id": "yt-ref-0009", "title": "Lejos", "artist": "Ola Lenta", "duration": 180}, "favorite": false, "rating": 0}},
+  {"id": "bruno-preferences-after", "as": "bruno", "method": "GET", "path": "/api/track-preferences"}
+ ]
+}

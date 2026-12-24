@@ -1,0 +1,664 @@
+{
+  "config": {
+    "account": "acct-7f3a",
+    "capabilities": {
+      "backgroundPlayback": true,
+      "cacheSettings": false,
+      "fileImport": false,
+      "gaplessPreload": false,
+      "mediaControls": true,
+      "offlineDownloads": false,
+      "systemVolume": false,
+      "tray": false
+    },
+    "rules": {
+      "batchSize": 10,
+      "failuresInARow": 5,
+      "loadRetries": 1,
+      "lowWater": 2,
+      "playedSuggestionsKept": 50,
+      "previousRestartMs": 3000,
+      "rememberedCommands": 64,
+      "seedsPerRequest": 3,
+      "skipWindowMs": 1500
+    },
+    "seed": 59,
+    "sessionId": "s1"
+  },
+  "contractVersion": 1,
+  "description": "Shuffle from the middle starts with the current song, x and y, even after undo and restart. Both b entries survive.",
+  "finalSnapshot": {
+    "account": "acct-7f3a",
+    "capabilities": {
+      "backgroundPlayback": true,
+      "cacheSettings": false,
+      "fileImport": false,
+      "gaplessPreload": false,
+      "mediaControls": true,
+      "offlineDownloads": false,
+      "systemVolume": false,
+      "tray": false
+    },
+    "context": {
+      "id": "al-costa",
+      "kind": "album"
+    },
+    "continuation": {
+      "discardedBatches": 0,
+      "enabled": true,
+      "queueGeneration": 1,
+      "waitingToAdvance": false
+    },
+    "current": "e6",
+    "durationMs": 180000,
+    "entries": [
+      {
+        "entryId": "e1",
+        "origin": "context",
+        "track": {
+          "album": "Costa",
+          "artist": "Faro Sur",
+          "durationMs": 200000,
+          "id": "b",
+          "source": "navidrome",
+          "title": "B"
+        }
+      },
+      {
+        "entryId": "e2",
+        "origin": "context",
+        "track": {
+          "album": "Costa",
+          "artist": "Faro Sur",
+          "durationMs": 200000,
+          "id": "a",
+          "source": "navidrome",
+          "title": "A"
+        }
+      },
+      {
+        "entryId": "e6",
+        "origin": "manual",
+        "track": {
+          "album": "Costa",
+          "artist": "X",
+          "durationMs": 180000,
+          "id": "x",
+          "source": "navidrome",
+          "title": "X"
+        }
+      },
+      {
+        "entryId": "e7",
+        "origin": "manual",
+        "track": {
+          "album": "Costa",
+          "artist": "Y",
+          "durationMs": 180000,
+          "id": "y",
+          "source": "navidrome",
+          "title": "Y"
+        }
+      },
+      {
+        "entryId": "e3",
+        "origin": "context",
+        "track": {
+          "album": "Costa",
+          "artist": "Faro Sur",
+          "durationMs": 200000,
+          "id": "b",
+          "source": "navidrome",
+          "title": "B"
+        }
+      },
+      {
+        "entryId": "e4",
+        "origin": "context",
+        "track": {
+          "album": "Costa",
+          "artist": "C",
+          "durationMs": 200000,
+          "id": "c",
+          "source": "navidrome",
+          "title": "C"
+        }
+      },
+      {
+        "entryId": "e5",
+        "origin": "context",
+        "track": {
+          "album": "Costa",
+          "artist": "D",
+          "durationMs": 200000,
+          "id": "d",
+          "source": "navidrome",
+          "title": "D"
+        }
+      }
+    ],
+    "manual": [
+      "e7"
+    ],
+    "order": [
+      "e2",
+      "e6",
+      "e7",
+      "e1",
+      "e4",
+      "e5",
+      "e3"
+    ],
+    "playWhenReady": true,
+    "playback": "playing",
+    "positionMs": 0,
+    "repeat": "off",
+    "revision": 10,
+    "sessionId": "s1",
+    "shuffle": "smart",
+    "version": 1
+  },
+  "name": "smart-manual-restore",
+  "steps": [
+    {
+      "expect": {
+        "ack": {
+          "commandId": "c1",
+          "result": "applied",
+          "revision": 1
+        },
+        "actions": [
+          {
+            "entryId": "e2",
+            "loadId": "l1",
+            "play": true,
+            "positionMs": 0,
+            "track": {
+              "album": "Costa",
+              "artist": "Faro Sur",
+              "durationMs": 200000,
+              "id": "a",
+              "source": "navidrome",
+              "title": "A"
+            },
+            "type": "load"
+          }
+        ],
+        "revision": 1
+      },
+      "input": {
+        "envelope": {
+          "atMs": 1000,
+          "commandId": "c1",
+          "context": {
+            "id": "al-costa",
+            "kind": "album"
+          },
+          "origin": "ui",
+          "play": true,
+          "positionMs": 0,
+          "sessionId": "s1",
+          "startIndex": 1,
+          "tracks": [
+            {
+              "album": "Costa",
+              "artist": "Faro Sur",
+              "durationMs": 200000,
+              "id": "b",
+              "source": "navidrome",
+              "title": "B"
+            },
+            {
+              "album": "Costa",
+              "artist": "Faro Sur",
+              "durationMs": 200000,
+              "id": "a",
+              "source": "navidrome",
+              "title": "A"
+            },
+            {
+              "album": "Costa",
+              "artist": "Faro Sur",
+              "durationMs": 200000,
+              "id": "b",
+              "source": "navidrome",
+              "title": "B"
+            },
+            {
+              "album": "Costa",
+              "artist": "C",
+              "durationMs": 200000,
+              "id": "c",
+              "source": "navidrome",
+              "title": "C"
+            },
+            {
+              "album": "Costa",
+              "artist": "D",
+              "durationMs": 200000,
+              "id": "d",
+              "source": "navidrome",
+              "title": "D"
+            }
+          ],
+          "type": "replaceQueue",
+          "version": 1
+        },
+        "input": "command"
+      },
+      "note": "start from a in the middle"
+    },
+    {
+      "expect": {
+        "actions": [],
+        "revision": 2
+      },
+      "input": {
+        "envelope": {
+          "atMs": 1000,
+          "durationMs": 200000,
+          "loadId": "l1",
+          "sessionId": "s1",
+          "type": "ready",
+          "version": 1
+        },
+        "input": "player"
+      },
+      "note": "player confirms"
+    },
+    {
+      "expect": {
+        "actions": [
+          {
+            "entryId": "e2",
+            "track": {
+              "album": "Costa",
+              "artist": "Faro Sur",
+              "durationMs": 200000,
+              "id": "a",
+              "source": "navidrome",
+              "title": "A"
+            },
+            "type": "nowPlaying"
+          }
+        ],
+        "revision": 3
+      },
+      "input": {
+        "envelope": {
+          "atMs": 1000,
+          "loadId": "l1",
+          "positionMs": 0,
+          "sessionId": "s1",
+          "type": "playing",
+          "version": 1
+        },
+        "input": "player"
+      },
+      "note": "player confirms"
+    },
+    {
+      "expect": {
+        "ack": {
+          "commandId": "c2",
+          "result": "applied",
+          "revision": 4
+        },
+        "actions": [],
+        "revision": 4
+      },
+      "input": {
+        "envelope": {
+          "atMs": 1000,
+          "commandId": "c2",
+          "origin": "ui",
+          "sessionId": "s1",
+          "tracks": [
+            {
+              "album": "Costa",
+              "artist": "X",
+              "durationMs": 180000,
+              "id": "x",
+              "source": "navidrome",
+              "title": "X"
+            },
+            {
+              "album": "Costa",
+              "artist": "Y",
+              "durationMs": 180000,
+              "id": "y",
+              "source": "navidrome",
+              "title": "Y"
+            }
+          ],
+          "type": "enqueue",
+          "version": 1
+        },
+        "input": "command"
+      },
+      "note": "queue x then y by hand"
+    },
+    {
+      "expect": {
+        "ack": {
+          "commandId": "c3",
+          "result": "applied",
+          "revision": 5
+        },
+        "actions": [],
+        "revision": 5
+      },
+      "input": {
+        "envelope": {
+          "atMs": 1000,
+          "commandId": "c3",
+          "mode": "smart",
+          "origin": "ui",
+          "sessionId": "s1",
+          "type": "setShuffle",
+          "version": 1
+        },
+        "input": "command"
+      },
+      "note": "keep both hand-picked entries ahead of shuffle"
+    },
+    {
+      "expect": {
+        "ack": {
+          "commandId": "c4",
+          "result": "applied",
+          "revision": 6
+        },
+        "actions": [],
+        "revision": 6
+      },
+      "input": {
+        "envelope": {
+          "atMs": 1000,
+          "commandId": "c4",
+          "origin": "ui",
+          "sessionId": "s1",
+          "tracks": [
+            {
+              "album": "Costa",
+              "artist": "Z",
+              "durationMs": 180000,
+              "id": "z",
+              "source": "navidrome",
+              "title": "Z"
+            }
+          ],
+          "type": "playNext",
+          "version": 1
+        },
+        "input": "command"
+      },
+      "note": "insert z ahead of x"
+    },
+    {
+      "expect": {
+        "ack": {
+          "commandId": "c5",
+          "result": "applied",
+          "revision": 7
+        },
+        "actions": [],
+        "revision": 7
+      },
+      "input": {
+        "envelope": {
+          "atMs": 1000,
+          "commandId": "c5",
+          "entryId": "e8",
+          "origin": "ui",
+          "sessionId": "s1",
+          "type": "undoQueued",
+          "version": 1
+        },
+        "input": "command"
+      },
+      "note": "undo z only"
+    },
+    {
+      "expect": {
+        "actions": [],
+        "revision": 7
+      },
+      "input": {
+        "envelope": {
+          "atMs": 5500,
+          "loadId": "l1",
+          "positionMs": 4500,
+          "sessionId": "s1",
+          "type": "progress",
+          "version": 1
+        },
+        "input": "player"
+      },
+      "note": "save at 4500 ms"
+    },
+    {
+      "expectSnapshot": {
+        "account": "acct-7f3a",
+        "capabilities": {
+          "backgroundPlayback": true,
+          "cacheSettings": false,
+          "fileImport": false,
+          "gaplessPreload": false,
+          "mediaControls": true,
+          "offlineDownloads": false,
+          "systemVolume": false,
+          "tray": false
+        },
+        "context": {
+          "id": "al-costa",
+          "kind": "album"
+        },
+        "continuation": {
+          "discardedBatches": 0,
+          "enabled": true,
+          "queueGeneration": 1,
+          "waitingToAdvance": false
+        },
+        "current": "e2",
+        "durationMs": 200000,
+        "entries": [
+          {
+            "entryId": "e1",
+            "origin": "context",
+            "track": {
+              "album": "Costa",
+              "artist": "Faro Sur",
+              "durationMs": 200000,
+              "id": "b",
+              "source": "navidrome",
+              "title": "B"
+            }
+          },
+          {
+            "entryId": "e2",
+            "origin": "context",
+            "track": {
+              "album": "Costa",
+              "artist": "Faro Sur",
+              "durationMs": 200000,
+              "id": "a",
+              "source": "navidrome",
+              "title": "A"
+            }
+          },
+          {
+            "entryId": "e6",
+            "origin": "manual",
+            "track": {
+              "album": "Costa",
+              "artist": "X",
+              "durationMs": 180000,
+              "id": "x",
+              "source": "navidrome",
+              "title": "X"
+            }
+          },
+          {
+            "entryId": "e7",
+            "origin": "manual",
+            "track": {
+              "album": "Costa",
+              "artist": "Y",
+              "durationMs": 180000,
+              "id": "y",
+              "source": "navidrome",
+              "title": "Y"
+            }
+          },
+          {
+            "entryId": "e3",
+            "origin": "context",
+            "track": {
+              "album": "Costa",
+              "artist": "Faro Sur",
+              "durationMs": 200000,
+              "id": "b",
+              "source": "navidrome",
+              "title": "B"
+            }
+          },
+          {
+            "entryId": "e4",
+            "origin": "context",
+            "track": {
+              "album": "Costa",
+              "artist": "C",
+              "durationMs": 200000,
+              "id": "c",
+              "source": "navidrome",
+              "title": "C"
+            }
+          },
+          {
+            "entryId": "e5",
+            "origin": "context",
+            "track": {
+              "album": "Costa",
+              "artist": "D",
+              "durationMs": 200000,
+              "id": "d",
+              "source": "navidrome",
+              "title": "D"
+            }
+          }
+        ],
+        "manual": [
+          "e6",
+          "e7"
+        ],
+        "order": [
+          "e2",
+          "e6",
+          "e7",
+          "e1",
+          "e4",
+          "e5",
+          "e3"
+        ],
+        "playWhenReady": false,
+        "playback": "paused",
+        "positionMs": 4500,
+        "repeat": "off",
+        "revision": 7,
+        "sessionId": "s1",
+        "shuffle": "smart",
+        "version": 1
+      },
+      "restart": true
+    },
+    {
+      "expect": {
+        "ack": {
+          "commandId": "c6",
+          "result": "applied",
+          "revision": 8
+        },
+        "actions": [
+          {
+            "entryId": "e6",
+            "loadId": "l2",
+            "play": true,
+            "positionMs": 0,
+            "track": {
+              "album": "Costa",
+              "artist": "X",
+              "durationMs": 180000,
+              "id": "x",
+              "source": "navidrome",
+              "title": "X"
+            },
+            "type": "load"
+          }
+        ],
+        "revision": 8
+      },
+      "input": {
+        "envelope": {
+          "atMs": 5500,
+          "commandId": "c6",
+          "origin": "mediaButton",
+          "sessionId": "s1",
+          "type": "next",
+          "version": 1
+        },
+        "input": "command"
+      },
+      "note": "next after reopening"
+    },
+    {
+      "expect": {
+        "actions": [],
+        "revision": 9
+      },
+      "input": {
+        "envelope": {
+          "atMs": 5500,
+          "durationMs": 180000,
+          "loadId": "l2",
+          "sessionId": "s1",
+          "type": "ready",
+          "version": 1
+        },
+        "input": "player"
+      },
+      "note": "player confirms"
+    },
+    {
+      "expect": {
+        "actions": [
+          {
+            "entryId": "e6",
+            "track": {
+              "album": "Costa",
+              "artist": "X",
+              "durationMs": 180000,
+              "id": "x",
+              "source": "navidrome",
+              "title": "X"
+            },
+            "type": "nowPlaying"
+          }
+        ],
+        "revision": 10
+      },
+      "input": {
+        "envelope": {
+          "atMs": 5500,
+          "loadId": "l2",
+          "positionMs": 0,
+          "sessionId": "s1",
+          "type": "playing",
+          "version": 1
+        },
+        "input": "player"
+      },
+      "note": "player confirms"
+    }
+  ]
+}

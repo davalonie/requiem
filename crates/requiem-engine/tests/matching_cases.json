@@ -1,0 +1,1853 @@
+{
+ "cases": [
+  {
+   "name": "exact one",
+   "wanted": {
+    "title": "Brisa",
+    "artist": "Faro Sur",
+    "album": "Costa",
+    "duration": 200,
+    "isrc": null,
+    "recording_mbid": null
+   },
+   "candidates": [
+    {
+     "source": "youtube",
+     "source_id": "v1",
+     "title": "Brisa",
+     "artist": "Faro Sur",
+     "album": "Costa",
+     "duration": 201,
+     "isrc": null,
+     "recording_mbid": null
+    }
+   ],
+   "ranked": [
+    {
+     "score": 100.0,
+     "reasons": [],
+     "title_exact": true,
+     "credits": "equal",
+     "close_duration": true,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v1",
+     "evidence": null
+    }
+   ],
+   "selected": "v1",
+   "choiceReason": null
+  },
+  {
+   "name": "exact no album",
+   "wanted": {
+    "title": "Brisa",
+    "artist": "Faro Sur",
+    "album": "",
+    "duration": 200,
+    "isrc": null,
+    "recording_mbid": null
+   },
+   "candidates": [
+    {
+     "source": "youtube",
+     "source_id": "v1",
+     "title": "Brisa",
+     "artist": "Faro Sur",
+     "album": "",
+     "duration": 199,
+     "isrc": null,
+     "recording_mbid": null
+    }
+   ],
+   "ranked": [
+    {
+     "score": 90.0,
+     "reasons": [],
+     "title_exact": true,
+     "credits": "equal",
+     "close_duration": true,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v1",
+     "evidence": null
+    }
+   ],
+   "selected": "v1",
+   "choiceReason": null
+  },
+  {
+   "name": "no durations",
+   "wanted": {
+    "title": "Brisa",
+    "artist": "Faro Sur",
+    "album": "",
+    "duration": null,
+    "isrc": null,
+    "recording_mbid": null
+   },
+   "candidates": [
+    {
+     "source": "youtube",
+     "source_id": "v1",
+     "title": "Brisa",
+     "artist": "Faro Sur",
+     "album": "",
+     "duration": null,
+     "isrc": null,
+     "recording_mbid": null
+    }
+   ],
+   "ranked": [
+    {
+     "score": 70.0,
+     "reasons": [
+      "duration unverified"
+     ],
+     "title_exact": true,
+     "credits": "equal",
+     "close_duration": false,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v1",
+     "evidence": null
+    }
+   ],
+   "selected": null,
+   "choiceReason": null
+  },
+  {
+   "name": "duration differs",
+   "wanted": {
+    "title": "Brisa",
+    "artist": "Faro Sur",
+    "album": "",
+    "duration": 200,
+    "isrc": null,
+    "recording_mbid": null
+   },
+   "candidates": [
+    {
+     "source": "youtube",
+     "source_id": "v1",
+     "title": "Brisa",
+     "artist": "Faro Sur",
+     "album": "",
+     "duration": 230,
+     "isrc": null,
+     "recording_mbid": null
+    }
+   ],
+   "ranked": [
+    {
+     "score": 70.0,
+     "reasons": [
+      "duration differs"
+     ],
+     "title_exact": true,
+     "credits": "equal",
+     "close_duration": false,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v1",
+     "evidence": null
+    }
+   ],
+   "selected": null,
+   "choiceReason": null
+  },
+  {
+   "name": "two equal",
+   "wanted": {
+    "title": "Brisa",
+    "artist": "Faro Sur",
+    "album": "",
+    "duration": 200,
+    "isrc": null,
+    "recording_mbid": null
+   },
+   "candidates": [
+    {
+     "source": "youtube",
+     "source_id": "v1",
+     "title": "Brisa",
+     "artist": "Faro Sur",
+     "album": "",
+     "duration": 200,
+     "isrc": null,
+     "recording_mbid": null
+    },
+    {
+     "source": "youtube",
+     "source_id": "v2",
+     "title": "Brisa",
+     "artist": "Faro Sur",
+     "album": "",
+     "duration": 201,
+     "isrc": null,
+     "recording_mbid": null
+    }
+   ],
+   "ranked": [
+    {
+     "score": 90.0,
+     "reasons": [],
+     "title_exact": true,
+     "credits": "equal",
+     "close_duration": true,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v1",
+     "evidence": null
+    },
+    {
+     "score": 90.0,
+     "reasons": [],
+     "title_exact": true,
+     "credits": "equal",
+     "close_duration": true,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v2",
+     "evidence": null
+    }
+   ],
+   "selected": null,
+   "choiceReason": "multiple_compatible_sources"
+  },
+  {
+   "name": "live vs studio",
+   "wanted": {
+    "title": "Brisa",
+    "artist": "Faro Sur",
+    "album": "",
+    "duration": 200,
+    "isrc": null,
+    "recording_mbid": null
+   },
+   "candidates": [
+    {
+     "source": "youtube",
+     "source_id": "v1",
+     "title": "Brisa (Live)",
+     "artist": "Faro Sur",
+     "album": "",
+     "duration": 200,
+     "isrc": null,
+     "recording_mbid": null
+    },
+    {
+     "source": "youtube",
+     "source_id": "v2",
+     "title": "Brisa",
+     "artist": "Faro Sur",
+     "album": "",
+     "duration": 200,
+     "isrc": null,
+     "recording_mbid": null
+    }
+   ],
+   "ranked": [
+    {
+     "score": 90.0,
+     "reasons": [],
+     "title_exact": true,
+     "credits": "equal",
+     "close_duration": true,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v2",
+     "evidence": null
+    },
+    {
+     "score": 78.3,
+     "reasons": [
+      "different recording version",
+      "title or artist is not exact enough"
+     ],
+     "title_exact": false,
+     "credits": "equal",
+     "close_duration": true,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v1",
+     "evidence": null
+    }
+   ],
+   "selected": "v2",
+   "choiceReason": null
+  },
+  {
+   "name": "live wanted",
+   "wanted": {
+    "title": "Brisa (En directo)",
+    "artist": "Faro Sur",
+    "album": "Gira",
+    "duration": 240,
+    "isrc": null,
+    "recording_mbid": null
+   },
+   "candidates": [
+    {
+     "source": "youtube",
+     "source_id": "v1",
+     "title": "Brisa (Live)",
+     "artist": "Faro Sur",
+     "album": "Gira",
+     "duration": 241,
+     "isrc": null,
+     "recording_mbid": null
+    },
+    {
+     "source": "youtube",
+     "source_id": "v2",
+     "title": "Brisa",
+     "artist": "Faro Sur",
+     "album": "",
+     "duration": 200,
+     "isrc": null,
+     "recording_mbid": null
+    }
+   ],
+   "ranked": [
+    {
+     "score": 83.8,
+     "reasons": [
+      "title or artist is not exact enough",
+      "version detail differs"
+     ],
+     "title_exact": false,
+     "credits": "equal",
+     "close_duration": true,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v1",
+     "evidence": null
+    },
+    {
+     "score": 51.7,
+     "reasons": [
+      "different recording version",
+      "duration differs",
+      "title or artist is not exact enough",
+      "version detail differs"
+     ],
+     "title_exact": false,
+     "credits": "equal",
+     "close_duration": false,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v2",
+     "evidence": null
+    }
+   ],
+   "selected": null,
+   "choiceReason": null
+  },
+  {
+   "name": "live other album",
+   "wanted": {
+    "title": "Brisa (Live)",
+    "artist": "Faro Sur",
+    "album": "Gira",
+    "duration": 240,
+    "isrc": null,
+    "recording_mbid": null
+   },
+   "candidates": [
+    {
+     "source": "youtube",
+     "source_id": "v1",
+     "title": "Brisa (Live)",
+     "artist": "Faro Sur",
+     "album": "Otra gira",
+     "duration": 241,
+     "isrc": null,
+     "recording_mbid": null
+    }
+   ],
+   "ranked": [
+    {
+     "score": 90.0,
+     "reasons": [
+      "version detail differs"
+     ],
+     "title_exact": true,
+     "credits": "equal",
+     "close_duration": true,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v1",
+     "evidence": null
+    }
+   ],
+   "selected": null,
+   "choiceReason": null
+  },
+  {
+   "name": "feat in title",
+   "wanted": {
+    "title": "Luz (feat. Mar)",
+    "artist": "Ola Lenta",
+    "album": "",
+    "duration": 180,
+    "isrc": null,
+    "recording_mbid": null
+   },
+   "candidates": [
+    {
+     "source": "youtube",
+     "source_id": "v1",
+     "title": "Luz",
+     "artist": "Ola Lenta, Mar",
+     "album": "",
+     "duration": 181,
+     "isrc": null,
+     "recording_mbid": null
+    }
+   ],
+   "ranked": [
+    {
+     "score": 90.0,
+     "reasons": [],
+     "title_exact": true,
+     "credits": "equal",
+     "close_duration": true,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v1",
+     "evidence": null
+    }
+   ],
+   "selected": "v1",
+   "choiceReason": null
+  },
+  {
+   "name": "feat tail vs list",
+   "wanted": {
+    "title": "Luz feat. Mar",
+    "artist": "Ola Lenta",
+    "album": "",
+    "duration": 180,
+    "isrc": null,
+    "recording_mbid": null
+   },
+   "candidates": [
+    {
+     "source": "youtube",
+     "source_id": "v1",
+     "title": "Luz",
+     "artist": "Ola Lenta feat. Mar",
+     "album": "",
+     "duration": 180,
+     "isrc": null,
+     "recording_mbid": null
+    }
+   ],
+   "ranked": [
+    {
+     "score": 90.0,
+     "reasons": [],
+     "title_exact": true,
+     "credits": "equal",
+     "close_duration": true,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v1",
+     "evidence": null
+    }
+   ],
+   "selected": "v1",
+   "choiceReason": null
+  },
+  {
+   "name": "guest omitted",
+   "wanted": {
+    "title": "Luz",
+    "artist": "Ola Lenta, Mar",
+    "album": "",
+    "duration": 180,
+    "isrc": null,
+    "recording_mbid": null
+   },
+   "candidates": [
+    {
+     "source": "youtube",
+     "source_id": "v1",
+     "title": "Luz",
+     "artist": "Ola Lenta",
+     "album": "",
+     "duration": 180.5,
+     "isrc": null,
+     "recording_mbid": null
+    }
+   ],
+   "ranked": [
+    {
+     "score": 83.6,
+     "reasons": [
+      "title or artist is not exact enough"
+     ],
+     "title_exact": true,
+     "credits": "subset",
+     "close_duration": true,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v1",
+     "evidence": "collaborator_credits"
+    }
+   ],
+   "selected": "v1",
+   "choiceReason": null
+  },
+  {
+   "name": "guest omitted far",
+   "wanted": {
+    "title": "Luz",
+    "artist": "Ola Lenta, Mar",
+    "album": "",
+    "duration": 180,
+    "isrc": null,
+    "recording_mbid": null
+   },
+   "candidates": [
+    {
+     "source": "youtube",
+     "source_id": "v1",
+     "title": "Luz",
+     "artist": "Ola Lenta",
+     "album": "",
+     "duration": 183,
+     "isrc": null,
+     "recording_mbid": null
+    }
+   ],
+   "ranked": [
+    {
+     "score": 83.6,
+     "reasons": [
+      "title or artist is not exact enough"
+     ],
+     "title_exact": true,
+     "credits": "subset",
+     "close_duration": true,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v1",
+     "evidence": null
+    }
+   ],
+   "selected": null,
+   "choiceReason": null
+  },
+  {
+   "name": "guest omitted twice",
+   "wanted": {
+    "title": "Luz",
+    "artist": "Ola Lenta, Mar",
+    "album": "",
+    "duration": 180,
+    "isrc": null,
+    "recording_mbid": null
+   },
+   "candidates": [
+    {
+     "source": "youtube",
+     "source_id": "v1",
+     "title": "Luz",
+     "artist": "Ola Lenta",
+     "album": "",
+     "duration": 180.5,
+     "isrc": null,
+     "recording_mbid": null
+    },
+    {
+     "source": "youtube",
+     "source_id": "v2",
+     "title": "Luz",
+     "artist": "Ola Lenta",
+     "album": "",
+     "duration": 181,
+     "isrc": null,
+     "recording_mbid": null
+    }
+   ],
+   "ranked": [
+    {
+     "score": 83.6,
+     "reasons": [
+      "title or artist is not exact enough"
+     ],
+     "title_exact": true,
+     "credits": "subset",
+     "close_duration": true,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v1",
+     "evidence": null
+    },
+    {
+     "score": 83.6,
+     "reasons": [
+      "title or artist is not exact enough"
+     ],
+     "title_exact": true,
+     "credits": "subset",
+     "close_duration": true,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v2",
+     "evidence": null
+    }
+   ],
+   "selected": null,
+   "choiceReason": null
+  },
+  {
+   "name": "ampersand guests corroborated",
+   "wanted": {
+    "title": "Luz (feat. Ana & Bea)",
+    "artist": "Ola Lenta",
+    "album": "",
+    "duration": 180,
+    "isrc": null,
+    "recording_mbid": null
+   },
+   "candidates": [
+    {
+     "source": "youtube",
+     "source_id": "v1",
+     "title": "Luz",
+     "artist": "Ola Lenta, Ana, Bea",
+     "album": "",
+     "duration": 180,
+     "isrc": null,
+     "recording_mbid": null
+    }
+   ],
+   "ranked": [
+    {
+     "score": 90.0,
+     "reasons": [],
+     "title_exact": true,
+     "credits": "equal",
+     "close_duration": true,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v1",
+     "evidence": null
+    }
+   ],
+   "selected": "v1",
+   "choiceReason": null
+  },
+  {
+   "name": "ampersand band",
+   "wanted": {
+    "title": "Telón",
+    "artist": "Trío Uno, Dos & Tres",
+    "album": "",
+    "duration": 150,
+    "isrc": null,
+    "recording_mbid": null
+   },
+   "candidates": [
+    {
+     "source": "youtube",
+     "source_id": "v1",
+     "title": "Telón",
+     "artist": "Trío Uno, Dos & Tres",
+     "album": "",
+     "duration": 150,
+     "isrc": null,
+     "recording_mbid": null
+    }
+   ],
+   "ranked": [
+    {
+     "score": 90.0,
+     "reasons": [],
+     "title_exact": true,
+     "credits": "equal",
+     "close_duration": true,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v1",
+     "evidence": null
+    }
+   ],
+   "selected": "v1",
+   "choiceReason": null
+  },
+  {
+   "name": "spacing variant",
+   "wanted": {
+    "title": "Calle",
+    "artist": "Ola Lenta, DJ Mar Azul",
+    "album": "",
+    "duration": 200,
+    "isrc": null,
+    "recording_mbid": null
+   },
+   "candidates": [
+    {
+     "source": "youtube",
+     "source_id": "v1",
+     "title": "Calle",
+     "artist": "Ola Lenta, DJ MarAzul",
+     "album": "",
+     "duration": 201,
+     "isrc": null,
+     "recording_mbid": null
+    }
+   ],
+   "ranked": [
+    {
+     "score": 90.0,
+     "reasons": [],
+     "title_exact": true,
+     "credits": "equal",
+     "close_duration": true,
+     "artist_spacing": true,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v1",
+     "evidence": null
+    }
+   ],
+   "selected": "v1",
+   "choiceReason": null
+  },
+  {
+   "name": "spacing short name",
+   "wanted": {
+    "title": "Calle",
+    "artist": "Ola Lenta, D J",
+    "album": "",
+    "duration": 200,
+    "isrc": null,
+    "recording_mbid": null
+   },
+   "candidates": [
+    {
+     "source": "youtube",
+     "source_id": "v1",
+     "title": "Calle",
+     "artist": "Ola Lenta, DJ",
+     "album": "",
+     "duration": 200,
+     "isrc": null,
+     "recording_mbid": null
+    }
+   ],
+   "ranked": [
+    {
+     "score": 88.6,
+     "reasons": [
+      "title or artist is not exact enough"
+     ],
+     "title_exact": true,
+     "credits": "different",
+     "close_duration": true,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v1",
+     "evidence": null
+    }
+   ],
+   "selected": null,
+   "choiceReason": null
+  },
+  {
+   "name": "conjoined credit",
+   "wanted": {
+    "title": "Calle",
+    "artist": "Natos y Waor, Recycled J",
+    "album": "",
+    "duration": 200,
+    "isrc": null,
+    "recording_mbid": null
+   },
+   "candidates": [
+    {
+     "source": "youtube",
+     "source_id": "v1",
+     "title": "Calle",
+     "artist": "Natos, Waor, Recycled J",
+     "album": "",
+     "duration": 200,
+     "isrc": null,
+     "recording_mbid": null
+    }
+   ],
+   "ranked": [
+    {
+     "score": 90.0,
+     "reasons": [],
+     "title_exact": true,
+     "credits": "equal",
+     "close_duration": true,
+     "artist_spacing": false,
+     "artist_conjunction": true,
+     "title_garbled": false,
+     "source_id": "v1",
+     "evidence": null
+    }
+   ],
+   "selected": "v1",
+   "choiceReason": null
+  },
+  {
+   "name": "conjoined without anchor",
+   "wanted": {
+    "title": "Calle",
+    "artist": "Natos y Waor",
+    "album": "",
+    "duration": 200,
+    "isrc": null,
+    "recording_mbid": null
+   },
+   "candidates": [
+    {
+     "source": "youtube",
+     "source_id": "v1",
+     "title": "Calle",
+     "artist": "Natos, Waor",
+     "album": "",
+     "duration": 200,
+     "isrc": null,
+     "recording_mbid": null
+    }
+   ],
+   "ranked": [
+    {
+     "score": 83.6,
+     "reasons": [
+      "title or artist is not exact enough"
+     ],
+     "title_exact": true,
+     "credits": "different",
+     "close_duration": true,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v1",
+     "evidence": null
+    }
+   ],
+   "selected": null,
+   "choiceReason": null
+  },
+  {
+   "name": "garbled title",
+   "wanted": {
+    "title": "Inversión",
+    "artist": "Ola Lenta",
+    "album": "",
+    "duration": 200,
+    "isrc": null,
+    "recording_mbid": null
+   },
+   "candidates": [
+    {
+     "source": "youtube",
+     "source_id": "v1",
+     "title": "Inversi—n",
+     "artist": "Ola Lenta",
+     "album": "",
+     "duration": 200.5,
+     "isrc": null,
+     "recording_mbid": null
+    }
+   ],
+   "ranked": [
+    {
+     "score": 86.1,
+     "reasons": [
+      "title or artist is not exact enough"
+     ],
+     "title_exact": false,
+     "credits": "equal",
+     "close_duration": true,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": true,
+     "source_id": "v1",
+     "evidence": "garbled_title"
+    }
+   ],
+   "selected": "v1",
+   "choiceReason": null
+  },
+  {
+   "name": "garbled short",
+   "wanted": {
+    "title": "Ñu",
+    "artist": "Ola Lenta",
+    "album": "",
+    "duration": 200,
+    "isrc": null,
+    "recording_mbid": null
+   },
+   "candidates": [
+    {
+     "source": "youtube",
+     "source_id": "v1",
+     "title": "—u",
+     "artist": "Ola Lenta",
+     "album": "",
+     "duration": 200,
+     "isrc": null,
+     "recording_mbid": null
+    }
+   ],
+   "ranked": [
+    {
+     "score": 78.3,
+     "reasons": [
+      "title or artist is not exact enough"
+     ],
+     "title_exact": false,
+     "credits": "equal",
+     "close_duration": true,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v1",
+     "evidence": null
+    }
+   ],
+   "selected": null,
+   "choiceReason": null
+  },
+  {
+   "name": "isrc match",
+   "wanted": {
+    "title": "Brisa",
+    "artist": "Faro Sur",
+    "album": "",
+    "duration": 200,
+    "isrc": "ESA011500001",
+    "recording_mbid": null
+   },
+   "candidates": [
+    {
+     "source": "youtube",
+     "source_id": "v1",
+     "title": "Brisa",
+     "artist": "Faro Sur",
+     "album": "",
+     "duration": 200,
+     "isrc": "ESA011500001",
+     "recording_mbid": null
+    }
+   ],
+   "ranked": [
+    {
+     "score": 100,
+     "reasons": [],
+     "title_exact": true,
+     "credits": "equal",
+     "close_duration": true,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v1",
+     "evidence": null
+    }
+   ],
+   "selected": "v1",
+   "choiceReason": null
+  },
+  {
+   "name": "isrc conflict",
+   "wanted": {
+    "title": "Brisa",
+    "artist": "Faro Sur",
+    "album": "",
+    "duration": 200,
+    "isrc": "ESA011500001",
+    "recording_mbid": null
+   },
+   "candidates": [
+    {
+     "source": "youtube",
+     "source_id": "v1",
+     "title": "Brisa",
+     "artist": "Faro Sur",
+     "album": "",
+     "duration": 200,
+     "isrc": "ESA011500002",
+     "recording_mbid": null
+    }
+   ],
+   "ranked": [
+    {
+     "score": 90.0,
+     "reasons": [
+      "conflicting isrc"
+     ],
+     "title_exact": true,
+     "credits": "equal",
+     "close_duration": true,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v1",
+     "evidence": null
+    }
+   ],
+   "selected": null,
+   "choiceReason": null
+  },
+  {
+   "name": "isrc rescues credits",
+   "wanted": {
+    "title": "Brisa",
+    "artist": "Faro Sur, Mar",
+    "album": "",
+    "duration": 200,
+    "isrc": "esa011500001",
+    "recording_mbid": null
+   },
+   "candidates": [
+    {
+     "source": "youtube",
+     "source_id": "v1",
+     "title": "Brisa",
+     "artist": "Faro Sur",
+     "album": "",
+     "duration": 200,
+     "isrc": "ESA011500001",
+     "recording_mbid": null
+    }
+   ],
+   "ranked": [
+    {
+     "score": 93.0,
+     "reasons": [],
+     "title_exact": true,
+     "credits": "subset",
+     "close_duration": true,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v1",
+     "evidence": null
+    }
+   ],
+   "selected": "v1",
+   "choiceReason": null
+  },
+  {
+   "name": "mbid conflict",
+   "wanted": {
+    "title": "Brisa",
+    "artist": "Faro Sur",
+    "album": "",
+    "duration": 200,
+    "isrc": null,
+    "recording_mbid": "6f1d0c1e-1111-4111-8111-111111111111"
+   },
+   "candidates": [
+    {
+     "source": "youtube",
+     "source_id": "v1",
+     "title": "Brisa",
+     "artist": "Faro Sur",
+     "album": "",
+     "duration": 200,
+     "isrc": null,
+     "recording_mbid": "6f1d0c1e-2222-4222-8222-222222222222"
+    }
+   ],
+   "ranked": [
+    {
+     "score": 90.0,
+     "reasons": [
+      "conflicting recording_mbid"
+     ],
+     "title_exact": true,
+     "credits": "equal",
+     "close_duration": true,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v1",
+     "evidence": null
+    }
+   ],
+   "selected": null,
+   "choiceReason": null
+  },
+  {
+   "name": "unknown artist",
+   "wanted": {
+    "title": "Brisa",
+    "artist": "Unknown",
+    "album": "",
+    "duration": 200,
+    "isrc": null,
+    "recording_mbid": null
+   },
+   "candidates": [
+    {
+     "source": "youtube",
+     "source_id": "v1",
+     "title": "Brisa",
+     "artist": "Unknown",
+     "album": "",
+     "duration": 200,
+     "isrc": null,
+     "recording_mbid": null
+    }
+   ],
+   "ranked": [
+    {
+     "score": 90.0,
+     "reasons": [
+      "metadata missing"
+     ],
+     "title_exact": true,
+     "credits": "equal",
+     "close_duration": true,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v1",
+     "evidence": null
+    }
+   ],
+   "selected": null,
+   "choiceReason": null
+  },
+  {
+   "name": "sequel title",
+   "wanted": {
+    "title": "Demons",
+    "artist": "Faro Sur",
+    "album": "",
+    "duration": 200,
+    "isrc": null,
+    "recording_mbid": null
+   },
+   "candidates": [
+    {
+     "source": "youtube",
+     "source_id": "v1",
+     "title": "Demons",
+     "artist": "Faro Sur",
+     "album": "",
+     "duration": 200,
+     "isrc": null,
+     "recording_mbid": null
+    },
+    {
+     "source": "youtube",
+     "source_id": "v2",
+     "title": "Demons II",
+     "artist": "Faro Sur",
+     "album": "",
+     "duration": 200,
+     "isrc": null,
+     "recording_mbid": null
+    }
+   ],
+   "ranked": [
+    {
+     "score": 90.0,
+     "reasons": [],
+     "title_exact": true,
+     "credits": "equal",
+     "close_duration": true,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v1",
+     "evidence": null
+    },
+    {
+     "score": 83.0,
+     "reasons": [
+      "title or artist is not exact enough"
+     ],
+     "title_exact": false,
+     "credits": "equal",
+     "close_duration": true,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v2",
+     "evidence": null
+    }
+   ],
+   "selected": "v1",
+   "choiceReason": null
+  },
+  {
+   "name": "near titles",
+   "wanted": {
+    "title": "Cuesta arriba",
+    "artist": "Bruma Clara",
+    "album": "",
+    "duration": 200,
+    "isrc": null,
+    "recording_mbid": null
+   },
+   "candidates": [
+    {
+     "source": "youtube",
+     "source_id": "v1",
+     "title": "Cuesta abajo",
+     "artist": "Bruma Clara",
+     "album": "",
+     "duration": 200,
+     "isrc": null,
+     "recording_mbid": null
+    },
+    {
+     "source": "youtube",
+     "source_id": "v2",
+     "title": "Cuesta arriba (Remix)",
+     "artist": "Bruma Clara",
+     "album": "",
+     "duration": 230,
+     "isrc": null,
+     "recording_mbid": null
+    }
+   ],
+   "ranked": [
+    {
+     "score": 83.0,
+     "reasons": [
+      "title or artist is not exact enough"
+     ],
+     "title_exact": false,
+     "credits": "equal",
+     "close_duration": true,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v1",
+     "evidence": null
+    },
+    {
+     "score": 63.4,
+     "reasons": [
+      "different recording version",
+      "duration differs",
+      "title or artist is not exact enough"
+     ],
+     "title_exact": false,
+     "credits": "equal",
+     "close_duration": false,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v2",
+     "evidence": null
+    }
+   ],
+   "selected": null,
+   "choiceReason": null
+  },
+  {
+   "name": "duplicate ids",
+   "wanted": {
+    "title": "Brisa",
+    "artist": "Faro Sur",
+    "album": "",
+    "duration": 200,
+    "isrc": null,
+    "recording_mbid": null
+   },
+   "candidates": [
+    {
+     "source": "youtube",
+     "source_id": "v1",
+     "title": "Brisa x",
+     "artist": "Faro Sur",
+     "album": "",
+     "duration": 200,
+     "isrc": null,
+     "recording_mbid": null
+    },
+    {
+     "source": "youtube",
+     "source_id": "v2",
+     "title": "Otra",
+     "artist": "Otro",
+     "album": "",
+     "duration": 10,
+     "isrc": null,
+     "recording_mbid": null
+    },
+    {
+     "source": "youtube",
+     "source_id": "v1",
+     "title": "Brisa",
+     "artist": "Faro Sur",
+     "album": "",
+     "duration": 200,
+     "isrc": null,
+     "recording_mbid": null
+    }
+   ],
+   "ranked": [
+    {
+     "score": 90.0,
+     "reasons": [],
+     "title_exact": true,
+     "credits": "equal",
+     "close_duration": true,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v1",
+     "evidence": null
+    },
+    {
+     "score": 27.2,
+     "reasons": [
+      "duration differs",
+      "title or artist is not exact enough"
+     ],
+     "title_exact": false,
+     "credits": "different",
+     "close_duration": false,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v2",
+     "evidence": null
+    }
+   ],
+   "selected": "v1",
+   "choiceReason": null
+  },
+  {
+   "name": "accents and case",
+   "wanted": {
+    "title": "CANCIÓN ÚNICA",
+    "artist": "Lúa Norte",
+    "album": "",
+    "duration": 200,
+    "isrc": null,
+    "recording_mbid": null
+   },
+   "candidates": [
+    {
+     "source": "youtube",
+     "source_id": "v1",
+     "title": "Cancion unica",
+     "artist": "LUA NORTE",
+     "album": "",
+     "duration": 203,
+     "isrc": null,
+     "recording_mbid": null
+    }
+   ],
+   "ranked": [
+    {
+     "score": 90.0,
+     "reasons": [],
+     "title_exact": true,
+     "credits": "equal",
+     "close_duration": true,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v1",
+     "evidence": null
+    }
+   ],
+   "selected": "v1",
+   "choiceReason": null
+  },
+  {
+   "name": "percent tolerance",
+   "wanted": {
+    "title": "Suite",
+    "artist": "Orquesta",
+    "album": "",
+    "duration": 600,
+    "isrc": null,
+    "recording_mbid": null
+   },
+   "candidates": [
+    {
+     "source": "youtube",
+     "source_id": "v1",
+     "title": "Suite",
+     "artist": "Orquesta",
+     "album": "",
+     "duration": 611,
+     "isrc": null,
+     "recording_mbid": null
+    }
+   ],
+   "ranked": [
+    {
+     "score": 90.0,
+     "reasons": [],
+     "title_exact": true,
+     "credits": "equal",
+     "close_duration": true,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v1",
+     "evidence": null
+    }
+   ],
+   "selected": "v1",
+   "choiceReason": null
+  },
+  {
+   "name": "remaster",
+   "wanted": {
+    "title": "Brisa - 2011 Remaster",
+    "artist": "Faro Sur",
+    "album": "",
+    "duration": 200,
+    "isrc": null,
+    "recording_mbid": null
+   },
+   "candidates": [
+    {
+     "source": "youtube",
+     "source_id": "v1",
+     "title": "Brisa",
+     "artist": "Faro Sur",
+     "album": "",
+     "duration": 200,
+     "isrc": null,
+     "recording_mbid": null
+    }
+   ],
+   "ranked": [
+    {
+     "score": 69.6,
+     "reasons": [
+      "different recording version",
+      "title or artist is not exact enough",
+      "version detail differs"
+     ],
+     "title_exact": false,
+     "credits": "equal",
+     "close_duration": true,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v1",
+     "evidence": null
+    }
+   ],
+   "selected": null,
+   "choiceReason": null
+  },
+  {
+   "name": "taylor version",
+   "wanted": {
+    "title": "Love Story (Taylor's Version)",
+    "artist": "Taylor",
+    "album": "",
+    "duration": 236,
+    "isrc": null,
+    "recording_mbid": null
+   },
+   "candidates": [
+    {
+     "source": "youtube",
+     "source_id": "v1",
+     "title": "Love Story (Taylor's Version)",
+     "artist": "Taylor",
+     "album": "",
+     "duration": 236,
+     "isrc": null,
+     "recording_mbid": null
+    },
+    {
+     "source": "youtube",
+     "source_id": "v2",
+     "title": "Love Story",
+     "artist": "Taylor",
+     "album": "",
+     "duration": 235,
+     "isrc": null,
+     "recording_mbid": null
+    }
+   ],
+   "ranked": [
+    {
+     "score": 90.0,
+     "reasons": [],
+     "title_exact": true,
+     "credits": "equal",
+     "close_duration": true,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v1",
+     "evidence": null
+    },
+    {
+     "score": 73.9,
+     "reasons": [
+      "different recording version",
+      "title or artist is not exact enough",
+      "version detail differs"
+     ],
+     "title_exact": false,
+     "credits": "equal",
+     "close_duration": true,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v2",
+     "evidence": null
+    }
+   ],
+   "selected": "v1",
+   "choiceReason": null
+  },
+  {
+   "name": "no candidates",
+   "wanted": {
+    "title": "Brisa",
+    "artist": "Faro Sur",
+    "album": "",
+    "duration": 200,
+    "isrc": null,
+    "recording_mbid": null
+   },
+   "candidates": [],
+   "ranked": [],
+   "selected": null,
+   "choiceReason": null
+  },
+  {
+   "name": "empty title candidate",
+   "wanted": {
+    "title": "Brisa",
+    "artist": "Faro Sur",
+    "album": "",
+    "duration": 200,
+    "isrc": null,
+    "recording_mbid": null
+   },
+   "candidates": [
+    {
+     "source": "youtube",
+     "source_id": "v1",
+     "title": "(feat. Mar)",
+     "artist": "Faro Sur",
+     "album": "",
+     "duration": 200,
+     "isrc": null,
+     "recording_mbid": null
+    }
+   ],
+   "ranked": [
+    {
+     "score": 48.0,
+     "reasons": [
+      "metadata missing",
+      "title or artist is not exact enough"
+     ],
+     "title_exact": false,
+     "credits": "subset",
+     "close_duration": true,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v1",
+     "evidence": null
+    }
+   ],
+   "selected": null,
+   "choiceReason": null
+  },
+  {
+   "name": "album bonus",
+   "wanted": {
+    "title": "Brisa",
+    "artist": "Faro Sur",
+    "album": "Costa",
+    "duration": 200,
+    "isrc": null,
+    "recording_mbid": null
+   },
+   "candidates": [
+    {
+     "source": "youtube",
+     "source_id": "v1",
+     "title": "Brisa",
+     "artist": "Faro Sur",
+     "album": "Costa",
+     "duration": 200,
+     "isrc": null,
+     "recording_mbid": null
+    },
+    {
+     "source": "youtube",
+     "source_id": "v2",
+     "title": "Brisa",
+     "artist": "Faro Sur",
+     "album": "Directo",
+     "duration": 200,
+     "isrc": null,
+     "recording_mbid": null
+    }
+   ],
+   "ranked": [
+    {
+     "score": 100.0,
+     "reasons": [],
+     "title_exact": true,
+     "credits": "equal",
+     "close_duration": true,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v1",
+     "evidence": null
+    },
+    {
+     "score": 90.0,
+     "reasons": [],
+     "title_exact": true,
+     "credits": "equal",
+     "close_duration": true,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v2",
+     "evidence": null
+    }
+   ],
+   "selected": "v1",
+   "choiceReason": null
+  },
+  {
+   "name": "featuring both sides",
+   "wanted": {
+    "title": "Ola (featuring Ana)",
+    "artist": "Mar ft. Bea",
+    "album": "",
+    "duration": 200,
+    "isrc": null,
+    "recording_mbid": null
+   },
+   "candidates": [
+    {
+     "source": "youtube",
+     "source_id": "v1",
+     "title": "Ola",
+     "artist": "Mar, Ana, Bea",
+     "album": "",
+     "duration": 200,
+     "isrc": null,
+     "recording_mbid": null
+    }
+   ],
+   "ranked": [
+    {
+     "score": 90.0,
+     "reasons": [],
+     "title_exact": true,
+     "credits": "equal",
+     "close_duration": true,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v1",
+     "evidence": null
+    }
+   ],
+   "selected": "v1",
+   "choiceReason": null
+  },
+  {
+   "name": "semicolon guests",
+   "wanted": {
+    "title": "Ola (feat. Ana; Bea)",
+    "artist": "Mar",
+    "album": "",
+    "duration": 200,
+    "isrc": null,
+    "recording_mbid": null
+   },
+   "candidates": [
+    {
+     "source": "youtube",
+     "source_id": "v1",
+     "title": "Ola",
+     "artist": "Mar, Ana, Bea",
+     "album": "",
+     "duration": 200,
+     "isrc": null,
+     "recording_mbid": null
+    }
+   ],
+   "ranked": [
+    {
+     "score": 90.0,
+     "reasons": [],
+     "title_exact": true,
+     "credits": "equal",
+     "close_duration": true,
+     "artist_spacing": false,
+     "artist_conjunction": false,
+     "title_garbled": false,
+     "source_id": "v1",
+     "evidence": null
+    }
+   ],
+   "selected": "v1",
+   "choiceReason": null
+  }
+ ],
+ "ratios": [
+  {
+   "a": "",
+   "b": "abaabbababba",
+   "ratio": 0.0
+  },
+  {
+   "a": "",
+   "b": "",
+   "ratio": 1.0
+  },
+  {
+   "a": "",
+   "b": "aaabaaaaaaaaaaabaaaaaaaaaaaaaaaaaaa",
+   "ratio": 0.0
+  },
+  {
+   "a": "a",
+   "b": "ababbaaabbaaabbaaaabbbab",
+   "ratio": 0.08
+  },
+  {
+   "a": "a",
+   "b": "   aeebeeee  ecbe  d dce  ",
+   "ratio": 0.07407407407407407
+  },
+  {
+   "a": "a",
+   "b": "abaaaaaaaaaaaaa",
+   "ratio": 0.125
+  },
+  {
+   "a": "aabba",
+   "b": "aaabaaaabaaaabbbaaaaabaaaa",
+   "ratio": 0.3225806451612903
+  },
+  {
+   "a": "dbbcb",
+   "b": "a  cacbaa cbaeabdca babc",
+   "ratio": 0.27586206896551724
+  },
+  {
+   "a": "aaaaa",
+   "b": "aaababbbaaaababaaaaaaaaaaaaaaaaaaa",
+   "ratio": 0.2564102564102564
+  },
+  {
+   "a": "bbabaabaaababaaaaaaabaabaaabbb",
+   "b": "ababababbabbbbbaaababababababaabbbbaabaaabaabaaabbbbaaababbbbbababbaaa",
+   "ratio": 0.56
+  },
+  {
+   "a": " dceecebbcdabcbbeded dd ebbbed",
+   "b": "ddedee dbce cab e cccbeceeeaadce ec bcdde daeecdaaedb c",
+   "ratio": 0.32941176470588235
+  },
+  {
+   "a": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaab",
+   "b": "aaaababaaaaaaaaaaabaaaaaaaabaaaaaaaaaaaaaaaaa",
+   "ratio": 0.4533333333333333
+  },
+  {
+   "a": "aaabbababbabbbaabbbabbaaababababaabaababbbaaabaabbbaabaaababaabbaaaabbbbbbbbbbabbabbbbbbbbbabbababaabababbbbabbabaabbbbbbbaabaabbbbbabbbbbbabbbabbbabaaaaaaabaabbbabaaaaabbbabbbaaaabbbaaabbaaaabbaabba",
+   "b": "aabbabaabbbabaabaaabbbbaaababbabbbaabbbbaaaaabaabbabbbbaaaababbabaabbbbaabaababbbaabbbabaaabaabbaaabbabbaababbaaabababbbbbbbbaabbaabaaabbaabaaaabbbbbbbbaababbaaabaaabaabbaabaaabbabaababbbaabaabbbbabbbabbababbaaabaaaababaabbb",
+   "ratio": 0.009456264775413711
+  },
+  {
+   "a": "abeece aabedc aebc     cdcdccbdc ccbdd eedeecccccebebddedaadcec ededecbacabdbda cbbceaabbebccaccddac  aaedbaadcbd acdcbcbdedcbbc d bebbebeadbbbee aabca  eed aabdad ecdcd b acaca cc   cdcadcbdb bddbab",
+   "b": "bbcd ac bccedebad  dbade b dddbdbd   c cecdc abb cdebbee bcba dde ddddbcce adeec  aaaacbbe eeae abc baabab  abd e adcbede dba     c b eb  cc ab aaba  da ecbe dabcdc  eadaec bcee  dbeabaac b cbddceebca ace ",
+   "ratio": 0.0
+  },
+  {
+   "a": "aaaaaaabaaaaaaabaaaaaaaaaaaaaaaaaaaaaaaaaaaaaababaaaaaaaaaaabaaaaaaabbaaaaaaabaaaaaaaaaaaaaaaaaaaaaaaabbababaaaabaaaaaaaaabaaaaabaaaaaabbaaaaaaaaaaaaaaaaabaaaaaaaaaaaaaaaaaaaaaabaaaaaaaababaaaaaabaaa",
+   "b": "aaaaaaaaaaaaaaaaaaaaabaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaaaaaaaaaaaabaaaaaaabaaaaaaaaaababaaaaaaaaaaaaaabaabaaaaaababaaaaabaaaaaaaaaaaabaaaaabaaaaaaaaaaaaabaaaaaaaaaaaaaaaaaababbbaaabaabaaaaaaaaaaaaaaaaabaaaaaabaaa",
+   "ratio": 0.03317535545023697
+  },
+  {
+   "a": "aaaabbbabaaababaabbbaaaabaaaabbbbbaabaaaabbbabbbbababaabbbabaababbbbbbaabaabaaabbbaaaabbbabbabbbbbabbaaababbbbbbabaababaabaaaaabababababbbbaaabbaabbbabbaaaabbbabbbabbabbabaababaaabbaababaabbaababbabaa",
+   "b": "bababaaaabbaababaabbabbbaabbbaabbbabbbaabbbbbbbabbaabbbababbbbaabaabbbaabbbabbabaababbbbbbabaababbabbabbbbbbbaaaaaaababbbaaaabbaababaaaababbaaaaabbbabaaabbabbbaaaabbbabbaaaabaabaababaababbaaaabbaabbaba",
+   "ratio": 0.0
+  },
+  {
+   "a": "adcaae dcd eaceceeedcdccbceaccedbedded beb ab bbb aaeedcecccbbdbdddadaabe ebdbc eedccace  bcecbeac abedeeb  a bce ae eeaeed dbeeaccaa  ee ca  aaced bbdaa baeb dbbccceceedce bb  cecbe ebc deacaccea ccc",
+   "b": "e cecc dabece d  ecbdbdb c bdedca dcadeccdbb ecbd aceeacdde bbe  cbbccaccdaebe aeadd beabc  cebecda caae bbae dbeeddebdceaaecb aba ab  e  dcc cbe  acbebd bdeac ecdbddabadd  cc abecc adebceaddeddcdacece aba ce cecc cbbecacdc bbdaeabd",
+   "ratio": 0.0
+  },
+  {
+   "a": "aabaaaaaaaaaaaabaaaaabaaaaaaaaaaaaaabaaabaaaaaabaaaaaaaaaaaaaaabaabaaaaabaaaabaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaaaaaaaabaaaaaaaabaaaaaaaaaabaaaaaabaaaaababaaaaaaaaaaaaaaaaaabaaaaaaaaaaaaaaaaaaaaa",
+   "b": "aaaaaaaaaaaaaaabaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaabaaabaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaabaabaaaaaaaaaaaabaaaaaaaaaaaaaaabaaabaaaaaaaaaaaabaaaaaabaaaaaaaaabaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaba",
+   "ratio": 0.00963855421686747
+  },
+  {
+   "a": "aababbbbaaaababbabbabaaababbaabbbaabbbbbabbaaabbbbbaaabbbaaabbbbababaaabbabbbbbaaaaaabaaabbbabbbbbbaaabaabbabbbaaaaaaabaaaaaaaababbabababaaaababaaababbbbbbbaaaaaaabbbaaaaabbbbbbabbbbbbbaaaaabbabbaababaabbaabababbbbabaaaaaaaaaaabbbaabbaaabbbbbbabbababbbaaaabbaa",
+   "b": "aabbbaaabbbbbbabbababbbabbababbbbbbabbbabbaaaaaaabbabbababbabababbbaaaabbaaaabbbaaaabaababaabbabaaaaaabbababbbabababaaabbababbbbaaaabababaabbbbaaaabbaaaaaabbabaaaaabbbbaabaaaabbbbbbaaaaaaabbabbaaaaaaaaabbbbbbbabaabbaabababbaaababaaaaabaaaabbbaabaabbaaaaaabaabbbbaabbab",
+   "ratio": 0.011363636363636364
+  },
+  {
+   "a": "deccdccacdeceaacabebaa   bcccac cebcdabbdbaca cdad e db cddc b aade   b  c dcdecaa aedec dbadcbd bdababbaeddae  a  aecd acdccbcecc d eeade  bb eeab c dc  ebaeeeeddeaddbbdbc dddcbcdadbccdddec baeaeaeaecceeb d dbcabd dcb  bb c abdceecbedabbecad baaa daaeddeabeaa",
+   "b": "cbaaa  dedcaaaedcadbaa ecbdcedddcceddc   dcbedbcb bebbb a e ebcedec eb e bebed e acb debaddbe dcddeeeeacca caec ccab  eecc  ccc eca dcd ca   aaddaeeaec ecbd adce eb cbccadaddeeaaccaacaccdcd deebcad cbae  baebcdace acebabcccdcedecadcdd deadaba d dad cbbcbddadaeaaccabaceaabbedaabebbca cd ea bcbb",
+   "ratio": 0.0
+  },
+  {
+   "a": "aaaaaaabaaaaaaaaaaabaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaabaaaaaaabaaaaaaaaabaaaaaaaaaaaaaaaaabaaabaaaaaaaaaaaaaaaaaabaaaaaaaaaaaabaaaaaaaaaaaaaaaaaababbbbaaabaabaaaaaaaaaaabaababaaaaaaaabaaaaabaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbabaaaaabaaaabaaaaaaaaabaaabaaaaaaabaa",
+   "b": "aaaaaaaaabaaaaaaaaaabaaaaaaaabaaaaaaaaaaabaaaabbaaabbaaaabaaaaaaabaabaaaaabaaabbaaaaaaaaaaaaaaaaaaabaaaaaaaaaaaaaaaaaaabaaaababaaaaaaaabaaaaaaaaaaaaaaaaaaaabbaaaaaaaabaaaabaaabaaaaabaaaaaaaaaaaaaabaaaaaaaaaabaaaaaaabaaabaaaaaaaaaaaabbabaaaaaaaaaaaaaaaaaaaaaabaaaabbaaaaaa",
+   "ratio": 0.026365348399246705
+  },
+  {
+   "a": "abaabbabbaaababbbbbaabbbaaaaaabbaaababaabbabaaabbaaaaabbaaaabbaaababbaaaababbbaabbbaabbaabbabbbbaabaabbabababbbaabbbbbbabbbbaabbabaabbbbbabaabbbbbbaabaaabaababbbbabbbaabbabbabbaaaaaaabbababbbbbbabaabbaaabbababbbaabbaaaabbabbabaabaabbababbabbbababbbbabaabbaabaabaabaabaaaabbaaaaabbaaabaabaababbbabaaaaabaaaababbababaabaaaaaaabababbbaaabbaaaaabbbaaaabaabaabbaabbbaaaabbabaabbbbbbabaabababbabaaaaababbababaabaaabbbbabaaababbaaaabbaabaabaaabaabababababab",
+   "b": "ababaabbabbbaaaabbaabbababbbbbbbabaaababaaaabababbbabbaabaababaaabbabbbabbbbabaaaabaabbbbbbaabbbabababbbbababaabaaaabbbaaabbbbabbbabbbababaabbaabbbaabababababaaaaaaaabbbbabbbaabbbbabaabbababaaaaabbbaabbbbbaaaaabbabaabbbaaaabbbbbbbbbaaabbaaabaabababababbaababaabaaaaaababbbababbaabbabababababaabbabbbbaababaababbabbbbabbbbababbabbabaaaabababbaaaaabaabaaaaabbbbaaaababbbabaababbbababbaaaababaabaaabaababaaaaabbbbbaabbaabbaaabaabbbabaababbbbbbaabbabababbbbaaabaabbabaaababba",
+   "ratio": 0.006514657980456026
+  },
+  {
+   "a": "bbcaebacc de deedc eaebbace ed beb bedaede cbb  ebacbe eedc bdab aec  bbeaacedc aeddbb adde daadaad bcecbc cebdccb de eaaacaabdeddbcbecedbcedcaccee   eda e beddc b adee eed b aecd  dabe aeeeeeaaeaabdad ccabbcdced ecdae d cbba dedaabcac caddedecbbcadbec aebebb cb cb cceecbadcebaba cb d  bb cedaba bbd abeeaea ee ddabbceada bcbdccceddeabdb eddedced adceedaeddedec  adabebdeacea c d eededdcd dcadeea cbdd   b eebcdcecadd  dcbdbcb ccdceabdacdceccc dedcd",
+   "b": "be ae cbbb ccbbc aeddcadadbcaadda b ee cbeddcaddceedbcbccb cdbbbae cdaae abea  bed ccacded b c cbbc caa cdbcae bcbc  bedbc  eeddd e cc cdec d e badebcdcdcecacdbbbaecbb   a bcbc e  daaddccda adebaacebbccbdc c aabccade abcdabea bedcbcbabc d acdbac ccbc abec bca debbaadbdbdbbcba dddbbaabbecac c cbdd bebcba  b  ce bcaebcb cbccdabaaacdc  daeebdbedecda  dccddadea bcbdeeba adcebddd cca eb cccbeaabadddebacaa dcbceb  db ceeabdeedabeb dccdcca c cabdaea bcbbbccacde ae  bb eeb ceacea dedccab ba d",
+   "ratio": 0.002129925452609159
+  },
+  {
+   "a": "aabaaaaaaaaaaaaaaaaaaaaabaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaaaaaaaaababaaaabaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaaababaaaaabaaaaabbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaaaaaaaaaaaabaaaabaaaaaaaaaaaaaaaaabaaaaaaaaaaaabaaaaabaaaaaaaaaaaaaaaabaabaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaabaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaaaaaaaaaaaaaaaaaaaaaaabbaaaaabaaaaaaaaaaabaaaabaabaaaabbaaaaaaaaaaaaaabbaaaaaaaaaaaaabaaaab",
+   "b": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaaaaaaaaaaaaaabaaaaaaabaaaaaaaaaaaaaabaaaaaaaabaaaaaaabaaaaaaabaaaaaaaaaaaaaaaaaaababbaaaaaaaaaaaaaaaaaaabababaabbaaaababaabaaaaaaaaaaaaaaabaaaaaaaaaaabaaabaaaaabaaaaabaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaababaaaabaaabaaaaaabaaaaaaaaaaaaaaaaaabaaaaaaaaaabaaaaabaaaaaaaaaaaaaaaabaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaabbaabaaaaaaaaaaaabaabaaaaaaaaaaaaaaaaaaababaaaaabaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "ratio": 0.004287245444801715
+  }
+ ]
+}

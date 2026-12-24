@@ -7,13 +7,12 @@ mount points (`/music` in both containers of the main Compose file).
 ## Accounts
 
 On the main Compose file Requiem manages the accounts itself. The administrator created on the first start (see
-[installation.md](installation.md#4-create-the-administrator-account)) finds **Cuentas** in **Más → Ajustes y
+[installation.md](installation.md#1-install)) finds **Cuentas** in **Más → Ajustes y
 cuenta**, on the web and in the app:
 
 - **Dar de alta**: user name and password. The person gets an ordinary Navidrome user, a private folder
-  `runtime/music/<id>` with its own library, and an Aurral account linked to their history. If a service fails,
-  the row says what is pending: **Reintentar** finishes the recommendations, and sending the same name and password
-  again completes a library left halfway.
+  `runtime/music/<id>` with its own library. If Navidrome fails halfway, the row says so: **Reintentar** assigns the
+  library, and sending the same name and password again completes an account that was not created.
 - **Restablecer acceso**: a new password; the account keeps its identity, library and history, and its open
   sessions are closed.
 - **Desactivar**: closes its sessions and refuses new sign-ins; its music and history stay. **Activar** gives
@@ -23,14 +22,17 @@ Every operation is checked on the server: an ordinary account cannot use them. N
 
 ### If the only administrator forgets the password
 
-From the server's console, in the directory of the install:
+From the server's console, in the directory of the install, with Requiem stopped (one program at a time may use its
+data) and Navidrome running:
 
 ```sh
-docker compose exec music python -m homelab.accounts reset-password NAME
+docker compose stop music
+docker compose run --rm music reset-password NAME
+docker compose start music
 ```
 
-It asks for the new password twice without showing it, keeps the same account (library, history and
-administrator role) and closes its open sessions.
+It asks for the new password without showing it, keeps the same account (library, history and administrator role) and
+closes its open sessions.
 
 ## Writing and removing songs
 
@@ -53,13 +55,12 @@ network shares do not support hard links.
 
 ## Ports
 
-The web app and Android use Requiem's public API on port 8000. Internal port 8001 is reserved for the stack's
-integrations (Aurral) and must never be published. The local Compose publishes the web app on the loopback
-interface only; set up HTTPS in front of it to open the library from other devices.
+The web app and Android use Requiem's API on port 8000, the only one it listens on. The local Compose publishes it on
+the loopback interface only; set up HTTPS in front of it to open the library from other devices.
 
 ## Backups
 
-Keep the installation keys and the music apart. `runtime/` (with `runtime/keys/` and
-`runtime/music-app/credential.key`) and `secrets/` hold private state. Include both in
-your backups and test a restore before moving to another server. `tools/release/deploy.py` also writes an
+Keep the installation keys and the music apart. `runtime/` (with `runtime/keys/` and `runtime/data/credential.key`)
+and `secrets/` hold private state. [What to copy and how](installation.md#4-what-the-stack-generates-and-what-to-keep);
+test a restore before moving to another server. `tools/release/deploy.py` also writes an
 encrypted backup of Requiem's data and configuration to `backups/` before each update.

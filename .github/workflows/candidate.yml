@@ -1,0 +1,74 @@
+name: Release candidate
+# Everything of one revision to install and try, by hand. It publishes nothing and knows no secret: signing the
+# app, pushing the image and creating the release stay with the operator (docs/tools.md#release).
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Pre-release version, as 1.0.0-rc.1
+        required: true
+        default: 1.0.0-rc.1
+permissions:
+  contents: read
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      DOCKER_CONFIG: /home/runner/.docker
+      VERSION: ${{ inputs.version }}
+      IMAGE: ghcr.io/davalonie/requiem:${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: {persist-credentials: false}
+      - name: Compose files pinned to this version
+        run: python3 tools/release/assets.py "$VERSION" --out candidate
+      # With the name the Compose files ask for, so that a loaded image is the one they start.
+      - name: Image
+        run: |
+          docker build -f server/Dockerfile --build-arg REQUIEM_COMMIT="$GITHUB_SHA" --build-arg REQUIEM_VERSION="$VERSION" -t "$IMAGE" .
+          python3 tools/release/smoke.py "$IMAGE"
+      - name: Clean installation, and update from 0.9.1 and back, with invented data
+        run: |
+          python3 tools/release/stack_smoke.py --image "$IMAGE" --compose candidate/compose.yaml
+          python3 tools/release/stack_smoke.py --image "$IMAGE" --compose candidate/compose.yaml --update-from 0.9.1
+      - name: Image as a file
+        run: docker save "$IMAGE" | gzip > "candidate/requiem-image-$VERSION-amd64.tar.gz"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: requiem-server-${{ github.sha }}
+          path: candidate/
+          retention-days: 1
+          compression-level: 0
+
+  android:
+    uses: ./.github/workflows/android-build.yml
+
+  app:
+    uses: ./.github/workflows/app-build.yml
+
+  # No file of the candidate comes from it, so it does not hold the rest.
+  app-ios:
+    uses: ./.github/workflows/app-ios.yml
+
+  # One download with everything, what each file is, and its checksums.
+  candidate:
+    needs: [image, android, app]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: candidate
+          pattern: requiem-*-${{ github.sha }}
+          merge-multiple: true
+      - name: Describe the files
+        env: {VERSION: "${{ inputs.version }}"}
+        run: python3 tools/ci/candidate.py candidate "$VERSION" "$GITHUB_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: requiem-candidate-${{ inputs.version }}
+          path: candidate/
+          retention-days: 14
+          compression-level: 0

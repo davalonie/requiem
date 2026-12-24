@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-authentik"
+description = "Enables the authentik command without any pre-configured scope."
+commands.allow = ["authentik"]
+
+[[permission]]
+identifier = "deny-authentik"
+description = "Denies the authentik command without any pre-configured scope."
+commands.deny = ["authentik"]

@@ -33,8 +33,7 @@ MUSIC_OIDC_GROUP=requiem
 
 Use the exact `issuer` value of the discovery document, including the trailing slash if it has one. The server
 reads discovery and the public keys and exchanges the code over HTTPS, so the browser and Requiem must both reach
-the same issuer. If you already use `compose.metadata.yaml`, keep it in `COMPOSE_FILE`. You can leave
-`MUSIC_OIDC_GROUP` out to let Authentik alone decide who may enter.
+the same issuer. You can leave `MUSIC_OIDC_GROUP` out to let Authentik alone decide who may enter.
 
 The [overlay](../compose.authentik.yaml) mounts the secret through `MUSIC_OIDC_SECRET_FILE` and reserves
 `10.253.248.2/32` as Navidrome's trusted source on the private `library` network. If that subnet is taken, choose a
@@ -50,18 +49,17 @@ entry proxy must keep the public Host header.
 The operator checks the Authentik identity and the music account in their own admin pages. With **User UUID**,
 use the `uuid` field of the Authentik user as the subject. Copy the Navidrome user's native ID from its record (it
 also appears as `userId` in `/api/me` when signed in with the local account). The command asks once for that
-account's password, in a private prompt:
+account's password, in a private prompt. Requiem must be stopped, because one program at a time may use its data:
 
 ```sh
-docker compose exec music python -m tools.bind_oidc \
-  --subject AUTHENTIK_USER_UUID \
-  --user-id NAVIDROME_NATIVE_ID --username music_user
+docker compose stop music
+docker compose run --rm music bind-oidc MUSIC_USER NAVIDROME_NATIVE_ID AUTHENTIK_USER_UUID
+docker compose start music
 ```
 
 Requiem checks the password and the ID against Navidrome and stores the unique association
 `(issuer, subject) → user_id` in its own SQLite, with the derived Subsonic credential encrypted. Accounts created
-by Requiem already have their Aurral account linked; for Aurral accounts with their own credentials, link
-them once in **Ajustes → Recomendaciones**. Creating music users is still the administrator's job: an OIDC identity without an association is
+by Requiem work the same way. Creating music users is still the administrator's job: an OIDC identity without an association is
 refused.
 
 On each Authentik sign-in, Requiem asks Navidrome `/api/user/{id}` with the private header and checks the current
@@ -75,7 +73,8 @@ the music password changes; run the link command again to renew it.
 | --- | --- |
 | Authentik to Requiem (all clients) | `https://music.example/api/oidc/callback` |
 | Web, after the code is accepted | `https://music.example/?oidc=done` |
-| Android release / debug | `io.github.davalonie.requiem://oidc/callback` / `io.github.davalonie.requiem.debug://oidc/callback` |
+| Web, refused | `https://music.example/?oidc=denied`, or `failed` when it can be tried again |
+| Android release / debug | `io.github.davalonie.requiem://oidc/callback` / `io.github.davalonie.requiem.debug://oidc/callback`, with a code or with the same word in `error` |
 
 Only the HTTPS return to the server is registered in Authentik. The transaction lasts ten minutes and uses state,
 nonce, PKCE S256 and a temporary HttpOnly SameSite=Lax cookie bound to the browser. The web session stays in an
@@ -86,3 +85,14 @@ custom `-PmusicApplicationId`, set the same base ID in `MUSIC_ANDROID_APPLICATIO
 
 Signing out of Requiem revokes the Requiem session. Authentik keeps its own browser session and may reuse it on the
 next sign-in; to pick another identity, switch user or sign out in Authentik.
+
+## When it does not let someone in
+
+| What the person sees | Why |
+| --- | --- |
+| Authentik's own «Permission denied» page | The application has a binding that leaves them out |
+| «That Authentik account may not use Requiem…» | They are not in `MUSIC_OIDC_GROUP`, their identity has no music account linked, or they cancelled |
+| «Could not complete the Authentik sign-in» | It took over ten minutes, was finished in another browser, or Authentik did not answer. Try again |
+
+Tried on 23-12-2026 with Authentik 2026.11.1, set up as above: web, and the way back to the Android app, with
+someone in the group and someone out of it.

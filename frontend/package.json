@@ -1,0 +1,27 @@
+{
+  "name": "requiem-frontend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test --import ./tests/setup.js tests/*.test.js",
+    "pretest": "bash scripts/build-core.sh"
+  },
+  "devDependencies": {
+    "@phosphor-icons/web": "^2.1.1",
+    "@sveltejs/vite-plugin-svelte": "^7.3.1",
+    "@tailwindcss/postcss": "^4.3.4",
+    "postcss": "^8.5.32",
+    "svelte": "^5.57.3",
+    "tailwindcss": "^4.3.4",
+    "vite": "^8.3.6"
+  },
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "2.13.0"
+  }
+}

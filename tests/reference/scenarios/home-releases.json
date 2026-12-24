@@ -1,0 +1,62 @@
+{
+ "name": "home-releases",
+ "description": "«Novedades para ti» for an account whose calendar was never prepared: refusals of the session, releases that are not the account's, and the first load. The calendar itself, its songs and covers are covered by home::releases::tests; 0.X built it from Deezer, which 1.0 does not use.",
+ "routes": [
+  "GET /api/home/releases",
+  "GET /api/home/releases/{key}",
+  "GET /api/home/releases/{key}/cover"
+ ],
+ "steps": [
+  {
+   "id": "login-ana",
+   "method": "POST",
+   "path": "/api/login",
+   "json": {
+    "username": "ana",
+    "password": "ana-reference-pass"
+   },
+   "save": {
+    "ana": "$.sessionId"
+   }
+  },
+  {
+   "id": "anonymous-releases",
+   "method": "GET",
+   "path": "/api/home/releases"
+  },
+  {
+   "id": "anonymous-release",
+   "method": "GET",
+   "path": "/api/home/releases/7d6b0f0e-5a51-4c1b-9b1e-3f0c2a9d4e61"
+  },
+  {
+   "id": "anonymous-release-cover",
+   "method": "GET",
+   "path": "/api/home/releases/7d6b0f0e-5a51-4c1b-9b1e-3f0c2a9d4e61/cover"
+  },
+  {
+   "id": "ana-release-unknown",
+   "method": "GET",
+   "path": "/api/home/releases/7d6b0f0e-5a51-4c1b-9b1e-3f0c2a9d4e61",
+   "as": "ana"
+  },
+  {
+   "id": "ana-release-not-an-id",
+   "method": "GET",
+   "path": "/api/home/releases/weekly",
+   "as": "ana"
+  },
+  {
+   "id": "ana-release-cover-unknown",
+   "method": "GET",
+   "path": "/api/home/releases/7d6b0f0e-5a51-4c1b-9b1e-3f0c2a9d4e61/cover",
+   "as": "ana"
+  },
+  {
+   "id": "ana-releases",
+   "method": "GET",
+   "path": "/api/home/releases",
+   "as": "ana"
+  }
+ ]
+}

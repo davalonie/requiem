@@ -1,0 +1,19 @@
+[package]
+name = "requiem-providers"
+description = "Provider contract for external music metadata (#86): capabilities, outcomes, priority, quotas, cache and opt-out, without I/O"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+# Only the measurement example (examples/provider_study.rs) talks to the network.
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+
+[lints]
+workspace = true

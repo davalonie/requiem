@@ -12,7 +12,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 IMAGE = "ghcr.io/davalonie/requiem"
-ADDONS = ("compose.metadata.yaml", "compose.authentik.yaml")
+ADDONS = ("compose.minimo.yaml", "compose.authentik.yaml")
+TAGS = 3   # init, convert and music
 
 
 def main():
@@ -24,24 +25,25 @@ def main():
         parser.error("Version invalida")
     out = (args.out or ROOT / "runtime/release" / args.version).resolve()
     out.mkdir(parents=True, exist_ok=True)
-    base = (ROOT / "compose.yaml").read_text()
-    if base.count(f"{IMAGE}:latest") != 2:
-        raise SystemExit(f"compose.yaml debe nombrar {IMAGE}:latest en init y music")
-    (out / "compose.yaml").write_text(base.replace(f"{IMAGE}:latest", f"{IMAGE}:{args.version}"))
-    for name in ADDONS:
-        shutil.copy(ROOT / name, out / name)
+    for name in ("compose.yaml", "compose.minimo.yaml"):
+        text = (ROOT / name).read_text()
+        if text.count(f"{IMAGE}:latest") != TAGS:
+            raise SystemExit(f"{name} debe nombrar {IMAGE}:latest en init, convert y music")
+        (out / name).write_text(text.replace(f"{IMAGE}:latest", f"{IMAGE}:{args.version}"))
+    shutil.copy(ROOT / "compose.authentik.yaml", out)
     docker = ["docker", "--config", os.environ.get("DOCKER_CONFIG", str(ROOT / "runtime/docker-config")), "compose"]
     # Example values for the variables the Authentik add-on requires; only to validate the files.
     env = {**os.environ, "MUSIC_PUBLIC_ORIGIN": "https://musica.ejemplo.es", "MUSIC_OIDC_ISSUER": "https://auth.ejemplo.es/application/o/requiem/",
-           "MUSIC_OIDC_CLIENT_ID": "requiem"}
+           "MUSIC_OIDC_CLIENT_ID": "requiem", "NAVIDROME_URL": "http://navidrome.ejemplo.es:4533"}
     env.pop("COMPOSE_FILE", None)
     env.pop("MUSIC_IMAGE", None)
-    for files in (["compose.yaml"], ["compose.yaml", ADDONS[0]], ["compose.yaml", ADDONS[1]], ["compose.yaml", *ADDONS]):
+    for files in (["compose.yaml"], ["compose.minimo.yaml"], ["compose.yaml", "compose.authentik.yaml"]):
         subprocess.run([*docker, *sum((["-f", f] for f in files), []), "config", "--quiet"], cwd=out, env=env, check=True)
-    image = subprocess.run([*docker, "-f", "compose.yaml", "config", "--images"], cwd=out, env=env, check=True,
-                           capture_output=True, text=True).stdout.split()
-    if f"{IMAGE}:{args.version}" not in image or any(i.endswith(":latest") for i in image):
-        raise SystemExit(f"Imagenes inesperadas: {image}")
+    for name in ("compose.yaml", "compose.minimo.yaml"):
+        image = subprocess.run([*docker, "-f", name, "config", "--images"], cwd=out, env=env, check=True,
+                               capture_output=True, text=True).stdout.split()
+        if f"{IMAGE}:{args.version}" not in image or any(i.endswith(":latest") for i in image):
+            raise SystemExit(f"Imagenes inesperadas en {name}: {image}")
     print(f"Listos en {out}: compose.yaml ({IMAGE}:{args.version}) y {', '.join(ADDONS)}.")
     print(f"Adjuntalos a la version:  gh release upload v{args.version} {out}/*.yaml")
 

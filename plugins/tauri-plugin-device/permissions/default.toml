@@ -1,0 +1,32 @@
+"$schema" = "schemas/schema.json"
+
+[default]
+description = "Everything the interface asks the phone. The phone itself answers only for the account of the open page"
+permissions = [
+  "allow-defaults",
+  "allow-authentik",
+  "allow-setup",
+  "allow-sign-in",
+  "allow-browser-sign-in",
+  "allow-compat",
+  "allow-identity",
+  "allow-request",
+  "allow-logout",
+  "allow-command",
+  "allow-snapshot",
+  "allow-device-settings",
+  "allow-change-device-setting",
+  "allow-language",
+  "allow-search-history",
+  "allow-downloads",
+  "allow-offline-tracks",
+  "allow-playlists",
+  "allow-track-download",
+  "allow-library-songs",
+  "allow-song-download",
+  "allow-pin",
+  "allow-unpin",
+  "allow-open-bulk-import",
+  "allow-pick-cover",
+  "allow-pick-manual-audio",
+]

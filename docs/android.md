@@ -2,22 +2,22 @@
 
 ## How it is built
 
-The app is the same Svelte interface as the web (`middleware/frontend`), built in `capacitor` mode and bundled
-into the APK, inside a [Capacitor](https://capacitorjs.com/) WebView. Under it, a Kotlin core does what a web page
-cannot do well:
+The app is the same Svelte interface as the web (`frontend/`), built in `android` mode and carried inside
+[Tauri](multiplatform/app.md) (`src-tauri/`). Under it, Kotlin does what a web page cannot do well:
 
 | Part | Where | What it does |
 | --- | --- | --- |
-| Interface | `middleware/frontend/src` (shared with the web; phone-only bits behind `mobile` / `.capacitor`) | Every screen, including sign-in |
-| Bridge | `android/app/src/main/java/com/requiem/app/web/` | The activities (`LaunchActivity`, `LoginActivity`, `LibraryActivity`) and the Capacitor plugins the page calls (`Requiem`, `RequiemLogin`, `RequiemImport`) |
-| Playback | `…/playback/` | Media3 player and `MediaLibraryService`: queue, shuffle, notification and lock-screen controls, data saving, listens |
+| Interface | `frontend/src` (shared with the web; phone-only bits behind `mobile` / `.android`) | Every screen, including sign-in |
+| Bridge | `android/app/src/main/java/com/requiem/app/web/` | The only screen (`MainActivity`) and the orders the page may give (`DevicePlugin`), in three groups: signing in, music and files ([how](multiplatform/android.md#the-screen)) |
+| Playback | `…/playback/` | Media3 player and `MediaLibraryService`: sound, notification and lock-screen controls, data saving |
+| Session | `…/core/`, `crates/requiem-ffi` | [Requiem Core](multiplatform/core.md) through JNI: queue, shuffle, listens and what to do without a connection, the same rules as the web ([how](multiplatform/android.md#the-session)) |
 | Offline | `…/offline/` | Song cache, Wi-Fi prefill, downloads (Media3 `DownloadService`) |
 | Session and data | `…/security/`, `…/data/`, `…/homelab/` | Sign-in, session in Android Keystore, server API clients |
 | Android Auto | `…/auto/`, `PlaybackService` | Browse and play from the car through the media library service |
 
 The page opens from the bundled files, also on a cold start without connection. Screens talk to the server through
 the native HTTP client with the account's session. The queue, position, audio, downloads, listens and Android Auto
-belong to the Kotlin player, so music keeps playing with the interface closed.
+belong to the playback service, so music keeps playing with the interface closed.
 
 Until version 0.7.0 there was also a separate Android interface written in Jetpack Compose. It was removed in
 0.8.0; the tags `recuperar-interfaz-compose` and `ultima-app-kotlin` keep it in the history. The phone screens were
@@ -26,8 +26,8 @@ interface: `git show ultima-app-kotlin:android/app/src/compose/java/com/armonia/
 
 ## Requirements
 
-JDK 25, the Android SDK (platform 37, build-tools 36.0.0), Node 24 with npm, and Bubblewrap (`bwrap`) for the
-sandboxed build. `tools/preparar-entorno.sh` installs the SDK and the web dependencies into `runtime/`; see
+JDK 25, the Android SDK (platform 37, build-tools 36.0.0), the NDK r29 (`NDK_HOME`), Rust through rustup, Node 24
+with npm, and Bubblewrap (`bwrap`) for the sandboxed build. `tools/preparar-entorno.sh` installs the SDK and the web dependencies into `runtime/`; see
 [development.md](development.md).
 
 ## Signing
@@ -50,7 +50,7 @@ If the key entry has its own password, set `MUSIC_KEY_PASSWORD`. Release builds 
 python3 tools/android/build_android.py :app:assembleRelease :app:testDebugUnitTest
 ```
 
-The script builds the web first (with the system's Node), then runs the project's Gradle wrapper inside
+The script builds the web, Tauri and Requiem Core first (with the system's Node, Rust and NDK), then runs the project's Gradle wrapper inside
 Bubblewrap with no network except a proxy limited to the dependency repositories, and the key mounted read-only.
 The APK and test reports are copied to new folders under `runtime/android/` (it prints their paths).
 
@@ -61,16 +61,23 @@ On a machine with little memory (7 GiB), add:
   '-Dorg.gradle.jvmargs=-Xmx1280m -XX:MaxMetaspaceSize=512m -XX:ActiveProcessorCount=2 -Dfile.encoding=UTF-8'
 ```
 
-To run Gradle directly (Android Studio, CI): `cd android && ./gradlew :app:assembleDebug`. Gradle then builds the web
-itself with `npm run build -- --mode capacitor` (run `npm ci` in `middleware/frontend` first). With
-`-PmusicPrebuiltWeb=<dir>` it takes an already built web from `<dir>/public` instead.
+To run Gradle directly (Android Studio, CI): `cd android && ./gradlew :app:assembleDebug` (run `npm ci` in `frontend/`
+first). Gradle then runs `tools/android/build-rust.sh`, which builds the web, puts it inside Tauri's library and
+builds Requiem Core: both libraries for each kind of phone, and Core for the computer's unit tests. On a small
+computer build them before, so that the Rust compiler and Gradle do not run at once:
+
+```sh
+CARGO_BUILD_JOBS=1 tools/android/build-rust.sh runtime/android/rust
+cd android && ./gradlew :app:testDebugUnitTest -PmusicPrebuiltRust="$PWD/../runtime/android/rust"
+```
 
 | Gradle property | Default | Meaning |
 | --- | --- | --- |
 | `musicApplicationId` | `io.github.davalonie.requiem` | Application ID (debug adds `.debug`) |
 | `musicAppName` | `Requiem` | Name under the icon |
-| `musicVersionCode` | `10091` (0.9.1) | Version code |
-| `musicPrebuiltWeb` | — | Folder with an already built web |
+| `musicVersionCode` | `10095` (1.0.0-rc.1) | Version code |
+| `musicPrebuiltRust` | — | Folder `tools/android/build-rust.sh` already filled |
+| `musicAbis` | `arm64-v8a,armeabi-v7a,x86_64` | Kinds of phone to build the Rust libraries for |
 
 ## Installing and updating
 
@@ -88,7 +95,10 @@ debug builds also accept HTTP, for the lab.
 ## Android Auto
 
 The car browses the library through the same `MediaLibraryService` and plays with the same player, with the phone's
-interface closed. To see a sideloaded build in the car, enable **Unknown sources** in Android Auto's developer
+interface closed. After the headphones or the car disconnect, music stays paused: a Play that arrives by itself when
+they come back is not obeyed. Choosing a song in the car, or pressing Play on the phone, starts it again.
+
+To see a sideloaded build in the car, enable **Unknown sources** in Android Auto's developer
 settings. [Testing media apps in Android Auto](https://developer.android.com/training/cars/testing#unknown-sources)
 
 The instrumentation test `CarLibraryTest` checks the catalogue through Android's classic media browser and playback
@@ -118,4 +128,4 @@ WebView interface, same account:
 | Cold start to first frame (median) | 1024 ms | 1163 ms |
 
 The WebView costs about 85–100 MB more memory. Background playback, where most listening happens, costs the same
-because it runs in the shared Kotlin core.
+because it runs in the shared playback service.

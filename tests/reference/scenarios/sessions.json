@@ -1,0 +1,27 @@
+{
+ "name": "sessions",
+ "description": "Health, version, app and web sign-in, wrong password, disabled account, CSRF header, account switch guard, logout and a revoked session.",
+ "routes": ["GET /health", "GET /api/version", "POST /api/login", "GET /api/me", "POST /api/logout"],
+ "steps": [
+  {"id": "health", "method": "GET", "path": "/health"},
+  {"id": "version", "method": "GET", "path": "/api/version"},
+  {"id": "me-anonymous", "method": "GET", "path": "/api/me"},
+  {"id": "login-wrong-password", "method": "POST", "path": "/api/login", "json": {"username": "ana", "password": "nope"}},
+  {"id": "login-disabled", "method": "POST", "path": "/api/login", "json": {"username": "dora", "password": "dora-reference-pass"}},
+  {"id": "login-ana-app", "method": "POST", "path": "/api/login", "json": {"username": "ana", "password": "ana-reference-pass"}, "save": {"ana": "$.sessionId"}},
+  {"id": "me-ana-app", "as": "ana", "method": "GET", "path": "/api/me"},
+  {"id": "me-ana-other-owner", "as": "ana", "method": "GET", "path": "/api/me", "headers": {"x-music-owner": "u-bruno"}},
+  {"id": "login-bruno-web", "client": "web", "method": "POST", "path": "/api/login", "json": {"username": "bruno", "password": "bruno-reference-pass"}, "save": {"bruno_web": "cookie"}},
+  {"id": "me-bruno-web", "as": "bruno_web", "client": "web", "method": "GET", "path": "/api/me"},
+  {"id": "me-bruno-cookie-without-web-header", "as": "bruno_web", "client": "web", "method": "GET", "path": "/api/me", "headers": {"x-music-client": "other"}},
+  {"id": "login-bruno-app", "method": "POST", "path": "/api/login", "json": {"username": "bruno", "password": "bruno-reference-pass"}, "save": {"bruno": "$.sessionId"}},
+  {"id": "logout-bruno-web", "as": "bruno_web", "client": "web", "method": "POST", "path": "/api/logout"},
+  {"id": "me-bruno-web-revoked", "as": "bruno_web", "client": "web", "method": "GET", "path": "/api/me"},
+  {"id": "me-bruno-app-still-valid", "as": "bruno", "method": "GET", "path": "/api/me"},
+  {"id": "navidrome-down", "navidrome": "down"},
+  {"id": "login-while-navidrome-down", "method": "POST", "path": "/api/login", "json": {"username": "ana", "password": "ana-reference-pass"}},
+  {"id": "navidrome-up", "navidrome": "up"},
+  {"id": "thirty-one-days", "tick": 2678400},
+  {"id": "me-ana-expired", "as": "ana", "method": "GET", "path": "/api/me"}
+ ]
+}

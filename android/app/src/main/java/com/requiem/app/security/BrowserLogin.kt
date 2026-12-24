@@ -50,8 +50,12 @@ object BrowserLogin {
         context.startActivity(Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE))
     }
 
+    /** That identity may not enter, or has no music account linked. Anything else that fails can be tried again. */
+    class Denied : Exception()
+
     suspend fun finish(uri: Uri, prefs: PreferencesRepository) = withContext(Dispatchers.IO) {
         require(uri.scheme == BuildConfig.APPLICATION_ID && uri.authority == "oidc" && uri.path == "/callback")
+        if (uri.getQueryParameter("error") == "denied") throw Denied()
         val code = requireNotNull(uri.getQueryParameter("code"))
         val transaction = requireNotNull(prefs.browserTransaction())
         val pending = JSONObject(requireNotNull(SessionVault.decrypt(transaction)))
@@ -61,6 +65,7 @@ object BrowserLogin {
         val request = Request.Builder().url("$server/api/oidc/exchange")
             .post(body.toRequestBody("application/json".toMediaType())).build()
         http.newCall(request).execute().use {
+            if (it.code == 403) throw Denied()
             check(it.isSuccessful)
             val session = JSONObject(it.body.string())
             prefs.saveLogin(server, session.getString("username"), session.getString("userId"), session.getString("sessionId"), transaction)

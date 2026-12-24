@@ -10,30 +10,19 @@ jobs:
       backend: ${{ steps.paths.outputs.backend }}
       android: ${{ steps.paths.outputs.android }}
       ios: ${{ steps.paths.outputs.ios }}
+      rust: ${{ steps.paths.outputs.rust }}
+      image: ${{ steps.paths.outputs.image }}
+      app: ${{ steps.paths.outputs.app }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with: {persist-credentials: false, fetch-depth: 2}
+      # What each check watches, and its tests, are in tools/ci. The first parent of GitHub's test merge is the base.
       - name: Select checks for the changes introduced by the PR merge
         id: paths
-        shell: bash
         run: |
-          # The first parent of GitHub's test merge is the base branch.
-          select_check() {
-            local job=$1
-            shift
-            if git diff --quiet --no-renames HEAD^1 HEAD -- .github/workflows/pull-request.yml "$@"; then
-              echo "$job=false"
-            else
-              status=$?
-              [[ $status == 1 ]] || return "$status"
-              echo "$job=true"
-            fi
-          }
-          {
-            select_check backend middleware .github/workflows/middleware-ci.yml
-            select_check android android middleware/frontend .github/workflows/android-build.yml
-            select_check ios ios .github/workflows/ios-ci.yml
-          } >> "$GITHUB_OUTPUT"
+          python3 tools/ci/test_checks.py
+          python3 tools/ci/test_candidate.py
+          python3 tools/ci/checks.py select HEAD^1 HEAD | tee -a "$GITHUB_OUTPUT"
 
   backend:
     needs: changes
@@ -50,15 +39,35 @@ jobs:
     if: needs.changes.outputs.ios == 'true'
     uses: ./.github/workflows/ios-ci.yml
 
+  rust:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    uses: ./.github/workflows/rust-ci.yml
+
+  image:
+    needs: changes
+    if: needs.changes.outputs.image == 'true'
+    uses: ./.github/workflows/docker-publish.yml
+
+  app:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    uses: ./.github/workflows/app-build.yml
+
+  # Informative: `validate` does not wait for it, because GitHub does not always have a free Mac.
+  app-ios:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    uses: ./.github/workflows/app-ios.yml
+
   # Branch protection requires this single check, including on docs-only PRs.
   validate:
     if: always()
-    needs: [changes, backend, android, ios]
+    needs: [changes, backend, android, ios, rust, image, app]
     runs-on: ubuntu-24.04
     steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: {persist-credentials: false}
       - name: Require every selected check to pass
-        run: |
-          test "${{ needs.changes.result }}" = success
-          test "${{ needs.backend.result }}" = "${{ needs.changes.outputs.backend == 'true' && 'success' || 'skipped' }}"
-          test "${{ needs.android.result }}" = "${{ needs.changes.outputs.android == 'true' && 'success' || 'skipped' }}"
-          test "${{ needs.ios.result }}" = "${{ needs.changes.outputs.ios == 'true' && 'success' || 'skipped' }}"
+        env: {NEEDS: "${{ toJSON(needs) }}"}
+        run: python3 tools/ci/checks.py require

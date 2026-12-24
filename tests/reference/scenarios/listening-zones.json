@@ -1,0 +1,325 @@
+{
+ "name": "listening-zones",
+ "description": "Days, weeks and months in the listener's zone across both 2026 clock changes (Madrid 25 Oct, New York 1 Nov), a play delivered 87 days late, a zone past the date line, an unknown zone and the default period (#80).",
+ "routes": [
+  "POST /api/listening/events",
+  "GET /api/listening/summary"
+ ],
+ "steps": [
+  {
+   "id": "login-bruno",
+   "method": "POST",
+   "path": "/api/login",
+   "json": {
+    "username": "bruno",
+    "password": "bruno-reference-pass"
+   },
+   "save": {
+    "bruno": "$.sessionId"
+   }
+  },
+  {
+   "id": "listen-bajamar-a",
+   "as": "bruno",
+   "method": "POST",
+   "path": "/api/listening/events",
+   "json": {
+    "id": "7a2e1c40-0000-4000-8000-00000000000a",
+    "started_at": 1792881000,
+    "listened_seconds": 240,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-zone-bajamar",
+     "title": "Bajamar",
+     "artist": "Lúa Norte",
+     "album": "Mareas",
+     "duration": 240
+    }
+   }
+  },
+  {
+   "id": "listen-cristal-b",
+   "as": "bruno",
+   "method": "POST",
+   "path": "/api/listening/events",
+   "json": {
+    "id": "7a2e1c40-0000-4000-8000-00000000000b",
+    "started_at": 1792888200,
+    "listened_seconds": 200,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-zone-cristal",
+     "title": "Cristal",
+     "artist": "Lúa Norte",
+     "album": "Mareas",
+     "duration": 200
+    }
+   }
+  },
+  {
+   "id": "listen-cristal-c",
+   "as": "bruno",
+   "method": "POST",
+   "path": "/api/listening/events",
+   "json": {
+    "id": "7a2e1c40-0000-4000-8000-00000000000c",
+    "started_at": 1792891800,
+    "listened_seconds": 200,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-zone-cristal",
+     "title": "Cristal",
+     "artist": "Lúa Norte",
+     "album": "Mareas",
+     "duration": 200
+    }
+   }
+  },
+  {
+   "id": "listen-lisboa-d",
+   "as": "bruno",
+   "method": "POST",
+   "path": "/api/listening/events",
+   "json": {
+    "id": "7a2e1c40-0000-4000-8000-00000000000d",
+    "started_at": 1792969140,
+    "listened_seconds": 180,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-zone-lisboa",
+     "title": "Lisboa",
+     "artist": "Vera Solano feat. Lúa Norte",
+     "album": "Postales",
+     "duration": 180
+    }
+   }
+  },
+  {
+   "id": "listen-oporto-e",
+   "as": "bruno",
+   "method": "POST",
+   "path": "/api/listening/events",
+   "json": {
+    "id": "7a2e1c40-0000-4000-8000-00000000000e",
+    "started_at": 1793489400,
+    "listened_seconds": 220,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-zone-oporto",
+     "title": "Oporto",
+     "artist": "Vera Solano",
+     "album": "Postales",
+     "duration": 220
+    }
+   }
+  },
+  {
+   "id": "listen-salinas-f",
+   "as": "bruno",
+   "method": "POST",
+   "path": "/api/listening/events",
+   "json": {
+    "id": "7a2e1c40-0000-4000-8000-00000000000f",
+    "started_at": 1793511000,
+    "listened_seconds": 260,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-zone-salinas",
+     "title": "Salinas",
+     "artist": "Niebla y Sal",
+     "album": "Sal",
+     "duration": 260
+    }
+   }
+  },
+  {
+   "id": "listen-salinas-1",
+   "as": "bruno",
+   "method": "POST",
+   "path": "/api/listening/events",
+   "json": {
+    "id": "7a2e1c40-0000-4000-8000-000000000001",
+    "started_at": 1793514600,
+    "listened_seconds": 260,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-zone-salinas",
+     "title": "Salinas",
+     "artist": "Niebla y Sal",
+     "album": "Sal",
+     "duration": 260
+    }
+   }
+  },
+  {
+   "id": "listen-garza-2",
+   "as": "bruno",
+   "method": "POST",
+   "path": "/api/listening/events",
+   "json": {
+    "id": "7a2e1c40-0000-4000-8000-000000000002",
+    "started_at": 1788609600,
+    "listened_seconds": 300,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-zone-garza",
+     "title": "Garza",
+     "artist": "Niebla y Sal",
+     "album": "Sal",
+     "duration": 300
+    }
+   }
+  },
+  {
+   "id": "listen-estero-3",
+   "as": "bruno",
+   "method": "POST",
+   "path": "/api/listening/events",
+   "json": {
+    "id": "7a2e1c40-0000-4000-8000-000000000003",
+    "started_at": 1796034600,
+    "listened_seconds": 250,
+    "track": {
+     "source": "youtube",
+     "source_id": "yt-zone-estero",
+     "title": "Estero",
+     "artist": "Niebla y Sal",
+     "album": "",
+     "duration": 250
+    }
+   }
+  },
+  {
+   "id": "summary-week-madrid",
+   "as": "bruno",
+   "method": "GET",
+   "path": "/api/listening/summary?period=week&tz=Europe/Madrid"
+  },
+  {
+   "id": "summary-month-madrid",
+   "as": "bruno",
+   "method": "GET",
+   "path": "/api/listening/summary?period=month&tz=Europe/Madrid"
+  },
+  {
+   "id": "summary-year-madrid",
+   "as": "bruno",
+   "method": "GET",
+   "path": "/api/listening/summary?period=year&tz=Europe/Madrid"
+  },
+  {
+   "id": "summary-always-madrid",
+   "as": "bruno",
+   "method": "GET",
+   "path": "/api/listening/summary?period=always&tz=Europe/Madrid"
+  },
+  {
+   "id": "summary-week-new_york",
+   "as": "bruno",
+   "method": "GET",
+   "path": "/api/listening/summary?period=week&tz=America/New_York"
+  },
+  {
+   "id": "summary-month-new_york",
+   "as": "bruno",
+   "method": "GET",
+   "path": "/api/listening/summary?period=month&tz=America/New_York"
+  },
+  {
+   "id": "summary-year-new_york",
+   "as": "bruno",
+   "method": "GET",
+   "path": "/api/listening/summary?period=year&tz=America/New_York"
+  },
+  {
+   "id": "summary-always-new_york",
+   "as": "bruno",
+   "method": "GET",
+   "path": "/api/listening/summary?period=always&tz=America/New_York"
+  },
+  {
+   "id": "summary-week-chatham",
+   "as": "bruno",
+   "method": "GET",
+   "path": "/api/listening/summary?period=week&tz=Pacific/Chatham"
+  },
+  {
+   "id": "summary-month-chatham",
+   "as": "bruno",
+   "method": "GET",
+   "path": "/api/listening/summary?period=month&tz=Pacific/Chatham"
+  },
+  {
+   "id": "summary-year-chatham",
+   "as": "bruno",
+   "method": "GET",
+   "path": "/api/listening/summary?period=year&tz=Pacific/Chatham"
+  },
+  {
+   "id": "summary-always-chatham",
+   "as": "bruno",
+   "method": "GET",
+   "path": "/api/listening/summary?period=always&tz=Pacific/Chatham"
+  },
+  {
+   "id": "summary-week-kolkata",
+   "as": "bruno",
+   "method": "GET",
+   "path": "/api/listening/summary?period=week&tz=Asia/Kolkata"
+  },
+  {
+   "id": "summary-month-kolkata",
+   "as": "bruno",
+   "method": "GET",
+   "path": "/api/listening/summary?period=month&tz=Asia/Kolkata"
+  },
+  {
+   "id": "summary-year-kolkata",
+   "as": "bruno",
+   "method": "GET",
+   "path": "/api/listening/summary?period=year&tz=Asia/Kolkata"
+  },
+  {
+   "id": "summary-always-kolkata",
+   "as": "bruno",
+   "method": "GET",
+   "path": "/api/listening/summary?period=always&tz=Asia/Kolkata"
+  },
+  {
+   "id": "summary-week-zone",
+   "as": "bruno",
+   "method": "GET",
+   "path": "/api/listening/summary?period=week&tz=Bogus/Zone"
+  },
+  {
+   "id": "summary-month-zone",
+   "as": "bruno",
+   "method": "GET",
+   "path": "/api/listening/summary?period=month&tz=Bogus/Zone"
+  },
+  {
+   "id": "summary-year-zone",
+   "as": "bruno",
+   "method": "GET",
+   "path": "/api/listening/summary?period=year&tz=Bogus/Zone"
+  },
+  {
+   "id": "summary-always-zone",
+   "as": "bruno",
+   "method": "GET",
+   "path": "/api/listening/summary?period=always&tz=Bogus/Zone"
+  },
+  {
+   "id": "summary-default",
+   "as": "bruno",
+   "method": "GET",
+   "path": "/api/listening/summary"
+  },
+  {
+   "id": "summary-unknown-period",
+   "as": "bruno",
+   "method": "GET",
+   "path": "/api/listening/summary?period=quarter"
+  }
+ ]
+}

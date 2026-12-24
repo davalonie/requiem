@@ -1,0 +1,149 @@
+{
+ "name": "home-lists",
+ "description": "Inicio's generated lists for accounts without listens: refusals (session, unknown or private list keys, saving a list that does not exist), the continuation setting and its strict body, the first load that starts an update and a manual update. Lists built from listens and providers are covered by home::tests; 0.X built them from Aurral, which 1.0 retires.",
+ "routes": [
+  "GET /api/home/playlists",
+  "POST /api/home/playlists/refresh",
+  "GET /api/home/artists",
+  "GET /api/home/playlists/{key}",
+  "POST /api/home/playlists/{key}/save",
+  "GET /api/home/settings",
+  "PUT /api/home/settings"
+ ],
+ "steps": [
+  {
+   "id": "login-ana",
+   "method": "POST",
+   "path": "/api/login",
+   "json": {
+    "username": "ana",
+    "password": "ana-reference-pass"
+   },
+   "save": {
+    "ana": "$.sessionId"
+   }
+  },
+  {
+   "id": "login-bruno",
+   "method": "POST",
+   "path": "/api/login",
+   "json": {
+    "username": "bruno",
+    "password": "bruno-reference-pass"
+   },
+   "save": {
+    "bruno": "$.sessionId"
+   }
+  },
+  {
+   "id": "anonymous-playlists",
+   "method": "GET",
+   "path": "/api/home/playlists"
+  },
+  {
+   "id": "anonymous-refresh",
+   "method": "POST",
+   "path": "/api/home/playlists/refresh"
+  },
+  {
+   "id": "anonymous-settings",
+   "method": "GET",
+   "path": "/api/home/settings"
+  },
+  {
+   "id": "ana-settings",
+   "method": "GET",
+   "path": "/api/home/settings",
+   "as": "ana"
+  },
+  {
+   "id": "ana-settings-off",
+   "method": "PUT",
+   "path": "/api/home/settings",
+   "as": "ana",
+   "json": {
+    "continue_similar": "no"
+   }
+  },
+  {
+   "id": "ana-settings-extra",
+   "method": "PUT",
+   "path": "/api/home/settings",
+   "as": "ana",
+   "json": {
+    "continue_similar": true,
+    "other": 1
+   }
+  },
+  {
+   "id": "ana-settings-two",
+   "method": "PUT",
+   "path": "/api/home/settings",
+   "as": "ana",
+   "json": {
+    "continue_similar": 2
+   }
+  },
+  {
+   "id": "ana-settings-empty",
+   "method": "PUT",
+   "path": "/api/home/settings",
+   "as": "ana",
+   "json": {}
+  },
+  {
+   "id": "ana-settings-after",
+   "method": "GET",
+   "path": "/api/home/settings",
+   "as": "ana"
+  },
+  {
+   "id": "bruno-settings",
+   "method": "GET",
+   "path": "/api/home/settings",
+   "as": "bruno"
+  },
+  {
+   "id": "ana-artists",
+   "method": "GET",
+   "path": "/api/home/artists",
+   "as": "ana"
+  },
+  {
+   "id": "ana-status-row",
+   "method": "GET",
+   "path": "/api/home/playlists/@status",
+   "as": "ana"
+  },
+  {
+   "id": "ana-weekly-missing",
+   "method": "GET",
+   "path": "/api/home/playlists/weekly",
+   "as": "ana"
+  },
+  {
+   "id": "ana-mix-bad",
+   "method": "GET",
+   "path": "/api/home/playlists/similar:nope",
+   "as": "ana"
+  },
+  {
+   "id": "ana-save-missing",
+   "method": "POST",
+   "path": "/api/home/playlists/weekly/save",
+   "as": "ana"
+  },
+  {
+   "id": "ana-playlists",
+   "method": "GET",
+   "path": "/api/home/playlists",
+   "as": "ana"
+  },
+  {
+   "id": "bruno-refresh",
+   "method": "POST",
+   "path": "/api/home/playlists/refresh",
+   "as": "bruno"
+  }
+ ]
+}

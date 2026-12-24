@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-device-settings"
+description = "Enables the device_settings command without any pre-configured scope."
+commands.allow = ["device_settings"]
+
+[[permission]]
+identifier = "deny-device-settings"
+description = "Denies the device_settings command without any pre-configured scope."
+commands.deny = ["device_settings"]

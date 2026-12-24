@@ -1,0 +1,42 @@
+{
+ "name": "library",
+ "description": "The library proxy (album grouping, cover validators and caching, refused verbs), the performer index, the source catalogue and its capabilities, and the scan asked for in settings (#78).",
+ "routes": ["GET /api/library/{subpath:path}", "GET /api/sources", "GET /api/sources/{source}/{source_id}/capabilities", "POST /api/sources/{source_id}/save", "POST /api/rescan"],
+ "sources": {
+  "authorized_http:cc-1": {"authorization": "CC BY 4.0 (reference)", "stream": true, "persist": true, "cache": false, "url": "https://audio.reference.invalid/cc-1.mp3", "metadata": {"artist": "Ola Lenta", "title": "Abierta", "album": "", "isrc": "ESA012600001"}},
+  "authorized_http:hidden": {"authorization": "reference", "stream": false, "url": "https://audio.reference.invalid/hidden.mp3", "metadata": {"artist": "Ola Lenta", "title": "Oculta"}}
+ },
+ "youtube_capabilities": "stream,cache,offline",
+ "technical_admin": true,
+ "steps": [
+  {"id": "login-ana", "method": "POST", "path": "/api/login", "json": {"username": "ana", "password": "ana-reference-pass"}, "save": {"ana": "$.sessionId"}},
+  {"id": "login-bruno", "method": "POST", "path": "/api/login", "json": {"username": "bruno", "password": "bruno-reference-pass"}, "save": {"bruno": "$.sessionId"}},
+  {"id": "sources", "as": "ana", "method": "GET", "path": "/api/sources"},
+  {"id": "capabilities-navidrome", "as": "ana", "method": "GET", "path": "/api/sources/navidrome/s-a1/capabilities"},
+  {"id": "capabilities-youtube", "as": "ana", "method": "GET", "path": "/api/sources/youtube/ytRefLejos1/capabilities"},
+  {"id": "capabilities-youtube-malformed", "as": "ana", "method": "GET", "path": "/api/sources/youtube/short/capabilities"},
+  {"id": "capabilities-authorized", "as": "ana", "method": "GET", "path": "/api/sources/authorized_http/cc-1/capabilities"},
+  {"id": "capabilities-unknown", "as": "ana", "method": "GET", "path": "/api/sources/authorized_http/missing/capabilities"},
+  {"id": "save-without-permission", "as": "ana", "method": "POST", "path": "/api/sources/hidden/save"},
+  {"id": "albums", "as": "ana", "method": "GET", "path": "/api/library/getAlbumList2?type=newest&size=10"},
+  {"id": "albums-grouped", "as": "ana", "method": "GET", "path": "/api/library/getAlbumList2?type=newest&size=10", "headers": {"x-requiem-albums": "1"}},
+  {"id": "albums-bruno", "as": "bruno", "method": "GET", "path": "/api/library/getAlbumList2.view?type=newest"},
+  {"id": "cover-album", "as": "ana", "method": "GET", "path": "/api/library/getCoverArt?id=al-1Costa_5f3a&size=300"},
+  {"id": "cover-song", "as": "ana", "method": "GET", "path": "/api/library/getCoverArt.view?id=mf-s-a1&size=300"},
+  {"id": "cover-song-unchanged", "as": "ana", "method": "GET", "path": "/api/library/getCoverArt?id=mf-s-a1&size=300", "headers": {"if-none-match": "\"etag-mf-s-a1\""}},
+  {"id": "cover-unknown-playlist-art", "as": "ana", "method": "GET", "path": "/api/library/getCoverArt?id=requiem-art-0000"},
+  {"id": "stream-refused", "as": "ana", "method": "GET", "path": "/api/library/stream?id=s-a1"},
+  {"id": "invalid-path", "as": "ana", "method": "GET", "path": "/api/library/getSong/extra"},
+  {"id": "admin-verb", "as": "ana", "method": "GET", "path": "/api/library/getUsers"},
+  {"id": "credentials-replaced", "as": "bruno", "method": "GET", "path": "/api/library/getSong?id=s-a1&u=ana&p=ana-reference-pass"},
+  {"id": "anonymous", "method": "GET", "path": "/api/library/getAlbumList2"},
+  {"id": "artists", "as": "ana", "method": "GET", "path": "/api/library/requiemArtists"},
+  {"id": "artist-page", "as": "ana", "method": "GET", "path": "/api/library/requiemArtist?id=ar-faro"},
+  {"id": "artist-missing", "as": "ana", "method": "GET", "path": "/api/library/requiemArtist?id=ar-nadie"},
+  {"id": "rescan", "as": "ana", "method": "POST", "path": "/api/rescan"},
+  {"id": "rescan-bruno", "as": "bruno", "method": "POST", "path": "/api/rescan"},
+  {"id": "navidrome-down", "navidrome": "down"},
+  {"id": "rescan-navidrome-down", "as": "ana", "method": "POST", "path": "/api/rescan"},
+  {"id": "navidrome-up", "navidrome": "up"}
+ ]
+}

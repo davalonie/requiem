@@ -1,0 +1,15 @@
+{
+ "name": "jobs",
+ "description": "A download interrupted by the previous process is reported as failed after the restart; downloads are private to their owner.",
+ "routes": ["GET /api/downloads", "GET /api/status/{job_id}", "DELETE /api/downloads/{job_id}", "GET /api/imports"],
+ "steps": [
+  {"id": "login-ana", "method": "POST", "path": "/api/login", "json": {"username": "ana", "password": "ana-reference-pass"}, "save": {"ana": "$.sessionId"}},
+  {"id": "login-bruno", "method": "POST", "path": "/api/login", "json": {"username": "bruno", "password": "bruno-reference-pass"}, "save": {"bruno": "$.sessionId"}},
+  {"id": "ana-downloads", "as": "ana", "method": "GET", "path": "/api/downloads"},
+  {"id": "bruno-downloads", "as": "bruno", "method": "GET", "path": "/api/downloads"},
+  {"id": "ana-status-interrupted", "as": "ana", "method": "GET", "path": "/api/status/dl-half"},
+  {"id": "bruno-status-foreign", "as": "bruno", "method": "GET", "path": "/api/status/dl-half"},
+  {"id": "bruno-delete-foreign", "as": "bruno", "method": "DELETE", "path": "/api/downloads/dl-done"},
+  {"id": "ana-imports-empty", "as": "ana", "method": "GET", "path": "/api/imports"}
+ ]
+}

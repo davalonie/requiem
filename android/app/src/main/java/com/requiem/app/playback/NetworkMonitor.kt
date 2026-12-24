@@ -38,7 +38,9 @@ class NetworkMonitor @Inject constructor(@ApplicationContext context: Context) {
         runCatching {
             manager?.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) { online = true }
-                override fun onLost(network: Network) { online = manager.activeNetwork != null }
+                // Only told when nothing replaces it. Asking for the active network here would be a race: Android
+                // may still answer with the one just lost, and playback would keep retrying in airplane mode.
+                override fun onLost(network: Network) { online = false }
             })
         }
         runCatching {

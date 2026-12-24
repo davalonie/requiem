@@ -1,0 +1,153 @@
+{
+ "name": "home-continue",
+ "description": "«Continuar con música similar» for an account without generated lists: refusals of the session and of the strict body, the library follow-up asked of Navidrome, a recording whose radio may not be asked, and the setting turning it off. Lists, radio and library answers are covered by home::tests.",
+ "routes": [
+  "POST /api/home/continue"
+ ],
+ "steps": [
+  {
+   "id": "login-ana",
+   "method": "POST",
+   "path": "/api/login",
+   "json": {
+    "username": "ana",
+    "password": "ana-reference-pass"
+   },
+   "save": {
+    "ana": "$.sessionId"
+   }
+  },
+  {
+   "id": "anonymous-continue",
+   "method": "POST",
+   "path": "/api/home/continue",
+   "json": {}
+  },
+  {
+   "id": "ana-continue-empty",
+   "method": "POST",
+   "path": "/api/home/continue",
+   "as": "ana",
+   "json": {}
+  },
+  {
+   "id": "ana-continue-short-video",
+   "method": "POST",
+   "path": "/api/home/continue",
+   "as": "ana",
+   "json": {
+    "videoId": "corto"
+   }
+  },
+  {
+   "id": "ana-continue-number-artist",
+   "method": "POST",
+   "path": "/api/home/continue",
+   "as": "ana",
+   "json": {
+    "artists": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "ana-continue-null-artists",
+   "method": "POST",
+   "path": "/api/home/continue",
+   "as": "ana",
+   "json": {
+    "artists": null
+   }
+  },
+  {
+   "id": "ana-continue-extra",
+   "method": "POST",
+   "path": "/api/home/continue",
+   "as": "ana",
+   "json": {
+    "queue": []
+   }
+  },
+  {
+   "id": "ana-continue-many-artists",
+   "method": "POST",
+   "path": "/api/home/continue",
+   "as": "ana",
+   "json": {
+    "artists": [
+     "Ola Lenta",
+     "Ola Lenta",
+     "Ola Lenta",
+     "Ola Lenta",
+     "Ola Lenta",
+     "Ola Lenta",
+     "Ola Lenta",
+     "Ola Lenta",
+     "Ola Lenta",
+     "Ola Lenta",
+     "Ola Lenta"
+    ]
+   }
+  },
+  {
+   "id": "ana-continue-library",
+   "method": "POST",
+   "path": "/api/home/continue",
+   "as": "ana",
+   "json": {
+    "artists": [
+     "Ola Lenta"
+    ],
+    "exclude": [
+     "navidrome:nd-ref-0001"
+    ]
+   }
+  },
+  {
+   "id": "ana-continue-artist-only",
+   "method": "POST",
+   "path": "/api/home/continue",
+   "as": "ana",
+   "json": {
+    "artists": [
+     "Ola Lenta"
+    ]
+   }
+  },
+  {
+   "id": "ana-continue-video",
+   "method": "POST",
+   "path": "/api/home/continue",
+   "as": "ana",
+   "json": {
+    "videoId": "yt-ref-0001",
+    "artists": [
+     "Ola Lenta"
+    ]
+   }
+  },
+  {
+   "id": "ana-continue-off",
+   "method": "PUT",
+   "path": "/api/home/settings",
+   "as": "ana",
+   "json": {
+    "continue_similar": false
+   }
+  },
+  {
+   "id": "ana-continue-disabled",
+   "method": "POST",
+   "path": "/api/home/continue",
+   "as": "ana",
+   "json": {
+    "artists": [
+     "Ola Lenta"
+    ],
+    "exclude": [
+     "navidrome:nd-ref-0001"
+    ]
+   }
+  }
+ ]
+}

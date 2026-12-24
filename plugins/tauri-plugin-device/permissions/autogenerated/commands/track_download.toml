@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-track-download"
+description = "Enables the track_download command without any pre-configured scope."
+commands.allow = ["track_download"]
+
+[[permission]]
+identifier = "deny-track-download"
+description = "Denies the track_download command without any pre-configured scope."
+commands.deny = ["track_download"]

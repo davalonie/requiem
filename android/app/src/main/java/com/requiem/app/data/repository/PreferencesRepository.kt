@@ -49,6 +49,7 @@ class PreferencesRepository @Inject constructor(
         val KEEP_ON_WIFI = booleanPreferencesKey("keep_on_wifi")
         val PREVIEW_COPIES = stringPreferencesKey("preview_copies")
         val SHUFFLE = booleanPreferencesKey("shuffle")
+        val SHUFFLE_MODE = stringPreferencesKey("shuffle_mode")
     }
 
     val serverUrl: Flow<String?> = context.dataStore.data.map { it[Keys.SERVER_URL] }
@@ -69,6 +70,13 @@ class PreferencesRepository @Inject constructor(
 
     /** The user's last choice of «Aleatorio» on this device (#30): the player starts with it after a cold start. */
     val shuffle: Flow<Boolean> = context.dataStore.data.map { it[Keys.SHUFFLE] ?: false }
+
+    /** How it orders the queue: "classic" or "smart" (#65). */
+    val shuffleMode: Flow<String> = context.dataStore.data.map { it[Keys.SHUFFLE_MODE] ?: "classic" }
+
+    suspend fun saveShuffleMode(mode: String) {
+        context.dataStore.edit { it[Keys.SHUFFLE_MODE] = mode }
+    }
 
     suspend fun saveShuffle(on: Boolean) {
         context.dataStore.edit { it[Keys.SHUFFLE] = on }

@@ -1,33 +1,72 @@
-# Build and release plan
+# Build and release
 
 [Plan index](README.md) · [#71](https://github.com/davalonie/requiem/issues/71) · Readiness [#72](https://github.com/davalonie/requiem/issues/72)
 
-See [current CI](../development.md#continuous-integration) for workflows available today.
-The matrix below describes the planned outputs. Build, installation, signing and publication
-are separate steps.
+The workflows are listed in [development](../development.md#continuous-integration). Build,
+installation, signing and publication are separate steps: no workflow signs with a distribution
+key, pushes an image or creates a release, and none of them knows a secret.
 
-| Target | Build host | Evidence to collect |
-| --- | --- | --- |
-| API and web | Linux | Server image with matching Vite assets and WASM, lab smoke test |
-| Core | Linux plus native client builds | Native tests, WASM build and identical fixture results |
-| Android | Linux | Debug APK, JVM and device tests, separately signed upgrade rehearsal |
-| iOS | macOS | Simulator result and unsigned device IPA, then a separate signed install on an iPhone |
-| Linux | Linux | Clean installation, libmpv loading and media keys |
-| Windows | Windows | Installer, dependency loading and tray controls |
-| macOS | macOS | App and DMG checks, signing and distribution status |
+| Target | Build host | Evidence | Today |
+| --- | --- | --- | --- |
+| API and web | Linux | Server image with matching Vite assets and WASM, clean installation, update from 0.9.1 and back | [Docker image](../../.github/workflows/docker-publish.yml), [candidate](../../.github/workflows/candidate.yml) |
+| Core | Linux plus native client builds | Native tests, WASM build and identical fixture results | [Rust](../../.github/workflows/rust-ci.yml) and each client |
+| Android | Linux | Debug APK, JVM and device tests, separately signed upgrade rehearsal | [Android](../../.github/workflows/android-build.yml). Device tests and signing by hand |
+| iOS | macOS | Simulator result and unsigned device IPA, then a separate signed install on an iPhone | [iOS app](../../.github/workflows/app-ios.yml), simulator only and not required. The IPA is [#55](https://github.com/davalonie/requiem/issues/55) |
+| Linux | Linux | Clean installation, libmpv loading and media keys | [App](../../.github/workflows/app-build.yml), a debug binary. The package is [#66](https://github.com/davalonie/requiem/issues/66) |
+| Windows | Windows | Installer, dependency loading and tray controls | Not built: [#66](https://github.com/davalonie/requiem/issues/66) |
+| macOS | macOS | App and DMG checks, signing and distribution status | Not built: [#66](https://github.com/davalonie/requiem/issues/66) |
 
 ## Pull request checks
 
-Keep the single required `validate` result. Update path filters alongside each move.
-A change to the Core or shared fixtures needs native and web checks. Svelte affects web
-and every packaged client. Changes to a plugin need the relevant platform builds. Check
-that an intentionally failing required job prevents merging and that documentation-only
-changes still complete validation. Keep costly device and release builds explicit.
+`validate` is the only required result. Two commands of `tools/ci/checks.py` decide it:
+
+- **`select BASE HEAD`** says which checks a change needs. `CHECKS` lists what each one builds or
+  reads: a change to the Core or the shared fixtures runs the server, web, Android and app checks;
+  one to Svelte, the web and every packaged client; documentation, none. Add a path there when a
+  check starts to read it.
+- **`require`** fails unless `changes` succeeded, every selected check passed and every other one was
+  skipped. A cancelled or missing check does not pass.
+
+The iOS app is built in the same cases as the Linux one, but `validate` does not wait for it
+(`INFORMATIVE`). GitHub does not always have a free Mac: after 15 minutes in the queue it cancels the
+job, which says nothing about the change. Before merging, look at its result. If the job never
+started, run it again; if it ran and failed, it is a real error.
+
+`tools/ci/test_checks.py` runs first in every pull request. It tries representative paths, each way a
+required check may fail, and that the workflow declares the same checks.
+
+## Candidate
+
+**Actions → Release candidate → Run workflow**, on the branch to try, with a pre-release version such
+as `1.0.0-rc.1`. It builds and tests everything of that revision again, and leaves one download for 14
+days, `requiem-candidate-<version>`:
+
+| File | How to try it |
+| --- | --- |
+| `requiem-image-<version>-amd64.tar.gz` | `docker load -i` that file. It keeps the name the Compose files ask for |
+| `compose.yaml`, `compose.minimo.yaml`, `compose.authentik.yaml` | In an empty folder, `docker compose up -d` after loading the image ([installation](../installation.md)). Never over the folders of an installation in use: try the update on a copy ([conversion](conversion.md)) |
+| `app-debug.apk` | `adb install app-debug.apk`. It carries a debug key, so it does not replace an installed Requiem: Android refuses it until that one is removed, with its downloads. Use a phone or an emulator without it |
+| `requiem-app` | `chmod +x requiem-app && ./requiem-app` on Ubuntu 24.04 or later with `libwebkit2gtk-4.1-0`. A debug build, without an installer |
+| `candidate.json` | The revision, the versions of the tools it fixes, and each file with its system, size, checksum and what it lacks to be distributed |
+| `SHA256SUMS` | `sha256sum -c SHA256SUMS` in the folder says whether the download is complete |
+
+GitHub serves downloads of a run only to a signed-in person. The same can be made on one machine:
+
+```sh
+V=1.0.0-rc.1; IMAGE=ghcr.io/davalonie/requiem:$V
+python3 tools/release/assets.py $V --out candidate
+docker build --build-arg REQUIEM_COMMIT=$(git rev-parse HEAD) --build-arg REQUIEM_VERSION=$V -f server/Dockerfile -t $IMAGE .
+python3 tools/release/smoke.py $IMAGE
+python3 tools/release/stack_smoke.py --image $IMAGE --compose candidate/compose.yaml
+python3 tools/release/stack_smoke.py --image $IMAGE --compose candidate/compose.yaml --update-from 0.9.1
+docker save $IMAGE | gzip > candidate/requiem-image-$V-amd64.tar.gz
+python3 tools/ci/candidate.py candidate $V $(git rev-parse HEAD)
+```
 
 ## Distribution
 
-Collect revision, tool versions, target architecture, checksums and test results for each
-candidate. Keep signing credentials outside pull request builds and logs. Verify packages
-on clean targets and distinguish unsigned, signed, installed and published artifacts.
+Signing and publishing are done by hand, from the revision of an accepted candidate
+([release tools](../tools.md#release)). Keep signing credentials outside builds and logs. Verify
+packages on clean targets and distinguish unsigned, signed, installed and published artifacts.
 For iOS, see [device checks](ios.md) and [Tauri's unsigned IPA support](https://github.com/tauri-apps/tauri/pull/15061).
-Record the release decision in [#72](https://github.com/davalonie/requiem/issues/72) before publishing. No workflow changes are part of this plan.
+Record the release decision in [#72](https://github.com/davalonie/requiem/issues/72) before publishing.

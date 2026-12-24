@@ -1,14 +1,26 @@
 # Publishing is an explicit operator task. No registry credentials in CI.
 name: Validate Docker image
 on:
+  workflow_call:
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  build:
+  image:
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      DOCKER_CONFIG: /home/runner/.docker
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with: {persist-credentials: false}
       - name: Build locally without pushing
-        run: docker build -t requiem:ci middleware
+        run: docker build -f server/Dockerfile -t requiem:ci .
+      # Health, web, Core, helper, one process at rest and a clean stop, without network.
+      - name: Image alone
+        run: python3 tools/release/smoke.py requiem:ci
+      # The Compose files as they are distributed, from an empty folder and with the Navidrome of compose.yaml.
+      - name: Compose files and a clean installation
+        run: |
+          python3 tools/release/assets.py 1.0.0-ci
+          python3 tools/release/stack_smoke.py --image requiem:ci

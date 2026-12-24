@@ -4,10 +4,13 @@
 
 | Path | Contents |
 | --- | --- |
-| `middleware/` | The server (FastAPI, Python 3.12): `main.py`, `routes/`, `services/`, `homelab/` (integrations), `tests/`, and the `Dockerfile` of the image |
-| `middleware/frontend/` | The Svelte web app, also bundled into the Android app (`--mode capacitor`) |
-| `android/` | The Android app: Capacitor bridge and Kotlin core (one Gradle project, module `app`) |
+| `server/` | The server in Rust (Axum, Tokio), the converter from 0.X, the Python helper and the `Dockerfile` of the image |
+| `middleware/` | The 0.X server (FastAPI, Python 3.12). It is not in the image: it stays as the reference the Rust server is compared with ([`tests/reference`](../tests/reference/README.md)) |
+| `crates/` | Rust workspace members: the playback contract, Requiem Core and its WASM binding |
+| `frontend/` | The Svelte web app, also carried inside the Android app (`--mode android`) |
+| `android/` | The Android app: the bridge to Tauri and the Kotlin core (one Gradle project, module `app`) |
 | `tools/` | Development, lab, build and release tools ([tools.md](tools.md)) |
+| `tests/` | `reference/`: frozen 0.X captures and the differential comparator; `contracts/`: shared playback examples |
 | `config/` | Example of administrator-authorized sources |
 | `docs/` | This documentation |
 | `firma-android/` | Your Android signing key (git only tracks its README) |
@@ -15,7 +18,7 @@
 
 ## Prepare a Linux x86-64 workstation
 
-Install Python 3.12 with `venv`, Node 24 with npm, JDK 25, Docker with Compose, Bubblewrap (`bwrap`), FFmpeg, curl
+Install [rustup](https://rustup.rs), Node 24 with npm, JDK 25, Docker with Compose, Bubblewrap (`bwrap`), FFmpeg, curl
 and unzip. Export `JAVA_HOME` pointing to the JDK. For the browser's system packages, Playwright offers
 `python -m playwright install-deps chromium webkit`.
 
@@ -25,7 +28,9 @@ Then run, from the clone:
 tools/preparar-entorno.sh
 ```
 
-It downloads the Android tools into `runtime/`, installs the Python and web dependencies, builds the web and creates
+If `python3.12` is missing (Ubuntu 26.04 no longer ships it), the script installs uv and its own CPython 3.12 in
+`runtime/herramientas/`. rustup installs the compiler pinned in `rust-toolchain.toml`. The script then downloads the
+Android tools into `runtime/`, installs the Python and web dependencies, builds the web and creates
 44 fictitious tracks for the lab. The SDK may ask you to accept its licences. The Gradle distribution is downloaded
 from the URL in `android/gradle/wrapper/gradle-wrapper.properties` and checked against its `distributionSha256Sum`
 before it is placed in the Gradle cache.
@@ -52,8 +57,11 @@ Activate the venv in each terminal and run from the root of the clone:
 ```sh
 . .venv/bin/activate
 (cd middleware && ruff check . && pytest -q tests)
-(cd middleware/frontend && npm test && npm run build)
+(cd frontend && npm test && npm run build)
 python3 tools/android/build_android.py :app:testDebugUnitTest :app:assembleDebug
+(cd tests/reference && ruff check . && pytest -q)
+cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace
+cargo build -p requiem-wasm --target wasm32-unknown-unknown --release
 ```
 
 ## The lab
@@ -83,14 +91,18 @@ All changes to `main` go through a pull request. Checks run on the pull request 
 | Workflow | Runs on | What it does |
 | --- | --- | --- |
 | [Pull request validation](../.github/workflows/pull-request.yml) | Every pull request | Selects the checks below by path and reports their combined result as the required `validate` check |
-| [Backend and web validation](../.github/workflows/middleware-ci.yml) | Pull requests that touch `middleware/` | Ruff, pytest, web tests and build |
-| [Android validation](../.github/workflows/android-build.yml) | Pull requests that touch `android/` or `middleware/frontend/` | Debug APK, JVM tests and the instrumentation APK, without signing secrets |
+| [Backend and web validation](../.github/workflows/middleware-ci.yml) | Pull requests that touch 0.X, the web, the Core, the helper, the captures, or a client whose calls the route inventory reads | Ruff, pytest, web tests and build, reference captures, Python helper |
+| [Rust validation](../.github/workflows/rust-ci.yml) | Pull requests that touch the Cargo workspace, `crates/`, `server/`, `middleware/`, `tests/contracts/` or the 0.X captures | rustfmt, clippy, tests, and a WASM build that must not depend on the server |
+| [Android validation](../.github/workflows/android-build.yml) | Pull requests that touch `android/`, `src-tauri/`, `plugins/`, `frontend/`, `crates/` or `tests/contracts/` | Requiem Core for Android, debug APK, JVM tests and the instrumentation APK, without signing secrets |
 | [iOS validation](../.github/workflows/ios-ci.yml) | Pull requests that touch `ios/` | Checks the package manifest and Swift syntax on Linux |
 | [Build iOS for simulator](../.github/workflows/ios-build.yml) | Manual | Builds the Swift package with Xcode on macOS without signing |
-| [Validate Docker image](../.github/workflows/docker-publish.yml) | Manual | Builds the image without pushing |
+| [Validate Docker image](../.github/workflows/docker-publish.yml) | Pull requests that touch the image, the Compose files or `tools/release/`, and manual | Builds the image without pushing, checks it alone and walks through a clean installation and the three modes of the Python helper |
+| [Installed app validation](../.github/workflows/app-build.yml) | Pull requests that touch `src-tauri/`, `plugins/`, `frontend/`, `crates/` or `tests/contracts/`, and manual | The Tauri app on Linux, a debug build without signing |
+| [iOS app validation](../.github/workflows/app-ios.yml) | With the previous one, and manual | The Tauri app for the iOS simulator on macOS, a debug build without signing. `validate` does not wait for it |
+| [Release candidate](../.github/workflows/candidate.yml) | Manual | Everything of one revision to install and try, with checksums. It publishes nothing ([how to use it](multiplatform/build-and-release.md#candidate)) |
 
-Changes to a validation workflow also trigger its checks. Changes to the pull request workflow run all three
-checks. For a docs-only pull request, `validate` passes once path selection succeeds. You can also run each
+`CHECKS`, in `tools/ci/checks.py`, is the list of paths of each check. Changes to a validation workflow also trigger its checks. Changes to the pull request workflow run all of
+them. For a docs-only pull request, `validate` passes once path selection succeeds. You can also run each
 component workflow manually for diagnostics. The iOS syntax check does not type-check Apple APIs.
 To compile for the simulator, select **Actions → Build iOS for simulator → Run workflow**.
 
