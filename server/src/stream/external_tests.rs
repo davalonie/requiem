@@ -22,6 +22,8 @@ pub(super) struct Media {
     /// Of each file, the first resolutions refused past their first bytes, and the ones that send a
     /// range to another server.
     short: Mutex<HashMap<String, usize>>,
+    /// The sessions whose locations are refused past their first bytes, all of them.
+    bad_sessions: Mutex<HashSet<String>>,
     sent_on: Mutex<HashMap<String, usize>>,
     /// Ranges starting here fail once with 500 (a dropped connection).
     fail_once: Mutex<HashSet<u64>>,
@@ -87,7 +89,9 @@ async fn serve(
             asked.len() <= *n
         })
     };
-    if first_ones(&m.short) {
+    let session = query.split('&').find_map(|q| q.strip_prefix("session="));
+    let bad = session.is_some_and(|n| m.bad_sessions.lock().unwrap().contains(n));
+    if first_ones(&m.short) || real && bad {
         return StatusCode::FORBIDDEN.into_response();
     }
     if first_ones(&m.sent_on) {
@@ -348,6 +352,38 @@ async fn a_song_goes_on_from_another_location() {
     m.short.lock().unwrap().clear();
     let (_, _, body) = get(&lab, &ana, "/api/preview/perdida0001", None).await;
     assert!(body == whole);
+}
+
+/// YouTube refuses every location of some sessions, whatever the song: the next one is asked for in
+/// another session, also when the song was given up before.
+#[tokio::test]
+async fn a_refused_location_is_not_asked_for_again_in_the_same_session() {
+    let (m, origin) = media().await;
+    let lab = lab_with(&origin, None).await;
+    let ana = lab.login("ana").await;
+    let whole = file(1_500_000, 5);
+    for id in ["sesion00001", "sesion00002"] {
+        m.files.lock().unwrap().insert(id.into(), whole.clone());
+    }
+    let bad = |sessions: &[usize]| {
+        *m.bad_sessions.lock().unwrap() = sessions.iter().map(usize::to_string).collect();
+    };
+    bad(&[1]);
+    let (status, _, body) = get(&lab, &ana, "/api/preview/sesion00001", None).await;
+    assert_eq!((status, body == whole), (200, true));
+    // So many bad ones in a row that it is given up. The next time starts with another.
+    bad(&[2, 3, 4, 5]);
+    let request = axum::http::Request::get("/api/preview/sesion00002")
+        .header("x-session-id", &ana)
+        .body(axum::body::Body::empty());
+    let response = tower::ServiceExt::oneshot(lab.s.router(), request.unwrap()).await;
+    let body = http_body_util::BodyExt::collect(response.unwrap().into_body()).await;
+    assert!(body.is_err(), "cut short");
+    let asked = m.log.lock().unwrap().len();
+    let (status, _, body) = get(&lab, &ana, "/api/preview/sesion00002", None).await;
+    assert_eq!((status, body == whole), (200, true));
+    let log = m.log.lock().unwrap();
+    assert!(log[asked..].iter().all(|l| l.0.contains("session=6")));
 }
 
 #[tokio::test]

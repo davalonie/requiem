@@ -42,7 +42,8 @@ const PREPARES_PER_MINUTE: usize = 12;
 const PREPARING_AT_ONCE: usize = 16;
 const REDIRECTS: usize = 3;
 /// Fresh locations asked for while reading one song. YouTube refuses about one in four past their
-/// first megabyte, for good; the next one is as likely to work as any (16 of 59 on 23-12-2026).
+/// first megabyte, for good, and with it every other of the same session: each one is asked for in
+/// another session, which is as likely to work as any.
 pub(super) const RENEWALS: usize = 3;
 
 pub(crate) fn routes() -> Router<App> {
@@ -211,6 +212,11 @@ impl Origin {
             return true; // Another reader of the same song has already moved it.
         }
         let code = refusal.status().as_u16();
+        let refused = matches!(code, 403 | 404 | 410);
+        if refused {
+            // Also when it is given up: whoever plays the song next starts from another one.
+            s.streams.forget(&renewal.video);
+        }
         let spend = |n: usize| n.checked_sub(1);
         if renewal
             .left
@@ -226,8 +232,7 @@ impl Origin {
                         .replace(&renewal.video, url.to_string(), headers.clone());
                 })
                 .ok()
-        } else if matches!(code, 403 | 404 | 410) {
-            s.streams.forget(&renewal.video);
+        } else if refused {
             location(&s, renewal.account, &renewal.video, renewal.priority)
                 .await
                 .ok()

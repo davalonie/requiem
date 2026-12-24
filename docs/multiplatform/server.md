@@ -520,13 +520,15 @@ Other crates:
     the same checks, and the new location is kept. A location the provider refuses is
     forgotten, and another one is resolved for the same request.
   - **A location that stops halfway.** YouTube refuses some locations with 403 as soon as a range
-    goes past the first megabyte, while a one-byte probe is answered. It is chance: 16 of 59
-    fresh locations of two songs on 23-12-2026. A refused location never recovered (asked again 2
-    and 6 seconds later), and the next one is as likely to work as any. So the copy goes on
-    from another location at the first missing byte, at most three times for one song, and
-    only when the new file has the very same size. Before this, the song did not play, and
-    neither did its retries while the location was kept. The same applies to a range that is
-    redirected to another server after the probe.
+    goes past the first megabyte, while a one-byte probe is answered: 16 of 59 locations of two
+    songs on 23-12-2026. A refused location never recovered (asked again 2 and 6 seconds later).
+    It goes with the session of yt-dlp that asked: of 8 sessions with 8 locations each, on
+    24-12-2026, 6 had all of them answered and 2 all refused. So the copy goes on from another
+    location, asked for in another session, at the first missing byte, at most three times for one
+    song, and only when the new file has the very same size. The refused session is not used again.
+    Until 1.0.0-rc.1 it was, and a song could fail for as long as the helper kept it. Not measured
+    with a cookies file (`YTDLP_COOKIES_FILE`), which a new session reads again. The same applies
+    to a range that is redirected to another server after the probe.
   - When too many wait to be resolved, the answer is 429, as in 0.X.
 - **Ranges of 2 MiB.** The provider throttles one unranged request to about real time, so
   audio is always fetched in ranges. Each range must come back exactly as asked.

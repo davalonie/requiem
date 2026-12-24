@@ -5,6 +5,7 @@ cancellation and a provider refusal reach Rust. Run with the backend's environme
 
 import sys
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -169,3 +170,39 @@ def test_refuses_a_folder_that_is_not_empty(tmp_path):
     (tmp_path / "left.m4a").write_bytes(b"x")
     with pytest.raises(helper.Failure):
         helper.download(Job(), args(tmp_path))
+
+
+def test_a_refused_location_is_followed_by_another_session(monkeypatch):
+    """YouTube refuses every location of some sessions. Each thread has its own, kept until then."""
+    born = []
+
+    class Extractor:
+        def __init__(self, opts):
+            self.n = len(born) + 1
+            born.append(self)
+
+        def extract_info(self, url, download):
+            return {"url": f"https://a.googlevideo.com/?s={self.n}", "duration": 1}
+
+        def close(self):
+            pass
+
+    monkeypatch.setitem(sys.modules, "yt_dlp", type("Module", (), {"YoutubeDL": Extractor}))
+    monkeypatch.setattr(helper, "_resolver", helper.Resolver())
+    monkeypatch.setattr(helper.Resolver, "REMEMBERED", 2)
+
+    with ThreadPoolExecutor(1) as one, ThreadPoolExecutor(1) as other:
+
+        def session(thread, video, refused=False):
+            args = {"videoId": video, "refused": refused}
+            return int(thread.submit(helper.resolve, Job(), args).result()["url"][-1])
+
+        assert [session(one, "MKskVjGsBdo"), session(one, "aaaaaaaaaaa")] == [1, 1]
+        assert session(other, "bbbbbbbbbbb") == 2
+        # Refused, and the other thread answers: the first one's session is over, not this one's.
+        assert session(other, "aaaaaaaaaaa", refused=True) == 2
+        assert [session(one, "ccccccccccc"), session(other, "ddddddddddd")] == [3, 2]
+        # The same thread answers.
+        assert [session(one, "eeeeeeeeeee"), session(one, "eeeeeeeeeee", refused=True)] == [3, 4]
+        # Nobody remembers who gave it: this thread starts another.
+        assert session(one, "MKskVjGsBdo", refused=True) == 5
