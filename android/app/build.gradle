@@ -34,9 +34,9 @@ android {
         buildConfigField "String", "OIDC_CLIENT", '"android"'
         minSdk = 26
         targetSdk = 36
-        // Above every earlier build (Kotlin app 10020, Capacitor test app 10021), so it installs as an update.
-        versionCode = Integer.parseInt(providers.gradleProperty("musicVersionCode").orElse('10091').get())
-        versionName = "0.9.1"
+        // Above every earlier build (0.9.1 is 10091), so it installs as an update. 1.0.0 will be 10100.
+        versionCode = Integer.parseInt(providers.gradleProperty("musicVersionCode").orElse('10095').get())
+        versionName = "1.0.0-rc.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

@@ -5,7 +5,7 @@ resolver = "3"
 members = [".", "../plugins/tauri-plugin-device", "../plugins/tauri-plugin-playback"]
 
 [workspace.package]
-version = "1.0.0-dev"
+version = "1.0.0-rc.1"
 edition = "2024"
 rust-version = "1.100"
 license = "GPL-3.0-only"
