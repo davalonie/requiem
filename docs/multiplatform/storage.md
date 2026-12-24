@@ -144,6 +144,9 @@ below.
   track as this account reported it (`report_id`). The same track repeated has two entries. A write carries the revision it read: stale answers 409, as in 0.X.
 - **`playlist_covers`**: an image of at most 2 MiB, owner-checked on read. Deleting a mixed
   playlist, or a Navidrome playlist through the library, deletes its cover.
+- **`chosen_artist_photos`** (migration 13, #95): the photo an account chose for an artist, by the
+  artist's name, in two sizes of at most 1 MiB. `channel_id` says which YouTube Music page it comes
+  from, if any. It is the person's data, so it is here and not in `cache.db`.
 
 ### Preferences
 
@@ -258,6 +261,9 @@ below.
 - **Cache step 2 (#89)** created the three release tables again before any code had written them.
   It adds `public_id`, `match_key` (the title without credits or edition marks, which joins
   sources), `credit`, `corroborated`, `tracks` and `cover`.
+- **Cache step 5 (#95)** forgets every «no photo», because it was also said of artists whose page
+  has another name. `artist_portraits` gains `found_at_ms`, for the lists that are open, and
+  `commons_left`: YouTube Music has no photo and Wikimedia is still to be asked.
 - **One row per release.** A refresh finds the row by any of its sources, or by the same title and
   day crediting its artist, and joins the rows two artists' refreshes made apart.
 - **Status of a release.** It is computed from its signals and can be recomputed at any time:
@@ -275,8 +281,8 @@ below.
 - **No store material.** No column holds a store's artwork, previews or links (#89).
   `releases.cover` is the address of a cover in Cover Art Archive or YouTube Music. The only images
   are the photos of `artist_photos` (#51): the artist's own on YouTube Music, or one of Wikimedia
-  Commons with a free licence. The 1,500
-  used last are kept, about 55 KB each, and they are the first to go when the file is too large.
+  Commons with a free licence. The 3,000 used last are kept, about 55 KB each, and they are the
+  first to go when the file is too large.
 
 | Data | Fresh for | Served stale up to |
 | --- | --- | --- |

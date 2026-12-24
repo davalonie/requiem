@@ -103,6 +103,11 @@ pub const REQUIEM: Schema = Schema {
                 include_str!("../migrations/requiem/0012_song_videos_from_history.sql")
             ),
         },
+        Step {
+            version: 13,
+            name: "chosen_artist_photos",
+            sql: include_str!("../migrations/requiem/0013_chosen_artist_photos.sql"),
+        },
     ],
 };
 
@@ -132,6 +137,11 @@ pub const CACHE: Schema = Schema {
             version: 4,
             name: "photo_sources",
             sql: include_str!("../migrations/cache/0004_photo_sources.sql"),
+        },
+        Step {
+            version: 5,
+            name: "photos_again",
+            sql: include_str!("../migrations/cache/0005_photos_again.sql"),
         },
     ],
 };

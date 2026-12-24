@@ -105,8 +105,9 @@ fn live_bytes(c: &Connection) -> Result<u64> {
     )?)
 }
 
-/// Artist photos kept, the last used ones: about 55 KB each.
-const PHOTOS: i64 = 1500;
+/// Artist photos kept, the last used ones: about 55 KB each. As many as the server looks for in one
+/// go.
+const PHOTOS: i64 = 3000;
 
 fn prune_cache(c: &mut Connection, now: i64, budget: u64) -> Result<()> {
     let tx = c.transaction_with_behavior(TransactionBehavior::Immediate)?;

@@ -227,6 +227,7 @@ impl Server {
         // imports have their own limits too.
         let routes = crate::playlists::upload_routes()
             .merge(crate::library::import_routes())
+            .merge(crate::library::upload_routes())
             .with_state(self.clone())
             .merge(limited);
         routes

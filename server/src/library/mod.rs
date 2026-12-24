@@ -28,7 +28,7 @@ use axum::{
     Json, Router,
     extract::State,
     http::{HeaderMap, StatusCode},
-    routing::{delete, get, post},
+    routing::{delete, get, post, put},
 };
 use requiem_contract::ErrorCode;
 use requiem_store::now_ms;
@@ -98,6 +98,15 @@ pub(crate) fn routes() -> Router<App> {
         .route("/api/downloads/{job_id}", delete(downloads::remove))
         .route("/api/downloads/{job_id}/retry", post(downloads::retry))
         .layer(axum::extract::DefaultBodyLimit::max(64 * 1024))
+}
+
+/// Images a person chooses, outside the server's 1 MiB request limit: the handler reads the body in
+/// pieces up to its own.
+pub(crate) fn upload_routes() -> Router<App> {
+    let photo = put(photos::chosen::choose).delete(photos::chosen::forget);
+    Router::new()
+        .route("/api/artist-photos/{artist_id}", photo)
+        .layer(axum::extract::DefaultBodyLimit::disable())
 }
 
 /// Imports carry exports of up to 4 Mi characters and archives of up to 8 MiB: outside the
@@ -175,12 +184,17 @@ pub(crate) async fn subsonic(
 ) -> Result<Value> {
     subsonic_answer(s, grant, verb, pairs)
         .await?
-        .map_err(|code| match code {
-            Some(70) => not_found("not found"),
-            Some(40 | 41 | 44) => ApiError::expired(),
-            Some(50) => forbidden("not permitted by the library"),
-            _ => upstream("music service unavailable"),
-        })
+        .map_err(refusal)
+}
+
+/// What the client hears about a failure code Navidrome answered with.
+fn refusal(code: Option<i64>) -> ApiError {
+    match code {
+        Some(70) => not_found("not found"),
+        Some(40 | 41 | 44) => ApiError::expired(),
+        Some(50) => forbidden("not permitted by the library"),
+        _ => upstream("music service unavailable"),
+    }
 }
 
 /// A Subsonic answer, or the failure code Navidrome answered with. `Err` only when no valid answer

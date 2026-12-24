@@ -1858,6 +1858,7 @@
  "client_paths_without_route": {
   "web": [
    "/api/admin/audio-cache",
+   "/api/artist-photos/{}",
    "/api/home/blocks",
    "/api/home/lists",
    "/api/home/radio",
@@ -1865,6 +1866,7 @@
    "/api/{}/{}"
   ],
   "android": [
+   "/api/artist-photos/{}",
    "/api/manual-inbox/[^/]+/upload",
    "/api/stream"
   ],

@@ -236,6 +236,16 @@
    "covered_by": "library::tests::whoever_performs_on_anothers_album_has_a_page"
   },
   {
+   "id": "artists-say-how-many-songs",
+   "issue": "#95",
+   "scenario": "library",
+   "where": [
+    "steps.artists.body.json.subsonic-response.artists.index[[]*].artist[[]*].songCount",
+    "steps.artist-page.body.json.subsonic-response.artist.songCount"
+   ],
+   "reason": "Every artist carries songCount, to order the list by songs, and guest when they only perform on somebody else's songs. 0.X sent neither. Photos on their way (photosSince) and chosen by the person are new too, and the captures have no provider."
+  },
+  {
    "id": "refused-oidc-sign-in-is-told-in-words",
    "issue": "#2",
    "reason": "When a sign-in with Authentik does not end well, 0.X left the browser on a JSON answer (401, 403 or 422). In 1.0 the callback always goes back: to /?oidc=denied or /?oidc=failed on the web, and to the app's own address with error=denied or error=failed. The page and the app say what happened. Nothing about the identity is told. The captures have no provider.",

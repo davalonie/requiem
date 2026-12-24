@@ -87,16 +87,21 @@ pub(crate) async fn complete(
             pages.insert(artist.name.clone(), page);
         }
         if face.due && !s.library.photos.pending(&evidence) {
-            wanted.push(Wanted {
+            let one = Wanted {
                 account,
                 evidence,
                 who: home::Heard::new(artist.name, Vec::new(), Vec::new()),
                 titles: Vec::new(),
                 videos: Vec::new(),
                 channel: Some(artist.channel),
-            });
+                open: true,
+                failed: 0,
+            };
+            wanted.push((one, false));
         }
     }
+    // Each one goes before the last.
+    wanted.reverse();
     want(s, wanted, false);
     let due = videos.into_iter().zip(of_videos);
     let due = due
@@ -114,7 +119,7 @@ pub(crate) async fn complete(
             .take(EACH_TIME)
             .collect();
         for one in due {
-            if !waiting.has(&one.evidence) && waiting.heard.len() < QUEUE {
+            if !waiting.has(&one.evidence) && waiting.heard.len() < HEARD {
                 waiting.heard.push_back(one);
             }
         }

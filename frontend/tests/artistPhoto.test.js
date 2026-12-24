@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {awaitPhoto, photoCredit} from '../src/lib/artistPhoto.js';
+import {awaitPhoto, followPhotos, photoCredit, photoProblem} from '../src/lib/artistPhoto.js';
 
 const settle = () => new Promise(done => setTimeout(done, 40));
 
@@ -28,4 +28,39 @@ test('a page asks while its photo is being looked for, and stops when it is foun
   stop();
   await settle();
   assert.equal(count, 2);
+});
+
+test('an open list asks for what is new until nothing is being looked for, but not while it is hidden', async () => {
+  const answers = [{mark: 20, pending: true, found: {}}, null, {mark: 30, pending: true, found: {a: 'requiem-photo-1'}},
+    {mark: 40, pending: false, found: {b: 'requiem-photo-2'}}];
+  const asked = [], found = [];
+  let hidden = 2;
+  const ask = async (verb, {since}) => {
+    asked.push(since);
+    const photos = answers[asked.length - 1];
+    if (!photos) throw new Error('offline');
+    return {photos};
+  };
+  followPhotos(10, news => found.push(news), ask, [1], () => hidden-- > 0);
+  await settle();
+  assert.deepEqual(asked, [10, 20, 20, 30]);
+  assert.deepEqual(found, [{a: 'requiem-photo-1'}, {b: 'requiem-photo-2'}]);
+  let count = 0;
+  const down = async () => { count++; throw new Error('offline'); };
+  followPhotos(10, () => assert.fail('nothing was found'), down, [1], () => false);
+  followPhotos(undefined, () => assert.fail('nothing is looked for'), down, [1], () => false);
+  followPhotos(10, () => assert.fail('closed'), down, [5], () => false)();
+  await settle();
+  assert.equal(count, 5, 'it gives up when nobody answers');
+});
+
+test('a photo that is not taken says why', () => {
+  const said = detail => photoProblem({detail, message: 'x'});
+  assert.match(said('not the address of an artist on YouTube Music'), /music\.youtube\.com\/channel/);
+  assert.match(said('that page is not of an artist with a photo'), /no es de un artista/);
+  assert.match(said('image exceeds 8 MiB'), /8 MiB/);
+  assert.match(said('image exceeds 24 megapixels'), /24 megap/);
+  assert.match(said('YouTube Music did not answer'), /no responde/);
+  assert.equal(said(undefined), 'x');
+  assert.equal(photoProblem({detail: [{msg: 'x'}], message: 'y'}), 'y');
 });

@@ -96,6 +96,32 @@ fn reduced_jpeg(data: &[u8], side: u32) -> Option<image::DynamicImage> {
     }
 }
 
+/// The bytes of an uploaded image, up to the limit.
+pub(crate) async fn received(body: Body) -> Result<Vec<u8>> {
+    let mut data = Vec::new();
+    let mut stream = body.into_data_stream();
+    while let Some(chunk) = stream.next().await {
+        let chunk = chunk.map_err(|_| invalid())?;
+        if data.len() + chunk.len() > MAX_BYTES {
+            return Err(too_large("image exceeds 8 MiB"));
+        }
+        data.extend_from_slice(&chunk);
+    }
+    Ok(data)
+}
+
+/// Turns an upload into what is kept of it, one at a time.
+pub(crate) async fn converted<T: Send + 'static>(
+    s: &App,
+    work: impl FnOnce() -> Result<T> + Send + 'static,
+) -> Result<T> {
+    let slot = s.playlists.covers.acquire().await;
+    let _slot = slot.map_err(|_| ApiError::busy())?;
+    tokio::task::spawn_blocking(work)
+        .await
+        .map_err(|_| not_an_image())?
+}
+
 pub(super) async fn upload(
     State(s): State<App>,
     headers: HeaderMap,
@@ -122,26 +148,8 @@ pub(super) async fn upload(
         owned(&s, &p, &grant, &playlist_id).await?;
         playlist_id.clone()
     };
-    let mut data = Vec::new();
-    let mut stream = body.into_data_stream();
-    while let Some(chunk) = stream.next().await {
-        let chunk = chunk.map_err(|_| invalid())?;
-        if data.len() + chunk.len() > MAX_BYTES {
-            return Err(too_large("image exceeds 8 MiB"));
-        }
-        data.extend_from_slice(&chunk);
-    }
-    let image = {
-        let _slot = s
-            .playlists
-            .covers
-            .acquire()
-            .await
-            .map_err(|_| ApiError::busy())?;
-        tokio::task::spawn_blocking(move || jpeg(&data))
-            .await
-            .map_err(|_| not_an_image())??
-    };
+    let data = received(body).await?;
+    let image = converted(&s, move || jpeg(&data)).await?;
     let _writing = navidrome::Writing::start(&s, p.id, &key).await;
     if kind == "local" {
         let visible = owned(&s, &p, &grant, &key).await?;

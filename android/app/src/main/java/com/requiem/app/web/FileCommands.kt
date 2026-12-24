@@ -24,12 +24,15 @@ class FileCommands(private val screen: MainActivity) {
 
     fun pickCover(call: Call) {
         val kind = call.getString("kind")
-        pick(call, arrayOf("image/jpeg", "image/png", "image/webp"), kind in setOf("local", "mixed"),
-            { t("No se pudo guardar la portada. Elige una imagen de hasta 8 MiB.", "Could not save the cover. Choose an image of up to 8 MiB.") }) { account, id, uri ->
+        // `artist`: the photo of an artist of the library (#95).
+        pick(call, arrayOf("image/jpeg", "image/png", "image/webp"), kind in setOf("local", "mixed", "artist"),
+            { if (kind == "artist") t("No se pudo guardar la foto. Elige una imagen JPEG, PNG o WebP de hasta 8 MiB y 24 megapíxeles.", "Could not save the photo. Choose a JPEG, PNG or WebP image of up to 8 MiB and 24 megapixels.")
+              else t("No se pudo guardar la portada. Elige una imagen de hasta 8 MiB.", "Could not save the cover. Choose an image of up to 8 MiB.") }) { account, id, uri ->
             val authorized = { manualUploadAccountMatches(account, screen.prefs.cachedAuth) }
             val body = com.requiem.app.homelab.playlistCoverBody { screen.contentResolver.openInputStream(uri) }
             check(authorized())
-            val response = screen.musicApi.uploadCover(requireNotNull(kind), id, account.userId, body, account)
+            val response = if (kind == "artist") screen.musicApi.chooseArtistPhoto(id, account.userId, body, account)
+                else screen.musicApi.uploadCover(requireNotNull(kind), id, account.userId, body, account)
             check(response.isSuccessful && authorized())
         }
     }

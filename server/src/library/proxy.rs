@@ -110,7 +110,7 @@ pub(super) async fn proxy(
     }
     let custom = matches!(
         verb,
-        "requiemArtists" | "requiemArtist" | "requiemArtistPhoto"
+        "requiemArtists" | "requiemArtist" | "requiemArtistPhoto" | "requiemArtistPhotos"
     );
     if !custom && !ALLOWED.contains(&verb) {
         return Err(bad_request("library verb not available"));
@@ -131,6 +131,12 @@ pub(super) async fn proxy(
     };
     if verb == "requiemArtistPhoto" {
         let answer = photos::look_again(&s, p.id, param("key").unwrap_or("")).await?;
+        still_valid(&s, &p).await?;
+        return Ok(Json(answer).into_response());
+    }
+    if verb == "requiemArtistPhotos" {
+        let since = param("since").and_then(|n| n.parse().ok());
+        let answer = photos::news(&s, p.id, since.ok_or_else(invalid)?).await;
         still_valid(&s, &p).await?;
         return Ok(Json(answer).into_response());
     }

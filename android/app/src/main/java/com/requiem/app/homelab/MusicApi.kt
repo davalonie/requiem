@@ -105,6 +105,7 @@ interface MusicApi {
     @GET("/api/home/settings") suspend fun playbackSettings():Response<PlaybackSettings>
     @PUT("/api/home/settings") suspend fun savePlaybackSettings(@Header("X-Music-Owner") owner:String,@Body body:PlaybackSettings):Response<PlaybackSettings>
     @PUT("/api/playlist-covers/{kind}/{id}") suspend fun uploadCover(@Path("kind") kind:String, @Path("id") id:String, @Header("X-Music-Owner") owner:String, @Body image:okhttp3.RequestBody, @Tag auth:com.requiem.app.data.repository.AuthSnapshot?=null): Response<Map<String,String>>
+    @PUT("/api/artist-photos/{id}") suspend fun chooseArtistPhoto(@Path("id") id:String, @Header("X-Music-Owner") owner:String, @Body image:okhttp3.RequestBody, @Tag auth:com.requiem.app.data.repository.AuthSnapshot): Response<Map<String,String>>
     @POST("/api/home/continue") suspend fun continueSimilar(@Header("X-Music-Owner") owner:String,@Body body:ContinueRequest):Response<ContinueBatch>
     @GET("/api/imports") suspend fun imports():Response<ImportHistory>
     @GET("/api/import/{id}") suspend fun importJob(@Path("id") id:String):Response<ImportJob>
