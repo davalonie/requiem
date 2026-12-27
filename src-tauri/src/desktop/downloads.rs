@@ -1,7 +1,7 @@
 //! Music kept on this computer, chosen by the person: it plays without the server and only they remove it.
 //!
-//! Each account has its folder: `index.json` says what was chosen, and the songs are beside it, named by their id. A
-//! file with its final name is whole, so what is left to download is what has no file.
+//! Each account has its folder: `index.json` says what was chosen, with a copy for when it is damaged, and the songs are
+//! beside it, named by their id. A file with its final name is whole, so what is left to download is what has no file.
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -20,6 +20,9 @@ use super::server::{Server, extension, private};
 const TOLD: &str = "downloads";
 /// After these, a song counts as failed until the person asks again or the app opens again.
 const TRIES: u8 = 4;
+const INDEX: [&str; 2] = ["index.json", "index.copy.json"];
+/// An index nobody could read, set aside. While it is there, songs that the index does not name are not deleted.
+const DAMAGED: &str = "index.damaged.json";
 const AGAIN: Duration = Duration::from_secs(15);
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -144,16 +147,21 @@ impl Shelf {
         let Some(folder) = &shelf.folder else {
             return shelf;
         };
-        let raw = std::fs::read(folder.join("index.json"));
-        match raw.as_deref().map(serde_json::from_slice) {
-            Ok(Ok(index)) => shelf.index = index,
-            // Nothing is deleted for an index that cannot be read.
-            Ok(Err(e)) => {
-                eprintln!("the index of the downloads cannot be read: {e}");
-                return shelf;
+        let found = INDEX.iter().find_map(|name| {
+            let raw = std::fs::read(folder.join(name)).ok()?;
+            serde_json::from_slice::<Index>(&raw)
+                .inspect_err(|e| eprintln!("{name} of the downloads cannot be read: {e}"))
+                .ok()
+        });
+        let Some(index) = found else {
+            // Nothing is deleted for an index that cannot be read, now or once there is another.
+            for name in INDEX {
+                let _ = std::fs::rename(folder.join(name), folder.join(DAMAGED));
             }
-            Err(_) => return shelf,
-        }
+            return shelf;
+        };
+        shelf.index = index;
+        let damaged = folder.join(DAMAGED).exists();
         for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
             let name = entry.file_name().to_string_lossy().into_owned();
             let Some((id, ending)) = name.rsplit_once('.') else {
@@ -165,7 +173,7 @@ impl Shelf {
             if ending != "part" && shelf.index.songs.contains_key(id) {
                 let size = entry.metadata().map_or(0, |m| m.len());
                 shelf.files.insert(id.to_owned(), (name, size));
-            } else {
+            } else if ending == "part" || !damaged {
                 let _ = std::fs::remove_file(entry.path());
             }
         }
@@ -181,9 +189,17 @@ impl Shelf {
             .recursive(true)
             .mode(0o700)
             .create(folder.join("covers"))?;
-        let new = folder.join("index.new.json");
-        private(&new, &serde_json::to_string(&self.index)?)?;
-        std::fs::rename(new, folder.join("index.json"))
+        let (new, index) = (
+            folder.join("index.new.json"),
+            serde_json::to_string(&self.index)?,
+        );
+        for name in INDEX {
+            private(&new, &index)?;
+            // On the disk before it takes the place of the one that is good.
+            std::fs::File::open(&new)?.sync_all()?;
+            std::fs::rename(&new, folder.join(name))?;
+        }
+        Ok(())
     }
 
     fn put(&mut self, chosen: Chosen) {
@@ -677,10 +693,30 @@ mod tests {
     fn an_index_that_cannot_be_read_deletes_nothing() {
         let folder = folder("damaged");
         std::fs::create_dir_all(&folder).unwrap();
-        std::fs::write(folder.join("index.json"), b"{").unwrap();
+        let mut shelf = Shelf::open(Some(folder.clone()));
+        shelf.put(chosen("a", &["one"]));
+        shelf.save().unwrap();
         std::fs::write(folder.join("one.flac"), b"x").unwrap();
-        Shelf::open(Some(folder.clone()));
+
+        // One damaged: the other says the same.
+        std::fs::write(folder.join(INDEX[0]), b"{").unwrap();
+        let shelf = Shelf::open(Some(folder.clone()));
+        assert_eq!((shelf.told().rows.len(), shelf.files.len()), (1, 1));
+
+        // Both: the song stays, also when something else is kept and the app opens again.
+        for name in INDEX {
+            std::fs::write(folder.join(name), b"{").unwrap();
+        }
+        let mut shelf = Shelf::open(Some(folder.clone()));
+        shelf.put(chosen("b", &["two"]));
+        shelf.save().unwrap();
+        let mut shelf = Shelf::open(Some(folder.clone()));
         assert!(folder.join("one.flac").exists());
+
+        // Kept again, it is used without downloading it.
+        shelf.put(chosen("a", &["one"]));
+        shelf.save().unwrap();
+        assert_eq!(Shelf::open(Some(folder.clone())).files.len(), 1);
         std::fs::remove_dir_all(folder).unwrap();
     }
 }
