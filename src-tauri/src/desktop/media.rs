@@ -10,6 +10,7 @@ use souvlaki::{
 };
 use tauri::{AppHandle, Emitter, Manager, State};
 
+use super::audio::Audio;
 use super::server::Server;
 
 /// `None` when the system has no session bus: the music plays without its keys.
@@ -150,6 +151,7 @@ async fn cover(app: &AppHandle, server: &Server, path: &str) -> Option<String> {
 }
 
 #[tauri::command(async)]
-pub fn media_state(media: State<'_, Media>, playing: bool, position: f64) {
+pub fn media_state(media: State<'_, Media>, audio: State<'_, Audio>, playing: bool, position: f64) {
+    audio.want(playing);
     media.at(playing, position);
 }

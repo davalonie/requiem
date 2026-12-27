@@ -68,6 +68,10 @@ struct Shared {
     engine: Engine,
     current: Mutex<Option<Current>>,
     playing: AtomicBool,
+    /// The page means to play, also while a song opens and nothing sounds yet.
+    wanted: AtomicBool,
+    /// When the last song had nothing more to play.
+    ended: Mutex<Option<Instant>>,
 }
 
 impl Shared {
@@ -91,6 +95,8 @@ impl Audio {
             engine,
             current: Mutex::new(None),
             playing: AtomicBool::new(false),
+            wanted: AtomicBool::new(false),
+            ended: Mutex::new(None),
         });
         let (mine, app) = (shared.clone(), app.clone());
         std::thread::Builder::new()
@@ -117,6 +123,17 @@ impl Audio {
 
     pub fn playing(&self) -> bool {
         self.0.playing.load(Ordering::Relaxed)
+    }
+
+    pub fn want(&self, playing: bool) {
+        self.0.wanted.store(playing, Ordering::Relaxed);
+    }
+
+    /// Nothing sounds, but it may at once: a song opens, or one has just ended and the page has not said what follows.
+    pub fn going_on(&self) -> bool {
+        let ended = *self.0.ended.lock().unwrap_or_else(|e| e.into_inner());
+        self.0.wanted.load(Ordering::Relaxed)
+            || ended.is_some_and(|at| at.elapsed() < Duration::from_secs(1))
     }
 
     /// Runs only when that load is still the one of the page.
@@ -161,6 +178,10 @@ fn hear(shared: &Shared, app: &AppHandle, event: Option<Event>) -> Vec<Told> {
             told.push(Told::Waiting { load, waiting });
         }
         Some(Event::Finished { entry, how }) if entry == c.entry && how != Finish::Stopped => {
+            if how == Finish::End {
+                // Before it stops playing: a window closed in between must find one of the two.
+                *shared.ended.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
+            }
             shared.playing.store(false, Ordering::Relaxed);
             match how {
                 // The page asks for it again, and then it comes from the server.

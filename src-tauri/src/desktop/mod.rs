@@ -11,6 +11,8 @@ mod media;
 mod server;
 mod tray;
 
+use std::time::{Duration, Instant};
+
 use tauri::webview::NewWindowResponse;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent, Wry};
 
@@ -70,14 +72,37 @@ pub fn with_server(builder: tauri::Builder<Wry>) -> tauri::Builder<Wry> {
         .on_window_event(|window, event| {
             // Closing the window stops neither the music nor the downloads. The tray icon, the system's player or
             // opening the app again show it.
-            if let WindowEvent::CloseRequested { api, .. } = event
-                && (window.state::<audio::Audio>().playing()
-                    || window.state::<downloads::Downloads>().busy())
-            {
-                api.prevent_close();
-                let _ = window.hide();
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                let app = window.app_handle();
+                let busy = busy(app);
+                if busy || app.state::<audio::Audio>().going_on() {
+                    api.prevent_close();
+                    let _ = window.hide();
+                    if !busy {
+                        leave_if_silent(app.clone());
+                    }
+                }
             }
         })
+}
+
+fn busy(app: &AppHandle) -> bool {
+    app.state::<audio::Audio>().playing() || app.state::<downloads::Downloads>().busy()
+}
+
+/// Closed between two songs, or while one opened: the app stays only if the music does go on.
+fn leave_if_silent(app: AppHandle) {
+    tauri::async_runtime::spawn(async move {
+        let until = Instant::now() + Duration::from_secs(30);
+        while app.state::<audio::Audio>().going_on() && Instant::now() < until {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            let window = app.get_webview_window("main");
+            if busy(&app) || window.is_some_and(|w| w.is_visible().unwrap_or(true)) {
+                return;
+            }
+        }
+        app.exit(0);
+    });
 }
 
 fn show(app: &AppHandle) {
