@@ -60,6 +60,7 @@ class Desk:
         self.home = home
         screen = f":{100 + secrets.randbelow(9000)}"  # The containers share the network, and with it the screens' names.
         subprocess.run(["docker", "run", "-d", "--rm", "--init", "--name", self.name, "--label", LABEL, "--network", "host",
+                        "--ulimit", "core=0",  # A crash of the app would leave gigabytes in the computer of whoever tries it.
                         "--user", f"{os.getuid()}:{os.getgid()}", "-v", "/etc/passwd:/etc/passwd:ro",
                         "-v", f"{app}:{app}:ro", "-v", f"{home}:{home}", "-v", f"{pictures}:{pictures}",
                         "-e", f"HOME={home}", "-e", f"DISPLAY={screen}", "-e", "LANG=es_ES.UTF-8", "-e", "REQUIEM_SILENT=1",
@@ -190,6 +191,7 @@ def use(report: Report, desk: Desk, base: str, api: httpx.Client, serve) -> None
 
     # Closing the window: the music goes on, and passes to the next song with nobody looking.
     window = desk.run("xdotool", "search", "--onlyvisible", "--name", "^Requiem$").stdout.split()[0]
+    # The new song has hardly begun: between two of them the app must not take itself for silent, and leave.
     desk.run("python3", "-c", CLOSE, window)
     check("closing hides the window", wait(lambda: desk.windows() == 0, 5, 0.2))
     time.sleep(21)  # Half of it is a listen.
@@ -258,6 +260,29 @@ def use(report: Report, desk: Desk, base: str, api: httpx.Client, serve) -> None
     serve(True)
     time.sleep(7)
     desk.picture("9-back")
+
+    # A file of this computer sent to the server.
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-f", "lavfi", "-i", "color=c=red:s=400x400", "-frames:v", "1",
+                    str(desk.home / "c.png")], check=True)
+    desk.run("cp", str(desk.home / "c.png"), "/tmp/c.png")
+    desk.click(75, 236)
+    time.sleep(1)
+    desk.click(336, 156)
+    time.sleep(1.5)
+    desk.click(1126, 399)
+    time.sleep(1)
+    desk.picture("9-cover-menu")
+    desk.click(1003, 451)
+    time.sleep(2)
+    desk.keys("ctrl+l")
+    desk.run("xdotool", "type", "--delay", "250", "/tmp/c.png")  # Slowly: the dialog completes what is typed.
+    time.sleep(1)
+    desk.picture("9-cover-file")
+    desk.keys("Return")
+    cover = lambda: api.get("/api/library/getPlaylists").json()["subsonic-response"]["playlists"]["playlist"][0].get("coverArt", "")  # noqa: E731
+    check("a cover from this computer reaches the server", wait(lambda: cover().startswith("requiem-art-"), 10, 0.3), cover())
+    time.sleep(1)
+    desk.picture("9-cover")
 
     desk.click(75, 288)
     time.sleep(1)

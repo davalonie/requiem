@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDesktopAudio } from '../src/platform/desktop/audio.js';
-import { desktopKeys } from '../src/platform/desktop/app.js';
+import { desktopKeys, sendable } from '../src/platform/desktop/app.js';
 
 const NAMES = ['play', 'playing', 'pause', 'waiting', 'loadedmetadata', 'seeked', 'ended', 'error'];
 function setup() {
@@ -91,4 +91,12 @@ test('the keys do not get in the way of typing', () => {
   press('ArrowRight', {ctrlKey: true}); press('ArrowRight', {ctrlKey: true, inside: ['input']}); press('ArrowRight');
   press('f', {ctrlKey: true, inside: ['input']}); press('q', {ctrlKey: true});
   assert.deepEqual(done, ['toggle', 'next', 'search', 'quit']);
+});
+
+test('a file is sent as its bytes, and the rest as it is', async () => {
+  const sent = await sendable(new File(['cover'], 'cover.png', {type: 'image/png'}));
+  assert.ok(sent instanceof ArrayBuffer);
+  assert.equal(new TextDecoder().decode(sent), 'cover');
+  assert.equal(await sendable('{"a":1}'), '{"a":1}');
+  assert.equal(await sendable(undefined), undefined);
 });

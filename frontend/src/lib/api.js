@@ -1,4 +1,4 @@
-import { mobile } from './native.js';
+import { desktop, mobile } from './native.js';
 import { tr } from './i18n.js';
 const KEY_SESSION = "requiem.session";
 let currentSession;
@@ -41,7 +41,10 @@ export async function call(path, opts = {}) {
       const result = await mobile.request({path, method: opts.method || 'GET', body: opts.body,
         albumGroups: headers['X-Requiem-Albums'] === '1'});
       res = new Response(result.text || null, {status: result.status});
-    } else res = await fetch(path, { ...opts, headers, credentials: 'same-origin' });
+    } else {
+      const body = desktop ? await desktop.sendable(opts.body) : opts.body;
+      res = await fetch(path, { ...opts, body, headers, credentials: 'same-origin' });
+    }
   }
   catch (e) { if(opts.signal?.aborted)throw e;throw new Error(tr('error.network')); }
   const text = await res.text();

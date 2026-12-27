@@ -35,6 +35,9 @@ function createMedia() {
   };
 }
 
+/** A file goes out as its bytes: WebKitGTK crashes when an app reads one out of a request of its own scheme. */
+export const sendable = async body => body instanceof Blob ? body.arrayBuffer() : body;
+
 export function createDesktop() {
   return {
     audio: createDesktopAudio(invoke, heard => listen('audio', event => heard(event.payload))),
@@ -43,6 +46,7 @@ export function createDesktop() {
     /** The music kept on this computer, and whether the server answers. */
     kept: createKept(invoke, listen),
     quit: () => invoke('quit'),
+    sendable,
   };
 }
 
