@@ -2,10 +2,10 @@
   import {t,tr} from '../lib/i18n.js';
   import {coverArtUrl} from '../lib/api.js';
   import ShuffleToggle from '../components/ShuffleToggle.svelte';
-  import {externalMenu,songMenu} from '../lib/trackActions.js';
+  import {downloadItem,externalMenu,songMenu} from '../lib/trackActions.js';
   import {mobile} from '../lib/native.js';
   import PhoneDownloads from '../components/PhoneDownloads.svelte';
-  import {library as libApi,streamUrl} from '../lib/api.js';
+  import {library as libApi} from '../lib/api.js';
   import {showContextMenu} from '../lib/stores/contextMenuStore.js';
   import {showPlaylistPicker} from '../lib/stores/playlistPickerStore.js';
   import {playNext} from '../lib/stores/playerStore.js';
@@ -33,7 +33,7 @@
     {label:tr('track.playNext'),icon:'ph ph-queue',action:()=>playNext(toQueueTrack(t))},
     {label:tr('track.addPlaylist'),icon:'ph ph-playlist',action:()=>showPlaylistPicker([t])},
     ...[0,1,2,3,4,5].map(rating=>({label:rating?tr('mixed.rate',{count:rating}):tr('mixed.unrate'),action:()=>libApi('setRating',{id:t.source_id,rating}).then(()=>showToast(tr('mixed.rated'))).catch(e=>showToast(e.message,'error'))})),
-    ...(mobile?[]:[{label:tr('track.downloadFile'),action:()=>{const a=document.createElement('a');a.href=streamUrl(t.source_id);a.download=t.title;a.click();}}]),...extra]);
+    downloadItem(tracks[i]),...extra]);
   }
   function addCurrent(){return addTracks([fromQueueTrack($currentTrack)]);}
 </script>

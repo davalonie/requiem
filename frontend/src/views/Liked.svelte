@@ -13,6 +13,8 @@
   import { playList } from '../lib/stores/playerStore.js';
   import ShuffleToggle from '../components/ShuffleToggle.svelte';
   import TrackList from '../components/TrackList.svelte';
+  import KeepButton from '../components/KeepButton.svelte';
+  import {desktop} from '../lib/native.js';
 
   const SORT_OPTIONS = [
     { key: 'added-desc', label: 'songs.recent' },
@@ -63,6 +65,7 @@
     try {
       const r = await libApi('getStarred2');
       songs = r.starred2?.song || [];
+      desktop?.kept.seen('liked:liked', songs);
     } catch (e) {
       error = e.message;
     } finally {
@@ -96,6 +99,7 @@
           <i class="ph-fill ph-play text-sm"></i> Reproducir
         </button>
         <ShuffleToggle />
+        {#if desktop}<KeepButton icon kind="liked" id="liked" title={$t('liked.title')} {songs} />{/if}
       {/if}
     </div>
 

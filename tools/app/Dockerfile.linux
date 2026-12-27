@@ -1,8 +1,18 @@
-# What the installed app needs to compile and open on Linux, for machines without WebKitGTK's development files.
+# What the installed app needs to compile, open and be packaged on Linux, for machines without any of it.
 # Usage: tools/app/linux.sh [command], which runs it on this copy of the repository.
+FROM node:24-trixie-slim AS node
 FROM rust:1.100.1-slim-trixie
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      build-essential ca-certificates curl file libssl-dev libwebkit2gtk-4.1-dev libxdo-dev librsvg2-dev \
-      xvfb xauth x11-apps imagemagick xdotool dbus-x11 fonts-dejavu-core \
+      build-essential ca-certificates curl file libssl-dev libwebkit2gtk-4.1-dev libxdo-dev librsvg2-dev libmpv-dev \
+      ffmpeg locales xvfb xauth x11-apps imagemagick xdotool dbus-x11 fonts-dejavu-core \
+      patchelf xdg-utils desktop-file-utils squashfs-tools playerctl \
  && rm -rf /var/lib/apt/lists/*
+RUN localedef -i es_ES -f UTF-8 es_ES.UTF-8
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
 RUN rustup component add clippy rustfmt && rustup target add wasm32-unknown-unknown
+# The version of Cargo.lock: frontend/scripts/build-core.sh says so when they differ.
+RUN curl -fsSL -o /tmp/w.tar.gz https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl.tar.gz \
+ && echo "9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f  /tmp/w.tar.gz" | sha256sum -c - \
+ && tar -xzf /tmp/w.tar.gz --strip-components=1 -C /usr/local/bin --wildcards '*/wasm-bindgen' && rm /tmp/w.tar.gz

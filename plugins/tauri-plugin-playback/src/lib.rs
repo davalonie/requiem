@@ -7,6 +7,8 @@
 //! The player behind it is Core's simulated one until each platform brings its own: Media3 in the Android service
 //! (#67), libmpv on computers (#66) and AVPlayer on iOS (#55). It plays no sound and says so in `simulated`.
 
+#[cfg(target_os = "linux")]
+pub mod desktop;
 mod host;
 
 use std::sync::Mutex;

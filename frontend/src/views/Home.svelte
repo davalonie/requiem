@@ -183,6 +183,7 @@
 {:else if detail}
   <PlaylistDetail title={detail.title} eyebrow={detail.eyebrow} description={detail.description||''} meta={detail.meta||''}
     covers={detail.covers||[]} variant={detail.variant} label={detail.label||''} rows={detail.rows||[]} thumbs={rowThumbs(detail.type)} context={context(detail)}
+    keep={{local:{kind:'playlist',id:detail.id},liked:{kind:'liked',id:'liked'},album:{kind:'album',id:detail.id,subtitle:detail.description}}[detail.type]||null}
     loading={detail.loading} notice={status.updating&&detail.type==='generated'?$t('home.updatingList'):detail.notice||shortfall(detail,status)}
     busy={busy||(detail.type==='generated'&&status.updating)}
     onSave={detail.type==='generated'?save:null} onRefresh={detail.type==='generated'?refresh:null}

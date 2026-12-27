@@ -2,7 +2,7 @@
   import {t,tr} from '../lib/i18n.js';
   import MaterialIcon from '../components/MaterialIcon.svelte';
   import {pullRefresh} from '../lib/pullRefresh.js';
-  import {mobile,mobileImport} from '../lib/native.js';
+  import {desktop,mobile,mobileImport} from '../lib/native.js';
   import PhonePlaylist from '../components/PhonePlaylist.svelte';
   import LibraryPlaylist from '../components/LibraryPlaylist.svelte';
   import {onMount} from 'svelte';
@@ -109,7 +109,11 @@
       detailCover=list.coverArt;
       songs=list.entry || [];
     }
-    if (!mobile) { publish((await libApi('getPlaylist',{id})).playlist); return; }
+    if (!mobile) {
+      const list=(await libApi('getPlaylist',{id})).playlist;
+      publish(list); desktop?.kept.seen('playlist:'+id,list.entry||[]);
+      return;
+    }
     const cached = (await mobile.playlists({id,cached:true})).playlist;
     if (cached && generation === loadGeneration) { publish(cached); loading=false; }
     try { publish((await mobile.playlists({id})).playlist); if (generation===loadGeneration) stale=false; }
@@ -311,7 +315,7 @@
       <p class="text-center py-12 text-requiem-muted">{$t('playlists.empty')}</p>
     {:else}
       <details class="mb-4"><summary>{$t('playlists.reorder')}</summary>{#each songs as song,i}<div class="flex items-center gap-3 p-2"><span class="flex-1 truncate">{i+1}. {song.title}</span><button aria-label={$t('playlists.moveUp',{title:song.title})} disabled={i===0} on:click={()=>moveSong(i,-1)}>↑</button><button aria-label={$t('playlists.moveDown',{title:song.title})} disabled={i===songs.length-1} on:click={()=>moveSong(i,1)}>↓</button></div>{/each}</details>
-      <TrackList {songs} playlistName={top.label} playlistId={top.id} onRefresh={() => loadPlaylist(top.id)} />
+      <TrackList {songs} playlistName={top.label} playlistId={top.id} keep={{kind:'playlist',id:top.id,title:top.label,cover:detailCover}} onRefresh={() => loadPlaylist(top.id)} />
     {/if}
     {/if}
   {/if}

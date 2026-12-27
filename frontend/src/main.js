@@ -20,6 +20,8 @@ if (import.meta.env.MODE === 'android') {
   }
 }
 
+if (import.meta.env.MODE === 'desktop') document.documentElement.classList.add('desktop');
+
 const app = mount(App, { target: document.getElementById('app') });
 
 export default app;

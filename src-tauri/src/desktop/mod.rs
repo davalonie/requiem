@@ -1,0 +1,151 @@
+//! The computer app (#66): its window, the person's server and the sound.
+//!
+//! The interface is the browser's, with Requiem Core inside. It is served from `requiem://localhost`, where `/api/`
+//! is the person's server: this side adds the session to each request, and the page never sees it. Its audio element
+//! is libmpv (`frontend/src/platform/desktop/audio.js`).
+
+mod answers;
+mod audio;
+mod downloads;
+mod media;
+mod server;
+mod tray;
+
+use std::time::{Duration, Instant};
+
+use tauri::webview::NewWindowResponse;
+use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent, Wry};
+
+pub const SCHEME: &str = "requiem";
+
+pub fn with_server(builder: tauri::Builder<Wry>) -> tauri::Builder<Wry> {
+    // The window takes this name, and the desktop finds its icon in `Requiem.desktop` by it.
+    glib::set_prgname(Some("Requiem"));
+    builder
+        // First, so that a second start only shows the window of the first.
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
+        .register_asynchronous_uri_scheme_protocol(SCHEME, |context, request, responder| {
+            let app = context.app_handle().clone();
+            tauri::async_runtime::spawn(async move {
+                responder.respond(server::answer(&app, request).await);
+            });
+        })
+        .invoke_handler(tauri::generate_handler![
+            server::login_defaults,
+            server::needs_admin,
+            server::sign_in,
+            server::server_answers,
+            downloads::downloads_state,
+            downloads::downloads_keep,
+            downloads::downloads_follow,
+            downloads::downloads_remove,
+            downloads::downloads_songs,
+            audio::audio_load,
+            audio::audio_play,
+            audio::audio_pause,
+            audio::audio_seek,
+            audio::audio_stop,
+            audio::audio_volume,
+            media::media_song,
+            media::media_state,
+            quit,
+        ])
+        .setup(|app| {
+            let handle = app.handle();
+            app.manage(server::Server::open(handle)?);
+            downloads::Downloads::start(handle)?;
+            app.manage(audio::Audio::start(handle)?);
+            app.manage(media::Media::start(handle));
+            let address = format!("{SCHEME}://localhost/").parse()?;
+            WebviewWindowBuilder::new(app, "main", WebviewUrl::CustomProtocol(address))
+                .title("Requiem")
+                .inner_size(1180.0, 780.0)
+                .min_inner_size(800.0, 520.0)
+                .on_new_window(|url, _| {
+                    open_outside(&url);
+                    NewWindowResponse::Deny
+                })
+                .build()?;
+            tray::start(handle);
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            // Closing the window stops neither the music nor the downloads. The tray icon, the system's player or
+            // opening the app again show it.
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                let app = window.app_handle();
+                let busy = busy(app);
+                if busy || app.state::<audio::Audio>().going_on() {
+                    api.prevent_close();
+                    let _ = window.hide();
+                    if !busy {
+                        leave_if_silent(app.clone());
+                    }
+                }
+            }
+        })
+}
+
+fn busy(app: &AppHandle) -> bool {
+    app.state::<audio::Audio>().playing() || app.state::<downloads::Downloads>().busy()
+}
+
+/// Closed between two songs, or while one opened: the app stays only if the music does go on.
+fn leave_if_silent(app: AppHandle) {
+    tauri::async_runtime::spawn(async move {
+        let until = Instant::now() + Duration::from_secs(30);
+        while app.state::<audio::Audio>().going_on() && Instant::now() < until {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            let window = app.get_webview_window("main");
+            if busy(&app) || window.is_some_and(|w| w.is_visible().unwrap_or(true)) {
+                return;
+            }
+        }
+        app.exit(0);
+    });
+}
+
+fn show(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
+}
+
+#[tauri::command]
+fn quit(app: AppHandle) {
+    app.exit(0);
+}
+
+/// A link out of the app, in the person's browser. Without the libraries the package brings for itself.
+fn open_outside(url: &tauri::Url) {
+    if !matches!(url.scheme(), "https" | "http") {
+        return;
+    }
+    let mut command = std::process::Command::new("xdg-open");
+    command.arg(url.as_str());
+    if std::env::var_os("APPDIR").is_some() {
+        for name in [
+            "LD_LIBRARY_PATH",
+            "GTK_PATH",
+            "GTK_EXE_PREFIX",
+            "GTK_DATA_PREFIX",
+            "GTK_IM_MODULE_FILE",
+            "GDK_PIXBUF_MODULE_FILE",
+            "GIO_EXTRA_MODULES",
+            "GIO_MODULE_DIR",
+            "GI_TYPELIB_PATH",
+            "GTK_THEME",
+            "GSETTINGS_SCHEMA_DIR",
+            "GDK_BACKEND",
+            "PYTHONHOME",
+            "PYTHONPATH",
+        ] {
+            command.env_remove(name);
+        }
+    }
+    if let Ok(mut child) = command.spawn() {
+        std::thread::spawn(move || child.wait());
+    }
+}

@@ -17,6 +17,7 @@
 **/node_modules
 frontend/dist
 frontend/dist-tauri
+frontend/dist-desktop
 frontend/dist-android
 frontend/src/lib/playback/pkg
 **/target

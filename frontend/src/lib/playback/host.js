@@ -208,8 +208,13 @@ export function createPlaybackHost({Session, account, engine, suggest, storage =
       if (event.type === 'paused') persist();
       return out;
     },
-    /** The connection came or went. A browser keeps no songs: without it the queue waits at its place. */
-    device(online) { feed({input: 'device', online, available: [], atMs: now()}); },
+    /**
+     * The connection came or went. Without it the queue goes on with the library songs in `kept`. A browser keeps
+     * none: it waits at its place.
+     */
+    device(online, kept = []) {
+      feed({input: 'device', online, available: online ? [] : kept.map(id => ({source: 'navidrome', id})), atMs: now()});
+    },
     /** What the audio of a preview is doing: the adapter keeps it, Core only knows a preview is on. */
     setPreviewStatus(status) {
       if (previewStatus === status) return;

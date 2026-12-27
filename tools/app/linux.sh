@@ -6,6 +6,8 @@
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd -P)
 image=requiem-app-linux
+# Podman answering as Docker, without root: the files must go on being of this user.
+export PODMAN_USERNS=${PODMAN_USERNS:-keep-id}
 docker build --network host -q -t "$image" -f "$root/tools/app/Dockerfile.linux" "$root/tools/app" >/dev/null
 work="$root/runtime/app-linux"
 mkdir -p "$work/target" "$work/home" "${CARGO_HOME:-$HOME/.cargo}/registry"

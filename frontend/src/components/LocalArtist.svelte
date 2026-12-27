@@ -51,7 +51,7 @@
   {#if !songs.length && !albums.length}<p class="hint">{$t('artist.none')}</p>{/if}
   {#if songs.length}
     <h2>{$t('search.songs')}</h2>
-    <TrackList {songs} tools={!mobile} heart={!mobile} onRefresh={load} />
+    <TrackList {songs} keep={{kind:'artist',id,title:shown,cover:artist?.coverArt}} tools={!mobile} heart={!mobile} onRefresh={load} />
   {/if}
   <AlbumGrid title={$t('search.albums')} on:open={e => dispatch('album', e.detail)}
     albums={albums.map(a => ({key: a.id, name: a.name, note: a.year || $t('collection.album'), cover: a.coverArt ? coverArtUrl(a.coverArt, artSize(160, 200, 300)) : '', album: a}))} />

@@ -59,8 +59,18 @@ tauri-plugin-device = { path = "../plugins/tauri-plugin-device" }
 [target.'cfg(not(target_os = "android"))'.dependencies]
 tauri-plugin-playback = { path = "../plugins/tauri-plugin-playback" }
 
+# The computer app (#66). Only Linux until the others have their player.
 [target.'cfg(target_os = "linux")'.dependencies]
 tauri = { workspace = true, features = ["x11"] }
+tauri-plugin-single-instance = "2.5.5"
+glib = "0.22"
+ksni = "0.4.0"
+keyring = { version = "3.6", default-features = false, features = ["async-secret-service", "crypto-rust", "tokio"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots", "stream"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+souvlaki = { version = "0.9.3", default-features = false, features = ["use_zbus"] }
+tokio = { version = "1.55.0", features = ["fs", "io-util", "sync", "time"] }
 
 [dev-dependencies]
 serde_json.workspace = true

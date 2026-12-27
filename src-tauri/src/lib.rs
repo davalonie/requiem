@@ -1,6 +1,9 @@
 //! Requiem's installed app (#64): the interface is bundled, so it opens without a server, and the playback session
 //! lives outside any window: in the playback plugin, or in Android's playback service (#67).
 
+#[cfg(target_os = "linux")]
+mod desktop;
+
 /// Plugins and configuration, the same in the real app and in the tests.
 pub fn with_plugins<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
     let builder = builder.plugin(
@@ -20,6 +23,8 @@ fn own_page(url: &tauri::Url) -> bool {
     let host = url.host_str();
     match url.scheme() {
         "tauri" => host == Some("localhost"),
+        #[cfg(target_os = "linux")]
+        desktop::SCHEME => host == Some("localhost"),
         "http" | "https" => {
             host == Some("tauri.localhost") || (cfg!(dev) && host == Some("localhost"))
         }
@@ -29,7 +34,10 @@ fn own_page(url: &tauri::Url) -> bool {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let app = with_plugins(tauri::Builder::default())
+    let builder = with_plugins(tauri::Builder::default());
+    #[cfg(target_os = "linux")]
+    let builder = desktop::with_server(builder);
+    let app = builder
         .build(tauri::generate_context!())
         .expect("the app could not start");
     app.run(|_app, _event| {
@@ -69,6 +77,8 @@ mod tests {
             "tauri://localhost/",
             "https://tauri.localhost/",
             "http://tauri.localhost/index.html?abrir=importar-todo",
+            #[cfg(target_os = "linux")]
+            "requiem://localhost/#/albumes",
         ] {
             assert!(own(page), "{page}");
         }
@@ -77,6 +87,7 @@ mod tests {
             "https://tauri.localhost.example/",
             "https://example/tauri.localhost",
             "tauri://example/",
+            "requiem://example/",
             "file:///etc/passwd",
             "data:text/html,x",
             "javascript:alert(1)",

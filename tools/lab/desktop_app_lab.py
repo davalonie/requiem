@@ -1,0 +1,379 @@
+"""The computer app (#66) as a person uses it, against the real server and a real Navidrome 0.64.2.
+
+    python tools/lab/desktop_app_lab.py path/to/requiem-server path/to/app [pictures folder]
+
+The app (the binary, or the AppImage) opens on a virtual screen in the container of tools/app/linux.sh, without a sound
+device. xdotool types and presses; playerctl, which reads what the system's own player shows, says what is playing.
+Everything is temporary and fictitious and listens on 127.0.0.1 only. Prints a JSON report and exits non-zero when a
+check fails. DESK_IMAGE is another container for the app: one without its libraries says whether a package is whole.
+"""
+from __future__ import annotations
+
+import json
+import os
+import secrets
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+import httpx
+from library_lab import IMAGE, LABEL, ROOT, Report, free_port, wait
+
+SONGS = [("Bajamar", "Lúa Norte", "Mareas", 220), ("Lisboa", "Vera Solano", "Postales", 330),
+         ("Faros apagados", "Faro Sur", "Litoral", 440), ("Último tren", "Telmo Arce", "Andenes", 550)]
+SECONDS = 40
+# What the button of the title bar sends. There is no window manager here to have one.
+CLOSE = """
+import ctypes, sys
+x = ctypes.CDLL("libX11.so.6"); x.XOpenDisplay.restype = ctypes.c_void_p
+x.XInternAtom.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int]; x.XInternAtom.restype = ctypes.c_ulong
+d = x.XOpenDisplay(None); w = int(sys.argv[1])
+event = (ctypes.c_long * 24)(33, 0, 1, d, w, x.XInternAtom(d, b"WM_PROTOCOLS", 0), 32, x.XInternAtom(d, b"WM_DELETE_WINDOW", 0), 0)
+x.XSendEvent(ctypes.c_void_p(d), ctypes.c_ulong(w), 0, ctypes.c_long(0), ctypes.byref(event)); x.XFlush(ctypes.c_void_p(d))
+"""
+PASSWORD = "ana-lab-password"
+ENV = {**os.environ, "PODMAN_USERNS": os.environ.get("PODMAN_USERNS", "keep-id")}
+
+
+def seed(folder: Path) -> None:
+    for n, (title, artist, album, tone) in enumerate(SONGS):
+        place = folder / artist / album
+        place.mkdir(parents=True)
+        cover = place / "cover.jpg"
+        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-f", "lavfi", "-i",
+                        f"color=c={['teal', 'orange', 'purple', 'crimson'][n]}:s=600x600", "-frames:v", "1", str(cover)], check=True)
+        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-f", "lavfi", "-i",
+                        # Noise hardly compresses: as heavy as a real FLAC, some 1.4 Mbit/s. A tone would hide a stall.
+                        f"anoisesrc=r=44100:a=0.3:seed={tone}:d={SECONDS},aformat=s16:channel_layouts=stereo",
+                        "-c:a", "flac", "-metadata", f"title={title}", "-metadata", f"artist={artist}",
+                        "-metadata", f"album={album}", str(place / "01.flac")], check=True)
+
+
+class Desk:
+    """A container with a screen and a session bus, where the app opens and closes."""
+
+    def __init__(self, app: Path, pictures: Path, home: Path):
+        self.name, self.app, self.pictures = f"requiem-lab-desk-{secrets.token_hex(4)}", app, pictures
+        self.home = home
+        screen = f":{100 + secrets.randbelow(9000)}"  # The containers share the network, and with it the screens' names.
+        subprocess.run(["docker", "run", "-d", "--rm", "--init", "--name", self.name, "--label", LABEL, "--network", "host",
+                        "--ulimit", "core=0",  # A crash of the app would leave gigabytes in the computer of whoever tries it.
+                        "--user", f"{os.getuid()}:{os.getgid()}", "-v", "/etc/passwd:/etc/passwd:ro",
+                        "-v", f"{app}:{app}:ro", "-v", f"{home}:{home}", "-v", f"{pictures}:{pictures}",
+                        "-e", f"HOME={home}", "-e", f"DISPLAY={screen}", "-e", "LANG=es_ES.UTF-8", "-e", "REQUIEM_SILENT=1",
+                        "-e", "XDG_RUNTIME_DIR=/tmp", "-e", "DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/lab-bus",
+                        "-e", "APPIMAGE_EXTRACT_AND_RUN=1", os.environ.get("DESK_IMAGE", "requiem-app-linux"), "bash", "-c",
+                        "dbus-daemon --session --address=$DBUS_SESSION_BUS_ADDRESS --fork; exec Xvfb $DISPLAY -screen 0 1280x860x24"],
+                       check=True, stdout=subprocess.DEVNULL, env=ENV)
+        if not wait(lambda: self.run("xdotool", "getdisplaygeometry").returncode == 0, 15, 0.2):
+            raise RuntimeError("no screen")
+
+    def run(self, *args, detach=False) -> subprocess.CompletedProcess:
+        return subprocess.run(["docker", "exec", *(["-d"] if detach else []), self.name, *args], capture_output=True, text=True, env=ENV)
+
+    def open(self) -> None:
+        self.run("bash", "-c", f"exec '{self.app}' >>{self.home}/app.log 2>&1", detach=True)
+
+    def windows(self) -> int:
+        return len(self.run("xdotool", "search", "--onlyvisible", "--name", "^Requiem$").stdout.split())
+
+    def alive(self) -> bool:
+        return self.run("bash", "-c", "grep -lsE '^requiem-app' /proc/[0-9]*/comm").stdout.strip() != ""
+
+    def keys(self, *keys) -> None:
+        self.run("xdotool", "key", "--delay", "60", *keys)
+
+    def type(self, text) -> None:
+        self.run("xdotool", "type", "--delay", "25", text)
+
+    def click(self, x, y) -> None:
+        self.run("xdotool", "mousemove", str(x), str(y), "click", "1")
+
+    def picture(self, name) -> None:
+        self.run("import", "-window", "root", str(self.pictures / f"{name}.png"))
+
+    def player(self, *args) -> str:
+        return self.run("playerctl", "-p", "requiem", *args).stdout.strip()
+
+    def now(self) -> tuple[str, str, float]:
+        at = self.player("position")
+        return self.player("status"), self.player("metadata", "title"), float(at or 0)
+
+    def tray(self) -> None:
+        """A press on the icon. There is no tray here: the order goes to the app, as a tray sends it."""
+        names = self.run("dbus-send", "--session", "--print-reply", "--dest=org.freedesktop.DBus", "/",
+                         "org.freedesktop.DBus.ListNames").stdout.split('"')
+        for name in names:
+            if name.startswith("org.kde.StatusNotifierItem"):
+                self.run("dbus-send", "--session", "--print-reply", f"--dest={name}", "/StatusNotifierItem",
+                         "org.kde.StatusNotifierItem.Activate", "int32:0", "int32:0")
+
+    def close(self) -> None:
+        subprocess.run(["docker", "rm", "-f", self.name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=ENV)
+
+
+def use(report: Report, desk: Desk, base: str, api: httpx.Client, serve) -> None:
+    check = report.check
+    began = time.monotonic()
+    desk.open()
+    check("it opens", wait(lambda: desk.windows() == 1, 40, 0.2))
+    if report.failed:
+        return
+    report.measures["windowSeconds"] = round(time.monotonic() - began, 1)
+    time.sleep(4)
+    desk.picture("1-login")
+    # The name has the focus; the address is before it.
+    desk.keys("shift+Tab", "ctrl+a")
+    desk.type(base)
+    desk.keys("Tab")
+    desk.type("ana")
+    desk.keys("Tab")
+    desk.type("not-her-password")
+    desk.keys("Return")
+    time.sleep(3)
+    desk.picture("2-wrong-password")
+    desk.keys("ctrl+a")
+    desk.type(PASSWORD)
+    desk.keys("Return")
+    time.sleep(5)
+    desk.picture("3-home")
+
+    listed = api.get("/api/library/getPlaylists").json()["subsonic-response"]["playlists"]["playlist"]
+    check("the playlist is on the server", [p["name"] for p in listed] == ["Para el viaje"])
+    # The places come from the pictures.
+    desk.click(75, 236)
+    time.sleep(2)
+    desk.click(467, 393)
+    time.sleep(2)
+    desk.picture("4-playlist")
+    folder = desk.home / ".local/share/io.github.davalonie.requiem/downloads"
+    whole = lambda: len(list(folder.glob("*/*.flac")))  # noqa: E731
+    desk.click(1105, 480)
+    time.sleep(1)
+    desk.picture("4-menu")
+    desk.click(968, 312)
+    check("a song is downloaded", wait(lambda: whole() == 1, 10, 0.3), whole())
+    desk.click(856, 396)
+    check("the playlist is downloaded", wait(lambda: whole() == len(SONGS), 20, 0.3), whole())
+    time.sleep(1)
+    desk.picture("4-download")
+    outside = [str(f) for f in desk.home.rglob("*.flac") if folder not in f.parents]
+    check("nothing is left outside the app's folder", not outside, outside)
+    pressed = time.monotonic()
+    desk.click(658, 396)
+    check("Play sounds", wait(lambda: desk.now()[0] == "Playing" and desk.now()[2] > 0, 15, 0.1), desk.now())
+    report.measures["playSeconds"] = round(time.monotonic() - pressed, 1)
+    time.sleep(3)
+    desk.picture("5-playing")
+    status, title, at = desk.now()
+    check("the system's player says what is playing", title == SONGS[0][0] and at > 2, [status, title, at])
+    shown = desk.player("metadata")
+    check("with its cover and its length", "mpris:artUrl" in shown and f"{SECONDS}000000" in shown, shown.splitlines())
+
+    desk.keys("space")
+    time.sleep(1)
+    held = desk.now()
+    time.sleep(1.5)
+    check("Space pauses", held[0] == "Paused" and desk.now()[2] == held[2], [held, desk.now()])
+    desk.player("play")
+    time.sleep(1)
+    check("the Play key goes on", desk.now()[0] == "Playing", desk.now())
+    desk.player("next")
+    check("the Next key passes one song", wait(lambda: desk.now()[1] == SONGS[1][0], 5, 0.2), desk.now())
+    time.sleep(1)
+    desk.player("position", str(SECONDS - 5))
+    time.sleep(1.5)
+    check("it goes to a second", SECONDS - 5 <= desk.now()[2] < SECONDS - 1, desk.now())
+    check("the next song follows by itself", wait(lambda: desk.now()[:2] == ("Playing", SONGS[2][0]), 12, 0.3), desk.now())
+
+    # Closing the window: the music goes on, and passes to the next song with nobody looking.
+    window = desk.run("xdotool", "search", "--onlyvisible", "--name", "^Requiem$").stdout.split()[0]
+    # The new song has hardly begun: between two of them the app must not take itself for silent, and leave.
+    desk.run("python3", "-c", CLOSE, window)
+    check("closing hides the window", wait(lambda: desk.windows() == 0, 5, 0.2))
+    time.sleep(21)  # Half of it is a listen.
+    desk.player("position", str(SECONDS - 4))
+    check("the music goes on without a window", wait(lambda: desk.now()[:2] == ("Playing", SONGS[3][0]), 15, 0.3), desk.now())
+    desk.tray()
+    check("the tray icon shows the window", wait(lambda: desk.windows() == 1, 5, 0.2))
+    desk.run("python3", "-c", CLOSE, window)
+    wait(lambda: desk.windows() == 0, 5, 0.2)
+    desk.open()
+    check("opening it again shows the same one", wait(lambda: desk.windows() == 1, 10, 0.2) and desk.now()[1] == SONGS[3][0], desk.now())
+    time.sleep(1)
+    desk.picture("6-back")
+    heard = api.get("/api/listening/summary", params={"period": "week"}).json()
+    check("what was heard is in the history", heard["count"] >= 1, heard["count"])
+
+    desk.player("pause")
+    time.sleep(1.5)
+    before = desk.now()
+    desk.keys("ctrl+q")
+    check("Ctrl+Q leaves", wait(lambda: not desk.alive(), 8, 0.2))
+    desk.open()
+    wait(lambda: desk.windows() == 1, 20, 0.2)
+    time.sleep(5)
+    desk.picture("7-restarted")
+    after = desk.now()
+    check("it remembers the session, the queue and the song", after[1] == before[1] and after[0] != "Playing", [before, after])
+    desk.player("play")
+    time.sleep(2.5)
+    again = desk.now()
+    check("and goes on from the same second", again[0] == "Playing" and before[2] - 1 <= again[2] <= before[2] + 4, [before, again])
+    desk.player("pause")
+    desk.keys("ctrl+f")
+    time.sleep(1)
+    desk.type("lisb")
+    time.sleep(3)
+    desk.picture("8-search")
+    desk.click(390, 297)
+    check("the search finds a song and plays it", wait(lambda: desk.now()[:2] == ("Playing", SONGS[1][0]), 8, 0.2), desk.now())
+    kept = desk.home / ".config/io.github.davalonie.requiem/session.json"
+    check("without a keyring, only the person can read the session", kept.stat().st_mode & 0o777 == 0o600)
+
+    # The server goes away: what was downloaded plays, also in an app that opens without it.
+    desk.player("pause")
+    serve(False)
+    desk.click(75, 236)
+    time.sleep(2)
+    desk.keys("ctrl+q")
+    wait(lambda: not desk.alive(), 8, 0.2)
+    desk.open()
+    check("without the server it opens", wait(lambda: desk.windows() == 1, 20, 0.2))
+    time.sleep(5)
+    desk.picture("9-away")
+    desk.click(467, 432)
+    time.sleep(2)
+    desk.picture("9-away-list")
+    desk.click(658, 435)
+    check("without the server the downloaded list plays",
+          wait(lambda: desk.now()[:2] == ("Playing", SONGS[0][0]) and desk.now()[2] > 0, 10, 0.2), desk.now())
+    desk.player("next")
+    check("and its next song", wait(lambda: desk.now()[:2] == ("Playing", SONGS[1][0]) and desk.now()[2] > 0, 8, 0.2), desk.now())
+    desk.click(1100, 20)
+    time.sleep(2)
+    desk.picture("9-kept")
+    desk.player("pause")
+    serve(True)
+    time.sleep(7)
+    desk.picture("9-back")
+
+    # A file of this computer sent to the server.
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-f", "lavfi", "-i", "color=c=red:s=400x400", "-frames:v", "1",
+                    str(desk.home / "c.png")], check=True)
+    desk.run("cp", str(desk.home / "c.png"), "/tmp/c.png")
+    desk.click(75, 236)
+    time.sleep(1)
+    desk.click(336, 156)
+    time.sleep(1.5)
+    desk.click(1126, 399)
+    time.sleep(1)
+    desk.picture("9-cover-menu")
+    desk.click(1003, 451)
+    time.sleep(2)
+    desk.keys("ctrl+l")
+    desk.run("xdotool", "type", "--delay", "250", "/tmp/c.png")  # Slowly: the dialog completes what is typed.
+    time.sleep(1)
+    desk.picture("9-cover-file")
+    desk.keys("Return")
+    cover = lambda: api.get("/api/library/getPlaylists").json()["subsonic-response"]["playlists"]["playlist"][0].get("coverArt", "")  # noqa: E731
+    check("a cover from this computer reaches the server", wait(lambda: cover().startswith("requiem-art-"), 10, 0.3), cover())
+    time.sleep(1)
+    desk.picture("9-cover")
+
+    desk.click(75, 288)
+    time.sleep(1)
+    desk.click(718, 361)
+    time.sleep(2)
+    desk.click(718, 300)
+    desk.keys("End")
+    time.sleep(1.5)
+    desk.picture("9-settings")
+    desk.click(714, 377)
+    time.sleep(1.5)
+    desk.picture("10-leave")
+    desk.keys("Return")
+    check("signing out forgets the session", wait(lambda: not kept.exists(), 6, 0.2))
+    me = api.get("/api/me").status_code
+    check("and only the one of this app", me == 200, me)
+    time.sleep(2)
+    desk.picture("11-login-again")
+
+
+def main(argv: list[str]) -> int:
+    server_binary, app = (Path(a).resolve() for a in argv[:2])
+    pictures = Path(argv[2] if len(argv) > 2 else ROOT / "runtime/app-linux/pictures").resolve()
+    pictures.mkdir(parents=True, exist_ok=True)
+    report = Report()
+    temp = Path(tempfile.mkdtemp(prefix="desktop-app-lab-", dir=ROOT / "runtime"))
+    music, nd_data, data, keys, web, home = (temp / n for n in ("music", "nd-data", "data", "keys", "web", "home"))
+    for folder in (music, nd_data, data, keys, web, home):
+        folder.mkdir(mode=0o700)
+    technical = secrets.token_urlsafe(24)
+    (keys / "managed").write_text("lab\n")
+    (keys / "navidrome-admin.password").write_text(technical + "\n")
+    container = f"requiem-lab-desktop-{secrets.token_hex(4)}"
+    nd_port, app_port = free_port(), free_port()
+    nd, base = f"http://127.0.0.1:{nd_port}", f"http://127.0.0.1:{app_port}"
+    env = {"PATH": os.environ["PATH"], "REQUIEM_LISTEN": f"127.0.0.1:{app_port}", "REQUIEM_DATA_DIR": str(data),
+           "REQUIEM_WEB_DIR": str(web), "MUSIC_DIR": str(music), "NAVIDROME_URL": nd + "/", "MUSIC_KEYS_DIR": str(keys),
+           "MUSIC_COOKIE_SECURE": "false", "MUSIC_PUBLIC_ORIGIN": base, "MUSIC_FREE_SPACE_RESERVE_BYTES": "0"}
+    server = desk = None
+    try:
+        subprocess.run(["docker", "run", "-d", "--name", container, "--label", LABEL, "--user",
+                        f"{os.getuid()}:{os.getgid()}", "-p", f"127.0.0.1:{nd_port}:4533", "-v", f"{music}:{music}:ro",
+                        "-v", f"{nd_data}:/data", "-e", f"ND_MUSICFOLDER={music}", "-e", "ND_DATAFOLDER=/data",
+                        "-e", "ND_SCANNER_SCHEDULE=0", "-e", "ND_ENABLEEXTERNALSERVICES=false",
+                        "-e", "ND_ENABLEINSIGHTSCOLLECTOR=false", f"docker.io/{IMAGE}"],
+                       check=True, stdout=subprocess.DEVNULL, env=ENV)
+        if not wait(lambda: httpx.get(f"{nd}/ping", timeout=2).status_code == 200):
+            raise RuntimeError("Navidrome did not start")
+        httpx.post(f"{nd}/auth/createAdmin", json={"username": "requiem-admin", "password": technical}, timeout=10).raise_for_status()
+
+        def serve(on: bool) -> None:
+            nonlocal server
+            if not on:
+                server.terminate()
+                server.wait(15)
+                return
+            with open(temp / "server.log", "a") as log:
+                server = subprocess.Popen([str(server_binary)], env=env, stdout=log, stderr=log)
+            if not wait(lambda: httpx.get(f"{base}/health", timeout=2).status_code == 200, 20, 0.1):
+                raise RuntimeError("requiem-server did not start: " + (temp / "server.log").read_text()[-2000:])
+        serve(True)
+        api = httpx.Client(base_url=base, timeout=60)
+        made = api.post("/api/setup/admin", json={"username": "ana", "password": PASSWORD})
+        made.raise_for_status()
+        api.headers["X-Session-Id"] = made.json()["sessionId"]
+        seed(music / made.json()["userId"])
+        api.post("/api/rescan").raise_for_status()
+        songs: list[dict] = []
+
+        def found():
+            answer = api.get("/api/library/search3", params={"query": "", "songCount": 9}).json()
+            songs[:] = answer["subsonic-response"].get("searchResult3", {}).get("song", [])
+            return len(songs) == len(SONGS)
+        if not wait(found, 30):
+            raise RuntimeError("the songs were not indexed")
+        by_title = {s["title"]: s["id"] for s in songs}
+        api.get("/api/library/createPlaylist", params={"name": "Para el viaje", "songId": [by_title[s[0]] for s in SONGS]}).raise_for_status()
+        desk = Desk(app, pictures, home)
+        use(report, desk, base, api, serve)
+    finally:
+        if desk is not None:
+            shutil.copy(home / "app.log", pictures / "app.log")
+            desk.close()
+        if server is not None:
+            server.terminate()
+            server.wait(15)
+        subprocess.run(["docker", "rm", "-f", container], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        shutil.rmtree(temp, ignore_errors=True)
+    print(json.dumps({"checks": report.checks, "measures": report.measures}, indent=1, ensure_ascii=False))
+    return 1 if report.failed else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

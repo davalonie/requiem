@@ -1,7 +1,8 @@
 <script>
   import {t,tr} from '../lib/i18n.js';
   import MaterialIcon from './MaterialIcon.svelte';
-  import {mobile} from '../lib/native.js';
+  import {desktop,mobile} from '../lib/native.js';
+  import KeepButton from './KeepButton.svelte';
   import PhoneDownloads from '../components/PhoneDownloads.svelte';
   import ShuffleToggle from './ShuffleToggle.svelte';
   // Read-and-play view of an ordered list of songs: generated lists, library
@@ -35,6 +36,8 @@
   export let busy=false;
   export let onSave=null;
   export let onRefresh=null;
+  /** What the computer app keeps with its button: {kind,id,subtitle,cover}. */
+  export let keep=null;
   // An album or a release shows its cover once in the header: its rows carry the track number instead.
   export let thumbs=true;
   const dispatch=createEventDispatcher();
@@ -65,6 +68,7 @@
   <div class="controls">
     {#if onSave}<button class="ghost" disabled={busy||!rows.length} on:click={onSave} aria-label={$t('detail.saveCopy')} title={$t('detail.saveCopy')}><i aria-hidden="true" class="ph ph-plus-circle"></i></button>{/if}
     {#if onRefresh}<button class="ghost" class:spinning={busy} disabled={busy} on:click={onRefresh} aria-label={$t('detail.refresh')} title={$t('detail.refresh')}><i aria-hidden="true" class="ph ph-arrows-clockwise"></i></button>{/if}
+    {#if desktop&&keep}<KeepButton icon {title} songs={rows.map(r=>r.queue)} {...keep} />{/if}
     <slot name="actions" />
     <span class="spacer"></span>
     <ShuffleToggle />

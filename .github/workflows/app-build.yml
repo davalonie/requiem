@@ -14,23 +14,30 @@ jobs:
         with: {persist-credentials: false}
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v5
         with: {node-version: "24"}
-      - name: Install the pinned toolchain and WebKitGTK
+      - name: Install the pinned toolchain, WebKitGTK and libmpv
         run: |
           rustup show active-toolchain || rustup toolchain install
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libxdo-dev librsvg2-dev
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libxdo-dev librsvg2-dev libmpv-dev
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: |
+            ~/.cargo/bin/wasm-bindgen
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             src-tauri/target
-          key: app-linux-${{ hashFiles('rust-toolchain.toml', 'src-tauri/Cargo.lock') }}
+            target
+          key: app-linux-${{ hashFiles('rust-toolchain.toml', 'src-tauri/Cargo.lock', 'Cargo.lock') }}
+      # The interface of computers carries Requiem Core as WebAssembly, like the web.
+      - name: wasm-bindgen of Cargo.lock
+        run: |
+          version=$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/[^0-9.]/,""); print; exit}' Cargo.lock)
+          [[ $(wasm-bindgen --version 2>/dev/null) == "wasm-bindgen $version" ]] || cargo install wasm-bindgen-cli --version "$version" --locked
       - name: Bundled interface and Tauri command line
         run: |
           npm ci --prefix frontend --ignore-scripts --no-audit --no-fund
           npm ci --prefix src-tauri --no-audit --no-fund
-          npm run --prefix frontend build -- --mode tauri --outDir dist-tauri
+          npm run --prefix frontend build -- --mode desktop --outDir dist-desktop
       - name: Format, lints and tests
         working-directory: src-tauri
         run: |

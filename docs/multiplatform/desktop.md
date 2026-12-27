@@ -12,6 +12,77 @@ the buffer, pause, disconnect and retry. Record the original, light and data-sav
 tested. Check how each target will obtain libmpv, codecs and library dependencies. Document
 licences and test loading on a clean machine before choosing a distribution format.
 
+## The Linux app
+
+A first version to try, with the interface of the web. `src-tauri/src/desktop/` has the parts of the system:
+
+- `server.rs` signs in and keeps the session in the keyring, or in a private file without one. The page is at
+  `requiem://localhost`. What it asks of `/api/` goes to the server with the session, which the page never sees.
+- `audio.rs` plays with libmpv. `frontend/src/platform/desktop/audio.js` gives it the shape of the `<audio>` that the
+  web player already uses, so queue, history and retries are the same code.
+- `media.rs` is MPRIS: media keys and the player of the desktop. `tray.rs` is the icon of the tray, without
+  libraries of the system. GNOME shows it only with an extension.
+- `downloads.rs` keeps the playlists, albums, artists, favourites or songs the person chooses, as they are stored on
+  the server, in `~/.local/share/io.github.davalonie.requiem/downloads`. Nothing goes to the
+  downloads folder of the person. Only the person removes them. They stay after
+  signing out, for the same account. A kept playlist takes its new songs when it is opened. Songs that are not in the
+  library, such as those of YouTube, are not kept.
+- `answers.rs` keeps the last answers of the library, up to 64 MB, until the person signs out.
+
+When the server does not answer, the app says so, shows those answers and asks again every 5 seconds. Core receives
+the songs that are kept and plays only those. Listens wait in the page and are sent afterwards.
+
+Closing the window while something plays or downloads hides it. The tray icon or opening the app again shows it, and
+Ctrl+Q leaves. Space pauses, Ctrl+arrows change song and Ctrl+F searches.
+
+```sh
+tools/app/package.sh   # AppImage and DEB in runtime/app-linux/packages
+```
+
+The AppImage has WebKitGTK, libmpv and the codecs inside. `whole-appimage.sh` adds the libraries that linuxdeploy expects
+in every system, used only where they are missing. It needs the glibc of Debian 13 or newer. The DEB asks `apt` for them.
+
+`tools/lab/desktop_app_lab.py` uses the AppImage as a person would, on a Debian 13 without WebKitGTK or libmpv, with
+FLAC of 1.4 Mbit/s. Tried on 27-12-2026 against 1.0 and the 0.9.1 image, without a sound device.
+
+The design follows the web's on purpose. Missing: Core still runs in the page (WebAssembly) instead of the process, so
+there is no gapless playback. Also signing in with Authentik and measuring the speed: the server is told 8000 kbit/s
+always.
+
+## libmpv on Linux
+
+`plugins/tauri-plugin-playback/src/desktop/` plays one song and prepares the next. Tried on 27-12-2026 with libmpv 0.40 of Debian 13,
+without a sound device:
+
+```sh
+tools/app/linux.sh cargo test --locked -p tauri-plugin-playback
+tools/app/linux.sh cargo build --locked -p tauri-plugin-playback --example listen
+python tools/lab/desktop_audio_lab.py SERVER runtime/app-linux/target/debug/examples/listen
+```
+
+| Tried | Result |
+| --- | --- |
+| Local file: start at a second, pause, seek, end | Works |
+| Original, light and data-saving copies with `X-Session-Id` | All play and seek to 2:30 past what was read, in about 0.5 s (light and original) and 0.01 s (saving) |
+| Next song prepared | Follows by itself. libmpv names the entry in each start and end, so a late event is recognised |
+| Server gone for 4 s during a seek | It goes on by itself, about 10 s after the seek |
+| Certificate nobody vouches for | Refused before sending the request. libmpv accepts any unless `tls-verify` is set |
+| System in Spanish | Works. GTK adopts the decimal comma and libmpv refuses it: the player sets `LC_NUMERIC` to `C` |
+
+What the adapter must take care of:
+
+- **A cut connection ends like a song.** libmpv asks again for several seconds and then reports a normal
+  end. Compare the position with the duration before telling Core `ended`.
+- **Every failure to open looks the same.** 401, 404 and no network are one error. Core needs to tell them
+  apart, so the app must ask the server after a failure, or read the song itself.
+- **Tell the server the speed.** Without `X-Requiem-Ritmo` it sends 768 kbit/s, less than a FLAC needs: a
+  957 kbit/s one stopped to wait. With it, there were no waits after the seek. At the very start a FLAC with
+  a large cover can still wait for about a second.
+
+`libmpv2-sys` (LGPL-2.1) links the library of the system. Debian builds it with GPL-2+ parts, compatible with
+Requiem's GPL-3.0. A DEB can depend on `libmpv2`, which brings FFmpeg and the codecs. The AppImage carries
+over 300 libraries. Still to try: a real sound device, Windows and macOS.
+
 ## With the contract and Tauri base
 
 After [#61](https://github.com/davalonie/requiem/issues/61) and [#64](https://github.com/davalonie/requiem/issues/64), use the [simulated player scenario](platform-contract.md). Bind events

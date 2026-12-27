@@ -39,6 +39,10 @@ export function isMoreView(name) {
 export const searchFor = writable('');
 export function openSearch(text) { searchFor.set(text); showView('search'); }
 
+/** Counts the times «En este equipo» is asked for, which Biblioteca opens. */
+export const keptAsked = writable(0);
+export function openKept() { keptAsked.update(n => n + 1); showView('library'); }
+
 export const libraryArtist = writable(null);
 // returnTo: the view to go back to from the artist's page (Estadisticas, or wherever the player was opened).
 export function openLibraryArtist(id,name) { libraryArtist.set({id,name,returnTo:get(currentView)}); showView('library'); }
