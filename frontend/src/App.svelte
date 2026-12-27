@@ -31,6 +31,7 @@
 
   import Login from './auth/Login.svelte';
   import Sidebar from './components/Sidebar.svelte';
+  import ServerAway from './components/ServerAway.svelte';
   import MobileNav from './components/MobileNav.svelte';
   import MiniPlayer from './components/MiniPlayer.svelte';
   import ExpandedPlayer from './components/ExpandedPlayer.svelte';
@@ -165,6 +166,7 @@
     <div class="flex-1 flex overflow-hidden">
       <Sidebar />
       <main bind:this={mainEl} class="flex-1 overflow-y-auto h-full md:pb-28 relative w-full" id="view">
+        {#if desktop}<ServerAway />{/if}
         {#each Object.entries(VIEWS) as [view,component]}
           {#if visited.has(view)}<div hidden={$currentView!==view}><svelte:component this={component} /></div>{/if}
         {/each}

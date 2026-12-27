@@ -2,7 +2,8 @@
   import {t,tr} from '../lib/i18n.js';
   import MaterialIcon from '../components/MaterialIcon.svelte';
   import {pullRefresh} from '../lib/pullRefresh.js';
-  import {mobile} from '../lib/native.js';
+  import {desktop,mobile} from '../lib/native.js';
+  import KeptMusic from '../components/KeptMusic.svelte';
   import PhoneDownloads from '../components/PhoneDownloads.svelte';
   import PhoneAlbum from '../components/PhoneAlbum.svelte';
   import PhonePlaylist from '../components/PhonePlaylist.svelte';
@@ -12,7 +13,7 @@
   // Biblioteca, as in the app: «Nueva playlist» and «Importar playlist» on top, then the chips Playlists · Albumes ·
   // Artistas · Canciones (the chosen one is remembered). «Tus favoritos» is the first row of Playlists.
   import {tick} from 'svelte';
-  import {libraryArtist} from '../lib/stores/viewStore.js';
+  import {keptAsked,libraryArtist} from '../lib/stores/viewStore.js';
   import Playlists from './Playlists.svelte';
   import ExternalFavorites from '../components/ExternalFavorites.svelte';
   import Liked from './Liked.svelte';
@@ -26,7 +27,7 @@
   import {onMount} from 'svelte';
   import {showView,currentView} from '../lib/stores/viewStore.js';
   import {ALBUM_GRID,albumHash,parseAlbumRoute} from '../lib/albumRoute.js';
-  const TABS=[['playlists','search.playlists'],['albums','collection.albums'],['artists','search.artists'],['songs','search.songs'],...(mobile?[['offline','collection.offline']]:[])];
+  const TABS=[['playlists','search.playlists'],['albums','collection.albums'],['artists','search.artists'],['songs','search.songs'],...(mobile?[['offline','collection.offline']]:desktop?[['offline','kept.title']]:[])];
   const TAB_KEY='requiem:biblioteca';
   const savedTab=()=>{try{const t=localStorage.getItem(TAB_KEY);return TABS.some(([id])=>id===t)?t:'playlists';}catch{return 'playlists';}};
   let insidePlaylist=false,insideArtist=false,phone=null,phoneAlbum=null;
@@ -89,6 +90,7 @@
   $: if(!mobile&&$currentView==='library'&&!location.hash&&tab==='albums')setAddress(detail?albumHash(detail.entry.id):ALBUM_GRID);
   function select(id){tab=id;detail=null;insideArtist=false;setAddress(id==='albums'?ALBUM_GRID:'');if(id==='albums')void loadAlbums();if(id!=='liked')try{localStorage.setItem(TAB_KEY,id);}catch{}}
   if(tab==='albums')void loadAlbums();
+  $: if($keptAsked)select('offline');
   // The two actions live in the Playlists pane (its dialogs); open it first when another chip is chosen.
   async function playlistAction(name){if(tab!=='playlists'){select('playlists');await tick();}playlistsPane?.[name]();}
 </script>
@@ -99,7 +101,7 @@
   {#key phoneAlbum.id}<PhoneAlbum id={phoneAlbum.id} title={phoneAlbum.name} on:back={()=>phoneAlbum=null}/>{/key}
 {:else if detail}
   <PlaylistDetail title={detail.entry.title} eyebrow={$t('collection.album')} description={detail.entry.description||''} meta={detail.meta||''}
-    covers={detail.entry.covers} variant="plain" thumbs={false} rows={detail.rows} loading={detail.loading} notice={detail.notice}
+    covers={detail.entry.covers} variant="plain" thumbs={false} keep={{kind:'album',id:detail.entry.id,subtitle:detail.entry.description}} rows={detail.rows} loading={detail.loading} notice={detail.notice}
     on:back={closeAlbum}><div slot="empty"><p>{$t('collection.albumEmpty')}</p></div></PlaylistDetail>
 {:else}
 <section class="collection" hidden={mobile && (insidePlaylist && tab==='playlists' || insideArtist && tab==='artists' || tab==='liked')}>
@@ -117,6 +119,7 @@
   {/if}
 </section>
 {#if tab==='playlists'}<div class="pane"><Playlists bind:this={playlistsPane} on:detail={e=>insidePlaylist=e.detail} on:favorites={()=>select('liked')} /></div>
+{:else if tab==='offline'&&desktop}<KeptMusic />
 {:else if tab==='offline'}<PhoneDownloads embedded on:collection={e=>phone=e.detail} />
 {:else if tab==='liked'}<Liked on:back={()=>select('playlists')}/><ExternalFavorites />
 {:else if tab==='artists'}<Artists on:detail={e=>insideArtist=e.detail}/>

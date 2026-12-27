@@ -4,9 +4,12 @@
 //! is the person's server: this side adds the session to each request, and the page never sees it. Its audio element
 //! is libmpv (`frontend/src/platform/desktop/audio.js`).
 
+mod answers;
 mod audio;
+mod downloads;
 mod media;
 mod server;
+mod tray;
 
 use tauri::webview::NewWindowResponse;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent, Wry};
@@ -28,6 +31,12 @@ pub fn with_server(builder: tauri::Builder<Wry>) -> tauri::Builder<Wry> {
             server::needs_admin,
             server::sign_in,
             server::save_song,
+            server::server_answers,
+            downloads::downloads_state,
+            downloads::downloads_keep,
+            downloads::downloads_follow,
+            downloads::downloads_remove,
+            downloads::downloads_songs,
             audio::audio_load,
             audio::audio_play,
             audio::audio_pause,
@@ -41,6 +50,7 @@ pub fn with_server(builder: tauri::Builder<Wry>) -> tauri::Builder<Wry> {
         .setup(|app| {
             let handle = app.handle();
             app.manage(server::Server::open(handle)?);
+            downloads::Downloads::start(handle)?;
             app.manage(audio::Audio::start(handle)?);
             app.manage(media::Media::start(handle));
             let address = format!("{SCHEME}://localhost/").parse()?;
@@ -53,12 +63,15 @@ pub fn with_server(builder: tauri::Builder<Wry>) -> tauri::Builder<Wry> {
                     NewWindowResponse::Deny
                 })
                 .build()?;
+            tray::start(handle);
             Ok(())
         })
         .on_window_event(|window, event| {
-            // Closing the window does not stop the music. Opening the app again, or the system's player, shows it.
+            // Closing the window stops neither the music nor the downloads. The tray icon, the system's player or
+            // opening the app again show it.
             if let WindowEvent::CloseRequested { api, .. } = event
-                && window.state::<audio::Audio>().playing()
+                && (window.state::<audio::Audio>().playing()
+                    || window.state::<downloads::Downloads>().busy())
             {
                 api.prevent_close();
                 let _ = window.hide();

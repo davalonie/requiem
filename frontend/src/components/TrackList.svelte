@@ -15,6 +15,7 @@
   import {isExternal,sameSong} from '../lib/externalSongs.js';
   import {downloadRow} from '../lib/jobs.js';
   import {desktop,mobile} from '../lib/native.js';
+  import KeepButton from './KeepButton.svelte';
   import FastScroll from './FastScroll.svelte';
   import {songLabels} from '../lib/fastScroll.js';
   import ShuffleToggle from './ShuffleToggle.svelte';
@@ -25,7 +26,7 @@
   } from '../lib/stores/playerStore.js';
   import { library as libApi, deleteTrack as apiDeleteTrack, coverArtUrl, streamUrl } from '../lib/api.js';
   import { fmtDuration } from '../lib/util.js';
-  import { saveFile, songMenu } from '../lib/trackActions.js';
+  import { songMenu } from '../lib/trackActions.js';
   import { showPlaylistPicker } from '../lib/stores/playlistPickerStore.js';
   import {replaceLocal} from '../lib/playlistEdits.js';
   import {showToast} from '../lib/stores/toastStore.js';
@@ -42,6 +43,8 @@
   /** For a mixed list, the entries its rows add to the song menu (move, remove); `null` for the usual ones. */
   export let rowMenu = null;
   export let onRefresh = null;
+  /** What the computer app keeps with its button: {kind,id,title,subtitle,cover}. A playlist says it by itself. */
+  export let keep = null;
 
   export let playlistName = '';
   /** Fast-scroll labels for `songs` as given (the parent's order); without them, the playlist's position. */
@@ -57,6 +60,7 @@
   /** The search and order of the list; the phone playlist screen sets them from its own search bar. */
   export let filter='', sort='original';
   let touchStart=null;
+  const keptMusic=desktop?.kept.state;
   // One statement for search and order, so going back to the list's own order really restores it.
   $: rows=sortRows(songs.map((song,i)=>({song,i})).filter(({song})=>matchesSearch(filter,song.title,song.artist,song.album)),sort);
   // Rows are drawn in steps of 300 as the end comes near: a library of thousands opens at once instead of
@@ -191,9 +195,9 @@
   {#if playlistName}<h2 class="text-3xl font-semibold my-4">{playlistName}</h2>{/if}
   <div class="actions"><span>{$t('common.songs',{count:songs.length})}</span><button aria-expanded={toolsOpen} on:click={()=>toolsOpen=!toolsOpen}>{$t('tracks.searchSort')}</button>
   <button class="playlist-play" disabled={!songs.length} on:click={playFromHeader}>{$t('tracks.play')}</button>
-  <ShuffleToggle size="sm" />{#if !mobile}<button disabled={!songs.length} aria-expanded={downloadOpen} on:click={()=>downloadOpen=!downloadOpen}>{$t('tracks.download')}</button>{/if}</div>
+  <ShuffleToggle size="sm" />{#if desktop}<KeepButton {songs} {...(keep||{kind:'playlist',id:playlistId,title:playlistName})} />{:else if !mobile}<button disabled={!songs.length} aria-expanded={downloadOpen} on:click={()=>downloadOpen=!downloadOpen}>{$t('tracks.download')}</button>{/if}</div>
   {/if}
-  {#if downloadOpen}<section aria-label={$t('tracks.downloadSongs')} class="music-card max-h-56 overflow-auto"><p>{$t('tracks.downloadHint')}</p>{#each songs as song,i}<a class="block p-3" href={streamUrl(song.id)} download={song.title} on:click={e=>{if(desktop){e.preventDefault();void saveFile(song.id,song.title);}}}>{i+1}. {$t('tracks.downloadOne',{title:song.title})}</a>{/each}</section>{/if}
+  {#if downloadOpen}<section aria-label={$t('tracks.downloadSongs')} class="music-card max-h-56 overflow-auto"><p>{$t('tracks.downloadHint')}</p>{#each songs as song,i}<a class="block p-3" href={streamUrl(song.id)} download={song.title}>{i+1}. {$t('tracks.downloadOne',{title:song.title})}</a>{/each}</section>{/if}
 </div>{/if}
 
 {#if selectMode}
@@ -296,6 +300,7 @@
       <!-- Title / artist -->
       <div class="flex-1 min-w-0 pr-2">
         {#if mobile && $songDownloads[song.id]}<i class="ph ph-download-simple float-right text-requiem-accent" role="img" aria-label={$t($songDownloads[song.id]==='DOWNLOADING'?'tracks.downloadingNow':'tracks.onPhone')}></i>{/if}
+        {#if desktop && $keptMusic.songs[song.id]==='done'}<i class="ph ph-check-circle float-right text-requiem-accent" role="img" title={$t('kept.here')} aria-label={$t('kept.here')}></i>{/if}
         <Marquee text={song.title ?? '—'} cls="font-medium" />
         <Marquee text={(saving?downloadRow(saving).label+' · ':'')+(song.artist??'—')+(mobile?'':' · '+fmtDuration(song.duration))} cls="text-sm text-requiem-muted" />
       </div>

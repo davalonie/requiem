@@ -1,4 +1,4 @@
-import {mobile} from './native.js';
+import {desktop,mobile} from './native.js';
 import {tr} from './i18n.js';
 import {call,library as libApi,saveSongFile,artSize} from './api.js';
 import {toQueueTrack,fromQueueTrack,artUrl} from './homelab.js';
@@ -109,9 +109,19 @@ export async function songMenu(anchor,song,{extra=[],onChange=null,download=true
     {label:tr(starred?'track.unfavourite':'track.favourite'),icon:starred?'ph-fill ph-heart':'ph ph-heart',active:starred,action:favourite},
     rating,
     ...queue,
+    ...(desktop&&download?[keepSong(song)]:[]),
     ...(download?[{label:tr('track.downloadFile'),icon:'ph ph-download-simple',action:()=>saveFile(song.id,song.title)}]:[]),
     ...suggestions,
     ...extra],header);
+}
+
+// One song kept on this computer. One that came with a list leaves with it.
+function keepSong(song){
+  const {rows,songs}=get(desktop.kept.state),alone=rows.some(r=>r.key==='song:'+song.id);
+  return {label:tr(alone?'kept.removeSong':songs[song.id]?'kept.inList':'kept.song'),icon:'ph '+(songs[song.id]?'ph-check-circle':'ph-arrow-circle-down'),
+    disabled:!alone&&!!songs[song.id],
+    action:()=>(alone?desktop.kept.remove('song:'+song.id):desktop.kept.keep({kind:'song',id:song.id,title:song.title,subtitle:song.artist||'',cover:song.coverArt,songs:[song]}))
+      .catch(()=>showToast(tr('kept.failedSave'),'error'))};
 }
 
 // «Descargar a la biblioteca» of a song of YouTube Music, or how its download goes. App.svelte holds the dialog.

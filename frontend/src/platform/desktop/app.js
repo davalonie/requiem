@@ -4,6 +4,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { tr } from '../../lib/i18n.js';
 import { createDesktopAudio } from './audio.js';
+import { createKept } from './kept.js';
 
 const ERRORS = ['address', 'unreachable', 'certificate', 'redirect', 'notRequiem', 'tooMany', 'wrong', 'disabled', 'adminExists', 'failed'];
 
@@ -39,6 +40,8 @@ export function createDesktop() {
     audio: createDesktopAudio(invoke, heard => listen('audio', event => heard(event.payload))),
     /** In the place of `navigator`, for connectMediaSession. */
     navigator: {mediaSession: createMedia()},
+    /** The music kept on this computer, and whether the server answers. */
+    kept: createKept(invoke, listen),
     /** Leaves the song in the downloads folder and answers where. */
     saveSong: (id, title) => invoke('save_song', {id, title}),
     quit: () => invoke('quit'),

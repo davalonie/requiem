@@ -8,6 +8,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_playback::desktop::{Engine, EntryId, Event, Failure, Finish, Media, Output};
 
+use super::downloads::Downloads;
 use super::media::Media as SystemPlayer;
 use super::server::Server;
 
@@ -21,6 +22,8 @@ struct Current {
     load: u64,
     entry: EntryId,
     path: String,
+    /// It plays from the file kept on this computer.
+    kept: bool,
     duration_ms: Option<u64>,
     position_ms: u64,
     whole: bool,
@@ -160,6 +163,13 @@ fn hear(shared: &Shared, app: &AppHandle, event: Option<Event>) -> Vec<Told> {
         Some(Event::Finished { entry, how }) if entry == c.entry && how != Finish::Stopped => {
             shared.playing.store(false, Ordering::Relaxed);
             match how {
+                // The page asks for it again, and then it comes from the server.
+                Finish::Failed(Failure::Source | Failure::Decode) if c.kept => {
+                    if let Some(id) = song_id(&c.path) {
+                        app.state::<Downloads>().broken(id);
+                    }
+                    told.push(Told::Failed { load, code: 2 });
+                }
                 Finish::Failed(Failure::Source) => {
                     // Asked apart: this thread goes on listening.
                     let (app, path) = (app.clone(), c.path.clone());
@@ -228,25 +238,39 @@ fn playable(path: &str) -> bool {
         && !path.contains("..")
 }
 
+fn song_id(path: &str) -> Option<&str> {
+    path.strip_prefix("/api/stream/")?.split('?').next()
+}
+
 /// Opens it paused. The page says when to start, once it has chosen the second.
 #[tauri::command(async)]
 pub fn audio_load(
     audio: State<'_, Audio>,
     server: State<'_, Server>,
+    downloads: State<'_, Downloads>,
     load: u64,
     path: String,
 ) -> Result<(), String> {
     if !playable(&path) {
         return Err("not a song".into());
     }
-    let (url, session) = server.media(&path).ok_or("signed out")?;
-    let media = Media {
-        url,
-        headers: vec![
-            ("X-Session-Id".into(), session),
-            ("X-Requiem-Ritmo".into(), RATE.into()),
-        ],
-        start_ms: 0,
+    let file = song_id(&path).and_then(|id| downloads.file(id));
+    let kept = file.is_some();
+    let media = if let Some(file) = file {
+        Media {
+            url: file.display().to_string(),
+            ..Media::default()
+        }
+    } else {
+        let (url, session) = server.media(&path).ok_or("signed out")?;
+        Media {
+            url,
+            headers: vec![
+                ("X-Session-Id".into(), session),
+                ("X-Requiem-Ritmo".into(), RATE.into()),
+            ],
+            start_ms: 0,
+        }
     };
     // Held while loading: the first event finds the entry it is of.
     let mut current = audio.0.current();
@@ -260,6 +284,7 @@ pub fn audio_load(
         load,
         entry,
         path,
+        kept,
         duration_ms: None,
         position_ms: 0,
         whole: false,

@@ -2,6 +2,7 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, RwLock};
 use std::time::Duration;
 
@@ -9,7 +10,10 @@ use reqwest::header::{self, HeaderMap, HeaderName, HeaderValue};
 use reqwest::{Client, StatusCode, Url};
 use serde::{Deserialize, Serialize};
 use tauri::http::{Request, Response};
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
+
+use super::answers::{Answers, worth};
+use super::downloads::Downloads;
 
 const KEYRING: (&str, &str) = ("io.github.davalonie.requiem", "session");
 /// Covers already seen: the page does not keep what comes from its own scheme.
@@ -81,7 +85,12 @@ impl Covers {
 }
 
 pub struct Server {
+    app: AppHandle,
     client: Client,
+    answers: Answers,
+    /// The server does not answer. Meanwhile the page has what was kept of it.
+    away: AtomicBool,
+    looking: AtomicBool,
     account: RwLock<Option<Account>>,
     covers: Mutex<Covers>,
     folder: PathBuf,
@@ -100,7 +109,11 @@ impl Server {
             .build()?;
         let account = remembered(&folder);
         Ok(Self {
+            app: app.clone(),
             client,
+            answers: Answers::open(app.path().app_cache_dir()?.join("answers")),
+            away: AtomicBool::new(false),
+            looking: AtomicBool::new(false),
             account: RwLock::new(account),
             covers: Mutex::default(),
             folder,
@@ -117,6 +130,74 @@ impl Server {
     fn set_account(&self, account: Option<Account>) {
         *self.account.write().unwrap_or_else(|e| e.into_inner()) = account;
         *self.covers.lock().unwrap_or_else(|e| e.into_inner()) = Covers::default();
+    }
+
+    /// The name of the folder of whoever is signed in: another person or another server has another.
+    pub fn home(&self) -> Option<String> {
+        let account = self.account()?;
+        let name = format!("{} {}", account.server, account.user_id);
+        let plain = |c: char| if c.is_ascii_alphanumeric() { c } else { '_' };
+        Some(name.chars().map(plain).take(200).collect())
+    }
+
+    /// Something of the server as it is stored, to keep it. `None` when it does not answer.
+    pub async fn whole(&self, path: &str) -> Option<reqwest::Response> {
+        let (address, session) = self.media(path)?;
+        let request = self
+            .client
+            .get(address)
+            .header("X-Session-Id", session)
+            .header("X-Requiem-Transfer", "download");
+        let answer = request.send().await.ok();
+        if answer.is_none() {
+            self.missed();
+        }
+        answer
+    }
+
+    async fn answers(&self) -> bool {
+        let Some(account) = self.account() else {
+            return true;
+        };
+        let request = self.client.get(format!("{}/api/setup", account.server));
+        let answer = request.timeout(Duration::from_secs(5)).send().await;
+        answer.is_ok_and(|a| !a.status().is_server_error())
+    }
+
+    /// A request found nobody. If the server really is away, the page is told, and told again when it is back.
+    fn missed(&self) {
+        if self.looking.swap(true, Ordering::Relaxed) {
+            return;
+        }
+        let app = self.app.clone();
+        tauri::async_runtime::spawn(async move {
+            let server = app.state::<Self>();
+            while !server.answers().await {
+                if !server.away.swap(true, Ordering::Relaxed) {
+                    let _ = app.emit("server", false);
+                }
+                tokio::time::sleep(Duration::from_secs(5)).await;
+            }
+            server.looking.store(false, Ordering::Relaxed);
+            if server.away.swap(false, Ordering::Relaxed) {
+                let _ = app.emit("server", true);
+                app.state::<Downloads>().go_on();
+            }
+        });
+    }
+
+    /// What is kept on this computer of something the server cannot give now.
+    fn kept(&self, path: &str, is_cover: bool) -> Option<Response<Vec<u8>>> {
+        if is_cover {
+            let url = Url::parse("http://x").ok()?.join(path).ok()?;
+            let id = url.query_pairs().find(|(name, _)| name == "id")?.1;
+            return Some(Response::new(self.app.state::<Downloads>().cover(&id)?));
+        }
+        let bytes = self.answers.find(&self.home()?, path)?;
+        Response::builder()
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(bytes)
+            .ok()
     }
 
     /// The address and the session of something of the server, for the player.
@@ -166,6 +247,13 @@ impl Server {
                 return answer;
             }
         }
+        let worth = request.method() == "GET" && worth(&path);
+        let away = self.away.load(Ordering::Relaxed);
+        if away && (worth || is_cover) {
+            return self
+                .kept(&path, is_cover)
+                .unwrap_or_else(|| plain(StatusCode::BAD_GATEWAY));
+        }
         let (parts, body) = request.into_parts();
         let mut outgoing = self
             .client
@@ -175,8 +263,23 @@ impl Server {
         if !body.is_empty() {
             outgoing = outgoing.body(body);
         }
-        let Ok(incoming) = outgoing.send().await else {
-            return plain(StatusCode::BAD_GATEWAY);
+        let sent = outgoing.send().await;
+        if sent.is_err() {
+            self.missed();
+        }
+        // A proxy in front of the server answers these when there is nobody behind.
+        let incoming = sent.ok().filter(|a| {
+            !(worth || is_cover)
+                || !matches!(
+                    a.status(),
+                    StatusCode::BAD_GATEWAY | StatusCode::GATEWAY_TIMEOUT
+                )
+        });
+        let Some(incoming) = incoming else {
+            return (worth || is_cover)
+                .then(|| self.kept(&path, is_cover))
+                .flatten()
+                .unwrap_or_else(|| plain(StatusCode::BAD_GATEWAY));
         };
         let mut answer = Response::builder().status(incoming.status());
         for name in &ANSWERED {
@@ -193,7 +296,17 @@ impl Server {
             let mut covers = self.covers.lock().unwrap_or_else(|e| e.into_inner());
             covers.keep(path.clone(), (kind, bytes.to_vec()));
         }
+        if success
+            && worth
+            && let Some(home) = self.home()
+        {
+            self.answers.keep(&home, &path, &bytes);
+        }
         if success && path == "/api/logout" {
+            // The downloads stay for when the same person comes back.
+            if let Some(home) = self.home() {
+                self.answers.forget(&home);
+            }
             self.set_account(None);
             forget(&self.folder).await;
         }
@@ -256,6 +369,12 @@ pub fn login_defaults(server: State<'_, Server>) -> Defaults {
         .ok()
         .and_then(|raw| serde_json::from_slice(&raw).ok())
         .unwrap_or_default()
+}
+
+/// Whether the server answers, for a page that opens when it was already known.
+#[tauri::command]
+pub fn server_answers(server: State<'_, Server>) -> bool {
+    !server.away.load(Ordering::Relaxed)
 }
 
 /// Whether that server still has no administrator.
@@ -368,17 +487,10 @@ pub async fn save_song(
     {
         return Err("failed".into());
     }
-    let (address, session) = state
-        .media(&format!("/api/stream/{id}"))
-        .ok_or("signedOut")?;
     let mut answer = state
-        .client
-        .get(address)
-        .header("X-Session-Id", session)
-        .header("X-Requiem-Transfer", "download")
-        .send()
+        .whole(&format!("/api/stream/{id}"))
         .await
-        .map_err(|_| "unreachable")?;
+        .ok_or("unreachable")?;
     if !answer.status().is_success() {
         return Err("failed".into());
     }
@@ -411,7 +523,7 @@ pub async fn save_song(
     Ok(path.display().to_string())
 }
 
-fn extension(kind: &str) -> &'static str {
+pub fn extension(kind: &str) -> &'static str {
     match kind.split(';').next().unwrap_or_default().trim() {
         "audio/flac" | "audio/x-flac" => "flac",
         "audio/mpeg" | "audio/mp3" => "mp3",
@@ -495,7 +607,7 @@ async fn remember(folder: &Path, account: &Account) {
     .await;
 }
 
-fn private(path: &Path, text: &str) -> std::io::Result<()> {
+pub fn private(path: &Path, text: &str) -> std::io::Result<()> {
     use std::io::Write;
     use std::os::unix::fs::OpenOptionsExt;
     let _ = std::fs::remove_file(path);

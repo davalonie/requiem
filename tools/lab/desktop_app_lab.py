@@ -101,11 +101,20 @@ class Desk:
         at = self.player("position")
         return self.player("status"), self.player("metadata", "title"), float(at or 0)
 
+    def tray(self) -> None:
+        """A press on the icon. There is no tray here: the order goes to the app, as a tray sends it."""
+        names = self.run("dbus-send", "--session", "--print-reply", "--dest=org.freedesktop.DBus", "/",
+                         "org.freedesktop.DBus.ListNames").stdout.split('"')
+        for name in names:
+            if name.startswith("org.kde.StatusNotifierItem"):
+                self.run("dbus-send", "--session", "--print-reply", f"--dest={name}", "/StatusNotifierItem",
+                         "org.kde.StatusNotifierItem.Activate", "int32:0", "int32:0")
+
     def close(self) -> None:
         subprocess.run(["docker", "rm", "-f", self.name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=ENV)
 
 
-def use(report: Report, desk: Desk, base: str, api: httpx.Client) -> None:
+def use(report: Report, desk: Desk, base: str, api: httpx.Client, serve) -> None:
     check = report.check
     began = time.monotonic()
     desk.open()
@@ -140,15 +149,17 @@ def use(report: Report, desk: Desk, base: str, api: httpx.Client) -> None:
     time.sleep(2)
     desk.picture("4-playlist")
     desk.click(856, 396)
+    folder = desk.home / ".local/share/io.github.davalonie.requiem/downloads"
+    whole = lambda: len(list(folder.glob("*/*.flac")))  # noqa: E731
+    check("the playlist is downloaded", wait(lambda: whole() == len(SONGS), 20, 0.3), whole())
     time.sleep(1)
     desk.picture("4-download")
-    desk.click(400, 500)
-    time.sleep(1.5)
-    desk.picture("4-saved")
-    check("a song is saved in the downloads folder",
-          wait(lambda: any(f.stat().st_size > 1_000_000 for f in desk.home.glob("*/*.flac")), 10, 0.3), [str(f.relative_to(desk.home)) for f in desk.home.glob("*/*.*")])
-    desk.click(856, 396)
+    desk.click(1105, 480)
     time.sleep(1)
+    desk.picture("4-menu")
+    desk.click(968, 353)
+    check("a song is saved in the downloads folder",
+          wait(lambda: any(f.stat().st_size > 1_000_000 for f in desk.home.glob("*/*.flac")), 10, 0.3))
     pressed = time.monotonic()
     desk.click(658, 396)
     check("Play sounds", wait(lambda: desk.now()[0] == "Playing" and desk.now()[2] > 0, 15, 0.1), desk.now())
@@ -183,6 +194,10 @@ def use(report: Report, desk: Desk, base: str, api: httpx.Client) -> None:
     time.sleep(21)  # Half of it is a listen.
     desk.player("position", str(SECONDS - 4))
     check("the music goes on without a window", wait(lambda: desk.now()[:2] == ("Playing", SONGS[3][0]), 15, 0.3), desk.now())
+    desk.tray()
+    check("the tray icon shows the window", wait(lambda: desk.windows() == 1, 5, 0.2))
+    desk.run("python3", "-c", CLOSE, window)
+    wait(lambda: desk.windows() == 0, 5, 0.2)
     desk.open()
     check("opening it again shows the same one", wait(lambda: desk.windows() == 1, 10, 0.2) and desk.now()[1] == SONGS[3][0], desk.now())
     time.sleep(1)
@@ -215,6 +230,33 @@ def use(report: Report, desk: Desk, base: str, api: httpx.Client) -> None:
     check("the search finds a song and plays it", wait(lambda: desk.now()[:2] == ("Playing", SONGS[1][0]), 8, 0.2), desk.now())
     kept = desk.home / ".config/io.github.davalonie.requiem/session.json"
     check("without a keyring, only the person can read the session", kept.stat().st_mode & 0o777 == 0o600)
+
+    # The server goes away: what was downloaded plays, also in an app that opens without it.
+    desk.player("pause")
+    serve(False)
+    desk.click(75, 236)
+    time.sleep(2)
+    desk.keys("ctrl+q")
+    wait(lambda: not desk.alive(), 8, 0.2)
+    desk.open()
+    check("without the server it opens", wait(lambda: desk.windows() == 1, 20, 0.2))
+    time.sleep(5)
+    desk.picture("9-away")
+    desk.click(467, 432)
+    time.sleep(2)
+    desk.picture("9-away-list")
+    desk.click(658, 435)
+    check("without the server the downloaded list plays",
+          wait(lambda: desk.now()[:2] == ("Playing", SONGS[0][0]) and desk.now()[2] > 0, 10, 0.2), desk.now())
+    desk.player("next")
+    check("and its next song", wait(lambda: desk.now()[:2] == ("Playing", SONGS[1][0]) and desk.now()[2] > 0, 8, 0.2), desk.now())
+    desk.click(1100, 20)
+    time.sleep(2)
+    desk.picture("9-kept")
+    desk.player("pause")
+    serve(True)
+    time.sleep(7)
+    desk.picture("9-back")
 
     desk.click(75, 288)
     time.sleep(1)
@@ -264,10 +306,18 @@ def main(argv: list[str]) -> int:
         if not wait(lambda: httpx.get(f"{nd}/ping", timeout=2).status_code == 200):
             raise RuntimeError("Navidrome did not start")
         httpx.post(f"{nd}/auth/createAdmin", json={"username": "requiem-admin", "password": technical}, timeout=10).raise_for_status()
-        with open(temp / "server.log", "w") as log:
-            server = subprocess.Popen([str(server_binary)], env=env, stdout=log, stderr=log)
-        if not wait(lambda: httpx.get(f"{base}/health", timeout=2).status_code == 200, 20, 0.1):
-            raise RuntimeError("requiem-server did not start: " + (temp / "server.log").read_text()[-2000:])
+
+        def serve(on: bool) -> None:
+            nonlocal server
+            if not on:
+                server.terminate()
+                server.wait(15)
+                return
+            with open(temp / "server.log", "a") as log:
+                server = subprocess.Popen([str(server_binary)], env=env, stdout=log, stderr=log)
+            if not wait(lambda: httpx.get(f"{base}/health", timeout=2).status_code == 200, 20, 0.1):
+                raise RuntimeError("requiem-server did not start: " + (temp / "server.log").read_text()[-2000:])
+        serve(True)
         api = httpx.Client(base_url=base, timeout=60)
         made = api.post("/api/setup/admin", json={"username": "ana", "password": PASSWORD})
         made.raise_for_status()
@@ -285,7 +335,7 @@ def main(argv: list[str]) -> int:
         by_title = {s["title"]: s["id"] for s in songs}
         api.get("/api/library/createPlaylist", params={"name": "Para el viaje", "songId": [by_title[s[0]] for s in SONGS]}).raise_for_status()
         desk = Desk(app, pictures, home)
-        use(report, desk, base, api)
+        use(report, desk, base, api, serve)
     finally:
         if desk is not None:
             shutil.copy(home / "app.log", pictures / "app.log")

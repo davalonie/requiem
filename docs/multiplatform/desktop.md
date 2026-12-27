@@ -14,16 +14,25 @@ licences and test loading on a clean machine before choosing a distribution form
 
 ## The Linux app
 
-A first version to try, with the interface of the web. `src-tauri/src/desktop/` has the three parts of the system:
+A first version to try, with the interface of the web. `src-tauri/src/desktop/` has the parts of the system:
 
 - `server.rs` signs in and keeps the session in the keyring, or in a private file without one. The page is at
   `requiem://localhost`. What it asks of `/api/` goes to the server with the session, which the page never sees.
 - `audio.rs` plays with libmpv. `frontend/src/platform/desktop/audio.js` gives it the shape of the `<audio>` that the
   web player already uses, so queue, history and retries are the same code.
-- `media.rs` is MPRIS: media keys and the player of the desktop.
+- `media.rs` is MPRIS: media keys and the player of the desktop. `tray.rs` is the icon of the tray, without
+  libraries of the system. GNOME shows it only with an extension.
+- `downloads.rs` keeps the playlists, albums, artists, favourites or songs the person chooses, as they are stored on
+  the server, in `~/.local/share/io.github.davalonie.requiem/downloads`. Only the person removes them. They stay after
+  signing out, for the same account. A kept playlist takes its new songs when it is opened. Songs that are not in the
+  library, such as those of YouTube, are not kept.
+- `answers.rs` keeps the last answers of the library, up to 64 MB, until the person signs out.
 
-Closing the window while something plays hides it. Opening the app again shows it, and Ctrl+Q leaves. Space pauses,
-Ctrl+arrows change song and Ctrl+F searches.
+When the server does not answer, the app says so, shows those answers and asks again every 5 seconds. Core receives
+the songs that are kept and plays only those. Listens wait in the page and are sent afterwards.
+
+Closing the window while something plays or downloads hides it. The tray icon or opening the app again shows it, and
+Ctrl+Q leaves. Space pauses, Ctrl+arrows change song and Ctrl+F searches.
 
 ```sh
 tools/app/package.sh   # AppImage and DEB in runtime/app-linux/packages
@@ -35,9 +44,9 @@ in every system, used only where they are missing. It needs the glibc of Debian 
 `tools/lab/desktop_app_lab.py` uses the AppImage as a person would, on a Debian 13 without WebKitGTK or libmpv, with
 FLAC of 1.4 Mbit/s. Tried on 27-12-2026 against 1.0 and the 0.9.1 image, without a sound device.
 
-Missing: Core still runs in the page (WebAssembly) instead of the process, so there is no gapless playback. Also the
-design for computers, the tray, offline downloads, signing in with Authentik and measuring the speed: the server is told
-8000 kbit/s always.
+The design follows the web's on purpose. Missing: Core still runs in the page (WebAssembly) instead of the process, so
+there is no gapless playback. Also signing in with Authentik and measuring the speed: the server is told 8000 kbit/s
+always.
 
 ## libmpv on Linux
 

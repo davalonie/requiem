@@ -111,7 +111,8 @@ function session(){
     capabilities:{mediaControls:!!desktop||typeof navigator!=='undefined'&&!!navigator.mediaSession}});
   host.account=owner;
   copies=createCopies(newCopies(),owner,{audio:_audio});
-  if(typeof navigator!=='undefined'&&navigator.onLine===false)host.device(false);
+  if(desktop)host.device(desktop.kept.online(),desktop.kept.ready());
+  else if(typeof navigator!=='undefined'&&navigator.onLine===false)host.device(false);
   migrateLastTrack(host,owner);
   publish(host.view());
   return host;
@@ -241,8 +242,12 @@ export function initAudio(audioEl) {
   });
 
   window.addEventListener('beforeunload', saveLastTrack);
-  window.addEventListener('offline',()=>host?.device(false));
-  window.addEventListener('online',()=>host?.device(true));
+  // A computer asks its server, which may be away with the network on.
+  if(desktop)desktop.kept.follow((online,ready)=>{host?.device(online,ready);if(online)void flushListens();});
+  else{
+    window.addEventListener('offline',()=>host?.device(false));
+    window.addEventListener('online',()=>host?.device(true));
+  }
   void loadSession().then(()=>session());
   void flushListens();
 }

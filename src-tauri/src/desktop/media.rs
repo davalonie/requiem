@@ -22,6 +22,12 @@ struct Pressed {
     seconds: Option<f64>,
 }
 
+/// A button pressed out of the window.
+pub fn press(app: &AppHandle, action: &'static str) {
+    let seconds = None;
+    let _ = app.emit("media", Pressed { action, seconds });
+}
+
 impl Media {
     pub fn start(app: &AppHandle) -> Self {
         let controls = controls(app.clone())
