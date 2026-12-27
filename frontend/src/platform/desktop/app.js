@@ -42,8 +42,6 @@ export function createDesktop() {
     navigator: {mediaSession: createMedia()},
     /** The music kept on this computer, and whether the server answers. */
     kept: createKept(invoke, listen),
-    /** Leaves the song in the downloads folder and answers where. */
-    saveSong: (id, title) => invoke('save_song', {id, title}),
     quit: () => invoke('quit'),
   };
 }

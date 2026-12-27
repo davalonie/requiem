@@ -471,58 +471,6 @@ fn untrusted(error: &reqwest::Error) -> bool {
     false
 }
 
-/// Leaves the whole song in the person's downloads folder and answers its path.
-#[tauri::command]
-pub async fn save_song(
-    app: AppHandle,
-    state: State<'_, Server>,
-    id: String,
-    title: String,
-) -> Result<String, String> {
-    use tokio::io::AsyncWriteExt;
-    if id.is_empty()
-        || !id
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b))
-    {
-        return Err("failed".into());
-    }
-    let mut answer = state
-        .whole(&format!("/api/stream/{id}"))
-        .await
-        .ok_or("unreachable")?;
-    if !answer.status().is_success() {
-        return Err("failed".into());
-    }
-    let kind = answer
-        .headers()
-        .get(header::CONTENT_TYPE)
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or_default();
-    // A system without a desktop environment may not say where its downloads are.
-    let folder = app
-        .path()
-        .download_dir()
-        .or_else(|_| app.path().home_dir().map(|home| home.join("Downloads")))
-        .map_err(|e| e.to_string())?;
-    tokio::fs::create_dir_all(&folder)
-        .await
-        .map_err(|_| "disk")?;
-    let (path, mut file) = new_file(&folder, &file_name(&title), extension(kind)).await?;
-    let written = async {
-        while let Some(piece) = answer.chunk().await.map_err(|_| "unreachable")? {
-            file.write_all(&piece).await.map_err(|_| "disk")?;
-        }
-        file.flush().await.map_err(|_| "disk")
-    }
-    .await;
-    if let Err(why) = written {
-        let _ = tokio::fs::remove_file(&path).await;
-        return Err(why.into());
-    }
-    Ok(path.display().to_string())
-}
-
 pub fn extension(kind: &str) -> &'static str {
     match kind.split(';').next().unwrap_or_default().trim() {
         "audio/flac" | "audio/x-flac" => "flac",
@@ -533,38 +481,6 @@ pub fn extension(kind: &str) -> &'static str {
         "audio/wav" | "audio/x-wav" => "wav",
         _ => "audio",
     }
-}
-
-fn file_name(title: &str) -> String {
-    let clean: String = title
-        .chars()
-        .map(|c| if c == '/' || c.is_control() { ' ' } else { c })
-        .take(80)
-        .collect();
-    let clean = clean.trim_start_matches(['.', ' ']).trim_end();
-    if clean.is_empty() { "Requiem" } else { clean }.to_owned()
-}
-
-/// Never over a file that is there already.
-async fn new_file(
-    folder: &Path,
-    name: &str,
-    extension: &str,
-) -> Result<(PathBuf, tokio::fs::File), String> {
-    for n in 1..1_000 {
-        let number = if n == 1 {
-            String::new()
-        } else {
-            format!(" ({n})")
-        };
-        let path = folder.join(format!("{name}{number}.{extension}"));
-        match tokio::fs::File::create_new(&path).await {
-            Ok(file) => return Ok((path, file)),
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
-            Err(_) => return Err("disk".into()),
-        }
-    }
-    Err("disk".into())
 }
 
 // The session is kept in the system's keyring. A computer without one keeps it in a file that only this person reads.
@@ -667,13 +583,6 @@ mod tests {
         let passed = asked(&headers);
         assert_eq!(passed.len(), 2);
         assert!(passed.contains_key("range") && passed.contains_key("x-music-owner"));
-    }
-
-    #[test]
-    fn a_title_stays_inside_the_folder() {
-        assert_eq!(file_name("../../.bashrc"), "bashrc");
-        assert_eq!(file_name("AC/DC"), "AC DC");
-        assert_eq!(file_name(".."), "Requiem");
     }
 
     #[test]

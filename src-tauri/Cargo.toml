@@ -63,6 +63,7 @@ tauri-plugin-playback = { path = "../plugins/tauri-plugin-playback" }
 [target.'cfg(target_os = "linux")'.dependencies]
 tauri = { workspace = true, features = ["x11"] }
 tauri-plugin-single-instance = "2.5.5"
+glib = "0.22"
 ksni = "0.4.0"
 keyring = { version = "3.6", default-features = false, features = ["async-secret-service", "crypto-rust", "tokio"] }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots", "stream"] }

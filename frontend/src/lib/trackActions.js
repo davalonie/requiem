@@ -22,9 +22,9 @@ const changed=()=>window.dispatchEvent(new Event('music-preferences'));
 // One song menu everywhere: the song it applies to, favourite, inline rating, queue, playlist
 // and download, followed by whatever the screen adds (remove from this list, select, delete...).
 // `song` is a queue-shaped song (library song or external reference).
-/** On a computer app the file goes to the downloads folder, and this says so. */
-export const saveFile=(id,title)=>saveSongFile(id,title||tr('track.fileName'))
-  .then(path=>path&&showToast(tr('track.fileSaved',{path}))).catch(()=>showToast(tr('track.fileFailed'),'error'));
+/** The web gives the file to the browser. The computer app keeps the song in its own folder. */
+export const downloadItem=song=>desktop?keepSong(song)
+  :{label:tr('track.downloadFile'),icon:'ph ph-download-simple',action:()=>saveSongFile(song.id,song.title||tr('track.fileName'))};
 
 export async function songMenu(anchor,song,{extra=[],onChange=null,download=true}={}){
   const external=isPreview(song)||(song._musicTrack&&song._musicTrack.source!=='navidrome');
@@ -109,8 +109,7 @@ export async function songMenu(anchor,song,{extra=[],onChange=null,download=true
     {label:tr(starred?'track.unfavourite':'track.favourite'),icon:starred?'ph-fill ph-heart':'ph ph-heart',active:starred,action:favourite},
     rating,
     ...queue,
-    ...(desktop&&download?[keepSong(song)]:[]),
-    ...(download?[{label:tr('track.downloadFile'),icon:'ph ph-download-simple',action:()=>saveFile(song.id,song.title)}]:[]),
+    ...(download?[downloadItem(song)]:[]),
     ...suggestions,
     ...extra],header);
 }

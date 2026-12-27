@@ -17,6 +17,8 @@ use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent, W
 pub const SCHEME: &str = "requiem";
 
 pub fn with_server(builder: tauri::Builder<Wry>) -> tauri::Builder<Wry> {
+    // The window takes this name, and the desktop finds its icon in `Requiem.desktop` by it.
+    glib::set_prgname(Some("Requiem"));
     builder
         // First, so that a second start only shows the window of the first.
         .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
@@ -30,7 +32,6 @@ pub fn with_server(builder: tauri::Builder<Wry>) -> tauri::Builder<Wry> {
             server::login_defaults,
             server::needs_admin,
             server::sign_in,
-            server::save_song,
             server::server_answers,
             downloads::downloads_state,
             downloads::downloads_keep,

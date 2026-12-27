@@ -23,7 +23,8 @@ A first version to try, with the interface of the web. `src-tauri/src/desktop/` 
 - `media.rs` is MPRIS: media keys and the player of the desktop. `tray.rs` is the icon of the tray, without
   libraries of the system. GNOME shows it only with an extension.
 - `downloads.rs` keeps the playlists, albums, artists, favourites or songs the person chooses, as they are stored on
-  the server, in `~/.local/share/io.github.davalonie.requiem/downloads`. Only the person removes them. They stay after
+  the server, in `~/.local/share/io.github.davalonie.requiem/downloads`. Nothing goes to the
+  downloads folder of the person. Only the person removes them. They stay after
   signing out, for the same account. A kept playlist takes its new songs when it is opened. Songs that are not in the
   library, such as those of YouTube, are not kept.
 - `answers.rs` keeps the last answers of the library, up to 64 MB, until the person signs out.

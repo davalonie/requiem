@@ -148,18 +148,19 @@ def use(report: Report, desk: Desk, base: str, api: httpx.Client, serve) -> None
     desk.click(467, 393)
     time.sleep(2)
     desk.picture("4-playlist")
-    desk.click(856, 396)
     folder = desk.home / ".local/share/io.github.davalonie.requiem/downloads"
     whole = lambda: len(list(folder.glob("*/*.flac")))  # noqa: E731
-    check("the playlist is downloaded", wait(lambda: whole() == len(SONGS), 20, 0.3), whole())
-    time.sleep(1)
-    desk.picture("4-download")
     desk.click(1105, 480)
     time.sleep(1)
     desk.picture("4-menu")
-    desk.click(968, 353)
-    check("a song is saved in the downloads folder",
-          wait(lambda: any(f.stat().st_size > 1_000_000 for f in desk.home.glob("*/*.flac")), 10, 0.3))
+    desk.click(968, 312)
+    check("a song is downloaded", wait(lambda: whole() == 1, 10, 0.3), whole())
+    desk.click(856, 396)
+    check("the playlist is downloaded", wait(lambda: whole() == len(SONGS), 20, 0.3), whole())
+    time.sleep(1)
+    desk.picture("4-download")
+    outside = [str(f) for f in desk.home.rglob("*.flac") if folder not in f.parents]
+    check("nothing is left outside the app's folder", not outside, outside)
     pressed = time.monotonic()
     desk.click(658, 396)
     check("Play sounds", wait(lambda: desk.now()[0] == "Playing" and desk.now()[2] > 0, 15, 0.1), desk.now())

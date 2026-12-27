@@ -18,6 +18,6 @@
   "bundle": {
     "targets": ["appimage", "deb"],
     "shortDescription": "Tu biblioteca de música personal",
-    "linux": { "deb": { "depends": ["libmpv2"], "section": "sound" } }
+    "linux": { "deb": { "depends": ["libmpv2"], "section": "sound", "desktopTemplate": "requiem.desktop.hbs" } }
   }
 }
