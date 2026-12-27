@@ -16,6 +16,8 @@ export default {
   'track.blockSong': ['No recomendar esta canción', 'Do not suggest this song'],
   'track.blockArtist': ['No recomendar a {name}', 'Do not suggest {name}'],
   'track.downloadFile': ['Descargar archivo', 'Download file'],
+  'track.fileSaved': ['Guardada en {path}', 'Saved to {path}'],
+  'track.fileFailed': ['No se pudo guardar la canción.', 'Could not save the song.'],
   'track.fileName': ['cancion', 'song'],
   'phone.none': ['Descargar en el teléfono', 'Download to the phone'],
   'phone.downloading': ['Descargando… (toca para cancelar)', 'Downloading… (tap to cancel)'],

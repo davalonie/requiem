@@ -1,4 +1,4 @@
-import { mobile } from '../native.js';
+import { desktop, mobile } from '../native.js';
 import {tr} from '../i18n.js';
 import { command, observeNativePlayer, holdPlaying, nativeSteps } from './nativePlayback.js';
 import { writable, derived, get } from 'svelte/store';
@@ -108,7 +108,7 @@ function session(){
   host=createPlaybackHost({Session,account:owner,engine,storage:storage(),suggest,decorate,onChange:publish,onLoad,onSkips,onListen,onNowPlaying:track=>_scrobble(track,false),
     // Without room in the browser the music goes on; only the next visit starts without this queue.
     onStorageError:()=>{if(!warned){warned=true;toast(tr('player.queueStorage'),'error');}},
-    capabilities:{mediaControls:typeof navigator!=='undefined'&&!!navigator.mediaSession}});
+    capabilities:{mediaControls:!!desktop||typeof navigator!=='undefined'&&!!navigator.mediaSession}});
   host.account=owner;
   copies=createCopies(newCopies(),owner,{audio:_audio});
   if(typeof navigator!=='undefined'&&navigator.onLine===false)host.device(false);
@@ -201,9 +201,9 @@ export function initAudio(audioEl) {
 
   // Lock screen, notification and headset buttons. A preview is not announced as the queue.
   // They name the song they saw, so a press racing the end of a song never advances twice.
-  const nav=typeof navigator==='undefined'?null:navigator;
+  const nav=desktop?.navigator??(typeof navigator==='undefined'?null:navigator);
   const seen=()=>host?.snapshot.current?{expectedCurrent:host.snapshot.current}:{};
-  const media=connectMediaSession(nav,typeof MediaMetadata==='undefined'?undefined:MediaMetadata,{
+  const media=connectMediaSession(nav,desktop?Object:typeof MediaMetadata==='undefined'?undefined:MediaMetadata,{
     play:()=>{if(_audio.paused)withSession(h=>h.command('play',{},'lockScreen'));},
     pause:()=>{if(!_audio.paused)withSession(h=>h.command('pause',{},'lockScreen'));},
     next:()=>withSession(h=>h.command('next',seen(),'mediaButton')),prev:()=>withSession(h=>h.command('previous',seen(),'mediaButton')),

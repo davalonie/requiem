@@ -14,7 +14,7 @@
   import {slideToQueue} from '../lib/queueNotice.js';
   import {isExternal,sameSong} from '../lib/externalSongs.js';
   import {downloadRow} from '../lib/jobs.js';
-  import {mobile} from '../lib/native.js';
+  import {desktop,mobile} from '../lib/native.js';
   import FastScroll from './FastScroll.svelte';
   import {songLabels} from '../lib/fastScroll.js';
   import ShuffleToggle from './ShuffleToggle.svelte';
@@ -25,7 +25,7 @@
   } from '../lib/stores/playerStore.js';
   import { library as libApi, deleteTrack as apiDeleteTrack, coverArtUrl, streamUrl } from '../lib/api.js';
   import { fmtDuration } from '../lib/util.js';
-  import { songMenu } from '../lib/trackActions.js';
+  import { saveFile, songMenu } from '../lib/trackActions.js';
   import { showPlaylistPicker } from '../lib/stores/playlistPickerStore.js';
   import {replaceLocal} from '../lib/playlistEdits.js';
   import {showToast} from '../lib/stores/toastStore.js';
@@ -193,7 +193,7 @@
   <button class="playlist-play" disabled={!songs.length} on:click={playFromHeader}>{$t('tracks.play')}</button>
   <ShuffleToggle size="sm" />{#if !mobile}<button disabled={!songs.length} aria-expanded={downloadOpen} on:click={()=>downloadOpen=!downloadOpen}>{$t('tracks.download')}</button>{/if}</div>
   {/if}
-  {#if downloadOpen}<section aria-label={$t('tracks.downloadSongs')} class="music-card max-h-56 overflow-auto"><p>{$t('tracks.downloadHint')}</p>{#each songs as song,i}<a class="block p-3" href={streamUrl(song.id)} download={song.title}>{i+1}. {$t('tracks.downloadOne',{title:song.title})}</a>{/each}</section>{/if}
+  {#if downloadOpen}<section aria-label={$t('tracks.downloadSongs')} class="music-card max-h-56 overflow-auto"><p>{$t('tracks.downloadHint')}</p>{#each songs as song,i}<a class="block p-3" href={streamUrl(song.id)} download={song.title} on:click={e=>{if(desktop){e.preventDefault();void saveFile(song.id,song.title);}}}>{i+1}. {$t('tracks.downloadOne',{title:song.title})}</a>{/each}</section>{/if}
 </div>{/if}
 
 {#if selectMode}

@@ -22,15 +22,22 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: |
+            ~/.cargo/bin/wasm-bindgen
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             src-tauri/target
-          key: app-linux-${{ hashFiles('rust-toolchain.toml', 'src-tauri/Cargo.lock') }}
+            target
+          key: app-linux-${{ hashFiles('rust-toolchain.toml', 'src-tauri/Cargo.lock', 'Cargo.lock') }}
+      # The interface of computers carries Requiem Core as WebAssembly, like the web.
+      - name: wasm-bindgen of Cargo.lock
+        run: |
+          version=$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/[^0-9.]/,""); print; exit}' Cargo.lock)
+          [[ $(wasm-bindgen --version 2>/dev/null) == "wasm-bindgen $version" ]] || cargo install wasm-bindgen-cli --version "$version" --locked
       - name: Bundled interface and Tauri command line
         run: |
           npm ci --prefix frontend --ignore-scripts --no-audit --no-fund
           npm ci --prefix src-tauri --no-audit --no-fund
-          npm run --prefix frontend build -- --mode tauri --outDir dist-tauri
+          npm run --prefix frontend build -- --mode desktop --outDir dist-desktop
       - name: Format, lints and tests
         working-directory: src-tauri
         run: |

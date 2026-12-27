@@ -59,7 +59,7 @@ npx tauri ios init && npx tauri ios dev # needs macOS and Xcode
 - **Linux** needs `libwebkit2gtk-4.1-dev`, `libxdo-dev`, `librsvg2-dev` and `libmpv-dev`. Without them,
   `tools/app/linux.sh` formats, checks and tests in a container, and
   `tools/app/shot.sh runtime/app-linux/login.png` opens the app on a virtual screen and takes a
-  picture.
+  picture. `tools/app/package.sh` builds the AppImage and the DEB.
 - **Android** is built with Gradle: see [android.md](../android.md#building).
 - One heavy build at a time on a small computer. `CARGO_BUILD_JOBS=1` keeps the Android build
   under 3 GB.
@@ -68,6 +68,6 @@ npx tauri ios init && npx tauri ios dev # needs macOS and Xcode
 
 | Platform | Evidence |
 | --- | --- |
-| Linux | Lints and tests in the container. The app opens without a server, shows the server picker and reads the test session |
+| Linux | Lints and tests in the container. The package signs in, plays and restarts on a clean Debian 13 ([what was tried](desktop.md#the-linux-app)) |
 | Android | Debug build on an API 35 emulator (x86_64), JDK 25. Same screen. When Android made the screen again the page loaded anew and the session kept its identity |
 | iOS, Windows, macOS | Not tried here. The workflow `app-ios.yml` builds the iOS simulator app on macOS |

@@ -124,6 +124,19 @@ impl Handle {
         })
     }
 
+    pub fn set_number(&self, name: &str, mut value: f64) -> Result<(), Code> {
+        let name = text(name)?;
+        // SAFETY: MPV_FORMAT_DOUBLE is a double, copied during the call.
+        check(unsafe {
+            sys::mpv_set_property(
+                self.ctx.as_ptr(),
+                name.as_ptr(),
+                sys::mpv_format_MPV_FORMAT_DOUBLE,
+                (&raw mut value).cast::<c_void>(),
+            )
+        })
+    }
+
     pub fn number(&self, name: &str) -> Option<f64> {
         let mut value = 0.0f64;
         self.read(name, sys::mpv_format_MPV_FORMAT_DOUBLE, &mut value)?;

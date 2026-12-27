@@ -72,7 +72,12 @@
     error = '';
     if (mobileLogin) {
       // The phone keeps the session; it opens the library itself once signed in.
-      try { await mobileLogin.signIn({server, username: username.trim(), password, setup}); password = ''; }
+      try {
+        const who = await mobileLogin.signIn({server, username: username.trim(), password, setup});
+        password = '';
+        // On a computer it is the same page that goes on.
+        if (who) { setSession(who); dispatch('success'); }
+      }
       catch (e) { error = e.message || tr('login.failed'); loading = false; }
       return;
     }

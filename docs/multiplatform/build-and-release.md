@@ -12,7 +12,7 @@ key, pushes an image or creates a release, and none of them knows a secret.
 | Core | Linux plus native client builds | Native tests, WASM build and identical fixture results | [Rust](../../.github/workflows/rust-ci.yml) and each client |
 | Android | Linux | Debug APK, JVM and device tests, separately signed upgrade rehearsal | [Android](../../.github/workflows/android-build.yml). Device tests and signing by hand |
 | iOS | macOS | Simulator result and unsigned device IPA, then a separate signed install on an iPhone | [iOS app](../../.github/workflows/app-ios.yml), simulator only and not required. The IPA is [#55](https://github.com/davalonie/requiem/issues/55) |
-| Linux | Linux | Clean installation, libmpv loading and media keys | [App](../../.github/workflows/app-build.yml), a debug binary. The package is [#66](https://github.com/davalonie/requiem/issues/66) |
+| Linux | Linux | Clean installation, libmpv loading and media keys | [App](../../.github/workflows/app-build.yml), a debug binary. `tools/app/package.sh` builds the AppImage and the DEB by hand ([#66](https://github.com/davalonie/requiem/issues/66)) |
 | Windows | Windows | Installer, dependency loading and tray controls | Not built: [#66](https://github.com/davalonie/requiem/issues/66) |
 | macOS | macOS | App and DMG checks, signing and distribution status | Not built: [#66](https://github.com/davalonie/requiem/issues/66) |
 

@@ -1,4 +1,4 @@
-import { mobile } from './native.js';
+import { desktop, mobile } from './native.js';
 import { tr } from './i18n.js';
 const KEY_SESSION = "requiem.session";
 let currentSession;
@@ -168,6 +168,15 @@ export const importStatus = (importId) =>
 /** `variant`: ligera, ahorro… (docs/playback-and-cache.md). Without one, the file as it is stored. */
 export function streamUrl(trackId, variant = '') {
   return `/api/stream/${encodeURIComponent(trackId)}${variant ? `?variante=${variant}` : ''}`;
+}
+
+/** Gives the person the file of a song. Answers where it was left, when the app knows. */
+export async function saveSongFile(id, title) {
+  if (desktop) return desktop.saveSong(id, title || '');
+  const a = document.createElement('a');
+  a.href = streamUrl(id);
+  a.download = title || '';
+  a.click();
 }
 
 export function previewUrl(videoId) {

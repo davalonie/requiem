@@ -199,6 +199,23 @@ impl Engine {
         Ok(self.mpv.command(&["stop"])?)
     }
 
+    /// `level` from 0 to 1, as the volume of a web page: half of it is half the amplitude. mpv's own scale is cubic.
+    pub fn set_volume(&self, level: f64) -> Result<(), EngineError> {
+        let level = level.clamp(0.0, 1.0);
+        Ok(self.mpv.set_number("volume", level.cbrt() * 100.0)?)
+    }
+
+    /// Whether the whole file was read. A song that ends before that was cut.
+    pub fn read_to_the_end(&self) -> bool {
+        match (
+            self.mpv.integer("stream-pos"),
+            self.mpv.integer("file-size"),
+        ) {
+            (Some(at), Some(size)) => at >= size,
+            _ => false,
+        }
+    }
+
     pub fn position_ms(&self) -> Option<u64> {
         self.mpv.number("time-pos").map(millis)
     }

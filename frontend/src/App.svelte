@@ -1,11 +1,12 @@
 <script>
-  import { mobile, mobileLogin } from './lib/native.js';
+  import { desktop, mobile, mobileLogin } from './lib/native.js';
+  import { desktopKeys } from './platform/desktop/app.js';
   import { adopt, t, tr } from './lib/i18n.js';
   import {SEARCH_SOURCE_KEY} from './lib/searchSource.js';
   import { onMount,tick } from 'svelte';
   import { getSession, setSession, me } from './lib/api.js';
   import { currentView, showView } from './lib/stores/viewStore.js';
-  import { initAudio, loadPlaybackSettings } from './lib/stores/playerStore.js';
+  import { initAudio, loadPlaybackSettings, next, prev, togglePlayPause } from './lib/stores/playerStore.js';
   import { currentTrack,previewState } from './lib/stores/playerStore.js';
 
   import {expandedPlayerOpen,queuePanelOpen} from './lib/stores/uiStore.js';
@@ -83,14 +84,14 @@
   let checking = true;
   let checkError = '';
   let loginNotice = '';
-  let audioEl;
+  let audioEl = desktop?.audio;
   let audioInitialized = false;
 
   async function checkSession() {
     checking=true;
     checkError='';
     // The phone's sign-in page: the native side opens the library once an account is in.
-    if (mobileLogin) { checking = false; return; }
+    if (mobileLogin && !desktop) { checking = false; return; }
     if (mobile) {
       try {
         const identity=await mobile.identity();
@@ -132,7 +133,9 @@
     if(new URLSearchParams(location.search).get('abrir')==='importar-todo'){showView('import-all');history.replaceState(null,'',location.pathname);}
     if(mobile)window.addEventListener('requiem-back',phoneBack);
     void checkSession();
-    return ()=>{window.removeEventListener('storage',changed);window.removeEventListener('requiem-back',phoneBack);};
+    const keys=desktop&&desktopKeys({toggle:togglePlayPause,next,prev,search:async()=>{showView('search');await tick();const field=document.querySelector('input[type="search"]');field?.focus();field?.select();},quit:desktop.quit});
+    if(keys)window.addEventListener('keydown',keys);
+    return ()=>{if(keys)window.removeEventListener('keydown',keys);window.removeEventListener('storage',changed);window.removeEventListener('requiem-back',phoneBack);};
   });
 
   function onLoginSuccess() { authed = true; loginNotice = ''; }
@@ -188,7 +191,7 @@
     </div>
     {/if}
 
-    {#if !mobile}<audio bind:this={audioEl} preload="metadata" id="audio"></audio>{/if}
+    {#if !mobile && !desktop}<audio bind:this={audioEl} preload="metadata" id="audio"></audio>{/if}
   </div>
 {/if}
 
