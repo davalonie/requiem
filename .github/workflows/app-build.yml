@@ -14,11 +14,11 @@ jobs:
         with: {persist-credentials: false}
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v5
         with: {node-version: "24"}
-      - name: Install the pinned toolchain and WebKitGTK
+      - name: Install the pinned toolchain, WebKitGTK and libmpv
         run: |
           rustup show active-toolchain || rustup toolchain install
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libxdo-dev librsvg2-dev
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libxdo-dev librsvg2-dev libmpv-dev
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: |

@@ -1510,6 +1510,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
 
 [[package]]
+name = "libmpv2-sys"
+version = "4.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "edb32cabe7176b7d270b0dca6ff418b75187ae8d3854423e3d06fbff376841e4"
+
+[[package]]
 name = "libredox"
 version = "0.1.25"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2857,6 +2863,8 @@ dependencies = [
 name = "tauri-plugin-playback"
 version = "1.0.0-rc.2"
 dependencies = [
+ "libc",
+ "libmpv2-sys",
  "requiem-contract",
  "requiem-core",
  "serde",

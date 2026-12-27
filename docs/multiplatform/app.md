@@ -56,7 +56,7 @@ npx tauri dev                           # computer
 npx tauri ios init && npx tauri ios dev # needs macOS and Xcode
 ```
 
-- **Linux** needs `libwebkit2gtk-4.1-dev`, `libxdo-dev` and `librsvg2-dev`. Without them,
+- **Linux** needs `libwebkit2gtk-4.1-dev`, `libxdo-dev`, `librsvg2-dev` and `libmpv-dev`. Without them,
   `tools/app/linux.sh` formats, checks and tests in a container, and
   `tools/app/shot.sh runtime/app-linux/login.png` opens the app on a virtual screen and takes a
   picture.

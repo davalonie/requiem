@@ -2,7 +2,8 @@
 # Usage: tools/app/linux.sh [command], which runs it on this copy of the repository.
 FROM rust:1.100.1-slim-trixie
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      build-essential ca-certificates curl file libssl-dev libwebkit2gtk-4.1-dev libxdo-dev librsvg2-dev \
-      xvfb xauth x11-apps imagemagick xdotool dbus-x11 fonts-dejavu-core \
+      build-essential ca-certificates curl file libssl-dev libwebkit2gtk-4.1-dev libxdo-dev librsvg2-dev libmpv-dev \
+      ffmpeg locales xvfb xauth x11-apps imagemagick xdotool dbus-x11 fonts-dejavu-core \
  && rm -rf /var/lib/apt/lists/*
+RUN localedef -i es_ES -f UTF-8 es_ES.UTF-8
 RUN rustup component add clippy rustfmt && rustup target add wasm32-unknown-unknown

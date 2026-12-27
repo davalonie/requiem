@@ -41,6 +41,7 @@ active. Accounts are managed with the server itself: `requiem-server reset-passw
 | `tools/lab/import_bench.py list [N]`, `import_bench.py 0x\|rust\|both [BINARY]` | One import of a real playlist, against the real YouTube Music and a fresh Navidrome: times, songs found and memory ([results](multiplatform/server.md#playlist-imports-85)) |
 | `tools/lab/import_scale.py 0x\|rust COUNT [BINARY]` | One import of COUNT invented songs, first with an empty cache and then repeated, against the same made-up YouTube Music (`fake_provider.py`): times, CPU, memory, requests, questions and wrong songs as one JSON line ([results](multiplatform/server.md#playlist-imports-85)) |
 | `tools/lab/camino_lento.py` | A slow, delayed link between the emulator and the lab server (speed and delay read live from `camino-lento.json`) |
+| `tools/lab/desktop_audio_lab.py SERVER LISTEN` | The player of computers against a real server and Navidrome: variants, seeking, an outage, a session and a certificate that are not valid ([results](multiplatform/desktop.md#libmpv-on-linux)). About a minute |
 | `tools/lab/match_corpus.py`, `tools/lab/match_audio.py select\|fetch\|run\|report` | The songs of the [matching study](multiplatform/matching.md), from MusicBrainz and the Free Music Archive, and its acoustic part |
 
 ### Studies (`tools/lab/studies/`)
