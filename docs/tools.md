@@ -94,7 +94,7 @@ Build the image from a clean checkout of the commit you deploy:
 
 ```sh
 REVISION=$(git rev-parse HEAD)
-docker build --build-arg REQUIEM_COMMIT=$REVISION --build-arg REQUIEM_VERSION=1.0.0-rc.2 \
+docker build --build-arg REQUIEM_COMMIT=$REVISION --build-arg REQUIEM_VERSION=1.0.0-rc.3 \
   -f server/Dockerfile -t requiem:local-${REVISION:0:12} .
 python tools/release/smoke.py requiem:local-${REVISION:0:12}
 ```
@@ -108,7 +108,7 @@ Before publishing a beta, once its image is pushed, prepare the Compose files, w
 and attach them to the release:
 
 ```sh
-V=1.0.0-rc.2
+V=1.0.0-rc.3
 python3 tools/release/assets.py $V
 NEW="--image ghcr.io/davalonie/requiem:$V --compose runtime/release/$V/compose.yaml"
 python3 tools/release/stack_smoke.py $NEW
