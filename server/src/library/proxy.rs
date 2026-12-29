@@ -441,9 +441,10 @@ async fn playlist_cover(
         .read(move |c| {
             Ok(c.query_row(
                 "SELECT kind,playlist_ref,image,
-                 kind='mixed' AND EXISTS(SELECT 1 FROM playlists WHERE account_id=?
+                 kind='mixed' AND EXISTS(SELECT 1 FROM playlists p WHERE (p.account_id=?1
+                         OR EXISTS(SELECT 1 FROM playlist_members m WHERE m.playlist_id=p.id AND m.account_id=?1))
                      AND lower(hex(public_id))=lower(replace(playlist_ref,'-','')))
-                 FROM playlist_covers WHERE token=?",
+                 FROM playlist_covers WHERE token=?2",
                 params![account, key],
                 |r| {
                     Ok((

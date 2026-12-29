@@ -336,6 +336,109 @@ pub(crate) fn link(
     Ok(())
 }
 
+/// What makes two names the same file: device and inode.
+pub(crate) type FileId = (u64, u64);
+
+fn id_of(st: &rustix::fs::Stat) -> FileId {
+    (st.st_dev, st.st_ino)
+}
+
+/// The folder and name of a library file, checked to be a regular one.
+fn regular(root: &Path, reported: &str) -> io::Result<(OwnedFd, String, rustix::fs::Stat)> {
+    let rel = relative_file(root, reported)?;
+    let name = rel
+        .file_name()
+        .and_then(|n| n.to_str())
+        .ok_or_else(invalid_path)?
+        .to_owned();
+    let folder = directory(&root.join(rel.parent().unwrap_or(Path::new(""))), false)?;
+    let st = stat_at(&folder, &name)?;
+    if !is_regular(&st) {
+        return Err(invalid_path());
+    }
+    Ok((folder, name, st))
+}
+
+pub(crate) fn file_id(root: &Path, reported: &str) -> io::Result<FileId> {
+    Ok(id_of(&regular(root, reported)?.2))
+}
+
+/// Every stored copy by its file.
+pub(crate) fn store_index(music: &Path) -> io::Result<std::collections::HashMap<FileId, String>> {
+    let store = directory(&music.join(STORE), true)?;
+    let mut index = std::collections::HashMap::new();
+    for name in entries(&store)? {
+        // A removal may take one away meanwhile.
+        if let Ok(st) = stat_at(&store, &name)
+            && is_regular(&st)
+            && !name.starts_with('.')
+        {
+            index.insert(id_of(&st), name);
+        }
+    }
+    Ok(index)
+}
+
+/// Give a library file that is not in the store (put there by hand) its stored name, so that it
+/// can be shared and removed like any other. A file with links elsewhere is not ours.
+pub(crate) fn adopt(music: &Path, root: &Path, reported: &str) -> io::Result<String> {
+    let (folder, name, st) = regular(root, reported)?;
+    let suffix = name
+        .rsplit_once('.')
+        .map(|(_, s)| s.to_ascii_lowercase())
+        .unwrap_or_default();
+    if st.st_nlink != 1 || !valid_suffix(&suffix) {
+        return Err(invalid_path());
+    }
+    let mut random = [0u8; 16];
+    getrandom::fill(&mut random).map_err(|_| io::Error::other("no randomness"))?;
+    let hex: String = random.iter().map(|b| format!("{b:02x}")).collect();
+    let stored = format!("shared-{hex}.{suffix}");
+    let store = directory(&music.join(STORE), true)?;
+    rustix::fs::linkat(
+        &folder,
+        name.as_str(),
+        &store,
+        stored.as_str(),
+        AtFlags::empty(),
+    )?;
+    rustix::fs::fsync(&store)?;
+    Ok(stored)
+}
+
+/// Link a stored copy into another person's library, under a name that is always the same: doing
+/// it twice leaves one link.
+pub(crate) fn link_shared(
+    music: &Path,
+    root: &Path,
+    stored: &str,
+    artist: &str,
+    stem: &str,
+) -> io::Result<()> {
+    use sha2::{Digest, Sha256};
+    let hex: String = Sha256::digest(stored.as_bytes())
+        .iter()
+        .take(16)
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    let suffix = stored.rsplit_once('.').map(|(_, s)| s).unwrap_or("");
+    // A file name holds 255 bytes, and a character takes up to four.
+    let stem = &stem[..stem.floor_char_boundary(200)];
+    let name = format!("{stem} [{hex}].{suffix}");
+    match link(music, root, stored, artist, &name) {
+        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
+            let store = directory(&music.join(STORE), false)?;
+            let there = file_id(root, &format!("{artist}/{name}"))?;
+            if there == id_of(&stat_at(&store, stored)?) {
+                Ok(())
+            } else {
+                Err(e)
+            }
+        }
+        other => other,
+    }
+}
+
 /// Undo a copy this save created and could not link.
 pub(crate) fn release_unlinked(music: &Path, stored: &str) -> io::Result<()> {
     let store = directory(&music.join(STORE), false)?;

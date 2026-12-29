@@ -252,7 +252,7 @@ configured Navidrome and source.
 ## Playlists (#79)
 
 - `/api/mixed-playlists` keeps playlists that mix library songs and outside tracks.
-  - Each playlist belongs to one account. Every write names the revision it read: a stale one
+  - Each playlist belongs to one account, unless it is shared. Every write names the revision it read: a stale one
     answers 409 and changes nothing.
   - Name, revision and entries change in one transaction. Of two editors saving the same
     revision, one wins and the other is told to reload.
@@ -262,6 +262,21 @@ configured Navidrome and source.
   - The list answers summaries: the first four entries name the artwork mosaic.
   - `export-navidrome` creates a Navidrome copy of the library songs and counts the rest as
     omitted.
+- **Shared playlists.** A mixed playlist can belong to several people (`playlist_members`), all with the same rights.
+  - `GET /api/people` names the other active accounts with a managed library. It is empty where Requiem does not manage
+    the libraries.
+  - `POST /api/mixed-playlists/{key}/members` with `{"name"}` adds one of them; asking twice changes nothing.
+  - `POST /api/playlists/{id}/share` with `{"name"}` turns a Navidrome playlist into a shared one, cover included.
+    Navidrome's is deleted last. It answers 409 while an import is filling the playlist.
+  - `DELETE` leaves a shared playlist whatever revision was read, and deletes it with the last person. Clients that
+    do not know about sharing therefore cannot delete it for the others.
+  - Summaries and details name the others in `members`. A private playlist answers exactly as before.
+  - **Songs.** Navidrome gives a song one id per library. An entry keeps the id of whoever added it, and each person
+    reads and writes their own (`shared_songs`). `library/shared.rs` finds the file through the technical
+    administrator, links it into each library that lacks it and scans; it is found again by device and inode, never by
+    tags alone. A song is linked only if Navidrome says it is in the library of the person who added it.
+  - An entry not yet in the reader's library has `pending: true`. Reading such a playlist resumes the work, at most
+    once a minute after a failure.
 - `POST /api/playlists/{id}/edit` replaces the songs of one's own Navidrome playlist.
   - The edit compares the songs the client last saw. A retry of an edit already applied
     answers as done, and a stale one answers 409.

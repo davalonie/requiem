@@ -17,6 +17,7 @@
   import PlaylistSearch from '../components/PlaylistSearch.svelte';
   import PhoneAddSongs from '../components/PhoneAddSongs.svelte';
   import {appendLocal,replaceLocal} from '../lib/playlistEdits.js';
+  import ShareDialog from '../components/ShareDialog.svelte';
   import {showToast} from '../lib/stores/toastStore.js';
   import ImportReview from '../components/ImportReview.svelte';
   import TrackList from '../components/TrackList.svelte';
@@ -144,10 +145,20 @@
     }catch(e){showToast(e.detail||e.message,'error');}
   }
 
+  let sharing=null;
+  async function shared(saved){
+    const from=sharing;sharing=null;
+    if(!saved)return;
+    // A Navidrome playlist that was open is now another one.
+    if(top.type==='playlist'&&top.id===from.id)stack=[stack[0],{type:'mixed',id:saved.id,label:saved.name}];
+    else await loadPlaylists().catch(e=>error=e.message);
+  }
+
   function openDots(e, p) {
     e.stopPropagation();
     if(p.kind==='mixed'){
-      showContextMenu(e.currentTarget,[{label:tr('playlists.changeCover'),icon:'ph ph-image',action:()=>chooseCover(p)}]);return;
+      showContextMenu(e.currentTarget,[{label:tr('playlists.changeCover'),icon:'ph ph-image',action:()=>chooseCover(p)},
+        {label:tr('share.menu'),icon:'ph ph-user-plus',micon:'person_add',action:()=>sharing=p}]);return;
     }
     const rename = () => { renameId = p.id; renameCurrentName = p.name; renameName = p.name; renameOpen = true; renameDialogEl?.showModal(); };
     const remove = async () => {
@@ -160,6 +171,7 @@
       showContextMenu(e.currentTarget, [
         ...(p.owner===getSession()?.username?[{label:tr('playlists.changeCover'),action:()=>chooseCover(p)}]:[]),
         {label:tr('playlists.rename'),micon:'edit',action:rename},
+        ...(p.owner===getSession()?.username?[{label:tr('share.menu'),micon:'person_add',action:()=>sharing=p}]:[]),
         null,
         {label:tr('playlists.delete'),micon:'delete',danger:true,action:remove},
       ]);
@@ -169,6 +181,7 @@
       ...(p.owner===getSession()?.username?[{label:tr('playlists.changeCover'),icon:"ph ph-image",action:()=>chooseCover(p)}]:[]),
       { label: tr('playlists.addSongs'), icon: 'ph ph-plus-circle', action: () => openSongPicker(p.id, p.name) },
       { label: tr('playlists.changeName'), icon: 'ph ph-pencil', action: rename },
+      ...(p.owner===getSession()?.username?[{label:tr('share.menu'),icon:'ph ph-user-plus',action:()=>sharing=p}]:[]),
       null,
       { label: tr('playlists.deletePlaylist'), icon: 'ph ph-trash', danger: true, action: remove },
     ]);
@@ -282,7 +295,7 @@
         <li><button class="list" aria-label={$t('home.open',{name:p.name})} on:click={() => push({ type: p.kind==='mixed'?'mixed':'playlist', id: p.id, label: p.name })}>
             {#if p.kind==='mixed'&&!p.coverArt}<span class="art mixed"><i aria-hidden="true" class="ph ph-playlist"></i></span>
             {:else}<span class="art"><Cover covers={p.coverArt?[coverArtUrl(p.coverArt,artSize(48,96))]:(p.covers||[])} size={96} /></span>{/if}
-            <span class="text"><b>{p.name}</b><small>{p.kind==='mixed'?$t('playlists.withExternal'):mobile?'':$t('playlists.playlist')}{$t('common.songs',{count:p.songCount || 0})}</small></span></button>
+            <span class="text"><b>{p.name}</b><small>{p.members?$t('share.with',{names:p.members.join(', ')})+' · ':p.kind==='mixed'?$t('playlists.withExternal'):mobile?'':$t('playlists.playlist')}{$t('common.songs',{count:p.songCount || 0})}</small></span></button>
           <button class="more" aria-label={$t('search.options',{title:p.name})} on:click={e => openDots(e, p)}><MaterialIcon name="more_vert" /></button></li>
       {/each}
       {#if !mobile && !playlistFilter}
@@ -348,6 +361,8 @@
     <button on:click={renamePlaylist} class="px-5 py-2.5 bg-requiem-accent hover:bg-requiem-accentHover text-requiem-bg rounded-xl text-sm font-semibold transition-colors">{$t('common.save')}</button>
   </div>
 </dialog>
+
+{#if sharing}<ShareDialog playlist={sharing} on:close={e=>shared(e.detail)} />{/if}
 
 {#if phoneAdder}<PhoneAddSongs id={phoneAdder.id} name={phoneAdder.name} on:close={phoneAdderClosed} />{/if}
 

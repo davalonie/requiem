@@ -142,6 +142,10 @@ below.
 - **`playlists`** have a public 16-byte id, a revision and the owner account.
 - **`playlist_entries`** keep `position` (the order), `entry_id`, the shared track and the
   track as this account reported it (`report_id`). The same track repeated has two entries. A write carries the revision it read: stale answers 409, as in 0.X.
+- **`playlist_members`** (migration 14): the other people who have a shared playlist. When the owner account leaves,
+  the playlist passes to whoever joined first.
+- **`shared_songs`** (migration 14): the Navidrome id each person has for a song somebody shared. A row naming the
+  same id twice is the person who added it; no row means the song is not in that library yet.
 - **`playlist_covers`**: an image of at most 2 MiB, owner-checked on read. Deleting a mixed
   playlist, or a Navidrome playlist through the library, deletes its cover.
 - **`chosen_artist_photos`** (migration 13, #95): the photo an account chose for an artist, by the

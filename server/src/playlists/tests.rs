@@ -381,3 +381,257 @@ fn the_membership_index_is_bounded_and_drops_stale_copies() {
     membership.store(5, generation, copy);
     assert_eq!(membership.take(5).1.songs.len(), 1);
 }
+
+/// Ana with two songs of her own: one saved by Requiem and one put in her folder by hand.
+async fn with_music() -> (Lab, String, String) {
+    use crate::library::tests::mp3;
+    let lab = Lab::new(None).await;
+    let music = lab.music();
+    std::fs::create_dir_all(music.join(".store")).unwrap();
+    std::fs::create_dir_all(music.join("u-ana/Faro Sur")).unwrap();
+    let stored = music.join(".store/http-brisa.mp3");
+    mp3(&stored, "Brisa", "Faro Sur");
+    std::fs::hard_link(&stored, music.join("u-ana/Faro Sur/Brisa.mp3")).unwrap();
+    mp3(&music.join("u-ana/Faro Sur/Marea.mp3"), "Marea", "Faro Sur");
+    lab.nd.scan().await;
+    let (ana, bruno) = (lab.login("ana").await, lab.login("bruno").await);
+    (lab, ana, bruno)
+}
+async fn song_id(lab: &Lab, library: i64, title: &str) -> Option<String> {
+    let songs = lab.nd.songs.lock().await;
+    let mut found = songs
+        .iter()
+        .filter(|s| s["_lib"] == json!(library) && s["title"] == json!(title));
+    let id = found.next().map(|s| s["id"].as_str().unwrap().to_owned());
+    assert!(found.next().is_none(), "{title} is twice in {library}");
+    id
+}
+async fn settled(lab: &Lab) {
+    for _ in 0..600 {
+        if lab.s.library.sharing.idle() {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+    }
+    panic!("the songs were not linked");
+}
+fn ids(list: &Value) -> Vec<&str> {
+    let items = list["items"].as_array().unwrap();
+    items
+        .iter()
+        .map(|i| i["track"]["source_id"].as_str().unwrap())
+        .collect()
+}
+
+#[tokio::test]
+async fn a_shared_playlist_is_one_playlist_with_everyones_own_songs() {
+    let (lab, ana, bruno) = with_music().await;
+    let brisa = song_id(&lab, 1, "Brisa").await.unwrap();
+    let marea = song_id(&lab, 1, "Marea").await.unwrap();
+    let created = lab
+        .json(
+            Method::POST,
+            "/api/mixed-playlists",
+            &ana,
+            Some(json!({"name": "Viaje", "revision": 0, "items": [
+                entry(1, track("navidrome", &brisa, "Brisa", "Faro Sur")),
+                entry(2, track("youtube", "yt-ref-0001", "Remoto", "Ola Lenta")),
+                entry(3, track("navidrome", &marea, "Marea", "Faro Sur"))]})),
+        )
+        .await
+        .1;
+    assert_eq!(
+        created.get("members"),
+        None,
+        "a private one looks as before"
+    );
+    let path = format!("/api/mixed-playlists/{}", created["id"].as_str().unwrap());
+    let people = lab.json(Method::GET, "/api/people", &ana, None).await.1;
+    assert_eq!(people, json!({"people": ["bruno"]}));
+
+    let members = format!("{path}/members");
+    let with = |name: &str| Some(json!({ "name": name }));
+    assert_eq!(
+        lab.json(Method::POST, &members, &bruno, with("bruno"))
+            .await
+            .0,
+        404,
+        "nobody adds themselves to a playlist they do not have"
+    );
+    assert_eq!(
+        lab.json(Method::POST, &members, &ana, with("nadie"))
+            .await
+            .0,
+        404
+    );
+    let (status, shared) = lab.json(Method::POST, &members, &ana, with("bruno")).await;
+    assert_eq!((status, &shared["members"]), (200, &json!(["bruno"])));
+    settled(&lab).await;
+
+    // Bruno has the audio in his library, once on disk, with ids of his own.
+    let (his_brisa, his_marea) = (
+        song_id(&lab, 2, "Brisa").await.unwrap(),
+        song_id(&lab, 2, "Marea").await.unwrap(),
+    );
+    let seen = lab.json(Method::GET, &path, &bruno, None).await.1;
+    assert_eq!(ids(&seen), [&his_brisa, "yt-ref-0001", &his_marea]);
+    assert_eq!(seen["members"], json!(["ana"]));
+    assert!(!seen.to_string().contains("pending"), "{seen}");
+    use std::os::unix::fs::MetadataExt;
+    for file in ["Brisa.mp3", "Marea.mp3"] {
+        let hers = lab.music().join("u-ana/Faro Sur").join(file);
+        assert_eq!(
+            hers.metadata().unwrap().nlink(),
+            3,
+            "hers, his and the store's"
+        );
+    }
+    let row = &lab
+        .json(Method::GET, "/api/mixed-playlists", &bruno, None)
+        .await
+        .1["playlists"][0];
+    assert_eq!(row["members"], json!(["ana"]));
+    assert_eq!(row["covers"][0]["source_id"], json!(his_brisa));
+
+    // Bruno reorders, renames and takes one out: Ana sees it, still with her ids.
+    let mut edit = seen.clone();
+    let items = edit["items"].as_array_mut().unwrap();
+    items.remove(1);
+    items.swap(0, 1);
+    let edit = json!({"name": "Viaje largo", "revision": seen["revision"], "items": edit["items"]});
+    let (status, saved) = lab.json(Method::PUT, &path, &bruno, Some(edit)).await;
+    assert_eq!((status, ids(&saved)), (200, vec![&*his_marea, &*his_brisa]));
+    settled(&lab).await;
+    let hers = lab.json(Method::GET, &path, &ana, None).await.1;
+    assert_eq!(ids(&hers), [&marea, &brisa]);
+    assert_eq!(hers["name"], "Viaje largo");
+
+    // «Delete» only takes it away from Ana, whatever revision she saw; it goes with the last one.
+    let gone = format!("{path}?revision=1");
+    assert_eq!(lab.json(Method::DELETE, &gone, &ana, None).await.0, 200);
+    assert_eq!(lab.json(Method::GET, &path, &ana, None).await.0, 404);
+    let his = lab.json(Method::GET, &path, &bruno, None).await.1;
+    assert_eq!(ids(&his), [&his_marea, &his_brisa]);
+    assert_eq!(his.get("members"), None);
+    let last = format!("{path}?revision={}", his["revision"]);
+    assert_eq!(lab.json(Method::DELETE, &last, &bruno, None).await.0, 200);
+    assert_eq!(lab.json(Method::GET, &path, &bruno, None).await.0, 404);
+}
+
+#[tokio::test]
+async fn songs_added_later_arrive_and_only_ones_own_can_be_shared() {
+    use crate::library::tests::mp3;
+    let (lab, ana, bruno) = with_music().await;
+    let marea = song_id(&lab, 1, "Marea").await.unwrap();
+    let created = lab
+        .json(
+            Method::POST,
+            "/api/mixed-playlists",
+            &ana,
+            Some(json!({"name": "Viaje", "revision": 0, "items": []})),
+        )
+        .await
+        .1;
+    let path = format!("/api/mixed-playlists/{}", created["id"].as_str().unwrap());
+    let with = Some(json!({"name": "bruno"}));
+    lab.json(Method::POST, &format!("{path}/members"), &ana, with)
+        .await;
+    settled(&lab).await;
+
+    // Bruno names a song of Ana's private library as if it were his: he gets nothing.
+    let items = json!([entry(1, track("navidrome", &marea, "Marea", "Faro Sur"))]);
+    let edit = json!({"name": "Viaje", "revision": 1, "items": items});
+    assert_eq!(
+        lab.json(Method::PUT, &path, &bruno, Some(edit)).await.0,
+        200
+    );
+    settled(&lab).await;
+    assert_eq!(song_id(&lab, 2, "Marea").await, None);
+
+    // One of his own reaches her.
+    let folder = lab.music().join("u-bruno/Niebla");
+    std::fs::create_dir_all(&folder).unwrap();
+    mp3(&folder.join("Garza.mp3"), "Garza", "Niebla");
+    lab.nd.scan().await;
+    let garza = song_id(&lab, 2, "Garza").await.unwrap();
+    let edit = json!({"name": "Viaje", "revision": 2,
+        "items": [entry(2, track("navidrome", &garza, "Garza", "Niebla"))]});
+    assert_eq!(
+        lab.json(Method::PUT, &path, &bruno, Some(edit)).await.0,
+        200
+    );
+    settled(&lab).await;
+    let hers = song_id(&lab, 1, "Garza").await.unwrap();
+    let seen = lab.json(Method::GET, &path, &ana, None).await.1;
+    assert_eq!(ids(&seen), [&hers]);
+}
+
+#[tokio::test]
+async fn a_song_on_its_way_says_so_and_opening_the_playlist_keeps_it() {
+    let (lab, ana, bruno) = with_music().await;
+    let marea = song_id(&lab, 1, "Marea").await.unwrap();
+    std::fs::remove_file(lab.music().join("u-ana/Faro Sur/Marea.mp3")).unwrap();
+    let created = lab
+        .json(
+            Method::POST,
+            "/api/mixed-playlists",
+            &ana,
+            Some(json!({"name": "Viaje", "revision": 0,
+                "items": [entry(1, track("navidrome", &marea, "Marea", "Faro Sur"))]})),
+        )
+        .await
+        .1;
+    let path = format!("/api/mixed-playlists/{}", created["id"].as_str().unwrap());
+    let with = Some(json!({"name": "bruno"}));
+    lab.json(Method::POST, &format!("{path}/members"), &ana, with)
+        .await;
+    settled(&lab).await;
+    let seen = lab.json(Method::GET, &path, &bruno, None).await.1;
+    assert_eq!(seen["items"][0]["pending"], true);
+    // He saves the playlist as he sees it: the song is still Ana's.
+    let edit = json!({"name": "Otro", "revision": 1,
+        "items": [entry(1, seen["items"][0]["track"].clone())]});
+    assert_eq!(
+        lab.json(Method::PUT, &path, &bruno, Some(edit)).await.0,
+        200
+    );
+    settled(&lab).await;
+    let seen = lab.json(Method::GET, &path, &bruno, None).await.1;
+    assert_eq!(seen["items"][0]["pending"], true);
+    let hers = lab.json(Method::GET, &path, &ana, None).await.1;
+    assert_eq!(hers["items"][0].get("pending"), None);
+}
+
+#[tokio::test]
+async fn a_navidrome_playlist_becomes_a_shared_one() {
+    let (lab, ana, bruno) = with_music().await;
+    let brisa = song_id(&lab, 1, "Brisa").await.unwrap();
+    let made = format!("/api/library/createPlaylist?name=Coche&songId={brisa}");
+    let made = lab.json(Method::GET, &made, &ana, None).await.1;
+    let old = made["subsonic-response"]["playlist"]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let cover = format!("/api/playlist-covers/local/{old}");
+    let cover = upload(&lab, &ana, &cover, png(20, 20)).await.1["coverArt"].clone();
+    let share = format!("/api/playlists/{old}/share");
+    let with = |name: &str| Some(json!({ "name": name }));
+    assert_eq!(
+        lab.json(Method::POST, &share, &ana, with("nadie")).await.0,
+        404
+    );
+    assert_eq!(lab.nd.playlists.lock().await.len(), 1);
+    let (status, shared) = lab.json(Method::POST, &share, &ana, with("bruno")).await;
+    assert_eq!((status, &shared["name"]), (200, &json!("Coche")));
+    assert_eq!(shared["coverArt"], cover);
+    assert_eq!(lab.nd.playlists.lock().await.len(), 0);
+    settled(&lab).await;
+    let path = format!("/api/mixed-playlists/{}", shared["id"].as_str().unwrap());
+    let seen = lab.json(Method::GET, &path, &bruno, None).await.1;
+    assert_eq!(ids(&seen), [&song_id(&lab, 2, "Brisa").await.unwrap()]);
+    let image = format!("/api/library/getCoverArt?id={}", cover.as_str().unwrap());
+    assert_eq!(
+        lab.call(Method::GET, &image, &bruno, None, &[]).await.0,
+        200
+    );
+}

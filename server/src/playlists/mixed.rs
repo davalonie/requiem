@@ -61,11 +61,16 @@ fn key_of(key: &str) -> Result<String> {
 pub(super) struct Entry {
     id: String,
     track: Track,
+    /// Somebody else added it and it is not in this person's library yet.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pending: bool,
 }
 
 /// A playlist as 0.X returned it, with its custom cover when there is one.
 #[derive(Serialize)]
 pub(super) struct Detail {
+    #[serde(skip)]
+    pub(super) row: i64,
     pub(super) id: String,
     pub(super) name: String,
     revision: i64,
@@ -73,6 +78,9 @@ pub(super) struct Detail {
     updated: i64,
     #[serde(rename = "coverArt", skip_serializing_if = "Option::is_none")]
     cover_art: Option<String>,
+    /// Who else has it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    members: Vec<String>,
 }
 impl Detail {
     pub(super) fn cover_art(&self) -> Option<&str> {
@@ -100,22 +108,20 @@ fn cover_of(c: &Connection, key: &str) -> requiem_store::Result<Option<String>> 
     .map(|t| library::cover_name(&t)))
 }
 
-/// One of this account's playlists, or `None`.
+/// A playlist this account has, or `None`. Library songs come with the id they have for it.
 pub(super) fn read(
     c: &Connection,
     account: i64,
     key: &str,
 ) -> requiem_store::Result<Option<Detail>> {
-    let Some((id, name, revision, updated)) = c
-        .query_row(
-            "SELECT id,name,revision,updated_at_ms FROM playlists WHERE public_id=? AND account_id=?",
-            params![&uuid_bytes(key)[..], account],
-            |r| Ok((r.get::<_, i64>(0)?, r.get(1)?, r.get(2)?, r.get::<_, i64>(3)?)),
-        )
-        .optional()?
-    else {
+    let Some(id) = shared::visible(c, account, key)? else {
         return Ok(None);
     };
+    let (name, revision, updated) = c.query_row(
+        "SELECT name,revision,updated_at_ms FROM playlists WHERE id=?",
+        [id],
+        |r| Ok((r.get(0)?, r.get(1)?, r.get::<_, i64>(2)?)),
+    )?;
     let mut q = c.prepare_cached(
         "SELECT entry_id,report_id FROM playlist_entries WHERE playlist_id=? ORDER BY position",
     )?;
@@ -124,20 +130,29 @@ pub(super) fn read(
         .collect::<rusqlite::Result<_>>()?;
     let mut items = Vec::with_capacity(rows.len());
     for (entry, report) in rows {
-        if let Some(track) = catalog::report(c, report)? {
+        if let Some(mut track) = catalog::report(c, report)? {
+            let mut pending = false;
+            if track.source == Source::Navidrome {
+                let (own, waiting) = shared::own_song(c, account, &track.source_id)?;
+                track.source_id = own.unwrap_or(track.source_id);
+                pending = waiting;
+            }
             items.push(Entry {
                 id: uuid_text(&entry),
                 track,
+                pending,
             });
         }
     }
     Ok(Some(Detail {
+        row: id,
         id: key.to_owned(),
         name,
         revision,
         items,
         updated: updated / 1000,
         cover_art: cover_of(c, key)?,
+        members: shared::others(c, id, account)?,
     }))
 }
 
@@ -151,7 +166,8 @@ pub(super) async fn list(State(s): State<App>, headers: HeaderMap) -> Result<Jso
             let mut q = c.prepare_cached(
                 "SELECT p.id,p.public_id,p.name,p.revision,p.updated_at_ms,
                         (SELECT count(*) FROM playlist_entries e WHERE e.playlist_id=p.id)
-                 FROM playlists p WHERE p.account_id=? ORDER BY p.updated_at_ms DESC, p.id DESC",
+                 FROM playlists p WHERE p.account_id=?1
+                     OR p.id IN (SELECT playlist_id FROM playlist_members WHERE account_id=?1) ORDER BY p.updated_at_ms DESC, p.id DESC",
             )?;
             let rows: Vec<(i64, Vec<u8>, String, i64, i64, i64)> = q
                 .query_map([p.id], |r| {
@@ -159,14 +175,16 @@ pub(super) async fn list(State(s): State<App>, headers: HeaderMap) -> Result<Jso
                 })?
                 .collect::<rusqlite::Result<_>>()?;
             let mut first = c.prepare_cached(
-                "SELECT r.source,r.source_id FROM playlist_entries e JOIN track_reports r ON r.id=e.report_id
-                 WHERE e.playlist_id=? ORDER BY e.position LIMIT 4",
+                "SELECT r.source,CASE r.source WHEN 'navidrome' THEN coalesce((SELECT h.own_id FROM shared_songs h
+                     WHERE h.source_id=r.source_id AND h.account_id=?2),r.source_id) ELSE r.source_id END
+                 FROM playlist_entries e JOIN track_reports r ON r.id=e.report_id
+                 WHERE e.playlist_id=?1 ORDER BY e.position LIMIT 4",
             )?;
             let mut out = Vec::with_capacity(rows.len());
             for (id, public, name, revision, updated, count) in rows {
                 let key = uuid_text(&public);
                 let covers: Vec<Value> = first
-                    .query_map([id], |r| {
+                    .query_map([id, p.id], |r| {
                         Ok(json!({"source": r.get::<_, String>(0)?, "source_id": r.get::<_, String>(1)?,
                                   "cover": null}))
                     })?
@@ -175,6 +193,10 @@ pub(super) async fn list(State(s): State<App>, headers: HeaderMap) -> Result<Jso
                                      "item_count": count, "covers": covers});
                 if let Some(cover) = cover_of(c, &key)? {
                     row["coverArt"] = json!(cover);
+                }
+                let members = shared::others(c, id, p.id)?;
+                if !members.is_empty() {
+                    row["members"] = json!(members);
                 }
                 out.push(row);
             }
@@ -191,13 +213,16 @@ pub(super) async fn detail(
 ) -> Result<Json<Detail>> {
     let p = session::current(&s, &headers).await?;
     let key = key_of(&key)?;
-    Ok(Json(
-        s.store
-            .facts
-            .read(move |c| read(c, p.id, &key))?
-            .await?
-            .ok_or_else(not_found)?,
-    ))
+    let found = s
+        .store
+        .facts
+        .read(move |c| read(c, p.id, &key))?
+        .await?
+        .ok_or_else(not_found)?;
+    if found.items.iter().any(|e| e.pending) {
+        library::shared::start(&s, found.row, false);
+    }
+    Ok(Json(found))
 }
 
 pub(super) async fn create(
@@ -220,7 +245,25 @@ pub(super) async fn edit(
     let p = session::current(&s, &headers).await?;
     let key = key_of(&key)?;
     let body = parse::<Write>(&body)?.checked()?;
-    Ok(Json(save(&s, p, Some(key), body).await?))
+    let saved = save(&s, p, Some(key), body).await?;
+    if !saved.members.is_empty() {
+        library::shared::start(&s, saved.row, true);
+    }
+    Ok(Json(saved))
+}
+
+type LibraryEntries = std::collections::HashMap<[u8; 16], (String, i64, i64)>;
+
+/// The library songs of a playlist by entry: the id whoever added them gave, track and report.
+fn library_entries(c: &Connection, playlist: i64) -> requiem_store::Result<LibraryEntries> {
+    Ok(c.prepare_cached(
+        "SELECT e.entry_id,r.source_id,e.track_id,e.report_id FROM playlist_entries e
+         JOIN track_reports r ON r.id=e.report_id WHERE e.playlist_id=? AND r.source='navidrome'",
+    )?
+    .query_map([playlist], |r| {
+        Ok((r.get(0)?, (r.get(1)?, r.get(2)?, r.get(3)?)))
+    })?
+    .collect::<rusqlite::Result<_>>()?)
 }
 
 /// Name, revision and entries change together in one transaction, or not at all.
@@ -241,18 +284,14 @@ async fn save(
                 return Ok(Err(ApiError::expired()));
             }
             let now = now_ms();
+            let mut before = std::collections::HashMap::new();
             let (id, key) = match (&key, fresh) {
                 (Some(key), _) => {
-                    let row: Option<(i64, i64)> = c
-                        .query_row(
-                            "SELECT id,revision FROM playlists WHERE public_id=? AND account_id=?",
-                            params![&uuid_bytes(key)[..], p.id],
-                            |r| Ok((r.get(0)?, r.get(1)?)),
-                        )
-                        .optional()?;
-                    let Some((id, revision)) = row else {
+                    let Some(id) = shared::visible(c, p.id, key)? else {
                         return Ok(Err(not_found()));
                     };
+                    let revision: i64 =
+                        c.query_row("SELECT revision FROM playlists WHERE id=?", [id], |r| r.get(0))?;
                     if revision != body.revision {
                         return Ok(Err(conflict("playlist changed; reload before saving")));
                     }
@@ -260,6 +299,7 @@ async fn save(
                         "UPDATE playlists SET name=?,revision=?,updated_at_ms=? WHERE id=?",
                         params![body.name, body.revision + 1, now, id],
                     )?;
+                    before = library_entries(c, id)?;
                     c.execute("DELETE FROM playlist_entries WHERE playlist_id=?", [id])?;
                     (id, key.clone())
                 }
@@ -290,8 +330,27 @@ async fn save(
             let mut insert = c.prepare_cached(
                 "INSERT INTO playlist_entries(playlist_id,position,entry_id,track_id,report_id) VALUES(?,?,?,?,?)",
             )?;
+            let is_shared = shared::is_shared(c, id)?;
             for (position, item) in body.items.iter().enumerate() {
-                let (track, report) = catalog::intern(c, &item.track, now)?;
+                let library = item.track.source == Source::Navidrome;
+                let old = before.get(&uuid_bytes(&item.id)).filter(|_| library);
+                let (track, report) = match old {
+                    // Sent back with the id it has for this person: it stays as whoever added it did.
+                    Some((source, track, report))
+                        if *source != item.track.source_id
+                            && shared::own_song(c, p.id, source)?.0.as_ref()
+                                == Some(&item.track.source_id) =>
+                    {
+                        (*track, *report)
+                    }
+                    _ => {
+                        let known = old.is_some_and(|(source, ..)| *source == item.track.source_id);
+                        if is_shared && library && !known {
+                            shared::claim(c, p.id, &item.track.source_id)?;
+                        }
+                        catalog::intern(c, &item.track, now)?
+                    }
+                };
                 insert.execute(params![id, position as i64, &uuid_bytes(&item.id)[..], track, report])?;
             }
             Ok(read(c, p.id, &key)?.ok_or_else(not_found))
@@ -323,24 +382,18 @@ pub(super) async fn remove(
             if !p.valid(c, false)? {
                 return Ok(Err(ApiError::expired()));
             }
-            let row: Option<(i64, i64)> = c
-                .query_row(
-                    "SELECT id,revision FROM playlists WHERE public_id=? AND account_id=?",
-                    params![&uuid_bytes(&key)[..], p.id],
-                    |r| Ok((r.get(0)?, r.get(1)?)),
-                )
-                .optional()?;
-            let Some((id, current)) = row else {
+            let Some(id) = shared::visible(c, p.id, &key)? else {
                 return Ok(Err(not_found()));
             };
-            if current != revision {
+            let current: i64 =
+                c.query_row("SELECT revision FROM playlists WHERE id=?", [id], |r| {
+                    r.get(0)
+                })?;
+            // Leaving a shared playlist loses nobody's changes, so it does not wait for them.
+            if current != revision && !shared::is_shared(c, id)? {
                 return Ok(Err(conflict("playlist changed; reload before deleting")));
             }
-            c.execute("DELETE FROM playlists WHERE id=?", [id])?;
-            c.execute(
-                "DELETE FROM playlist_covers WHERE kind='mixed' AND playlist_ref=? AND account_id=?",
-                params![key, p.id],
-            )?;
+            shared::leave(c, p.id, id, &key)?;
             Ok(Ok(()))
         })?
         .await??;

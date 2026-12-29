@@ -3,7 +3,7 @@
 //!
 //! Rules kept from 0.X (`routes/{mixed_playlists,playlist_edit,membership}.py`,
 //! `homelab/{store,playlist_covers}.py`):
-//! - A mixed playlist is private to its account. Every write carries the revision it read; a
+//! - A mixed playlist is private to the people who have it ([`shared`]). Every write carries the revision it read; a
 //!   stale one answers 409 and changes nothing. Entries keep their id, order, repetitions and the
 //!   track as this account reported it.
 //! - A Navidrome playlist is edited only by its owner, comparing the songs the client last saw,
@@ -28,6 +28,7 @@ pub(crate) use mixed::save_copy;
 mod navidrome;
 pub(crate) use navidrome::Writing;
 mod recent;
+mod shared;
 #[cfg(test)]
 mod tests;
 
@@ -73,6 +74,9 @@ pub(crate) fn routes() -> Router<App> {
             "/api/mixed-playlists/{key}/export-navidrome",
             post(mixed::export),
         )
+        .route("/api/mixed-playlists/{key}/members", post(shared::add))
+        .route("/api/people", get(shared::people))
+        .route("/api/playlists/{playlist_id}/share", post(shared::convert))
         .route(
             "/api/recent-playlists",
             get(recent::list).post(recent::remember),

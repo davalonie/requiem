@@ -39,8 +39,11 @@
       for(const p of playlists.filter(p=>selected.has(key(p)))){
         try{
           if(p.kind==='local'){const result=await appendLocal(p.id,tracks.map(t=>t.source_id));added+=result.added;}
-          else{const current=await api.playlist(p.id);const change=uniqueAdditions(current.items.map(i=>i.track),tracks,t=>`${t.source}:${t.source_id}`);
-            if(change.added.length)await api.save({...current,items:[...current.items,...change.added.map(track=>({id:crypto.randomUUID(),track}))]});added+=change.added.length;}
+          else{let fresh=[];
+            await api.change(p.id,current=>{
+              fresh=uniqueAdditions(current.items.map(i=>i.track),tracks,t=>`${t.source}:${t.source_id}`).added;
+              return fresh.length?{...current,items:[...current.items,...fresh.map(track=>({id:crypto.randomUUID(),track}))]}:current;
+            });added+=fresh.length;}
           selected=new Set([...selected].filter(k=>k!==key(p)));membership={...membership,[key(p)]:'included'};
         }catch(e){failures.push(`${p.name}: ${e.message}`);}
       }

@@ -85,12 +85,17 @@ pub(crate) async fn scan_and_settle(
     let Ok(who) = scanner(s, grant).await else {
         return;
     };
+    settle_as(s, &who, targets, timeout).await;
+}
+
+/// [`scan_and_settle`] for a caller that already is who scans.
+pub(crate) async fn settle_as(s: &Server, who: &Credential, targets: &[String], timeout: Duration) {
     let pairs: Vec<(&str, &str)> = targets.iter().map(|t| ("target", t.as_str())).collect();
-    if scan_call(s, &who, "startScan", &pairs).await.is_err() {
+    if scan_call(s, who, "startScan", &pairs).await.is_err() {
         return;
     }
     tokio::time::sleep(Duration::from_millis(400)).await;
-    wait_until_idle(s, &who, timeout).await;
+    wait_until_idle(s, who, timeout).await;
 }
 
 /// `<libraryId>:<folder relative to the library>` for a targeted scan (Navidrome 0.59+), or None
