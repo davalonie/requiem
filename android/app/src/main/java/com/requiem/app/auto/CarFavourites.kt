@@ -5,6 +5,7 @@ import com.requiem.app.data.api.Song
 import com.requiem.app.data.repository.LibraryRepository
 import com.requiem.app.data.repository.PreferencesRepository
 import com.requiem.app.homelab.MusicApi
+import com.requiem.app.homelab.MusicTrack
 import com.requiem.app.homelab.TrackPreference
 import com.requiem.app.homelab.asMusicTrack
 import com.requiem.app.homelab.checked
@@ -14,6 +15,15 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import javax.inject.Inject
 import javax.inject.Singleton
+
+/**
+ * Likes a song from outside the library, or takes it back. The server keeps its heart and its stars together and is
+ * always sent both, so they are read again first: the phone may have changed them since the car did.
+ */
+internal suspend fun MusicApi.likeOutside(owner: String, track: MusicTrack, on: Boolean) {
+    val saved = trackPreferences().checked().items.find { it.track.source == track.source && it.track.sourceId == track.sourceId }
+    saveTrackPreference(owner, saved?.copy(favorite = on) ?: TrackPreference(track, on)).checked()
+}
 
 /**
  * Which songs the person likes, for the heart of the car. A song that comes from a generated list or a radio does not
@@ -60,16 +70,15 @@ class CarFavourites @Inject constructor(
         val on = !likes(song)
         val now = if (on) java.time.Instant.now().toString() else null
         fun show(starred: String?) = host.update { if (it.id == song.id) it.copy(starred = starred) else it }
-        val rating = mine()?.outside?.get(song.id)?.rating ?: 0
-        val preference = TrackPreference(song.asMusicTrack(), on, rating)
         mine()?.let { here ->
-            known = if (song.isPreview()) here.copy(outside = here.outside + (song.id to preference))
+            known = if (song.isPreview())
+                here.copy(outside = here.outside + (song.id to TrackPreference(song.asMusicTrack(), on)))
                 else here.copy(songs = if (on) here.songs + song.copy(starred = now) else here.songs.filter { it.id != song.id })
         }
         if (!song.isPreview()) show(now)
         _changes.value++
         val saved = if (song.isPreview())
-            runCatching { musicApi.saveTrackPreference(account.userId, preference).checked() }.isSuccess
+            runCatching { musicApi.likeOutside(account.userId, song.asMusicTrack(), on) }.isSuccess
         else (if (on) library.star(song.id) else library.unstar(song.id)).isSuccess
         if (account != prefs.cachedAuth) return saved
         if (saved) library.notifyLibraryChanged() else {
