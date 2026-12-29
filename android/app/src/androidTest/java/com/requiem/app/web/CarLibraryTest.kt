@@ -73,7 +73,8 @@ class CarLibraryTest {
                 onMain { browser.getChildren(parent, 0, 100, null) }.get(20, TimeUnit.SECONDS).value!!
             assertTrue(children(root.mediaId).any { it.mediaId == "playlists" })
             val list = children("playlists").single { it.mediaMetadata.title.toString() == playlist }
-            val tracks = children(list.mediaId)
+            // The first row shuffles the list; the songs come after it.
+            val tracks = children(list.mediaId).filter { it.mediaId.startsWith("track|") }
             assertTrue(tracks.size >= 2)
             onMain {
                 browser.setMediaItem(MediaItem.Builder().setMediaId(tracks.first().mediaId).build())

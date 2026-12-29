@@ -95,8 +95,23 @@ debug builds also accept HTTP, for the lab.
 ## Android Auto
 
 The car browses the library through the same `MediaLibraryService` and plays with the same player, with the phone's
-interface closed. After the headphones or the car disconnect, music stays paused: a Play that arrives by itself when
-they come back is not obeyed. Choosing a song in the car, or pressing Play on the phone, starts it again.
+interface closed. `auto/CarLibrary` holds what there is to browse, search and ask for; `LibrarySessionCallback`, what the
+session does with it.
+
+- **Browsing.** Four tabs, the most Android Auto shows: Inicio (recent playlists, the generated ones, new releases and
+  albums; the downloads when there is no connection), Recientes, Playlists (favourites first, then Navidrome's and the
+  mixed ones) and Biblioteca. Long lists are split by letter. A car returns only the id of the row that was touched, so
+  the id names its list (`auto/CarIds`) and the whole list plays from that song.
+- **Buttons.** Shuffle, like, repeat and radio beside what is playing; add to queue and radio on each song's row. The
+  radio keeps the song playing and replaces what came after it.
+- **Voice.** «Pon … en Requiem» looks in the library and the playlists first and then outside (`auto/CarVoice`). With
+  nothing in particular it goes on with the queue, or starts the daily mix. `PlayFromSearchActivity` answers the same
+  request made to the phone.
+- **Covers.** The car draws them from its own process and cannot sign in to the server. It gets `content://` addresses
+  signed for one account and one cover, which `CarCoverProvider` answers from the phone's image cache.
+- **After a disconnection** music stays paused, and a Play that arrives by itself when the headphones come back is not
+  obeyed. One from Android Auto is, two seconds after the disconnection or later: it comes from the person, or from their
+  own setting to start the music in the car. Choosing a song, or pressing Play on the phone, always starts it again.
 
 To see a sideloaded build in the car, enable **Unknown sources** in Android Auto's developer
 settings. [Testing media apps in Android Auto](https://developer.android.com/training/cars/testing#unknown-sources)

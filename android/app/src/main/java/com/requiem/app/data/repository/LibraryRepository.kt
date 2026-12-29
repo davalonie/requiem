@@ -238,6 +238,15 @@ class LibraryRepository @Inject constructor(
         api.getLibrary("requiemArtist", mapOf("id" to id))
     }
 
+    /** What the library has of [query]: its songs, albums and artists. */
+    suspend fun search(query: String, songs: Int = 20, albums: Int = 8, artists: Int = 8): Result<SubsonicResponse> =
+        handleResponse<SubsonicResponse> {
+            api.getLibrary("search3", mapOf("query" to query, "songCount" to songs.toString(),
+                "albumCount" to albums.toString(), "artistCount" to artists.toString()))
+        }.map { r ->
+            r.searchResult3?.let { found -> r.copy(searchResult3 = found.copy(song = found.song.withoutRecentlyDeleted { it.id })) } ?: r
+        }
+
     suspend fun getAlbum(id: String): Result<SubsonicResponse> = handleResponse<SubsonicResponse> {
         api.getLibrary("getAlbum", mapOf("id" to id))
     }
