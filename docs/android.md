@@ -104,6 +104,9 @@ session does with it.
   the id names its list (`auto/CarIds`) and the whole list plays from that song.
 - **Buttons.** Shuffle, like, repeat and radio beside what is playing; add to queue and radio on each song's row. The
   radio keeps the song playing and replaces what came after it.
+- **Heart.** The player's heart likes the song that plays, from the library or from outside it (`auto/CarFavourites`).
+  The server keeps the heart and the stars of an outside song together, so they are read again before saving: stars
+  given on the phone are kept, and nothing is saved when they cannot be read.
 - **Voice.** «Pon … en Requiem» looks in the library and the playlists first and then outside (`auto/CarVoice`). With
   nothing in particular it goes on with the queue, or starts the daily mix. `PlayFromSearchActivity` answers the same
   request made to the phone.
