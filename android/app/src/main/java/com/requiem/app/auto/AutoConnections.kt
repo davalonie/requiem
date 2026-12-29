@@ -3,10 +3,14 @@ package com.requiem.app.auto
 /** One time another app connected to Requiem's media service. */
 data class ConnectionEntry(val timeMillis: Long, val packageName: String, val event: String)
 
+/** Android Auto or a car with Android inside, and not the headphones, the watch or the system. */
+fun isCar(packageName: String): Boolean = packageName == "com.google.android.projection.gearhead" ||
+    packageName.startsWith("com.google.android.apps.automotive") || packageName.startsWith("com.android.car")
+
 /** Human name for the apps that typically connect to a media service. */
 fun controllerLabel(packageName: String): String = when {
     packageName == "com.google.android.projection.gearhead" -> "Android Auto"
-    packageName.startsWith("com.google.android.apps.automotive") || packageName.startsWith("com.android.car") -> "Car system"
+    isCar(packageName) -> "Car system"
     packageName == "com.android.systemui" -> "System media controls"
     packageName == "com.android.bluetooth" -> "Bluetooth"
     packageName.startsWith("com.google.android.wearable") -> "Wear OS"

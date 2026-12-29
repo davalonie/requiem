@@ -33,6 +33,10 @@ import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import com.requiem.app.AppEntry
 import com.requiem.app.R
+import com.requiem.app.auto.CarCovers
+import com.requiem.app.auto.CarFavourites
+import com.requiem.app.auto.CarLibrary
+import com.requiem.app.auto.CarTab
 import com.requiem.app.data.api.Song
 import com.requiem.app.data.repository.LibraryRepository
 import com.requiem.app.data.repository.PreferencesRepository
@@ -46,6 +50,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -95,6 +101,10 @@ class PlaybackService : MediaLibraryService() {
 
     @Inject lateinit var notices: PlaybackNotices
 
+    @Inject lateinit var car: CarLibrary
+
+    @Inject lateinit var favourites: CarFavourites
+
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     // ExoPlayer must only be touched from the thread it was created on (main).
     private val playerScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -137,7 +147,11 @@ class PlaybackService : MediaLibraryService() {
 
         val host = playback.host
         val sounds = CorePlayer(player, host,
-            item = { playableItem(it, repository, gson) },
+            item = { song ->
+                // The car reads the covers of the queue from its own process (CarCovers).
+                playableItem(song, repository, gson).let { item -> item.buildUpon().setMediaMetadata(item.mediaMetadata.buildUpon()
+                    .setArtworkUri(CarCovers.uri(this, song.coverArt, prefs.cachedAuth)).build()).build() }
+            },
             songOf = { songOf(it, gson) },
             message = { t("No se pudo reproducir esta canción", "Could not play this song") },
             shuffleChosen = { on -> serviceScope.launch { prefs.saveShuffle(on) } },
@@ -146,7 +160,8 @@ class PlaybackService : MediaLibraryService() {
         corePlayer = sounds
         mediaSession = MediaLibrarySession.Builder(this, sounds, callback)
             .setSessionActivity(sessionActivity)
-            .setBitmapLoader(CoilBitmapLoader(this))
+            .setBitmapLoader(CoilBitmapLoader(this) { prefs.cachedAuth })
+            .setCommandButtonsForMediaItems(LibrarySessionCallback.rowButtons())
             .build()
 
         fun tellSound() {
@@ -195,7 +210,7 @@ class PlaybackService : MediaLibraryService() {
 
         fun routeLost() {
             nextPreparation?.cancel()
-            routeGuard.disconnect()
+            routeGuard.disconnect(SystemClock.elapsedRealtime())
             callback.cancelPending()
             engine.routeLost() // Keeps the queue, the position and shuffle/repeat.
         }
@@ -297,7 +312,23 @@ class PlaybackService : MediaLibraryService() {
         sounds.addListener(object : Player.Listener {
             override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = updateButtons()
             override fun onRepeatModeChanged(repeatMode: Int) = updateButtons()
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = updateButtons()
         })
+        playerScope.launch { favourites.changes.collect { updateButtons() } }
+        // What the car has open is read again when the library or the account changes.
+        playerScope.launch {
+            repository.libraryChanged.collect {
+                car.forget()
+                favourites.load()
+                (CarTab.entries.map { it.id } + "favorites").forEach { mediaSession?.notifyChildrenChanged(it, Int.MAX_VALUE, null) }
+            }
+        }
+        playerScope.launch {
+            prefs.authState.map { it.namespace to it.sessionId.isNotBlank() }.distinctUntilChanged().collect { (_, signedIn) ->
+                mediaSession?.notifyChildrenChanged("root", Int.MAX_VALUE, null)
+                if (signedIn && playback.ready()) favourites.load()
+            }
+        }
         playerScope.launch {
             var seen: Triple<Any, Any, String?>? = null
             playback.view.collect { view ->

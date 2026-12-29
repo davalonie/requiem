@@ -700,6 +700,7 @@
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/RequiemApplication.kt",
+     "android/app/src/main/java/com/requiem/app/auto/CarLibrary.kt",
      "android/app/src/main/java/com/requiem/app/web/MainActivity.kt",
      "android/app/src/main/java/com/requiem/app/web/MusicCommands.kt"
     ]
@@ -1081,6 +1082,9 @@
      "frontend/src/components/ExternalFavorites.svelte",
      "frontend/src/lib/lists.js",
      "frontend/src/lib/trackActions.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
     ]
    }
   },
@@ -1098,6 +1102,9 @@
      "frontend/src/components/ExternalFavorites.svelte",
      "frontend/src/lib/lists.js",
      "frontend/src/lib/trackActions.js"
+    ],
+    "android": [
+     "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
     ]
    }
   },
@@ -1867,6 +1874,7 @@
   ],
   "android": [
    "/api/artist-photos/{}",
+   "/api/home/radio",
    "/api/manual-inbox/[^/]+/upload",
    "/api/stream"
   ],

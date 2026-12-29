@@ -25,4 +25,13 @@ class RoutePauseGuardTest {
         assertFalse(guard.permits(first))
         assertFalse(guard.permits(second))
     }
+
+    @Test fun `a Play from the car is obeyed once it is back, not while it leaves`() {
+        val guard = RoutePauseGuard()
+        guard.disconnect(10_000)
+        guard.carAsks(10_500)
+        assertTrue(guard.blocked)
+        guard.carAsks(12_000)
+        assertFalse(guard.blocked)
+    }
 }
