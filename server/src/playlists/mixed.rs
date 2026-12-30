@@ -18,6 +18,9 @@ pub(super) struct Item {
     #[serde(deserialize_with = "entry_id")]
     id: String,
     track: Track,
+    /// Clients send entries back as they got them. What is on its way is only for the server to say.
+    #[serde(default, rename = "pending")]
+    _pending: serde::de::IgnoredAny,
 }
 
 fn entry_id<'de, D: serde::Deserializer<'de>>(d: D) -> std::result::Result<String, D::Error> {
@@ -472,6 +475,7 @@ pub(crate) async fn save_copy(
         items.push(Item {
             id: new_uuid()?,
             track,
+            _pending: serde::de::IgnoredAny,
         });
     }
     let body = Write {

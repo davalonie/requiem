@@ -285,6 +285,8 @@ configured Navidrome and source.
     drop them without saying so.
 - `GET /api/playlists/membership` and `PUT /api/playlists/{id}/membership` say and change which
   of one's own Navidrome playlists hold a song.
+  - With `mixed=true` the mixed playlists that hold it count too and come in `mixed`; the answer is 0.X's without it.
+    They change through their own route.
   - The index is refreshed per playlist when Navidrome's `changed` or `songCount` moves.
   - It is rebuilt after a song is removed, because Navidrome hides the song without moving
     either value.

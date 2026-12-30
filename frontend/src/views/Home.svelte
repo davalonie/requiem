@@ -166,7 +166,8 @@
 {#if choosing&&choices}
   <HomeChoices answers={choices} lists={choices.pending?[]:choices.lists} welcome={choices.pending} on:back={()=>choosing=false} on:skip={skipWelcome} on:done={chosen} />
 {:else if libraryList}
-  {#key libraryList.id}<LibraryPlaylist id={libraryList.id} title={libraryList.title} kind={libraryList.kind} on:back={()=>libraryList=null} />{/key}
+  {#key libraryList.id}<LibraryPlaylist id={libraryList.id} title={libraryList.title} kind={libraryList.kind} on:back={()=>libraryList=null}
+    on:shared={e=>{libraryList={id:e.detail.id,title:e.detail.name,kind:'mixed'};void loadHome();}} />{/key}
 {:else if favourites?.songs}
   <PhonePlaylist title={likedEntry.title} songs={favourites.songs} kind="liked" variant="liked" onRefresh={loadFavourites} on:back={()=>favourites=null} />
 {:else if phone}

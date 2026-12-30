@@ -1,5 +1,6 @@
 //! `/api/playlists/membership`: which of one's own Navidrome playlists hold a song, for the
-//! player's heart and the playlist picker.
+//! player's heart and the playlist picker. `mixed=true` counts the mixed ones too, in
+//! `mixed`; without it the answer is 0.X's.
 //!
 //! Each account keeps an index of its playlists' songs, refreshed per playlist when Navidrome's
 //! `changed` and `songCount` move. At most eight accounts are indexed, the least recent dropped.
@@ -87,6 +88,7 @@ impl Membership {
 pub(super) struct Question {
     song: Option<String>,
     summary: Option<String>,
+    mixed: Option<String>,
 }
 
 /// Pydantic's lax booleans.
@@ -109,6 +111,10 @@ pub(super) async fn lookup(
         .filter(|s| (1..=128).contains(&s.chars().count()))
         .ok_or_else(invalid)?;
     let summary = match q.summary {
+        Some(text) => boolean(&text).ok_or_else(invalid)?,
+        None => false,
+    };
+    let with_mixed = match q.mixed {
         Some(text) => boolean(&text).ok_or_else(invalid)?,
         None => false,
     };
@@ -153,11 +159,24 @@ pub(super) async fn lookup(
         .filter(|(_, songs)| songs.contains(&song))
         .map(|(key, _)| key)
         .collect();
+    let account = p.id;
+    let mixed = if with_mixed {
+        s.store
+            .facts
+            .read(move |c| shared::holding(c, account, &song))?
+            .await?
+    } else {
+        Vec::new()
+    };
     library::still_valid(&s, &p).await?;
     let answer = if summary {
-        json!({ "saved": favorite || !holding.is_empty() })
+        json!({ "saved": favorite || !holding.is_empty() || !mixed.is_empty() })
     } else {
-        json!({ "favorite": favorite, "playlists": holding })
+        let mut answer = json!({ "favorite": favorite, "playlists": holding });
+        if with_mixed {
+            answer["mixed"] = json!(mixed);
+        }
+        answer
     };
     membership.store(p.id, generation, index);
     Ok(Json(answer))

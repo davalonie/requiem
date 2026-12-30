@@ -22,6 +22,8 @@
     const timer=setInterval(update,1800);
     return ()=>clearInterval(timer);
   });
+  // What is still on its way to this library cannot be downloaded yet.
+  $: here=tracks.filter(s=>!s._pending);
   $: selected=rows.find(row=>row.key===kind+':'+id);
   $: status=selected ? (selected.failed?$t('offline.retry'):$t('offline.onPhone',{done:selected.done,total:selected.total})) : $t(kind==='album'?'offline.album':'offline.playlist');
   $: caption=selected ? status : '';
@@ -34,7 +36,7 @@
   async function pin(){
     busy=true;
     try{
-      const result=await mobile.pin({id,kind,title,tracks});
+      const result=await mobile.pin({id,kind,title,tracks:here});
       if(result.restricted)showToast(tr('offline.restricted'),'error');
       else await refresh();
     }
@@ -57,7 +59,7 @@
 
 {#if $offlineProblem}<p role="alert">{$offlineProblem}</p>{/if}
 {#if id}
-  <button class="pin" aria-label={selected&&!selected.failed?$t('phone.downloaded'):status} title={status} disabled={busy || (!selected && !tracks.length)} on:click={()=>selected&&!selected.failed?remove(selected):pin()}>
+  <button class="pin" aria-label={selected&&!selected.failed?$t('phone.downloaded'):status} title={status} disabled={busy || (!selected && !here.length)} on:click={()=>selected&&!selected.failed?remove(selected):pin()}>
     <i aria-hidden="true" class="ph {selected&&!selected.failed?'ph-check-circle':'ph-arrow-circle-down'}"></i>
   </button>
 {:else}

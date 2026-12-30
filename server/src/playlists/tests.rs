@@ -588,9 +588,8 @@ async fn a_song_on_its_way_says_so_and_opening_the_playlist_keeps_it() {
     settled(&lab).await;
     let seen = lab.json(Method::GET, &path, &bruno, None).await.1;
     assert_eq!(seen["items"][0]["pending"], true);
-    // He saves the playlist as he sees it: the song is still Ana's.
-    let edit = json!({"name": "Otro", "revision": 1,
-        "items": [entry(1, seen["items"][0]["track"].clone())]});
+    // He saves the playlist as he got it, `pending` included: the song is still Ana's.
+    let edit = json!({"name": "Otro", "revision": 1, "items": seen["items"]});
     assert_eq!(
         lab.json(Method::PUT, &path, &bruno, Some(edit)).await.0,
         200
@@ -615,6 +614,12 @@ async fn a_navidrome_playlist_becomes_a_shared_one() {
     let cover = format!("/api/playlist-covers/local/{old}");
     let cover = upload(&lab, &ana, &cover, png(20, 20)).await.1["coverArt"].clone();
     let share = format!("/api/playlists/{old}/share");
+    let played = json!({"kind": "local", "id": old});
+    let recents = "/api/recent-playlists";
+    assert_eq!(
+        lab.json(Method::POST, recents, &ana, Some(played)).await.0,
+        200
+    );
     let with = |name: &str| Some(json!({ "name": name }));
     assert_eq!(
         lab.json(Method::POST, &share, &ana, with("nadie")).await.0,
@@ -628,7 +633,28 @@ async fn a_navidrome_playlist_becomes_a_shared_one() {
     settled(&lab).await;
     let path = format!("/api/mixed-playlists/{}", shared["id"].as_str().unwrap());
     let seen = lab.json(Method::GET, &path, &bruno, None).await.1;
-    assert_eq!(ids(&seen), [&song_id(&lab, 2, "Brisa").await.unwrap()]);
+    let his = song_id(&lab, 2, "Brisa").await.unwrap();
+    assert_eq!(ids(&seen), [&his]);
+    // It is still among the last ones Ana played, and says which songs it has to each of them.
+    let recent = lab.json(Method::GET, recents, &ana, None).await.1["playlists"].clone();
+    assert_eq!(recent.as_array().unwrap().len(), 1);
+    assert_eq!(
+        (&recent[0]["kind"], &recent[0]["id"]),
+        (&json!("mixed"), &shared["id"])
+    );
+    for (who, song) in [(&ana, &brisa), (&bruno, &his)] {
+        let asked = format!("/api/playlists/membership?song={song}&mixed=true");
+        let answer = lab.json(Method::GET, &asked, who, None).await.1;
+        assert_eq!(answer["mixed"], json!([shared["id"]]));
+        let plain = format!("/api/playlists/membership?song={song}");
+        let plain = lab.json(Method::GET, &plain, who, None).await.1;
+        assert_eq!(plain, json!({"favorite": false, "playlists": []}));
+        let short = lab
+            .json(Method::GET, &format!("{asked}&summary=true"), who, None)
+            .await
+            .1;
+        assert_eq!(short, json!({"saved": true}));
+    }
     let image = format!("/api/library/getCoverArt?id={}", cover.as_str().unwrap());
     assert_eq!(
         lab.call(Method::GET, &image, &bruno, None, &[]).await.0,

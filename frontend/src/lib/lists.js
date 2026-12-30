@@ -14,7 +14,7 @@ export const loaders={
     return {rows:[...(starred.starred2?.song||[]).map(localRow),...external.items.filter(p=>p.favorite).map(p=>refRow({track:p.track}))]};
   },
   local:async e=>({rows:((await library('getPlaylist',{id:e.id})).playlist?.entry||[]).map(localRow)}),
-  mixed:async e=>({rows:(await api.playlist(e.id)).items.map(refRow)}),
+  mixed:async e=>({rows:(await api.playlist(e.id)).items.filter(i=>!i.pending).map(refRow)}),
   album:async e=>({rows:((await library('getAlbum',{id:e.id})).album?.song||[]).map(localRow)}),
   generated:async e=>{
     const list=await api.homePlaylist(e.id);

@@ -15,7 +15,7 @@
   const {state}=desktop.kept;
   let busy=false;
   $: row=$state.rows.find(r=>r.key===`${kind}:${id}`);
-  $: own=songs.filter(s=>!isExternal(s));
+  $: own=songs.filter(s=>!isExternal(s)&&!s._pending);
   $: running=row&&row.done+row.failed<row.total;
   $: label=!row?$t('kept.keep'):running?$t('kept.running',{done:row.done,total:row.total}):row.failed?$t('kept.retry',{count:row.failed}):$t('kept.kept');
   $: look=!row?'ph-arrow-circle-down':running?'ph-circle-notch animate-spin-slow':row.failed?'ph-warning-circle':'ph-check-circle';

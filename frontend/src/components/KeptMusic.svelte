@@ -17,7 +17,8 @@
   $: row=open&&$state.rows.find(r=>r.key===open.key);
   $: follow(row);
   function follow(now){if(!open)return;if(!now)open=null;else if(now.done!==open.done)void show(now);}
-  const from=r=>r.kind==='playlist'?{_playlist:{kind:'local',id:r.id}}:{};
+  const list=r=>({playlist:{kind:'local',id:r.id},mixed:{kind:'mixed',id:r.id}})[r.kind]||null;
+  const from=r=>list(r)?{_playlist:list(r)}:{};
   async function show(r){const songs=await desktop.kept.songs(r.key);open={key:r.key,done:r.done,rows:songs.map(localRow)};}
   async function play(r=null){
     const songs=await desktop.kept.songs(r?.key??null);
@@ -32,7 +33,7 @@
 {#if row}
   <div class="opened"><PlaylistDetail title={row.title} eyebrow={$t('kept.title')} description={row.subtitle} covers={row.coverArt?[coverArtUrl(row.coverArt,300)]:[]}
     meta={$t('kept.size',{songs:$t('common.songs',{count:row.done}),size:size(row.bytes,locale())})} rows={open.rows}
-    context={row.kind==='playlist'?{kind:'local',id:row.id}:null} thumbs={row.kind!=='album'} on:back={()=>open=null}>
+    context={list(row)} thumbs={row.kind!=='album'} on:back={()=>open=null}>
     <button slot="actions" class="round" aria-label={$t('kept.remove',{name:row.title})} title={$t('kept.remove',{name:row.title})} on:click={()=>remove(row)}><i aria-hidden="true" class="ph ph-trash"></i></button>
   </PlaylistDetail></div>
 {:else}

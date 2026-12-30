@@ -52,6 +52,26 @@ pub(super) fn others(
     .collect::<rusqlite::Result<_>>()?)
 }
 
+/// The mixed playlists of this account that hold a song of its library, whoever added it.
+pub(super) fn holding(
+    c: &Connection,
+    account: i64,
+    song: &str,
+) -> requiem_store::Result<Vec<String>> {
+    Ok(c.prepare_cached(
+        "SELECT p.public_id FROM playlists p
+         WHERE (p.account_id=?1 OR p.id IN (SELECT playlist_id FROM playlist_members WHERE account_id=?1))
+         AND EXISTS(SELECT 1 FROM playlist_entries e JOIN track_reports r ON r.id=e.report_id
+             WHERE e.playlist_id=p.id AND r.source='navidrome' AND (r.source_id=?2 OR EXISTS(
+                 SELECT 1 FROM shared_songs h
+                 WHERE h.source_id=r.source_id AND h.account_id=?1 AND h.own_id=?2)))
+         ORDER BY p.id",
+    )?
+    .query_map(params![account, song], |r| r.get::<_, Vec<u8>>(0))?
+    .map(|id| id.map(|id| uuid_text(&id)))
+    .collect::<rusqlite::Result<_>>()?)
+}
+
 pub(super) fn is_shared(c: &Connection, playlist: i64) -> requiem_store::Result<bool> {
     Ok(c.query_row(
         "SELECT EXISTS(SELECT 1 FROM playlist_members WHERE playlist_id=?)",
@@ -285,9 +305,15 @@ pub(super) async fn convert(
     s.store
         .facts
         .write(move |c| {
-            Ok(c.execute(
+            c.execute(
                 "UPDATE playlist_covers SET kind='mixed',playlist_ref=? WHERE kind='local'
                  AND playlist_ref=? AND account_id=?",
+                params![to, from, account],
+            )?;
+            // Inicio goes on offering it among the last ones played.
+            Ok(c.execute(
+                "UPDATE recent_playlists SET kind='mixed',ref=?,cover_art=NULL WHERE kind='local'
+                 AND ref=? AND account_id=?",
                 params![to, from, account],
             )?)
         })?

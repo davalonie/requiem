@@ -4,6 +4,7 @@
   // a shared one the first time.
   import {createEventDispatcher,onMount} from 'svelte';
   import {api} from '../lib/homelab.js';
+  import {moveDownload} from '../lib/sharedDownloads.js';
   import {showToast} from '../lib/stores/toastStore.js';
   /** {kind:'mixed'|'local', id, name, members} */
   export let playlist;
@@ -19,6 +20,7 @@
     if(busy)return;busy=name;error='';
     try{
       const saved=await (current.kind==='mixed'?api.share(current.id,name):api.shareLocal(current.id,name));
+      if(current.kind!=='mixed')await moveDownload(current.id,saved);
       current={...current,...saved,kind:'mixed'};changed=current;
       showToast(tr('share.done',{name}));
     }catch(e){error=e.message;}

@@ -33,7 +33,8 @@ fun Song.asMusicTrack(): MusicTrack = musicTrack ?: MusicTrack(
     isrc=isrc?.firstOrNull{it.matches(Regex("[A-Z]{2}[A-Z0-9]{3}[0-9]{7}"))},
 )
 private fun validMbid(value:String)=value.matches(Regex("[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}"))
-data class MixedItem(val id: String, val track: MusicTrack)
+/** [pending]: somebody else added the song and it is not in this person's library yet, so it cannot sound. */
+data class MixedItem(val id: String, val track: MusicTrack, val pending: Boolean = false)
 data class MixedPlaylist(val id: String?=null, val name: String, val revision: Int=0, val items: List<MixedItem> = emptyList(), val coverArt: String? = null)
 data class PlaylistBody(val name:String,val revision:Int,val items:List<MixedItem>)
 data class MixedSummary(val id:String, val name:String, val revision:Int, @SerializedName("item_count") val itemCount:Int, val coverArt:String? = null)

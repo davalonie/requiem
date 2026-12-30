@@ -7,7 +7,8 @@
   import {createEventDispatcher,onDestroy,onMount,tick} from 'svelte';
   import {get} from 'svelte/store';
   import {mobile} from '../lib/native.js';
-  import {api,toQueueTrack,fromQueueTrack} from '../lib/homelab.js';
+  import {api,entryTrack,fromQueueTrack} from '../lib/homelab.js';
+  import {getSession} from '../lib/api.js';
   import {currentTrack} from '../lib/stores/playerStore.js';
   import {showContextMenu} from '../lib/stores/contextMenuStore.js';
   import {showToast} from '../lib/stores/toastStore.js';
@@ -21,20 +22,21 @@
   export let kind='local';
   const dispatch=createEventDispatcher();
   let songs=[],cover=null,adding=false,token=0,busy=false;
+  let mine=false;            // a Navidrome playlist of this person, who can share it
   let mixed=null;            // the stored mixed list, with its revision
   let sharing=false;
   let dialog=null,dialogEl,newName='',nameField;
 
   async function load(){
-    const mine=++token;
+    const turn=++token;
     if(kind==='mixed'){
       try{
         const list=await api.playlist(id);
-        if(mine===token)show(list);
+        if(turn===token)show(list);
       }catch(e){showToast(e.message,'error');}
       return;
     }
-    const publish=list=>{if(mine!==token||!list)return;songs=list.entry||[];cover=list.coverArt||null;title=list.name||title;};
+    const publish=list=>{if(turn!==token||!list)return;mine=list.owner===getSession()?.username;songs=list.entry||[];cover=list.coverArt||null;title=list.name||title;};
     const cached=(await mobile.playlists({id,cached:true}).catch(()=>({}))).playlist;
     publish(cached);
     try{publish((await mobile.playlists({id})).playlist);}
@@ -42,13 +44,13 @@
   }
   function show(list){
     mixed=list;title=list.name;cover=list.coverArt||null;
-    songs=list.items.map(({track})=>toQueueTrack(track));
+    songs=list.items.map(entryTrack);
   }
   // A shared list follows what the others do while it is open.
   async function follow(){
     if(!mixed?.members||busy||dialog)return;
-    const mine=token;
-    try{const now=await api.playlist(id);if(mine===token&&!busy&&JSON.stringify(now)!==JSON.stringify(mixed))show(now);}
+    const turn=token;
+    try{const now=await api.playlist(id);if(turn===token&&!busy&&JSON.stringify(now)!==JSON.stringify(mixed))show(now);}
     catch{/* The next look says. */}
   }
   if(kind==='mixed')onDestroy(watchList(follow));
@@ -97,6 +99,9 @@
       {label:tr(mixed?.members?'share.leave':'playlists.deletePlaylist'),micon:'delete',danger:true,disabled:busy,action:()=>ask('delete')},
     ]);
   }
+  const localMenu=anchor=>showContextMenu(anchor,[{label:tr('share.menu'),micon:'person_add',action:()=>sharing=true}]);
+  // Sharing a Navidrome playlist makes it another one: whoever opened this screen opens that.
+  function shared(saved){sharing=false;if(kind!=='mixed'&&saved)dispatch('shared',saved);else void load();}
   async function exportCopy(){
     busy=true;
     try{const p=await api.playlist(id),r=await api.export(p);showToast(tr('mixed.exported',{exported:r.exported,omitted:r.omitted}));}
@@ -121,13 +126,13 @@
   }
 </script>
 
-<PhonePlaylist {title} {songs} playlistId={id} {cover} {kind} {rowMenu} menu={kind==='mixed'?headMenu:null} onRefresh={load} on:back={()=>dispatch('back')}>
+<PhonePlaylist {title} {songs} playlistId={id} {cover} {kind} {rowMenu} menu={kind==='mixed'?headMenu:mine?localMenu:null} onRefresh={load} on:back={()=>dispatch('back')}>
   {#if mixed?.members}<p class="shared">{$t('share.with',{names:mixed.members.join(', ')})}</p>{/if}
   {#if pending}<p class="shared" role="status">{$t('share.pending',{count:pending})}</p>{/if}
   <button class="add-song" on:click={()=>adding=true}><i class="ph ph-plus"></i>{$t('playlists.addHere')}</button>
 </PhonePlaylist>
 {#if adding}<PhoneAddSongs {id} name={title} list={kind==='mixed'?mixedStore:null} on:close={added} />{/if}
-{#if sharing}<ShareDialog playlist={{kind:'mixed',id,name:title,members:mixed.members}} on:close={()=>{sharing=false;void load();}} />{/if}
+{#if sharing}<ShareDialog playlist={{kind,id,name:title,members:mixed?.members}} on:close={e=>shared(e.detail)} />{/if}
 
 {#if dialog}
   <!-- The app's AlertDialog: rounded panel, title, a field when renaming, text buttons at the end. -->

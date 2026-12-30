@@ -187,7 +187,8 @@
   {@const top=stack[stack.length-1]}
   {#if top.kind==='list'&&mobile}
     {#key top.entry.id}{#if top.entry.type==='album'}<PhoneAlbum id={top.entry.id} title={top.entry.title} on:back={back} />
-    {:else}<LibraryPlaylist id={top.entry.id} title={top.entry.title} kind={top.entry.type} on:back={back} />{/if}{/key}
+    {:else}<LibraryPlaylist id={top.entry.id} title={top.entry.title} kind={top.entry.type} on:back={back}
+      on:shared={e=>{ownPlaylists=null;stack=[...stack.slice(0,-1),{kind:'list',entry:{...top.entry,id:e.detail.id,title:e.detail.name,type:'mixed'}}];}} />{/if}{/key}
   {:else if top.kind==='list'}
     <PlaylistDetail title={top.entry.title} eyebrow={top.entry.eyebrow} description={top.entry.description||''} meta={top.meta||''}
       covers={top.entry.covers||[]} variant="plain" thumbs={rowThumbs(top.entry.type)} rows={top.rows} context={context(top.entry)} loading={top.loading} notice={top.notice}

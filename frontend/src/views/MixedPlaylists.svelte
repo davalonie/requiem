@@ -2,8 +2,10 @@
   import {t,tr} from '../lib/i18n.js';
   import {coverArtUrl} from '../lib/api.js';
   import ShuffleToggle from '../components/ShuffleToggle.svelte';
+  import {isExternal} from '../lib/externalSongs.js';
   import {downloadItem,externalMenu,songMenu} from '../lib/trackActions.js';
-  import {mobile} from '../lib/native.js';
+  import {desktop,mobile} from '../lib/native.js';
+  import KeepButton from '../components/KeepButton.svelte';
   import PhoneDownloads from '../components/PhoneDownloads.svelte';
   import {library as libApi} from '../lib/api.js';
   import {showContextMenu} from '../lib/stores/contextMenuStore.js';
@@ -14,12 +16,14 @@
   import ShareDialog from '../components/ShareDialog.svelte';
   import {showToast} from '../lib/stores/toastStore.js';
   import {onDestroy,onMount} from 'svelte';
-  import {api,toQueueTrack,fromQueueTrack} from '../lib/homelab.js';
+  import {api,entryTrack,toQueueTrack,fromQueueTrack} from '../lib/homelab.js';
   import {playList,playQueue,currentTrack} from '../lib/stores/playerStore.js';
   export let initialId=null;
   let playlists=[], selected=null, name='', error='', busy=false,filter='',sort='original',toolsOpen=false,touchStart=0;
   $: rows=(selected?.items||[]).map((item,i)=>({item,i})).filter(({item})=>`${item.track.title} ${item.track.artist}`.toLowerCase().includes(filter.toLowerCase())).sort((a,b)=>sort==='original'?a.i-b.i:a.item.track[sort].localeCompare(b.item.track[sort]));
-  $: tracks=(selected?.items||[]).map(({track})=>({...toQueueTrack(track),_playlist:{kind:'mixed',id:selected.id},_from:selected.name}));
+  $: tracks=(selected?.items||[]).map(item=>({...entryTrack(item),_playlist:{kind:'mixed',id:selected.id},_from:selected.name}));
+  // A copy kept on this computer takes the songs the list has now.
+  $: if(desktop&&selected)desktop.kept.seen('mixed:'+selected.id,tracks.filter(s=>!isExternal(s)&&!s._pending));
   async function load(){playlists=(await api.playlists()).playlists;}
   async function act(fn){busy=true;error='';try{await fn();}catch(e){error=e.message;}finally{busy=false;}}
   onMount(()=>act(async()=>{await load();if(initialId){selected=await api.playlist(initialId);newName=selected.name;}}));
@@ -98,6 +102,7 @@
       </details>
       <div class="actions"><button disabled={!tracks.length} on:click={()=>playList(tracks)}>{$t('track.play')}</button>
         <ShuffleToggle />
+        {#if desktop}<KeepButton kind="mixed" id={selected.id} title={selected.name} cover={selected.coverArt} songs={tracks} />{/if}
         {#if mobile}<PhoneDownloads kind="mixed" id={selected.id} title={selected.name} {tracks} />{/if}
       </div>
       {#each rows as {item,i} (item.id)}

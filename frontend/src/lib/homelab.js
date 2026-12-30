@@ -69,6 +69,9 @@ export function artUrl(ref, size=300) {
   return '';
 }
 
+/** An entry of a mixed list. `_pending`: somebody else's song, still on its way to this library. */
+export const entryTrack = ({track, pending}) => ({...toQueueTrack(track), ...(pending ? {_pending: true} : {})});
+
 export function fromQueueTrack(song) {
   if (song._musicTrack) return song._musicTrack;
   const preview = song._previewUrl?.match(/^\/api\/preview\/([\w-]+)$/);
