@@ -61,6 +61,12 @@ data class PlaybackSettings(@SerializedName("continue_similar") val continueSimi
 data class SavingRequest(val ids:List<String>)
 data class ContinueRequest(val artists:List<String>,val exclude:List<String>, val videoId:String? = null,
     /** The song that ended: the server looks for what fits it. */ val track:MusicTrack? = null)
+/** A queue about one song. */
+data class RadioRequest(val track:MusicTrack)
+data class RadioSongs(val items:List<GeneratedItem> = emptyList())
+/** What a person thinks of a song from outside the library; those of the library are Navidrome's. */
+data class TrackPreference(val track:MusicTrack,val favorite:Boolean,val rating:Int=0)
+data class TrackPreferences(val items:List<TrackPreference> = emptyList())
 data class ContinueBatch(val enabled:Boolean=true,val items:List<GeneratedItem> = emptyList())
 data class SavedCopy(val id:String,val name:String,val count:Int)
 data class RecentPlaylists(val playlists:List<RecentPlaylist>)
@@ -107,6 +113,9 @@ interface MusicApi {
     @PUT("/api/playlist-covers/{kind}/{id}") suspend fun uploadCover(@Path("kind") kind:String, @Path("id") id:String, @Header("X-Music-Owner") owner:String, @Body image:okhttp3.RequestBody, @Tag auth:com.requiem.app.data.repository.AuthSnapshot?=null): Response<Map<String,String>>
     @PUT("/api/artist-photos/{id}") suspend fun chooseArtistPhoto(@Path("id") id:String, @Header("X-Music-Owner") owner:String, @Body image:okhttp3.RequestBody, @Tag auth:com.requiem.app.data.repository.AuthSnapshot): Response<Map<String,String>>
     @POST("/api/home/continue") suspend fun continueSimilar(@Header("X-Music-Owner") owner:String,@Body body:ContinueRequest):Response<ContinueBatch>
+    @POST("/api/home/radio") suspend fun radio(@Body body:RadioRequest):Response<RadioSongs>
+    @GET("/api/track-preferences") suspend fun trackPreferences():Response<TrackPreferences>
+    @PUT("/api/track-preferences") suspend fun saveTrackPreference(@Header("X-Music-Owner") owner:String,@Body body:TrackPreference):Response<JsonObject>
     @GET("/api/imports") suspend fun imports():Response<ImportHistory>
     @GET("/api/import/{id}") suspend fun importJob(@Path("id") id:String):Response<ImportJob>
     @POST("/api/import/spotify") suspend fun startImport(@Header("X-Music-Owner") owner:String,@Body body:ImportStart):Response<ImportSummary>

@@ -146,6 +146,9 @@ class MusicCommands(private val screen: MainActivity) {
         when {
             method == "DELETE" && segments.size == 3 && segments[1] == "track" ->
                 screen.library.deletedOnServer(segments[2])
+            // The heart and the stars of a song from outside the library.
+            method == "PUT" && segments.size == 2 && segments[1] == "track-preferences" ->
+                screen.library.notifyLibraryChanged()
             segments.size == 3 && segments[1] == "library" && segments[2] in setOf("star", "unstar") -> {
                 val ok = runCatching {
                     JSONObject(text).getJSONObject("subsonic-response").getString("status") == "ok"

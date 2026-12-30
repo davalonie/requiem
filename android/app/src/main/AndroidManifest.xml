@@ -49,6 +49,24 @@
         <meta-data
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />
+        <!-- The icon Android Auto puts beside what is playing. -->
+        <meta-data
+            android:name="com.google.android.gms.car.notification.SmallIcon"
+            android:resource="@drawable/ic_requiem_notification" />
+
+        <!-- «Pon … en Requiem»: the Assistant asks for this before it offers the app for a voice request. -->
+        <activity android:name=".auto.PlayFromSearchActivity" android:exported="true"
+            android:excludeFromRecents="true" android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- Covers for the car, which cannot reach the server by itself. Only signed addresses answer (CarCovers). -->
+        <provider android:name=".auto.CarCoverProvider" android:exported="true"
+            android:authorities="${applicationId}.covers" />
 
         <service
             android:name=".offline.CachePrefillJob"
