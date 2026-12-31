@@ -68,7 +68,8 @@ REQUIEM_SERVER_BINARY=../../target/debug/requiem-server ../../.venv/bin/python -
   converted one. The calls to Navidrome are left out: each scenario already compares them.
 - **Time.** `libfaketime` (`apt install faketime`, or `REQUIEM_FAKETIME_LIB`) stops the
   server's wall clock at the reference epoch, as 0.X's frozen clock, and a `tick` step moves it
-  forward. The binary itself has no test clock.
+  forward. It has to be the build for threaded programs, `libfaketimeMT.so.1`: the plain one sometimes
+  gives the server the real time. The binary itself has no test clock.
 - **Pending.** A step on a route the server does not serve yet is not sent. The capture
   records it as `pending` with its owning issue, and the comparator lists it without failing.
   The final state is compared only when no step is pending, and without the collections

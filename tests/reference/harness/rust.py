@@ -203,10 +203,13 @@ def external(data_dir: Path) -> None:
 
 
 def faketime() -> Path | None:
-    """libfaketime, so the server's clock starts at the reference epoch like 0.X's frozen one."""
+    """libfaketime, so the server's clock starts at the reference epoch like 0.X's frozen one.
+
+    The build for threaded programs: with the plain one, two threads reading the clock at once
+    sometimes get the real time, which signs everybody out once it is a session's life past the epoch."""
     named = os.environ.get("REQUIEM_FAKETIME_LIB")
-    candidates = [Path(named)] if named else [Path("/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1"),
-                                              Path("/usr/lib/faketime/libfaketime.so.1")]
+    candidates = [Path(named)] if named else [Path("/usr/lib/x86_64-linux-gnu/faketime/libfaketimeMT.so.1"),
+                                              Path("/usr/lib/faketime/libfaketimeMT.so.1")]
     return next((p for p in candidates if p.is_file()), None)
 
 
@@ -248,7 +251,10 @@ class Server:
         self.now += seconds
         # An absolute time without "@" is a stopped clock for libfaketime.
         stamp = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(self.now))
-        self.clock_file.write_text(stamp + "\n")
+        # Replaced whole: the server may read it at any moment, and an empty file means the real time.
+        fresh = self.clock_file.with_suffix(".new")
+        fresh.write_text(stamp + "\n")
+        fresh.replace(self.clock_file)
 
     def start(self) -> None:
         self.process = subprocess.Popen([str(self.binary)], env=self.env, stdout=subprocess.DEVNULL,
@@ -309,17 +315,18 @@ def run(scenario_path: Path, binary: Path | None = None, kept: Path | None = Non
 
 
 # Work still moving: an import running, a batch playlist whose import has not been noted as
-# stopped, or a running batch with a playlist waiting for the next start.
+# stopped, or a running batch between playlists: about to start the next one, or to be noted as done.
 MOVING = """SELECT (SELECT count(*) FROM jobs WHERE kind='playlist_import' AND state='running')
   + (SELECT count(*) FROM import_batch_playlists p JOIN jobs b ON b.id=p.job_id
      JOIN jobs i ON i.public_id=p.import_public
      WHERE p.state='running' AND b.state='running' AND i.state<>'running')
   + (SELECT count(*) FROM jobs b WHERE b.kind='import_batch' AND b.state='running'
-     AND EXISTS (SELECT 1 FROM import_batch_playlists p WHERE p.job_id=b.id AND p.state='waiting')) AS n"""
+     AND (EXISTS (SELECT 1 FROM import_batch_playlists p WHERE p.job_id=b.id AND p.state='waiting')
+       OR NOT EXISTS (SELECT 1 FROM import_batch_playlists p WHERE p.job_id=b.id AND p.state='running'))) AS n"""
 
 
 def settle(data_dir: Path, limit: float = 120) -> None:
-    """Wait until no import is running and no batch is about to start one. 0.X's test client ran an
+    """Wait until no import is running and no batch is about to start one or to end. 0.X's test client ran an
     import before answering (and the capture waits for a batch's chained imports); 1.0 runs them
     after, so their effects are recorded with the step that started them."""
     deadline = time.monotonic() + limit
