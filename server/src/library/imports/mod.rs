@@ -88,6 +88,10 @@ impl Imports {
     fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<i64, Arc<Run>>> {
         self.running.lock().unwrap_or_else(|e| e.into_inner())
     }
+    /// While held, no choice or waiting turn starts an import again.
+    pub(crate) async fn choosing(&self) -> tokio::sync::MutexGuard<'_, ()> {
+        self.choosing.lock().await
+    }
     fn get(&self, job: i64) -> Option<Arc<Run>> {
         self.lock().get(&job).cloned()
     }

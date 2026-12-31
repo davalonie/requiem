@@ -896,6 +896,19 @@ impl Worker {
     async fn write_playlist(&self, ids: Vec<String>) -> Step<()> {
         let target = self.header().playlist.clone();
         if let Some(target) = target {
+            // The playlist was shared after the import made it.
+            let base = self.header().playlist_base.clone();
+            match crate::playlists::fill(&self.s, self.p.id, &target, self.job, base).await? {
+                crate::playlists::Filled::Done => {
+                    self.header().playlist_base = ids;
+                    self.save(Vec::new(), Vec::new()).await?;
+                    return Ok(());
+                }
+                crate::playlists::Filled::Full => {
+                    return Err(conflict("a shared playlist holds at most 500 songs").into());
+                }
+                crate::playlists::Filled::Missing => {}
+            }
             let _writing = crate::playlists::Writing::start(&self.s, self.p.id, &target).await;
             let current = crate::playlists::owned(&self.s, &self.p, &self.grant, &target).await?;
             let current_ids = crate::playlists::song_ids(&current);

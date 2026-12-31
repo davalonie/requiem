@@ -24,7 +24,7 @@ use std::sync::Arc;
 pub(crate) mod covers;
 mod membership;
 mod mixed;
-pub(crate) use mixed::save_copy;
+pub(crate) use mixed::{Filled, fill, save_copy};
 mod navidrome;
 pub(crate) use navidrome::Writing;
 mod recent;

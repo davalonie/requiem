@@ -43,7 +43,8 @@ them every ten seconds).
   external.
 - **A shared playlist is a mixed playlist.** Sharing a normal one turns it into a shared one, with its songs and its
   cover, and it leaves Navidrome's playlists. It holds at most 500 songs. It stays among the last ones played, and a
-  copy kept on the device goes on under the new list.
+  copy kept on the device goes on under the new list. If an import made it, the songs you choose later go to the shared
+  one, and what people changed there stays.
 - **Everywhere.** The web, the computer app and the phone share from the playlist's menu, or from the open playlist;
   the player's **+** saves into shared playlists too. The car shows and plays them.
 - **Salir de la lista** takes it away only from you; the others keep it, and it is deleted with the last person. The

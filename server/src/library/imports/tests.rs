@@ -1673,3 +1673,74 @@ async fn a_batch_lets_a_waiting_choice_go_first_and_then_goes_on() {
         ["vidmarea001", "vidda000001", "vidbrisa001"]
     );
 }
+
+/// The playlist of an import is shared with questions still open: what is answered later goes to
+/// the shared one, in its place, and what people changed there stays.
+#[tokio::test]
+async fn answers_after_sharing_reach_the_shared_playlist() {
+    let f = fixture(json!({
+        "Faro Sur Lluvia": [found("vidlluvia01", "Lluvia", "Faro Sur")],
+        "Ola Lenta Marea": [found("vidmarea001", "Marea", "Ola Lenta"),
+                            found("vidmarea002", "Marea", "Ola Lenta")],
+        "Faro Sur Brisa": [found("vidbrisa001", "Brisa", "Faro Sur")],
+    }))
+    .await;
+    let lab = &f.lab;
+    let (ana, bruno) = (lab.login("ana").await, lab.login("bruno").await);
+    let content = format!(
+        "{HEADER}Lluvia,Faro Sur,Costa,1000\nMarea,Ola Lenta,Costa,1000\nBrisa,Faro Sur,Costa,1000\n"
+    );
+    let id = start(lab, &ana, &content, None).await;
+    let v = stopped(lab, &ana, &id).await;
+    assert_eq!(v["items"][1]["state"], "review", "{v}");
+    let old = v["playlistId"].as_str().unwrap().to_owned();
+    assert_eq!(playlist_songs(lab, &old).await.len(), 2);
+
+    let share = format!("/api/playlists/{old}/share");
+    let with = Some(json!({"name": "bruno"}));
+    let (status, shared) = lab.json(Method::POST, &share, &ana, with).await;
+    assert_eq!(status, 200, "{shared}");
+    let path = format!("/api/mixed-playlists/{}", shared["id"].as_str().unwrap());
+    let settled = async || {
+        let begin = Instant::now();
+        while !lab.s.library.sharing.idle() {
+            assert!(begin.elapsed() < Duration::from_secs(60));
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
+    };
+    settled().await;
+    // Bruno takes the last song out.
+    let mut his = lab.json(Method::GET, &path, &bruno, None).await.1;
+    his["items"].as_array_mut().unwrap().pop();
+    let edit = json!({"name": "Viaje", "revision": his["revision"], "items": his["items"]});
+    let (status, _) = lab.json(Method::PUT, &path, &bruno, Some(edit)).await;
+    assert_eq!(status, 200);
+
+    let choice = json!({"revision": v["revision"], "action": "confirm", "index": 1,
+        "source_id": "vidmarea002", "itemRevision": v["items"][1]["choiceRevision"]});
+    let (status, answered) = decide(lab, &ana, &id, choice).await;
+    assert_eq!(status, 200, "{answered}");
+    let v = stopped(lab, &ana, &id).await;
+    assert_eq!(
+        (&v["status"], &v["error"]),
+        (&json!("done"), &Value::Null),
+        "{v}"
+    );
+    settled().await;
+    for who in [&ana, &bruno] {
+        let seen = lab.json(Method::GET, &path, who, None).await.1;
+        let items = seen["items"].as_array().unwrap();
+        let titles: Vec<&Value> = items.iter().map(|i| &i["track"]["title"]).collect();
+        assert_eq!(titles, ["Lluvia", "Marea"], "{seen}");
+        assert!(!seen.to_string().contains("pending"), "{seen}");
+    }
+    assert!(lab.nd.playlists.lock().await.is_empty(), "no other list");
+
+    // Going on with it again adds nothing twice.
+    let again = json!({"revision": v["revision"], "action": "resume"});
+    assert_eq!(decide(lab, &ana, &id, again).await.0, 200);
+    let v = stopped(lab, &ana, &id).await;
+    assert_eq!(v["status"], "done", "{v}");
+    let seen = lab.json(Method::GET, &path, &ana, None).await.1;
+    assert_eq!(seen["items"].as_array().unwrap().len(), 2, "{seen}");
+}

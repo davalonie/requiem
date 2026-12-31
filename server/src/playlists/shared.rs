@@ -80,10 +80,11 @@ pub(super) fn is_shared(c: &Connection, playlist: i64) -> requiem_store::Result<
     )?)
 }
 
-/// The id a library song has for this account, and whether it is still on its way: somebody else
-/// added it and it is not in this library yet.
+/// The id a library song of a playlist has for this account, and whether it is still on its way:
+/// somebody else added it and it is not in this library yet.
 pub(super) fn own_song(
     c: &Connection,
+    playlist: i64,
     account: i64,
     source: &str,
 ) -> requiem_store::Result<(Option<String>, bool)> {
@@ -92,19 +93,40 @@ pub(super) fn own_song(
         .query_row(params![source, account], |r| r.get(0))
         .optional()?;
     let pending = own.is_none()
-        && c.prepare_cached("SELECT EXISTS(SELECT 1 FROM shared_songs WHERE source_id=?)")?
-            .query_row([source], |r| r.get(0))?;
+        && c.prepare_cached(
+            "SELECT count(*)>0 AND sum(account_id=?3)=0 FROM playlist_claims
+             WHERE playlist_id=?1 AND source_id=?2",
+        )?
+        .query_row(params![playlist, source, account], |r| {
+            Ok(r.get::<_, Option<bool>>(0)?.unwrap_or(false))
+        })?;
     Ok((own, pending))
 }
 
-/// This account says a song it adds is in its library, unless somebody already said it: then it is
-/// theirs, still on its way here. Navidrome is asked before anything is linked.
-pub(super) fn claim(c: &Connection, account: i64, source: &str) -> requiem_store::Result<()> {
+/// This account adds a song to a shared playlist, as one of its library. Navidrome is asked before
+/// anything is linked, so naming somebody else's song brings it to nobody.
+pub(super) fn claim(
+    c: &Connection,
+    playlist: i64,
+    account: i64,
+    source: &str,
+) -> requiem_store::Result<()> {
     c.prepare_cached(
-        "INSERT INTO shared_songs(source_id,account_id,own_id)
-         SELECT ?1,?2,?1 WHERE NOT EXISTS(SELECT 1 FROM shared_songs WHERE source_id=?1)",
+        "INSERT INTO playlist_claims(playlist_id,source_id,account_id) VALUES(?,?,?)
+         ON CONFLICT DO NOTHING",
     )?
-    .execute(params![source, account])?;
+    .execute(params![playlist, source, account])?;
+    Ok(())
+}
+
+/// Forget who added the songs the playlist no longer has.
+pub(super) fn drop_claims(c: &Connection, playlist: i64) -> requiem_store::Result<()> {
+    c.prepare_cached(
+        "DELETE FROM playlist_claims WHERE playlist_id=?1 AND source_id NOT IN (
+             SELECT r.source_id FROM playlist_entries e JOIN track_reports r ON r.id=e.report_id
+             WHERE e.playlist_id=?1 AND r.source='navidrome')",
+    )?
+    .execute([playlist])?;
     Ok(())
 }
 
@@ -166,7 +188,7 @@ async fn join(s: &App, p: session::Principal, key: String, name: String) -> Resu
             let Some(other) = person(c, &name)? else {
                 return Ok(Err(no_person()));
             };
-            // The songs nobody has answered for were added by the only person who had it.
+            // Until now only this person had it, so its songs are the ones they put there.
             if !is_shared(c, id)? {
                 let songs: Vec<String> = c
                     .prepare_cached(
@@ -177,7 +199,7 @@ async fn join(s: &App, p: session::Principal, key: String, name: String) -> Resu
                     .query_map([id], |r| r.get(0))?
                     .collect::<rusqlite::Result<_>>()?;
                 for song in songs {
-                    claim(c, p.id, &song)?;
+                    claim(c, id, p.id, &song)?;
                 }
             }
             c.execute(
@@ -257,6 +279,8 @@ pub(super) async fn convert(
 ) -> Result<Json<mixed::Detail>> {
     let (p, grant) = session::grant(&s, &headers).await?;
     let body: With = serde_json::from_slice(&body).map_err(|_| invalid())?;
+    // An import of this playlist must not start again while it moves.
+    let _choosing = s.library.imports.choosing().await;
     let _writing = navidrome::Writing::start(&s, p.id, &playlist).await;
     let found = owned(&s, &p, &grant, &playlist).await?;
     let (account, name, reference) = (p.id, body.name.clone(), playlist.clone());
@@ -308,6 +332,12 @@ pub(super) async fn convert(
             c.execute(
                 "UPDATE playlist_covers SET kind='mixed',playlist_ref=? WHERE kind='local'
                  AND playlist_ref=? AND account_id=?",
+                params![to, from, account],
+            )?;
+            // What an import still finds, once its questions are answered, goes to the shared one.
+            c.execute(
+                "UPDATE imports SET playlist_ref=? WHERE playlist_ref=?
+                 AND job_id IN (SELECT id FROM jobs WHERE account_id=?)",
                 params![to, from, account],
             )?;
             // Inicio goes on offering it among the last ones played.

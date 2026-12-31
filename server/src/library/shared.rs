@@ -4,8 +4,9 @@
 //! into the others' libraries (the audio stays once on disk, #18) and scanned. Each copy has its
 //! own Navidrome id: `shared_songs` says which one each person has.
 //!
-//! - **Whose song it is** is what Navidrome says, never the playlist: a song is linked only when it
-//!   is in the library of the person who added it, so naming somebody else's id shares nothing.
+//! - **Whose song it is** is what Navidrome says, never the playlist: a song is linked only when the
+//!   person who added it to this very playlist (`playlist_claims`) has it. Naming somebody else's id
+//!   shares nothing, even when its owner shares it in another playlist.
 //! - **Repeatable.** The link has a fixed name, so work cut short by a restart is taken up again
 //!   without a second copy. Whoever opens a playlist with songs still to come starts it again.
 use super::*;
@@ -14,6 +15,8 @@ use std::{collections::HashSet, path::Path, time::Duration, time::Instant};
 /// After an attempt that left songs out, opening the playlist does not try again before this.
 const RETRY: Duration = Duration::from_secs(60);
 const SCAN: Duration = Duration::from_secs(120);
+/// Songs asked for at once: the most Navidrome gives.
+const PAGE: usize = 500;
 
 #[derive(Default)]
 struct Work {
@@ -96,8 +99,10 @@ struct Person {
 #[derive(Clone)]
 struct Song {
     id: String,
-    /// Who says the song is theirs. Navidrome decides.
-    claims: Vec<Person>,
+    /// Who added it to this playlist, saying it is theirs. Navidrome decides.
+    claims: Vec<i64>,
+    /// One of them is known to have it: it is their own, or they were given it before.
+    given: bool,
     missing: Vec<Person>,
 }
 
@@ -108,12 +113,13 @@ struct Located {
     library_id: i64,
 }
 
-/// The songs of a playlist that somebody who has it lacks.
+/// The songs of a playlist that somebody who has it lacks, and everybody with a library, one of
+/// whom each song belongs to.
 fn missing(
     c: &rusqlite::Connection,
     music: &Path,
     playlist: i64,
-) -> requiem_store::Result<Vec<Song>> {
+) -> requiem_store::Result<(Vec<Song>, Vec<Person>)> {
     let person = |r: &rusqlite::Row<'_>| {
         Ok(Person {
             account: r.get(0)?,
@@ -139,9 +145,9 @@ fn missing(
         .query_map([playlist], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?;
     let mut have = c.prepare_cached("SELECT account_id FROM shared_songs WHERE source_id=?")?;
-    let mut claimed = c.prepare_cached(&format!(
-        "{OWNED} JOIN shared_songs h ON h.account_id=a.id AND h.own_id=h.source_id WHERE h.source_id=?"
-    ))?;
+    let mut claimed = c.prepare_cached(
+        "SELECT account_id FROM playlist_claims WHERE playlist_id=? AND source_id=?",
+    )?;
     let mut out = Vec::new();
     for id in ids {
         let have: HashSet<i64> = have
@@ -155,16 +161,24 @@ fn missing(
         if missing.is_empty() {
             continue;
         }
-        let claims = claimed
-            .query_map([&id], person)?
+        let claims: Vec<i64> = claimed
+            .query_map(rusqlite::params![playlist, id], |r| r.get(0))?
             .collect::<rusqlite::Result<_>>()?;
+        if claims.is_empty() {
+            continue; // Nobody who has the playlist could add it.
+        }
         out.push(Song {
+            given: claims.iter().any(|who| have.contains(who)),
             id,
             claims,
             missing,
         });
     }
-    Ok(out)
+    let everybody = c
+        .prepare_cached(OWNED)?
+        .query_map([], person)?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok((out, everybody))
 }
 
 async fn locate(s: &Server, id: &str) -> Result<Located> {
@@ -188,49 +202,64 @@ async fn blocking<T: Send + 'static>(
         .map_err(|_| unavailable("the song's file is not available"))
 }
 
-/// The id of a stored file in one person's library, by the file itself: tags only narrow the search.
+/// The id of a stored file in one person's library, by the file itself: tags only narrow the
+/// search. Every match is looked at, because half a library may answer to «Intro».
 async fn own_id(
     s: &Server,
     who: &Credential,
     person: &Person,
-    title: &str,
+    tags: &Tags,
     file: files::FileId,
 ) -> Result<Option<String>> {
     let library = person.library.to_string();
-    let found = subsonic(
-        s,
-        who,
-        "search3",
-        &[
-            ("query", title),
-            ("musicFolderId", &library),
-            ("songCount", "100"),
-            ("artistCount", "0"),
-            ("albumCount", "0"),
-        ],
-    )
-    .await?;
-    for song in found["searchResult3"]["song"]
-        .as_array()
-        .into_iter()
-        .flatten()
-    {
-        let (Some(id), Some(name)) = (song["id"].as_str(), song["title"].as_str()) else {
-            continue;
-        };
-        if name != title || !crate::catalog::valid_source_id(id) {
-            continue;
+    let mut seen = HashSet::new();
+    let mut offset = 0;
+    loop {
+        let (from, most) = (offset.to_string(), PAGE.to_string());
+        let found = subsonic(
+            s,
+            who,
+            "search3",
+            &[
+                ("query", &tags.title),
+                ("musicFolderId", &library),
+                ("songOffset", &from),
+                ("songCount", &most),
+                ("artistCount", "0"),
+                ("albumCount", "0"),
+            ],
+        )
+        .await?;
+        let page = found["searchResult3"]["song"].as_array();
+        let page = page.map(Vec::as_slice).unwrap_or_default();
+        let before = seen.len();
+        for song in page {
+            let Some(id) = song["id"].as_str() else {
+                continue;
+            };
+            if !seen.insert(id.to_owned())
+                || Tags::of(song).as_ref() != Some(tags)
+                || !crate::catalog::valid_source_id(id)
+            {
+                continue;
+            }
+            // One that left meanwhile is not it.
+            let Ok(at) = locate(s, id).await else {
+                continue;
+            };
+            if at.library_id != person.library {
+                continue;
+            }
+            let root = person.root.clone();
+            if blocking(move || Ok(files::file_id(&root, &at.path).ok())).await? == Some(file) {
+                return Ok(Some(id.to_owned()));
+            }
         }
-        let at = locate(s, id).await?;
-        if at.library_id != person.library {
-            continue;
-        }
-        let root = person.root.clone();
-        if blocking(move || Ok(files::file_id(&root, &at.path).ok())).await? == Some(file) {
-            return Ok(Some(id.to_owned()));
+        offset += page.len();
+        if page.len() < PAGE || seen.len() == before {
+            return Ok(None);
         }
     }
-    Ok(None)
 }
 
 async fn remember(s: &Server, rows: Vec<(String, i64, String)>) -> Result<()> {
@@ -253,9 +282,24 @@ async fn remember(s: &Server, rows: Vec<(String, i64, String)>) -> Result<()> {
     Ok(())
 }
 
+/// What Navidrome says of a song, the same for every link of its file.
+#[derive(Clone, PartialEq)]
+struct Tags {
+    title: String,
+    artist: Option<String>,
+}
+impl Tags {
+    fn of(song: &Value) -> Option<Self> {
+        Some(Self {
+            title: song["title"].as_str()?.to_owned(),
+            artist: song["artist"].as_str().map(str::to_owned),
+        })
+    }
+}
+
 struct Linked {
     source: String,
-    title: String,
+    tags: Tags,
     file: files::FileId,
     person: Person,
 }
@@ -264,7 +308,7 @@ struct Linked {
 async fn settle(s: &App, playlist: i64) -> Result<bool> {
     let _turn = s.library.sharing.turn.lock().await;
     let music = s.config.music.clone();
-    let songs = s
+    let (songs, everybody) = s
         .store
         .facts
         .read(move |c| missing(c, &music, playlist))?
@@ -278,7 +322,16 @@ async fn settle(s: &App, playlist: i64) -> Result<bool> {
     let (mut complete, mut linked, mut targets) = (true, Vec::new(), Vec::new());
     for song in songs {
         // One song that cannot be shared (its file is gone) does not keep back the rest.
-        let one = share(s, &who, &song, &mut stored, &mut linked, &mut targets).await;
+        let one = share(
+            s,
+            &who,
+            (playlist, &everybody),
+            &song,
+            &mut stored,
+            &mut linked,
+            &mut targets,
+        )
+        .await;
         complete &= one.is_ok();
     }
     if linked.is_empty() {
@@ -292,7 +345,7 @@ async fn settle(s: &App, playlist: i64) -> Result<bool> {
         let mut left = Vec::new();
         let mut rows = Vec::new();
         for l in linked {
-            match own_id(s, &who, &l.person, &l.title, l.file).await {
+            match own_id(s, &who, &l.person, &l.tags, l.file).await {
                 Ok(Some(id)) => rows.push((l.source, l.person.account, id)),
                 _ => left.push(l),
             }
@@ -309,37 +362,37 @@ async fn settle(s: &App, playlist: i64) -> Result<bool> {
 async fn share(
     s: &Server,
     who: &Credential,
+    (playlist, everybody): (i64, &[Person]),
     song: &Song,
     stored: &mut HashMap<files::FileId, String>,
     linked: &mut Vec<Linked>,
     targets: &mut Vec<String>,
 ) -> Result<()> {
     let at = locate(s, &song.id).await?;
-    let Some(from) = song.claims.iter().find(|p| p.library == at.library_id) else {
+    let owner = everybody.iter().find(|p| p.library == at.library_id);
+    let Some(from) = owner.filter(|p| song.given || song.claims.contains(&p.account)) else {
         // Nobody who added it has it: forget who said so.
         let id = song.id.clone();
         s.store
             .facts
             .write(move |c| {
                 Ok(c.execute(
-                    "DELETE FROM shared_songs WHERE source_id=?1 AND own_id=?1",
-                    [id],
+                    "DELETE FROM playlist_claims WHERE playlist_id=? AND source_id=?",
+                    rusqlite::params![playlist, id],
                 )?)
             })?
             .await?;
         return Err(not_found("song not found"));
     };
     let found = subsonic(s, who, "getSong", &[("id", &song.id)]).await?;
-    let title = found["song"]["title"]
-        .as_str()
-        .ok_or_else(|| not_found("song not found"))?
-        .to_owned();
-    let credit = found["song"]["artist"].as_str().unwrap_or("Unknown");
+    let tags = Tags::of(&found["song"]).ok_or_else(|| not_found("song not found"))?;
+    let credit = tags.artist.as_deref().unwrap_or("Unknown");
     let (root, path) = (from.root.clone(), at.path.clone());
     let file = blocking(move || files::file_id(&root, &path)).await?;
+    remember(s, vec![(song.id.clone(), from.account, song.id.clone())]).await?;
     let mut rows = Vec::new();
-    for person in &song.missing {
-        if let Some(id) = own_id(s, who, person, &title, file).await? {
+    for person in song.missing.iter().filter(|p| p.account != from.account) {
+        if let Some(id) = own_id(s, who, person, &tags, file).await? {
             rows.push((song.id.clone(), person.account, id));
             continue;
         }
@@ -351,7 +404,7 @@ async fn share(
             person.root.clone(),
         );
         let artist = files::sanitize(credit);
-        let stem = files::sanitize(&format!("{credit} - {title}"));
+        let stem = files::sanitize(&format!("{credit} - {}", tags.title));
         let folder = to.join(&artist);
         let name = blocking(move || {
             let name = match known {
@@ -366,7 +419,7 @@ async fn share(
         targets.extend(scan::scan_target(person.library, &person.root, &folder));
         linked.push(Linked {
             source: song.id.clone(),
-            title: title.clone(),
+            tags: tags.clone(),
             file,
             person: person.clone(),
         });

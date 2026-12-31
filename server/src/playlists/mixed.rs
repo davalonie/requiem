@@ -136,7 +136,7 @@ pub(super) fn read(
         if let Some(mut track) = catalog::report(c, report)? {
             let mut pending = false;
             if track.source == Source::Navidrome {
-                let (own, waiting) = shared::own_song(c, account, &track.source_id)?;
+                let (own, waiting) = shared::own_song(c, id, account, &track.source_id)?;
                 track.source_id = own.unwrap_or(track.source_id);
                 pending = waiting;
             }
@@ -341,7 +341,7 @@ async fn save(
                     // Sent back with the id it has for this person: it stays as whoever added it did.
                     Some((source, track, report))
                         if *source != item.track.source_id
-                            && shared::own_song(c, p.id, source)?.0.as_ref()
+                            && shared::own_song(c, id, p.id, source)?.0.as_ref()
                                 == Some(&item.track.source_id) =>
                     {
                         (*track, *report)
@@ -349,13 +349,14 @@ async fn save(
                     _ => {
                         let known = old.is_some_and(|(source, ..)| *source == item.track.source_id);
                         if is_shared && library && !known {
-                            shared::claim(c, p.id, &item.track.source_id)?;
+                            shared::claim(c, id, p.id, &item.track.source_id)?;
                         }
                         catalog::intern(c, &item.track, now)?
                     }
                 };
                 insert.execute(params![id, position as i64, &uuid_bytes(&item.id)[..], track, report])?;
             }
+            shared::drop_claims(c, id)?;
             Ok(read(c, p.id, &key)?.ok_or_else(not_found))
         })?
         .await?
@@ -460,6 +461,129 @@ pub(super) async fn export(
         "exported": ids.len(),
         "omitted": saved.items.len() - ids.len(),
     })))
+}
+
+pub(crate) enum Filled {
+    /// This account has no such mixed playlist.
+    Missing,
+    /// It would hold too many songs: nothing was written.
+    Full,
+    Done,
+}
+
+/// The songs an import has found since it last wrote (`base`), into the mixed playlist its own one
+/// became when it was shared. Each goes after the song it follows in the source, and whatever people
+/// changed meanwhile stays: a song they took out does not come back. What was written is noted in
+/// the same transaction, so an import cut short does not add a song twice.
+pub(crate) async fn fill(
+    s: &App,
+    account: i64,
+    key: &str,
+    job: i64,
+    base: Vec<String>,
+) -> Result<Filled> {
+    let Some(key) = catalog::normalize_uuid(key) else {
+        return Ok(Filled::Missing);
+    };
+    // More than enough: a playlist holds no more.
+    let mut fresh = Vec::with_capacity(MAX_ITEMS);
+    for _ in 0..MAX_ITEMS {
+        fresh.push(uuid_bytes(&new_uuid()?));
+    }
+    let (filled, row) = s
+        .store
+        .facts
+        .write(move |c| {
+            let Some(id) = shared::visible(c, account, &key)? else {
+                return Ok((Filled::Missing, 0));
+            };
+            let found: Vec<(String, Track)> = c
+                .prepare_cached(
+                    "SELECT t.source_id,substr(t.title,1,300),substr(t.artist_credit,1,300),
+                     substr(t.album,1,300),t.duration_ms,t.isrc
+                     FROM import_positions p JOIN tracks t ON t.id=p.track_id
+                     WHERE p.job_id=? ORDER BY p.position",
+                )?
+                .query_map([job], |r| {
+                    let song: String = r.get(0)?;
+                    let track = json!({
+                        "source": "navidrome", "source_id": song,
+                        "title": r.get::<_, String>(1)?, "artist": r.get::<_, String>(2)?,
+                        "album": r.get::<_, String>(3)?,
+                        "duration": r.get::<_, Option<i64>>(4)?.map(|ms| ms as f64 / 1000.0),
+                        "isrc": r.get::<_, Option<String>>(5)?,
+                    });
+                    let track = serde_json::from_value(track).map_err(|e| {
+                        rusqlite::Error::FromSqlConversionFailure(
+                            0,
+                            rusqlite::types::Type::Text,
+                            Box::new(e),
+                        )
+                    })?;
+                    Ok((song, track))
+                })?
+                .collect::<rusqlite::Result<_>>()?;
+            let mut entries: Vec<(String, [u8; 16], i64, i64)> = c
+                .prepare_cached(
+                    "SELECT r.source_id,e.entry_id,e.track_id,e.report_id FROM playlist_entries e
+                     JOIN track_reports r ON r.id=e.report_id WHERE e.playlist_id=? ORDER BY e.position",
+                )?
+                .query_map([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
+                .collect::<rusqlite::Result<_>>()?;
+            let mut written = std::collections::HashMap::new();
+            for song in &base {
+                *written.entry(song.as_str()).or_insert(0usize) += 1;
+            }
+            let now = now_ms();
+            let is_shared = shared::is_shared(c, id)?;
+            let (mut next, mut added) = (0, 0);
+            for (song, track) in &found {
+                if let Some(left) = written.get_mut(song.as_str()).filter(|n| **n > 0) {
+                    *left -= 1;
+                    // Where it is now; one taken out leaves the place of the one before it.
+                    let at = entries[next..].iter().position(|e| e.0 == *song);
+                    let at = at.map(|i| i + next);
+                    if let Some(at) = at.or_else(|| entries.iter().position(|e| e.0 == *song)) {
+                        next = at + 1;
+                    }
+                    continue;
+                }
+                if entries.len() >= MAX_ITEMS {
+                    return Ok((Filled::Full, id));
+                }
+                let (track, report) = catalog::intern(c, track, now)?;
+                entries.insert(next, (song.clone(), fresh[added], track, report));
+                next += 1;
+                added += 1;
+                if is_shared {
+                    shared::claim(c, id, account, song)?;
+                }
+            }
+            if added > 0 {
+                c.execute("DELETE FROM playlist_entries WHERE playlist_id=?", [id])?;
+                let mut insert = c.prepare_cached(
+                    "INSERT INTO playlist_entries(playlist_id,position,entry_id,track_id,report_id) VALUES(?,?,?,?,?)",
+                )?;
+                for (position, (_, entry, track, report)) in entries.iter().enumerate() {
+                    insert.execute(params![id, position as i64, &entry[..], track, report])?;
+                }
+                c.execute(
+                    "UPDATE playlists SET revision=revision+1,updated_at_ms=? WHERE id=?",
+                    [now, id],
+                )?;
+            }
+            let songs: Vec<&String> = found.iter().map(|(song, _)| song).collect();
+            c.execute(
+                "UPDATE imports SET playlist_base=? WHERE job_id=?",
+                params![json!(songs).to_string(), job],
+            )?;
+            Ok((Filled::Done, id))
+        })?
+        .await?;
+    if matches!(filled, Filled::Done) {
+        library::shared::start(s, row, true);
+    }
+    Ok(filled)
 }
 
 /// A new playlist holding `tracks`, as a person creating it would (#88 saves a generated list as

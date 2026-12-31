@@ -661,3 +661,97 @@ async fn a_navidrome_playlist_becomes_a_shared_one() {
         200
     );
 }
+
+/// Half a library may answer to «Intro»: the song is looked for among all of them.
+#[tokio::test]
+async fn a_song_with_a_very_common_title_arrives() {
+    let (lab, ana, bruno) = with_music().await;
+    for n in 0..1100 {
+        // Named by its artist too: Navidrome's search does not say which field it matched.
+        let artist = if n % 2 == 0 { "Marea" } else { "Faro Sur" };
+        lab.song(&format!("nd-{n}"), 2, "Marea", artist).await;
+    }
+    let marea = song_id(&lab, 1, "Marea").await.unwrap();
+    let created = lab
+        .json(
+            Method::POST,
+            "/api/mixed-playlists",
+            &ana,
+            Some(json!({"name": "Viaje", "revision": 0,
+                "items": [entry(1, track("navidrome", &marea, "Marea", "Faro Sur"))]})),
+        )
+        .await
+        .1;
+    let path = format!("/api/mixed-playlists/{}", created["id"].as_str().unwrap());
+    let with = Some(json!({"name": "bruno"}));
+    lab.json(Method::POST, &format!("{path}/members"), &ana, with)
+        .await;
+    settled(&lab).await;
+    let seen = lab.json(Method::GET, &path, &bruno, None).await.1;
+    assert_eq!(seen["items"][0].get("pending"), None, "{seen}");
+    let songs = lab.nd.songs.lock().await;
+    let his = songs.iter().find(|s| s["id"] == json!(ids(&seen)[0]));
+    assert_eq!(his.unwrap()["_file"], true, "the link, not a namesake");
+}
+
+/// A song its owner shares in one playlist is not for whoever names its id in another.
+#[tokio::test]
+async fn a_song_shared_in_another_playlist_is_not_given_by_its_id() {
+    let (lab, ana, bruno) = with_music().await;
+    let marea = song_id(&lab, 1, "Marea").await.unwrap();
+    let new = async |token: &str, name: &str| {
+        let body = Some(json!({"name": name, "revision": 0, "items": []}));
+        let made = lab
+            .json(Method::POST, "/api/mixed-playlists", token, body)
+            .await
+            .1;
+        format!("/api/mixed-playlists/{}", made["id"].as_str().unwrap())
+    };
+    let put = async |token: &str, path: &str, revision: i64, n: u8| {
+        let items = json!([entry(n, track("navidrome", &marea, "Marea", "Faro Sur"))]);
+        let body = json!({"name": "Viaje", "revision": revision, "items": items});
+        let status = lab.json(Method::PUT, path, token, Some(body)).await.0;
+        assert_eq!(status, 200);
+        settled(&lab).await;
+    };
+    // Ana already shares it with somebody else.
+    let known = marea.clone();
+    lab.s
+        .store
+        .facts
+        .write(move |c| {
+            c.execute(
+                "INSERT INTO shared_songs(source_id,account_id,own_id) VALUES(?1,1,?1)",
+                [known],
+            )?;
+            Ok(())
+        })
+        .unwrap()
+        .await
+        .unwrap();
+    let path = new(&bruno, "Viaje").await;
+    let with = Some(json!({"name": "ana"}));
+    lab.json(Method::POST, &format!("{path}/members"), &bruno, with)
+        .await;
+    put(&bruno, &path, 1, 1).await;
+    assert_eq!(song_id(&lab, 2, "Marea").await, None);
+
+    // Nor when he names it before sharing the playlist, or opens it again later.
+    let early = new(&bruno, "Antes").await;
+    put(&bruno, &early, 1, 1).await;
+    let with = Some(json!({"name": "ana"}));
+    lab.json(Method::POST, &format!("{early}/members"), &bruno, with)
+        .await;
+    settled(&lab).await;
+    for path in [&path, &early] {
+        lab.json(Method::GET, path, &bruno, None).await;
+        settled(&lab).await;
+    }
+    assert_eq!(song_id(&lab, 2, "Marea").await, None);
+
+    // Ana adds it herself to a playlist they share: now it is for him.
+    put(&ana, &path, 2, 2).await;
+    let his = song_id(&lab, 2, "Marea").await.expect("Ana gave it");
+    let seen = lab.json(Method::GET, &path, &bruno, None).await.1;
+    assert_eq!(ids(&seen), [&his]);
+}

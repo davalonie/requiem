@@ -274,7 +274,10 @@ configured Navidrome and source.
   - **Songs.** Navidrome gives a song one id per library. An entry keeps the id of whoever added it, and each person
     reads and writes their own (`shared_songs`). `library/shared.rs` finds the file through the technical
     administrator, links it into each library that lacks it and scans; it is found again by device and inode, never by
-    tags alone. A song is linked only if Navidrome says it is in the library of the person who added it.
+    tags alone. A song is linked only if the person who added it to that playlist has it (`playlist_claims`): it is in
+    their library, says Navidrome, or was given to them before. Naming the id of a song shared elsewhere gives nothing.
+  - **Imports.** Sharing the playlist of an import moves its `playlist_ref` to the shared one. Later choices are
+    inserted there after the song they follow in the source, without undoing anybody's changes.
   - An entry not yet in the reader's library has `pending: true`. Reading such a playlist resumes the work, at most
     once a minute after a failure.
 - `POST /api/playlists/{id}/edit` replaces the songs of one's own Navidrome playlist.
