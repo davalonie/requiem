@@ -6,6 +6,7 @@
   import PhonePlaylist from '../components/PhonePlaylist.svelte';
   import LibraryPlaylist from '../components/LibraryPlaylist.svelte';
   import {onMount} from 'svelte';
+  import {unsent} from '../lib/stores/connection.js';
   import {currentView,showView} from '../lib/stores/viewStore.js';
   import {stopPreview} from '../lib/stores/playerStore.js';
   import {api} from '../lib/homelab.js';
@@ -100,9 +101,13 @@
       if (generation === loadGeneration) { stale=false; error=''; }
     } catch(e) {
       if (!cached) throw e;
+      publish(cached,await mixes);
       if (generation === loadGeneration) stale=true;
     }
   }
+  // What was changed without a connection has reached the server: what is on screen is read again.
+  let waited=0;
+  $: {if($unsent.size<waited)void loadCurrent();waited=$unsent.size;}
 
   async function loadPlaylist(id) {
     const generation = loadGeneration;
@@ -176,8 +181,8 @@
     const rename = () => askRename(p);
     const remove = async () => {
       if (!confirm(tr('playlists.deleteConfirm', {name: p.name}))) return;
-      await libApi('deletePlaylist', { id: p.id });
-      await loadPlaylists();
+      try { await libApi('deletePlaylist', { id: p.id }); await loadPlaylists(); }
+      catch (e) { showToast(e.message, 'error'); }
     };
     // On the phone, the app's playlist menu (PlaylistsScreen): cover, rename and, apart, delete.
     if (mobile) {
@@ -203,7 +208,8 @@
   async function createPlaylist() {
     const name = createName.trim();
     if (!name) return;
-    await libApi('createPlaylist', { name });
+    try { await libApi('createPlaylist', { name }); }
+    catch (e) { showToast(e.message, 'error'); return; }
     createDialogEl?.close();
     createOpen = false;
     createName = '';
@@ -213,10 +219,10 @@
   async function renamePlaylist() {
     const name = renameName.trim();
     if (!name || name === renameCurrentName) { renameDialogEl?.close(); renameOpen = false; return; }
-    if (renameKind === 'mixed') {
-      try { await api.change(renameId, p => ({...p, name})); }
-      catch (e) { showToast(e.message, 'error'); return; }
-    } else await libApi('updatePlaylist', { playlistId: renameId, name });
+    try {
+      if (renameKind === 'mixed') await api.change(renameId, p => ({...p, name}));
+      else await libApi('updatePlaylist', { playlistId: renameId, name });
+    } catch (e) { showToast(e.message, 'error'); return; }
     renameDialogEl?.close();
     renameOpen = false;
     await loadPlaylists();
@@ -311,7 +317,7 @@
         <li><button class="list" aria-label={$t('home.open',{name:p.name})} on:click={() => push({ type: p.kind==='mixed'?'mixed':'playlist', id: p.id, label: p.name })}>
             {#if p.kind==='mixed'&&!p.coverArt&&!(p.members&&p.covers?.length)}<span class="art mixed"><i aria-hidden="true" class="ph ph-playlist"></i></span>
             {:else}<span class="art"><Cover covers={p.coverArt?[coverArtUrl(p.coverArt,artSize(48,96))]:(p.covers||[])} size={96} /></span>{/if}
-            <span class="text"><b>{p.name}</b><small>{p.members?$t('share.with',{names:p.members.join(', ')})+' · ':p.kind==='mixed'?$t('playlists.withExternal'):mobile?'':$t('playlists.playlist')}{$t('common.songs',{count:p.songCount || 0})}</small></span></button>
+            <span class="text"><b>{p.name}</b><small>{#if $unsent.has(p.kind+':'+p.id)}<i class="ph ph-cloud-arrow-up" role="img" aria-label={$t('playlists.unsent')} title={$t('playlists.unsent')}></i> {/if}{p.members?$t('share.with',{names:p.members.join(', ')})+' · ':p.kind==='mixed'?$t('playlists.withExternal'):mobile?'':$t('playlists.playlist')}{$t('common.songs',{count:p.songCount || 0})}</small></span></button>
           <button class="more" aria-label={$t('search.options',{title:p.name})} on:click={e => openDots(e, p)}><MaterialIcon name="more_vert" /></button></li>
       {/each}
       {#if !mobile && !playlistFilter}
@@ -331,6 +337,7 @@
     {#if mobile}
       <PhonePlaylist title={top.label} {songs} playlistId={top.id} cover={detailCover} onRefresh={()=>loadPlaylist(top.id)} on:back={()=>goTo(0)}
         menu={mine?anchor=>showContextMenu(anchor,[{label:tr('share.menu'),micon:'person_add',action:()=>sharing=openLocal()}]):null}>
+        {#if $unsent.has('local:'+top.id)}<p role="status" class="text-sm text-requiem-muted"><i aria-hidden="true" class="ph ph-cloud-arrow-up"></i> {$t('playlists.unsent')}</p>{/if}
         <button class="add-song" on:click={()=>openSongPicker(top.id,top.label)}><i class="ph ph-plus"></i>{$t('playlists.addHere')}</button>
       </PhonePlaylist>
     {:else}

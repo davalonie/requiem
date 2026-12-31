@@ -64,6 +64,28 @@ The app also fetches the start of the next songs in the queue ahead of time, so 
 Offline, the library opens with what the phone keeps: playlists show their last known order, and **Inicio → En el
 teléfono** lists everything playable without connection.
 
+### How a download goes
+
+Downloads need Wi-Fi or another unmetered network. The button of the playlist or album, the list of downloads and the
+mark of each song always say how it goes: waiting for Wi-Fi or for a connection, downloading (3 of 12), some songs not
+downloaded, or on the phone. A song counts as downloaded only when all its bytes are there.
+
+- A failed song is asked for again when Wi-Fi comes back, when the app opens and when you tap the warning. What is
+  already on the phone is not downloaded again.
+- With the app closed, the job that runs every few hours on Wi-Fi first finishes the downloads left half done.
+- A downloaded playlist follows the playlist: new songs come down and removed ones leave the phone.
+- A song from outside the library that does not allow a copy is left out, and the app says how many were.
+
+### Changing playlists offline
+
+On the phone you can create, rename, reorder and delete playlists, add and remove songs, and mark favourites without
+a connection, or while the server does not answer. The changes stay on the phone, also if the app is closed, and are
+sent when the server answers. Until then the playlist says so.
+
+If the playlist also changed elsewhere, both changes stay: what you removed goes, what you added comes in, and what
+others did is kept. Changes to a playlist that no longer exists cannot be saved, and the app tells you. Sharing,
+importing, exporting and changing covers need the server.
+
 ## Listens
 
 A listen counts when you played at least half of the song or 4 minutes, whichever is less; songs shorter than 30 s

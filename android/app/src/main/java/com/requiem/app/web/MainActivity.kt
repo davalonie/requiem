@@ -69,6 +69,7 @@ class MainActivity : TauriActivity() {
     @Inject lateinit var musicApi: com.requiem.app.homelab.MusicApi
     @Inject lateinit var autoConnections: com.requiem.app.auto.AutoConnectionLog
     @Inject lateinit var offline: OfflineManager
+    @Inject lateinit var lists: com.requiem.app.data.lists.PhoneLists
     @Inject lateinit var http: OkHttpClient
     @Inject lateinit var gson: Gson
     @Inject lateinit var network: com.requiem.app.playback.NetworkMonitor

@@ -6,6 +6,7 @@
   import KeptMusic from '../components/KeptMusic.svelte';
   import PhoneDownloads from '../components/PhoneDownloads.svelte';
   import PhoneAlbum from '../components/PhoneAlbum.svelte';
+  import LibraryPlaylist from '../components/LibraryPlaylist.svelte';
   import PhonePlaylist from '../components/PhonePlaylist.svelte';
   import {allAlbums} from '../lib/albums.js';
   import FastScroll from '../components/FastScroll.svelte';
@@ -96,7 +97,9 @@
 </script>
 
 {#if phone}
-  <PhonePlaylist title={phone.row.title} songs={phone.songs} playlistId={phone.row.key.startsWith('playlist:')?phone.row.id:null} offline={true} on:back={()=>phone=null} />
+  {#if /^(playlist|mixed):/.test(phone.row.key)}
+    <LibraryPlaylist id={phone.row.id} title={phone.row.title} kind={phone.row.key.startsWith('mixed:')?'mixed':'local'} songs={phone.songs} on:back={()=>phone=null} on:shared={()=>phone=null} />
+  {:else}<PhonePlaylist title={phone.row.title} songs={phone.songs} offline={true} on:back={()=>phone=null} />{/if}
 {:else if phoneAlbum}
   {#key phoneAlbum.id}<PhoneAlbum id={phoneAlbum.id} title={phoneAlbum.name} on:back={()=>phoneAlbum=null}/>{/key}
 {:else if detail}

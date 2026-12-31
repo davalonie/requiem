@@ -40,10 +40,19 @@ enum class OfflineSongState {
     NONE,
     /** Kept on its own and still downloading. */
     DOWNLOADING,
+    /** Kept on its own, and its download failed. */
+    FAILED,
     /** Kept on its own and fully downloaded. */
     DOWNLOADED,
     /** On the phone because a kept album or playlist contains it. */
     IN_COLLECTION,
+    /** In a kept album or playlist, and still downloading. */
+    COLLECTION_DOWNLOADING,
+    /** In a kept album or playlist, and its download failed. */
+    COLLECTION_FAILED;
+
+    /** Whether it can be played without a connection. */
+    val here: Boolean get() = this == DOWNLOADED || this == IN_COLLECTION
 }
 
 /**
@@ -51,16 +60,23 @@ enum class OfflineSongState {
  * over one that's only covered by an album or playlist, since only the former
  * can be removed from the song's own menu.
  */
-fun offlineSongStates(catalog: OfflineCatalog, progress: Map<String, OfflineProgress>): Map<String, OfflineSongState> {
+fun offlineSongStates(catalog: OfflineCatalog, copies: Map<String, SongCopy>): Map<String, OfflineSongState> {
     val states = HashMap<String, OfflineSongState>()
     for (c in catalog.collections) {
         if (c.isSong) continue
-        c.songs.forEach { states[it.id] = OfflineSongState.IN_COLLECTION }
+        c.songs.forEach { states[it.id] = when (copies[it.id]) {
+            SongCopy.DONE -> OfflineSongState.IN_COLLECTION
+            SongCopy.FAILED -> OfflineSongState.COLLECTION_FAILED
+            else -> OfflineSongState.COLLECTION_DOWNLOADING
+        } }
     }
     for (c in catalog.collections) {
         if (!c.isSong) continue
-        val p = progress[c.key]
-        states[c.sourceId] = if (p == null || p.running || !p.complete) OfflineSongState.DOWNLOADING else OfflineSongState.DOWNLOADED
+        states[c.sourceId] = when (copies[c.sourceId]) {
+            SongCopy.DONE -> OfflineSongState.DOWNLOADED
+            SongCopy.FAILED -> OfflineSongState.FAILED
+            else -> OfflineSongState.DOWNLOADING
+        }
     }
     return states
 }

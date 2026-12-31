@@ -272,6 +272,8 @@
      "frontend/src/lib/homelab.js"
     ],
     "android": [
+     "android/app/src/main/java/com/requiem/app/data/lists/OfflineLists.kt",
+     "android/app/src/main/java/com/requiem/app/data/lists/PhoneLists.kt",
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
     ]
    }
@@ -290,6 +292,8 @@
      "frontend/src/lib/homelab.js"
     ],
     "android": [
+     "android/app/src/main/java/com/requiem/app/data/lists/OfflineLists.kt",
+     "android/app/src/main/java/com/requiem/app/data/lists/PhoneLists.kt",
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
     ]
    }
@@ -308,6 +312,7 @@
      "frontend/src/lib/homelab.js"
     ],
     "android": [
+     "android/app/src/main/java/com/requiem/app/data/lists/OfflineLists.kt",
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
     ]
    }
@@ -326,6 +331,7 @@
      "frontend/src/lib/homelab.js"
     ],
     "android": [
+     "android/app/src/main/java/com/requiem/app/data/lists/OfflineLists.kt",
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
     ]
    }
@@ -344,6 +350,7 @@
      "frontend/src/lib/homelab.js"
     ],
     "android": [
+     "android/app/src/main/java/com/requiem/app/data/lists/OfflineLists.kt",
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
     ]
    }
@@ -1025,6 +1032,8 @@
     "android": [
      "android/app/src/main/java/com/requiem/app/RequiemApplication.kt",
      "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt",
+     "android/app/src/main/java/com/requiem/app/data/lists/OfflineLists.kt",
+     "android/app/src/main/java/com/requiem/app/data/lists/PhoneLists.kt",
      "android/app/src/main/java/com/requiem/app/data/repository/PreferencesRepository.kt",
      "android/app/src/main/java/com/requiem/app/web/MainActivity.kt"
     ]
@@ -1632,7 +1641,8 @@
      "frontend/src/lib/playlistEdits.js"
     ],
     "android": [
-     "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt"
+     "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt",
+     "android/app/src/main/java/com/requiem/app/data/lists/OfflineLists.kt"
     ]
    }
   },

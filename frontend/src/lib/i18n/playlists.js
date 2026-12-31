@@ -24,6 +24,7 @@ export default {
   'playlists.deleteConfirm': ['¿Eliminar la playlist «{name}»? Las canciones siguen en tu biblioteca.', 'Delete the playlist «{name}»? The songs stay in your library.'],
   'playlists.appended': ['{added} añadidas · {duplicates} ya estaban', '{added} added · {duplicates} already there'],
   'playlists.coverTooBig': ['La imagen debe ocupar como máximo 8 MiB.', 'The image must be 8 MiB at most.'],
+  'playlists.unsent': ['Cambios guardados en el teléfono. Se enviarán cuando haya conexión.', 'Changes saved on the phone. They will be sent when there is a connection.'],
   'playlists.staleCopy': ['Copia guardada en el teléfono', 'Copy saved on the phone'],
   'playlists.refresh': ['Actualizar', 'Refresh'],
   'playlists.filter': ['Buscar en tus playlists', 'Search your playlists'],

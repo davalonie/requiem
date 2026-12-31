@@ -26,7 +26,6 @@ import com.requiem.app.homelab.RadioRequest
 import com.requiem.app.homelab.asMusicTrack
 import com.requiem.app.homelab.checked
 import com.requiem.app.offline.OfflineManager
-import com.requiem.app.offline.OfflineSongState
 import com.requiem.app.playback.NetworkMonitor
 import com.requiem.app.playback.groupByLetter
 import com.requiem.app.playback.letterBucket
@@ -69,6 +68,7 @@ class CarLibrary @Inject constructor(
     private val musicApi: MusicApi,
     private val prefs: PreferencesRepository,
     private val offline: OfflineManager,
+    private val phoneLists: com.requiem.app.data.lists.PhoneLists,
     private val network: NetworkMonitor,
     private val favourites: CarFavourites,
 ) {
@@ -147,6 +147,7 @@ class CarLibrary @Inject constructor(
             "favorites" -> known().filter { !it.starred.isNullOrEmpty() }
             "artist" -> known().filter { it.artistId == list.id }
             "playlist" -> repository.cachedPlaylist(list.id)?.entry ?: kept.find { it.key == "playlist:${list.id}" }?.songs
+            "mixed" -> phoneLists.mixed(list.id) ?: kept.find { it.key == "mixed:${list.id}" }?.songs
             "album" -> kept.find { it.key == "album:${list.id}" }?.songs
             else -> null
         }?.takeIf { it.isNotEmpty() || list.type == "offline" }
@@ -454,7 +455,7 @@ class CarLibrary @Inject constructor(
             .setSupportedCommands(ImmutableList.of(ROW_QUEUE, ROW_RADIO))
             .setExtras(Bundle().apply {
                 group?.let { putString(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE, it) }
-                if (offline.songStatesFor(prefs.accountNamespace)[song.id] == OfflineSongState.DOWNLOADED)
+                if (offline.songStatesFor(prefs.accountNamespace)[song.id]?.here == true)
                     putLong(MediaConstants.EXTRAS_KEY_DOWNLOAD_STATUS, MediaConstants.EXTRAS_VALUE_STATUS_DOWNLOADED)
             }).build()).build()
 

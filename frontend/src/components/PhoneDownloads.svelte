@@ -9,6 +9,7 @@
   import PhonePlayButton from './PhonePlayButton.svelte';
   import {playList,beginPlayRequest,offlineProblem} from '../lib/stores/playerStore.js';
   import {showToast} from '../lib/stores/toastStore.js';
+  import {downloadState} from '../lib/phoneDownload.js';
 
   export let id=null, title='', tracks=[], embedded=false, kind='playlist';
   export let caption='';
@@ -25,8 +26,15 @@
   // What is still on its way to this library cannot be downloaded yet.
   $: here=tracks.filter(s=>!s._pending);
   $: selected=rows.find(row=>row.key===kind+':'+id);
-  $: status=selected ? (selected.failed?$t('offline.retry'):$t('offline.onPhone',{done:selected.done,total:selected.total})) : $t(kind==='album'?'offline.album':'offline.playlist');
+  $: now=downloadState(selected);
+  $: status=selected ? $t(now.key,now.values) : $t(kind==='album'?'offline.album':'offline.playlist');
+  $: action=now.state==='done'?$t('phone.downloaded'):now.state==='failed'?status+'. '+$t('offline.retry'):selected?status+'. '+$t('offline.cancel'):status;
   $: caption=selected ? status : '';
+  // The bytes of the songs that are already here are lost with a stray tap: asked first.
+  function press(){
+    if(!selected||now.state==='failed')return pin();
+    if(confirm(tr(now.state==='done'?'offline.removeConfirm':'offline.cancelConfirm',{name:selected.title})))void remove(selected);
+  }
   async function remove(row){
     busy=true;
     try{await mobile.unpin({key:row.key});await refresh();}
@@ -38,9 +46,20 @@
     try{
       const result=await mobile.pin({id,kind,title,tracks:here});
       if(result.restricted)showToast(tr('offline.restricted'),'error');
-      else await refresh();
+      else{await refresh();if(result.omitted)showToast(tr('offline.omitted',{count:result.omitted}));}
     }
     catch{showToast(tr('offline.saveFailed'),'error');}
+    finally{busy=false;}
+  }
+  async function retry(row){
+    busy=true;
+    try{
+      const {songs}=await mobile.offlineTracks({key:row.key});
+      const [kind]=row.key.split(':');
+      if(kind==='song')await mobile.songDownload({id:row.id,track:songs[0],action:'save'});
+      else await mobile.pin({id:row.id,kind,title:row.title,tracks:songs.map(s=>nativeTrack(s,{},new Set()))});
+      await refresh();
+    }catch{showToast(tr('offline.saveFailed'),'error');}
     finally{busy=false;}
   }
   async function open(row,start=false){
@@ -59,8 +78,9 @@
 
 {#if $offlineProblem}<p role="alert">{$offlineProblem}</p>{/if}
 {#if id}
-  <button class="pin" aria-label={selected&&!selected.failed?$t('phone.downloaded'):status} title={status} disabled={busy || (!selected && !here.length)} on:click={()=>selected&&!selected.failed?remove(selected):pin()}>
-    <i aria-hidden="true" class="ph {selected&&!selected.failed?'ph-check-circle':'ph-arrow-circle-down'}"></i>
+  <button class="pin {now.state}" aria-label={action} title={status} disabled={busy || (!selected && !here.length)} on:click={press}>
+    {#if now.state==='running'}<svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16"/><circle class="part" cx="18" cy="18" r="16" stroke-dasharray={`${100.53*selected.done/Math.max(1,selected.total)} 100.53`}/></svg>{/if}
+    <i aria-hidden="true" class={now.icon}></i>
   </button>
 {:else}
   <section class="phone-downloads" class:embedded aria-label={$t('offline.section')}>
@@ -75,8 +95,8 @@
       {#each rows as row (row.key)}
         <div class="flex items-center"><button class="offline-collection flex-1" on:click={()=>open(row,row.key.startsWith('song:'))}>
           <span class="art"><Cover covers={row.coverArt?[coverArtUrl(row.coverArt,artSize(48,96,300))]:[]} size={96}/></span>
-          <span><b>{row.title}</b><small>{row.subtitle}</small><small>{row.failed ? $t('offline.errors',{count:row.failed}) : row.running ? $t('offline.running',{done:row.done,total:row.total}) : $t('offline.progress',{done:row.done,total:row.total})}</small></span>
-        </button><button class="pin" aria-label={$t('offline.remove',{name:row.title})} disabled={busy} on:click={()=>remove(row)}><i class="ph ph-minus-circle"></i></button></div>
+          <span><b>{row.title}</b><small>{row.subtitle}</small><small class="how {downloadState(row).state}"><i aria-hidden="true" class={downloadState(row).icon}></i> {$t(downloadState(row).key,downloadState(row).values)}</small></span>
+        </button>{#if downloadState(row).state==='failed'}<button class="pin" aria-label={$t('offline.retryName',{name:row.title})} disabled={busy} on:click={()=>retry(row)}><i class="ph ph-arrow-clockwise"></i></button>{/if}<button class="pin" aria-label={$t('offline.remove',{name:row.title})} disabled={busy} on:click={()=>remove(row)}><i class="ph ph-minus-circle"></i></button></div>
       {/each}
     {:else if !embedded}
     {#each [all,...rows] as row (row.key)}
@@ -92,7 +112,14 @@
 {/if}
 <style>
   .pin{height:48px;width:48px;display:grid;place-items:center;font-size:26px;color:#b3b3b3}
+  .pin{position:relative}
   .pin:disabled{color:#aaa}
+  .pin.done,.how.done i{color:var(--color-requiem-accent)}
+  .pin.failed,.how.failed{color:#f2b8b5}
+  .ring{position:absolute;width:40px;height:40px;transform:rotate(-90deg)}
+  .ring circle{fill:none;stroke:#ffffff26;stroke-width:2.5}
+  .ring .part{stroke:var(--color-requiem-accent);transition:stroke-dasharray .4s}
+  .pin.running i{font-size:18px}
   .phone-downloads{margin:0 0 24px}
   .embedded{padding:8px 16px}
   h2{font-size:22px;line-height:28px;font-weight:700;margin-bottom:12px}

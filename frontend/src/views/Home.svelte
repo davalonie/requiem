@@ -171,7 +171,9 @@
 {:else if favourites?.songs}
   <PhonePlaylist title={likedEntry.title} songs={favourites.songs} kind="liked" variant="liked" onRefresh={loadFavourites} on:back={()=>favourites=null} />
 {:else if phone}
-  <PhonePlaylist title={phone.row.title} songs={phone.songs} playlistId={phone.row.key.startsWith('playlist:')?phone.row.id:null} offline={true} on:back={()=>phone=null} />
+  {#if /^(playlist|mixed):/.test(phone.row.key)}
+    <LibraryPlaylist id={phone.row.id} title={phone.row.title} kind={phone.row.key.startsWith('mixed:')?'mixed':'local'} songs={phone.songs} on:back={()=>phone=null} on:shared={()=>phone=null} />
+  {:else}<PhonePlaylist title={phone.row.title} songs={phone.songs} offline={true} on:back={()=>phone=null} />{/if}
 {:else if pages.length}
   {@const top=pages[pages.length-1]}
   <div class={mobile?'':'home subpage'}>{#key top}

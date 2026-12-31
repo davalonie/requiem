@@ -25,6 +25,7 @@ class LibraryRepository @Inject constructor(
     private val api: RequiemApi,
     private val prefs: PreferencesRepository,
     private val playlistCache: com.requiem.app.data.cache.PlaylistCache,
+    private val lists: com.requiem.app.data.lists.PhoneLists,
 ) {
     private val cachedServerUrl: String get() = prefs.cachedAuth.serverUrl
 
@@ -266,7 +267,7 @@ class LibraryRepository @Inject constructor(
         }
     }
 
-    suspend fun savedSongMetadata(account: String) = playlistCache.songs(account)
+    suspend fun savedSongMetadata(account: String) = playlistCache.knownSongs(account)
 
     private fun cachedSongs(): List<Song>? =
         songsCache?.let { cache -> cache.songs.takeIf {
@@ -330,11 +331,15 @@ class LibraryRepository @Inject constructor(
 
     suspend fun star(id: String): Result<SubsonicResponse> = handleResponse<SubsonicResponse> {
         api.getLibrary("star", mapOf("id" to id))
-    }.onSuccess { invalidateMembership() }
+    }.keptWithoutConnection(id, true).onSuccess { invalidateMembership() }
 
     suspend fun unstar(id: String): Result<SubsonicResponse> = handleResponse<SubsonicResponse> {
         api.getLibrary("unstar", mapOf("id" to id))
-    }.onSuccess { invalidateMembership() }
+    }.keptWithoutConnection(id, false).onSuccess { invalidateMembership() }
+
+    /** The heart of the player, without a connection: kept, and sent when the server answers. */
+    private suspend fun Result<SubsonicResponse>.keptWithoutConnection(id: String, on: Boolean): Result<SubsonicResponse> =
+        if (exceptionOrNull() !is java.io.IOException) this else runCatching { lists.star(id, on) }
 
     /** Subsonic scrobble: submission=false is "now playing", true records the play. */
     suspend fun scrobble(id: String, submission: Boolean): Result<SubsonicResponse> = handleResponse<SubsonicResponse> {
@@ -376,7 +381,7 @@ class LibraryRepository @Inject constructor(
                 val playlists = it.playlists?.playlist.orEmpty()
                 playlistCache.saveList(owner, playlists)
                 keepPlaylistContents(owner, playlists)
-            }
+            }.map { r -> lists.local()?.let { r.copy(playlists = com.requiem.app.data.api.PlaylistList(it)) } ?: r }
     }
 
     private var contentsJob: kotlinx.coroutines.Job? = null
@@ -400,15 +405,15 @@ class LibraryRepository @Inject constructor(
     }
 
     suspend fun getPlaylist(id: String): Result<SubsonicResponse> {
-        val owner = prefs.accountNamespace
-        return handleResponse<SubsonicResponse> { api.getLibrary("getPlaylist", mapOf("id" to id)) }
-            .onSuccess { it.playlist?.let { playlist -> playlistCache.savePlaylist(owner, playlist) } }
+        val owner = prefs.cachedAuth
+        return handleResponse<SubsonicResponse> { api.getLibrary("getPlaylist", mapOf("id" to lists.realId(id))) }
+            .map { r -> r.playlist?.let { r.copy(playlist = lists.saw(owner, it)) } ?: r }
     }
 
     /** The playlists as last seen on this phone, to show at once while the server answers. */
-    suspend fun cachedPlaylists(): List<com.requiem.app.data.api.Playlist>? = playlistCache.list()
+    suspend fun cachedPlaylists(): List<com.requiem.app.data.api.Playlist>? = lists.local()
 
-    suspend fun cachedPlaylist(id: String): com.requiem.app.data.api.PlaylistDetail? = playlistCache.playlist(id)
+    suspend fun cachedPlaylist(id: String): com.requiem.app.data.api.PlaylistDetail? = lists.local(id)
 
     suspend fun forgetCachedPlaylists() = playlistCache.clear()
 

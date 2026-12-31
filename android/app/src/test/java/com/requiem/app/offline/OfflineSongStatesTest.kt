@@ -15,27 +15,27 @@ class OfflineSongStatesTest {
     private val album = OfflineCollection("album:1", "A", "x", null, listOf(song("a"), song("b")), 1)
 
     @Test
-    fun `songs in a kept album are IN_COLLECTION, others absent`() {
-        val s = offlineSongStates(OfflineCatalog(listOf(album)), emptyMap())
+    fun `a song of a kept album is on the phone only once it is whole`() {
+        val s = offlineSongStates(OfflineCatalog(listOf(album)), mapOf("a" to SongCopy.DONE))
         assertEquals(OfflineSongState.IN_COLLECTION, s["a"])
+        assertEquals(OfflineSongState.COLLECTION_DOWNLOADING, s["b"])
+        assertEquals(OfflineSongState.COLLECTION_FAILED, offlineSongStates(OfflineCatalog(listOf(album)), mapOf("b" to SongCopy.FAILED))["b"])
+        assertEquals(listOf(true, false), listOf(s.getValue("a").here, s.getValue("b").here))
         assertNull(s["z"])
     }
 
     @Test
-    fun `a song kept on its own is DOWNLOADING until its download completes`() {
-        val pinned = OfflineCollection.forSong(song("z"), now = 2)
-        val catalog = OfflineCatalog(listOf(pinned))
+    fun `a song kept on its own says how its download goes`() {
+        val catalog = OfflineCatalog(listOf(OfflineCollection.forSong(song("z"), now = 2)))
         assertEquals(OfflineSongState.DOWNLOADING, offlineSongStates(catalog, emptyMap())["z"])
-        assertEquals(OfflineSongState.DOWNLOADING,
-            offlineSongStates(catalog, mapOf("song:z" to OfflineProgress(0, 1, 0, running = true)))["z"])
-        assertEquals(OfflineSongState.DOWNLOADED,
-            offlineSongStates(catalog, mapOf("song:z" to OfflineProgress(1, 1, 0, running = false)))["z"])
+        assertEquals(OfflineSongState.DOWNLOADED, offlineSongStates(catalog, mapOf("z" to SongCopy.DONE))["z"])
+        assertEquals(OfflineSongState.FAILED, offlineSongStates(catalog, mapOf("z" to SongCopy.FAILED))["z"])
     }
 
     @Test
     fun `own pin wins over album membership so it stays removable`() {
         val catalog = OfflineCatalog(listOf(album, OfflineCollection.forSong(song("a"), now = 3)))
-        val s = offlineSongStates(catalog, mapOf("song:a" to OfflineProgress(1, 1, 0, running = false)))
+        val s = offlineSongStates(catalog, mapOf("a" to SongCopy.DONE, "b" to SongCopy.DONE))
         assertEquals(OfflineSongState.DOWNLOADED, s["a"])
         assertEquals(OfflineSongState.IN_COLLECTION, s["b"])
     }

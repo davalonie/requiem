@@ -2,10 +2,15 @@ package com.requiem.app.data.cache
 
 import android.content.Context
 import com.google.gson.Gson
+import com.google.gson.JsonArray
+import com.google.gson.JsonElement
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
 import com.google.gson.reflect.TypeToken
 import com.requiem.app.data.api.Playlist
 import com.requiem.app.data.api.Song
 import com.requiem.app.data.api.PlaylistDetail
+import com.requiem.app.data.lists.ListShelf
 import com.requiem.app.data.repository.PreferencesRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -49,8 +54,17 @@ class PlaylistCacheStore(private val root: File, private val gson: Gson = Gson()
         runCatching {
             write(listFile(account), playlists)
             val keep = playlists.map { playlistFile(account, it.id).name }.toSet() + setOf("list.json", "songs.json")
-            folder(account).listFiles()?.filter { it.name !in keep }?.forEach { it.delete() }
+            folder(account).listFiles()?.filter { it.name !in keep && !it.name.startsWith("x-") }?.forEach { it.delete() }
         }
+    }
+
+    /** Anything else of an account, as the server gave it: the mixed lists and the favourites. */
+    fun readJson(account: String, name: String): JsonElement? = runCatching {
+        File(folder(account), "x-${hash(name)}.json").takeIf { it.isFile }?.let { JsonParser.parseString(it.readText()) }
+    }.getOrNull()
+
+    fun writeJson(account: String, name: String, value: JsonElement) {
+        if (account.isNotBlank()) runCatching { write(File(folder(account), "x-${hash(name)}.json"), value) }
     }
 
     fun readPlaylist(account: String, id: String): PlaylistDetail? = runCatching {
@@ -79,14 +93,33 @@ class PlaylistCacheStore(private val root: File, private val gson: Gson = Gson()
 class PlaylistCache @Inject constructor(
     @ApplicationContext context: Context,
     private val prefs: PreferencesRepository,
-) {
+) : ListShelf {
+    private val gson = Gson()
     private val store = PlaylistCacheStore(File(context.filesDir, "playlist-cache"))
+
+    override suspend fun read(account: String, name: String): JsonElement? = withContext(Dispatchers.IO) {
+        when {
+            name == "local" -> store.readList(account)?.let(gson::toJsonTree)
+            name.startsWith("local:") -> store.readPlaylist(account, name.removePrefix("local:"))?.let(gson::toJsonTree)
+            else -> store.readJson(account, name)
+        }
+    }
+    override suspend fun write(account: String, name: String, value: JsonElement) = withContext(Dispatchers.IO) {
+        when {
+            name == "local" -> store.writeList(account, (value as JsonArray).map { gson.fromJson(it, Playlist::class.java) })
+            name.startsWith("local:") -> store.writePlaylist(account, gson.fromJson(value, PlaylistDetail::class.java))
+            else -> store.writeJson(account, name, value)
+        }
+    }
+    override suspend fun songs(account: String): List<JsonObject> = withContext(Dispatchers.IO) {
+        store.songs(account).map { gson.toJsonTree(it).asJsonObject }
+    }
 
     suspend fun list(): List<Playlist>? = withContext(Dispatchers.IO) { store.readList(prefs.accountNamespace) }
     suspend fun playlist(id: String): PlaylistDetail? = withContext(Dispatchers.IO) { store.readPlaylist(prefs.accountNamespace, id) }
     suspend fun saveList(account: String, playlists: List<Playlist>) = withContext(Dispatchers.IO) { store.writeList(account, playlists) }
     suspend fun savePlaylist(account: String, playlist: PlaylistDetail) = withContext(Dispatchers.IO) { store.writePlaylist(account, playlist) }
     suspend fun saveSongs(account: String, songs: List<Song>) = withContext(Dispatchers.IO) { runCatching { store.saveSongs(account, songs) }; Unit }
-    suspend fun songs(account: String) = withContext(Dispatchers.IO) { store.songs(account) }
+    suspend fun knownSongs(account: String) = withContext(Dispatchers.IO) { store.songs(account) }
     suspend fun clear() = withContext(Dispatchers.IO) { store.clear() }
 }

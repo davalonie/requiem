@@ -4,6 +4,7 @@ import com.requiem.app.t
 import android.content.Context
 import android.util.AtomicFile
 import android.net.Uri
+import androidx.annotation.MainThread
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DataSource
@@ -19,9 +20,13 @@ import androidx.media3.exoplayer.offline.DownloadService
 import androidx.media3.exoplayer.scheduler.Requirements
 import com.google.gson.Gson
 import com.requiem.app.data.api.Song
+import com.requiem.app.data.lists.ListSeen
+import com.requiem.app.data.lists.PhoneLists
 import com.requiem.app.data.repository.LibraryRepository
 import com.requiem.app.data.repository.PreferencesRepository
-import com.requiem.app.security.AccountScope
+import com.requiem.app.homelab.MusicApi
+import com.requiem.app.homelab.asMusicTrack
+import com.requiem.app.homelab.canKeepOffline
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import com.requiem.app.playback.StreamCacheKeys
@@ -32,7 +37,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -46,6 +54,12 @@ import javax.inject.Singleton
 data class OfflineProgress(val done: Int, val total: Int, val failed: Int, val running: Boolean) {
     val complete: Boolean get() = !running && done == total
 }
+
+/** Why the downloads are not moving. */
+enum class DownloadWait { WIFI, NETWORK }
+
+/** A download that has just ended: whole, or with [failed] songs missing. */
+data class DownloadEnd(val title: String, val failed: Int)
 
 /**
  * Keeps albums and playlists on the phone. Pinned audio lives in its own
@@ -62,6 +76,8 @@ class OfflineManager @Inject constructor(
     private val repository: LibraryRepository,
     private val gson: Gson,
     private val prefs: PreferencesRepository,
+    private val lists: PhoneLists,
+    private val musicApi: MusicApi,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @Volatile private var loadedAccount = ""
@@ -92,6 +108,10 @@ class OfflineManager @Inject constructor(
                 override fun onDownloadRemoved(dm: DownloadManager, download: Download) = scheduleProgress()
                 override fun onIdle(dm: DownloadManager) = scheduleProgress()
                 override fun onInitialized(dm: DownloadManager) = scheduleProgress()
+                override fun onRequirementsStateChanged(dm: DownloadManager, requirements: Requirements, notMet: Int) {
+                    // Back on Wi-Fi: what failed before is asked for again.
+                    if (notMet == 0) complete()
+                }
             })
         }
     }
@@ -112,7 +132,25 @@ class OfflineManager @Inject constructor(
     private val _progress = MutableStateFlow<Map<String, OfflineProgress>>(emptyMap())
     val progress: StateFlow<Map<String, OfflineProgress>> = _progress.asStateFlow()
 
+    private val _ends = MutableSharedFlow<DownloadEnd>(extraBufferCapacity = 8)
+    val ends: SharedFlow<DownloadEnd> = _ends.asSharedFlow()
+
+    /** What the downloads wait for, or null when nothing holds them. */
+    val waiting: DownloadWait? get() = downloadManager.notMetRequirements.let { missing ->
+        when {
+            // Without any network both are missing.
+            missing and Requirements.NETWORK != 0 -> DownloadWait.NETWORK
+            missing != 0 -> DownloadWait.WIFI
+            else -> null
+        }
+    }
+
+    /** There is hardly any room left, which is why downloads fail. */
+    val noRoom: Boolean get() = context.filesDir.usableSpace < ROOM_BYTES
+
     private var progressJob: Job? = null
+    /** songId -> how its download is, for every song of the catalogue. */
+    private val copies = MutableStateFlow<Map<String, SongCopy>>(emptyMap())
 
     private val _songStates = MutableStateFlow<Map<String, OfflineSongState>>(emptyMap())
     /** songId -> how it's kept on the phone (absent = not on the phone). */
@@ -120,7 +158,8 @@ class OfflineManager @Inject constructor(
 
     init {
         scope.launch { _catalog.collect { refreshSongStates() } }
-        scope.launch { _progress.collect { refreshSongStates() } }
+        scope.launch { copies.collect { refreshSongStates() } }
+        scope.launch { lists.seen.collect { follow(it) } }
         scope.launch(Dispatchers.Main) {
             prefs.authState.map { auth ->
                 if (auth.sessionId.isBlank() || auth.userId.isBlank()) "" else auth.namespace
@@ -141,6 +180,7 @@ class OfflineManager @Inject constructor(
                     OfflineCatalog()
                 }
                 _progress.value = emptyMap()
+                copies.value = emptyMap()
                 // Persist stop reasons before resuming: other accounts stay paused.
                 downloadManager.downloadIndex.getDownloads().use { cursor ->
                     while (cursor.moveToNext()) {
@@ -148,7 +188,10 @@ class OfflineManager @Inject constructor(
                         downloadManager.setStopReason(id, if (account.isNotBlank() && id.startsWith(account + ":")) 0 else 1)
                     }
                 }
-                if (account.isNotBlank()) downloadManager.resumeDownloads()
+                if (account.isNotBlank()) {
+                    downloadManager.resumeDownloads()
+                    complete()
+                }
                 scheduleProgress()
             }
         }
@@ -185,38 +228,99 @@ class OfflineManager @Inject constructor(
     suspend fun sizeBytes(): Long = withContext(Dispatchers.IO) { cache.cacheSpace }
 
     private fun refreshSongStates() {
-        _songStates.value = offlineSongStates(_catalog.value, _progress.value)
+        _songStates.value = offlineSongStates(_catalog.value, copies.value)
     }
 
     fun pinSong(song: Song) = pin(OfflineCollection.forSong(song))
 
     fun unpinSong(songId: String) = unpin(OfflineCollection.songKey(songId))
 
-    fun pin(collection: OfflineCollection) {
+    @MainThread fun pin(collection: OfflineCollection) {
         if (loadedAccount.isBlank() || loadedAccount != prefs.accountNamespace) return
+        val dropped = _catalog.value.find(collection.key)?.songs.orEmpty().map { it.id }.toSet()
         if (!publishCatalog(_catalog.value.upsert(collection))) return
+        dropUnneeded(dropped)
         downloadManager.resumeDownloads()
         _progress.update { it + (collection.key to OfflineProgress(0, collection.songs.size, 0, running = true)) }
-        collection.songs.forEach { song ->
-            val url = repository.getStreamUrl(song.id) + if (song.id.contains("|")) "?purpose=offline" else ""
-            val request = DownloadRequest.Builder(cacheKey(song.id), Uri.parse(url))
-                .setCustomCacheKey(cacheKey(song.id))
-                .build()
-            // Download ids are the cache keys, so a song shared by two pinned
-            // collections is fetched once.
-            DownloadService.sendAddDownload(context, OfflineDownloadService::class.java, request, /* foreground= */ true)
-        }
-        scheduleProgress()
+        complete()
+        wakeService()
     }
 
-    fun unpin(key: String) {
+    @MainThread fun unpin(key: String) {
         if (loadedAccount.isBlank() || loadedAccount != prefs.accountNamespace) return
-        val evictable = _catalog.value.songsOnlyIn(key)
+        val songs = _catalog.value.find(key)?.songs.orEmpty().map { it.id }.toSet()
         if (!publishCatalog(_catalog.value.remove(key))) return
         _progress.update { it - key }
-        // Removing a download also deletes its bytes from the cache.
-        evictable.forEach { id ->
-            DownloadService.sendRemoveDownload(context, OfflineDownloadService::class.java, cacheKey(id), /* foreground= */ false)
+        dropUnneeded(songs)
+    }
+
+    /** Removing a download also deletes its bytes from the cache. */
+    private fun dropUnneeded(songs: Set<String>) {
+        val needed = _catalog.value.allSongs().map { it.id }.toSet()
+        (songs - needed).forEach { downloadManager.removeDownload(cacheKey(it)) }
+    }
+
+    /**
+     * Asks for every song of the downloads that is not here and that nothing is bringing: new ones, those that failed
+     * and those whose order was lost with the app. What is already whole is left alone.
+     */
+    private fun complete() {
+        val account = loadedAccount
+        if (account.isBlank()) return
+        scope.launch {
+            val ids = _catalog.value.allSongs().map { it.id }
+            val states = downloadStates()
+            val missing = songsToAsk(ids, ids.mapNotNull { id -> states[cacheKey(id)]?.let { id to it } }.toMap(), ids.filter(::isSongCached).toSet())
+            withContext(Dispatchers.Main) {
+                if (account != loadedAccount) return@withContext
+                val still = _catalog.value.allSongs().map { it.id }.toSet()
+                missing.filter { it in still }.forEach { id ->
+                    val url = repository.getStreamUrl(id) + if (id.contains("|")) "?purpose=offline" else ""
+                    // Download ids are the cache keys, so a song shared by two pinned collections is fetched once.
+                    downloadManager.addDownload(DownloadRequest.Builder(cacheKey(id), Uri.parse(url)).setCustomCacheKey(cacheKey(id)).build())
+                }
+                scheduleProgress()
+            }
+        }
+    }
+
+    /**
+     * Keeps the downloads going with the app in the background, with their notification. Only while the app is on
+     * screen: Android does not let it start from behind, and then they go on for as long as the app lives.
+     */
+    fun wakeService() {
+        if (_progress.value.values.none { it.running }) return
+        runCatching { DownloadService.start(context, OfflineDownloadService::class.java) }
+    }
+
+    /** Finishes the downloads left half done, for as long as [goOn] says. For the job Android runs on Wi-Fi. */
+    suspend fun finish(goOn: () -> Boolean) {
+        while (goOn() && loadedAccount.isBlank()) delay(500)
+        withContext(Dispatchers.Main) { complete() }
+        delay(2_000)
+        while (goOn() && _progress.value.values.any { it.running } && withContext(Dispatchers.Main) { waiting } == null) delay(2_000)
+    }
+
+    /** A kept playlist follows the playlist: its new songs come down, and those taken out go. */
+    private suspend fun follow(list: ListSeen) {
+        if (!ownsCatalog(list.account)) return
+        val kept = _catalog.value.find(list.key) ?: return
+        val wanted = list.songs.distinctBy { it.id }
+        if (kept.title == list.title && kept.songs.distinctBy { it.id }.map { it.id } == wanted.map { it.id }) return
+        val known = kept.songs.associateBy { it.id }
+        val auth = prefs.cachedAuth
+        // A song from outside the library may not allow a copy. Without an answer it waits for the next time.
+        val songs = wanted.mapNotNull { song ->
+            known[song.id] ?: song.takeIf { runCatching { musicApi.canKeepOffline(listOf(it.asMusicTrack()), auth) }.getOrDefault(false) }
+        }
+        withContext(Dispatchers.Main) {
+            val now = _catalog.value.find(list.key) ?: return@withContext
+            if (!ownsCatalog(list.account) || now.title == list.title && now.songs == songs) return@withContext
+            val label = now.subtitle.substringBefore(" · ")
+            if (!publishCatalog(_catalog.value.upsert(now.copy(title = list.title, songs = songs, coverArt = now.coverArt ?: songs.firstOrNull()?.coverArt,
+                    subtitle = "$label · ${t("${songs.size} canciones", "${songs.size} songs")}")))) return@withContext
+            dropUnneeded(known.keys)
+            complete()
         }
     }
 
@@ -226,16 +330,8 @@ class OfflineManager @Inject constructor(
         if (!publishCatalog(OfflineCatalog())) return
         _progress.value = emptyMap()
         // Never remove another account's downloads.
-        withContext(Dispatchers.IO) {
-            downloadManager.downloadIndex.getDownloads().use { cursor ->
-                while (cursor.moveToNext()) {
-                    val id = cursor.download.request.id
-                    if (id.startsWith(account + ":")) {
-                        DownloadService.sendRemoveDownload(context, OfflineDownloadService::class.java, id, false)
-                    }
-                }
-            }
-        }
+        val ids = withContext(Dispatchers.IO) { downloadStates().keys.filter { it.startsWith("$account:") } }
+        withContext(Dispatchers.Main) { ids.forEach(downloadManager::removeDownload) }
         withContext(Dispatchers.IO) { cache.keys.filter { it.startsWith(account + ":") }.forEach { runCatching { cache.removeResource(it) } } }
     }
 
@@ -245,20 +341,25 @@ class OfflineManager @Inject constructor(
         progressJob = scope.launch {
             val account = loadedAccount
             delay(250)
-            val states = HashMap<String, Int>()
-            runCatching {
-                downloadManager.downloadIndex.getDownloads().use { cursor ->
-                    while (cursor.moveToNext()) {
-                        val d = cursor.download
-                        states[d.request.id] = d.state
-                    }
-                }
-            }
+            val states = downloadStates()
             val catalog = _catalog.value
-            val cachedKeys = catalog.allSongs().map { cacheKey(it.id) }.filter { isKeyCached(it) }.toSet()
+            val now = catalog.allSongs().associate { it.id to songCopy(states[cacheKey(it.id)], isSongCached(it.id)) }
             if (account != loadedAccount) return@launch
-            _progress.value = catalog.collections.associate { c ->
-                c.key to collectionProgress(c.songs.map { cacheKey(it.id) }, states, cachedKeys)
+            val before = _progress.value
+            copies.value = now
+            _progress.value = catalog.collections.associate { c -> c.key to collectionProgress(c.songs.map { it.id }, now) }
+            for (c in catalog.collections) {
+                val progress = _progress.value.getValue(c.key)
+                if (downloadNews(before[c.key], progress) != null) _ends.tryEmit(DownloadEnd(c.title, progress.failed))
+            }
+        }
+    }
+
+    /** The state of every download by its cache key. Disk-backed. */
+    private fun downloadStates(): Map<String, Int> = HashMap<String, Int>().also { states ->
+        runCatching {
+            downloadManager.downloadIndex.getDownloads().use { cursor ->
+                while (cursor.moveToNext()) cursor.download.let { states[it.request.id] = it.state }
             }
         }
     }
@@ -280,5 +381,9 @@ class OfflineManager @Inject constructor(
             _persistenceProblem.value = t("No se pudo guardar el catálogo sin conexión. Comprueba el almacenamiento; no se han eliminado descargas.", "Could not save the offline catalogue. Check the storage; no downloads were removed.")
             false
         }
+    }
+
+    private companion object {
+        const val ROOM_BYTES = 100L * 1024 * 1024
     }
 }

@@ -39,6 +39,7 @@ class CachePrefillJob : JobService() {
     @Inject lateinit var repository: LibraryRepository
     @Inject lateinit var musicApi: MusicApi
     @Inject lateinit var streamCache: StreamCache
+    @Inject lateinit var offline: OfflineManager
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var running: Job? = null
@@ -62,8 +63,11 @@ class CachePrefillJob : JobService() {
     }
 
     private suspend fun CoroutineScope.run() {
-        if (!prefs.keepOnWifi.first() || prefs.cachedAuth.sessionId.isBlank() || PathRate.metered()) return
+        if (prefs.cachedAuth.sessionId.isBlank() || PathRate.metered()) return
         val deadline = System.currentTimeMillis() + RUN_MS
+        // First what the person asked for: downloads that were waiting for Wi-Fi, even with the app closed.
+        offline.finish { isActive && System.currentTimeMillis() < deadline && !PathRate.metered() }
+        if (!prefs.keepOnWifi.first()) return
         val budget = prefs.cacheMaxMb.first() * 1024L * 1024L * SHARE_PERCENT / 100
         val songs = repository.getSongs().getOrNull().orEmpty()
         val bySize = songs.associate { it.id to (it.size ?: 0L) }

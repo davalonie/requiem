@@ -12,6 +12,7 @@ The app is the same Svelte interface as the web (`frontend/`), built in `android
 | Playback | `…/playback/` | Media3 player and `MediaLibraryService`: sound, notification and lock-screen controls, data saving |
 | Session | `…/core/`, `crates/requiem-ffi` | [Requiem Core](multiplatform/core.md) through JNI: queue, shuffle, listens and what to do without a connection, the same rules as the web ([how](multiplatform/android.md#the-session)) |
 | Offline | `…/offline/` | Song cache, Wi-Fi prefill, downloads (Media3 `DownloadService`) |
+| Playlists offline | `…/data/lists/` | Answers the page about playlists and favourites when the server cannot, keeps the changes and sends them later (`OfflineLists`, `ListMerge`) |
 | Session and data | `…/security/`, `…/data/`, `…/homelab/` | Sign-in, session in Android Keystore, server API clients |
 | Android Auto | `…/auto/`, `PlaybackService` | Browse and play from the car through the media library service |
 

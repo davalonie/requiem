@@ -11,22 +11,36 @@ object DownloadStates {
     const val RESTARTING = 7
 }
 
+/** How one song of the downloads is: only [DONE] can be played without a connection. */
+enum class SongCopy { DONE, COMING, FAILED }
+
 /**
- * Progress of one collection from the download index states of its songs (by
- * cache key) plus the set of keys already fully in the cache (from before the
- * download framework, or served by another collection's download).
+ * The bytes decide, not the record: a song whole in the cache is here even if its download is queued again, and one
+ * whose record says «completed» without its bytes is not.
  */
-fun collectionProgress(keys: List<String>, states: Map<String, Int>, cachedKeys: Set<String>): OfflineProgress {
-    var done = 0
-    var failed = 0
-    var running = false
-    for (key in keys) {
-        when (states[key]) {
-            DownloadStates.COMPLETED -> done++
-            DownloadStates.FAILED -> failed++
-            DownloadStates.QUEUED, DownloadStates.DOWNLOADING, DownloadStates.RESTARTING, DownloadStates.STOPPED -> running = true
-            else -> if (key in cachedKeys) done++ else running = true
-        }
-    }
-    return OfflineProgress(done = done, total = keys.size, failed = failed, running = running)
+fun songCopy(state: Int?, whole: Boolean): SongCopy = when {
+    whole -> SongCopy.DONE
+    state == DownloadStates.FAILED || state == DownloadStates.COMPLETED -> SongCopy.FAILED
+    else -> SongCopy.COMING
 }
+
+/** Progress of one collection from how each of its songs is. */
+fun collectionProgress(ids: List<String>, copies: Map<String, SongCopy>): OfflineProgress {
+    val count = ids.groupingBy { copies[it] ?: SongCopy.COMING }.eachCount()
+    return OfflineProgress(done = count[SongCopy.DONE] ?: 0, total = ids.size, failed = count[SongCopy.FAILED] ?: 0,
+        running = SongCopy.COMING in count)
+}
+
+/** What to tell the person when a collection goes from [before] to [now]: true it is whole, false it has failed. */
+fun downloadNews(before: OfflineProgress?, now: OfflineProgress): Boolean? = when {
+    before == null || !before.running || now.running -> null
+    now.complete -> true
+    now.failed > 0 -> false
+    else -> null
+}
+
+/** The songs of the downloads that have to be asked for: those not whole that nothing is bringing. */
+fun songsToAsk(ids: List<String>, states: Map<String, Int>, whole: Set<String>): List<String> =
+    ids.distinct().filter { it !in whole && states[it] !in BRINGING }
+
+private val BRINGING = setOf(DownloadStates.QUEUED, DownloadStates.STOPPED, DownloadStates.DOWNLOADING, DownloadStates.RESTARTING)

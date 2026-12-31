@@ -12,6 +12,7 @@
   import {swipeRow} from '../lib/swipeRow.js';
   import {songDownloads,serverDownloads} from '../lib/stores/playerStore.js';
   import {slideToQueue} from '../lib/queueNotice.js';
+  import {songMark} from '../lib/phoneDownload.js';
   import {isExternal,sameSong} from '../lib/externalSongs.js';
   import {downloadRow} from '../lib/jobs.js';
   import {desktop,mobile} from '../lib/native.js';
@@ -299,7 +300,7 @@
 
       <!-- Title / artist -->
       <div class="flex-1 min-w-0 pr-2">
-        {#if mobile && $songDownloads[song.id]}<i class="ph ph-download-simple float-right text-requiem-accent" role="img" aria-label={$t($songDownloads[song.id]==='DOWNLOADING'?'tracks.downloadingNow':'tracks.onPhone')}></i>{/if}
+        {#if mobile && songMark($songDownloads[song.id])}{@const mark=songMark($songDownloads[song.id])}<i class="{mark.icon} {mark.tone} float-right" role="img" title={$t(mark.key)} aria-label={$t(mark.key)}></i>{/if}
         {#if desktop && $keptMusic.songs[song.id]==='done'}<i class="ph ph-check-circle float-right text-requiem-accent" role="img" title={$t('kept.here')} aria-label={$t('kept.here')}></i>{/if}
         <Marquee text={song.title ?? '—'} cls="font-medium" />
         <Marquee text={(saving?downloadRow(saving).label+' · ':'')+(song.artist??'—')+(mobile?'':' · '+fmtDuration(song.duration))} cls="text-sm text-requiem-muted" />

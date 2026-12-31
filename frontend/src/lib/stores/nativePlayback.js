@@ -3,7 +3,7 @@ import {tr} from '../i18n.js';
 import { mobile } from '../native.js';
 import { showToast } from './toastStore.js';
 import { writable } from 'svelte/store';
-import { phoneOnline } from './connection.js';
+import { phoneOnline, unsent } from './connection.js';
 
 // Whether the native player has a song before and after the current one (a swipe that cannot
 // step springs back without asking).
@@ -24,7 +24,7 @@ export function observeNativePlayer(stores) {
   let serverDownloadRevision = -1;
   let pending = false;
   let nativeQueue = [];
-  let lastError;
+  let lastError, lastUnsent = '';
   let again = false;
   async function refresh() {
     if (document.hidden) return;
@@ -63,6 +63,8 @@ export function observeNativePlayer(stores) {
       stores.repeatMode.set(s.repeat);
       stores.continueSimilar.set(s.similar);
       if (typeof s.online === 'boolean') phoneOnline.set(s.online);
+      const waiting = (s.unsent || []).join(' ');
+      if (waiting !== lastUnsent) { lastUnsent = waiting; unsent.set(new Set(s.unsent)); }
       stores.playbackState.set(s.error ? 'error' : s.buffering ? 'loading' : '');
     } catch { /* The activity handles session expiry and account changes. */ }
     finally {

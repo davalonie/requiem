@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.conflate
 import com.requiem.app.data.api.ApiCompat
 import com.requiem.app.data.api.Song
+import com.requiem.app.data.lists.Ask
 import com.requiem.app.data.repository.AuthSnapshot
 import com.requiem.app.homelab.asMusicTrack
 import com.requiem.app.homelab.canKeepOffline
@@ -30,7 +31,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
@@ -65,9 +65,21 @@ class MusicCommands(private val screen: MainActivity) {
             }
         }
         scope.launch {
-            merge(screen.notices.messages, screen.library.messages).collect { message ->
+            merge(screen.notices.messages, screen.library.messages, screen.lists.messages).collect { message ->
                 if (screen.prefs.accountNamespace == screen.account)
                     screen.tell("notice", JSObject().put("message", message).put("long", true))
+            }
+        }
+        scope.launch {
+            screen.offline.wakeService()
+            screen.offline.ends.collect { end ->
+                if (screen.prefs.accountNamespace != screen.account) return@collect
+                val message = when {
+                    end.failed == 0 -> t("«${end.title}» ya está en el teléfono", "«${end.title}» is now on the phone")
+                    screen.offline.noRoom -> t("No queda espacio en el teléfono para descargar «${end.title}»", "There is no room left on the phone to download «${end.title}»")
+                    else -> t("«${end.title}»: canciones sin descargar, ${end.failed}", "«${end.title}»: songs not downloaded, ${end.failed}")
+                }
+                screen.tell("notice", JSObject().put("message", message).put("long", end.failed > 0))
             }
         }
         // Whether the phone has a network at all (Inicio shows «En el telefono» only without one).
@@ -117,21 +129,17 @@ class MusicCommands(private val screen: MainActivity) {
         val session = screen.auth()
         val method = call.getString("method", "GET")!!
         val base = session.serverUrl.toHttpUrl()
-        val url = requireNotNull(base.resolve(requireNotNull(call.getString("path"))))
+        val path = requireNotNull(call.getString("path"))
+        val url = requireNotNull(base.resolve(path))
         require(url.scheme == base.scheme && url.host == base.host && url.port == base.port && url.username.isEmpty())
         require(url.pathSegments.first() == "api" && url.pathSegments.getOrNull(1) !in setOf("login","oidc","logout"))
         require(method in setOf("GET", "POST", "PUT", "PATCH", "DELETE"))
-        val body = call.getString("body")?.toRequestBody("application/json".toMediaType())
-        val req = Request.Builder().url(url).tag(AuthSnapshot::class.java, session)
-            .method(method, body ?: if (method in setOf("POST","PUT","PATCH")) "".toRequestBody() else null)
-        if (call.getBoolean("albumGroups") == true) req.header("X-Requiem-Albums", "1")
-        val result = withContext(Dispatchers.IO) {
-            screen.http.newCall(req.build()).execute().use {
-                JSObject().put("status", it.code).put("text", it.body.string())
-            }
-        }
+        // Playlists and favourites are answered from the phone when the server is out of reach (OfflineLists).
+        val answer = screen.lists.answer(Ask(method, path, call.getString("body"), call.getBoolean("albumGroups") == true),
+            screen.player.queue.value + screen.offline.collectionsFor(screen.account).flatMap { it.songs })
+        val result = JSObject().put("status", answer.status).put("text", answer.text)
         screen.auth()
-        followServerChange(method, url, result.getInteger("status") ?: 0, result.getString("text").orEmpty())
+        followServerChange(method, url, answer.status, answer.text)
         result
     }
 
@@ -287,6 +295,7 @@ class MusicCommands(private val screen: MainActivity) {
         if (call.getInt("serverDownloadRevision") != serverDownloadRevision)
             result.put("serverDownloads", JSONObject(tracked.mapValues { it.value.status }))
         result.put("serverDownloadRevision", serverDownloadRevision)
+        result.put("unsent", JSONArray(screen.lists.unsent(screen.account)))
         result.put("offlineProblem", screen.offline.persistenceProblem.value)
         result.put("listenProblem", screen.listenOutbox.persistenceProblem.value)
         val progress = player.progress.value
@@ -367,10 +376,14 @@ class MusicCommands(private val screen: MainActivity) {
     fun downloads(call: Call) = perform(call) {
         val offline = screen.offline
         val rows = JSONArray()
+        val waiting = offline.waiting?.name?.lowercase()
         offline.collectionsFor(screen.account).sortedByDescending { it.pinnedAt }.forEach { item ->
+            // Before the first count nothing is known: it is on its way, not done.
             val progress = offline.progress.value[item.key]
+            val running = progress?.running != false
             rows.put(JSONObject().put("id", item.sourceId).put("key", item.key).put("title", item.title)
-                .put("subtitle", item.subtitle).put("running", progress?.running == true)
+                .put("subtitle", item.subtitle).put("running", running).put("waiting", if (running) waiting else null)
+                .put("noRoom", (progress?.failed ?: 0) > 0 && offline.noRoom)
                 .put("coverArt", item.coverArt).put("done", progress?.done ?: 0).put("total", item.songs.size).put("failed", progress?.failed ?: 0))
         }
         JSObject().put("rows", rows)
@@ -434,12 +447,13 @@ class MusicCommands(private val screen: MainActivity) {
         val offline = screen.offline
         val state = offline.songStatesFor(screen.account)[id] ?: OfflineSongState.NONE
         when (call.getString("action")) {
-            "save" -> if (state == OfflineSongState.NONE) {
+            // Asked again, a failed one is downloaded again.
+            "save" -> if (state == OfflineSongState.NONE || state == OfflineSongState.FAILED) {
                 val track = song(requireNotNull(call.getObject("track")))
                 require(track.id == id && !id.startsWith("preview|") && !id.startsWith("external|"))
                 offline.pinSong(track)
             }
-            "remove" -> if (state != OfflineSongState.IN_COLLECTION) offline.unpinSong(id)
+            "remove" -> offline.unpinSong(id)
             null -> Unit
             else -> error("Acción desconocida")
         }
@@ -464,14 +478,15 @@ class MusicCommands(private val screen: MainActivity) {
             else -> error("Tipo de colección desconocido")
         }
         val session = screen.auth()
-        if (!screen.musicApi.canKeepOffline(songs.map { it.asMusicTrack() }, session))
-            return@perform JSObject().put("restricted", true)
+        // A song that does not allow a copy is left out; it does not stop the others.
+        val allowed = songs.filter { screen.musicApi.canKeepOffline(listOf(it.asMusicTrack()), session) }
+        if (allowed.isEmpty()) return@perform JSObject().put("restricted", true)
         check(screen.auth() == session)
         val isNew = screen.offline.collectionsFor(screen.account).none { it.key == key }
         screen.offline.pin(OfflineCollection(key, requireNotNull(call.getString("title")),
-            "$label · ${t("${songs.size} canciones", "${songs.size} songs")}", songs.first().coverArt, songs, System.currentTimeMillis()))
+            "$label · ${t("${allowed.size} canciones", "${allowed.size} songs")}", allowed.first().coverArt, allowed, System.currentTimeMillis()))
         check(screen.offline.collectionsFor(screen.account).any { it.key == key })
         if (isNew) screen.showDownloadNotifications()
-        JSObject()
+        JSObject().put("omitted", songs.size - allowed.size)
     }
 }

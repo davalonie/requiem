@@ -20,6 +20,7 @@ export default {
   'tracks.deleting': ['Eliminando…', 'Deleting…'],
   'tracks.deleteFiles': ['Quitar de tu biblioteca', 'Remove from your library'],
   'tracks.downloadingNow': ['Descargando', 'Downloading'],
+  'tracks.notDownloaded': ['No se ha podido descargar', 'Could not be downloaded'],
   'tracks.onPhone': ['Guardada en el teléfono', 'Saved on the phone'],
   'tracks.songOptions': ['Opciones de canción', 'Song options'],
   'add.loadFailed': ['No se pudo cargar tu biblioteca. Comprueba la conexión.', 'Could not load your library. Check the connection.'],

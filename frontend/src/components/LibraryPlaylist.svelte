@@ -16,12 +16,15 @@
   import PhoneAddSongs from './PhoneAddSongs.svelte';
   import ShareDialog from './ShareDialog.svelte';
   import {watchList} from '../lib/playlistEdits.js';
+  import {unsent} from '../lib/stores/connection.js';
 
   export let id;
   export let title='';
   export let kind='local';
   const dispatch=createEventDispatcher();
-  let songs=[],cover=null,adding=false,token=0,busy=false;
+  /** What the phone keeps of it, to show until the list is read and when it cannot be. */
+  export let songs=[];
+  let cover=null,adding=false,token=0,busy=false;
   let mine=false;            // a Navidrome playlist of this person, who can share it
   let mixed=null;            // the stored mixed list, with its revision
   let sharing=false;
@@ -33,14 +36,14 @@
       try{
         const list=await api.playlist(id);
         if(turn===token)show(list);
-      }catch(e){showToast(e.message,'error');}
+      }catch(e){if(!songs.length)showToast(e.message,'error');}
       return;
     }
     const publish=list=>{if(turn!==token||!list)return;mine=list.owner===getSession()?.username;songs=list.entry||[];cover=list.coverArt||null;title=list.name||title;};
     const cached=(await mobile.playlists({id,cached:true}).catch(()=>({}))).playlist;
     publish(cached);
     try{publish((await mobile.playlists({id})).playlist);}
-    catch(e){if(!cached)showToast(e.message,'error');}
+    catch(e){if(!cached&&!songs.length)showToast(e.message,'error');}
   }
   function show(list){
     mixed=list;title=list.name;cover=list.coverArt||null;
@@ -56,6 +59,10 @@
   if(kind==='mixed')onDestroy(watchList(follow));
   $: pending=(mixed?.items||[]).filter(i=>i.pending).length;
   onMount(load);
+  // What was changed without a connection has just reached the server: the list may have others' changes too.
+  $: waiting=$unsent.has(kind+':'+id);
+  let waited=false;
+  $: {if(waited&&!waiting)void load();waited=waiting;}
   function added(){adding=false;void load();}
 
   // Every change reads the list again first, so a change made elsewhere is never overwritten.
@@ -128,6 +135,7 @@
 
 <PhonePlaylist {title} {songs} playlistId={id} {cover} {kind} {rowMenu} menu={kind==='mixed'?headMenu:mine?localMenu:null} onRefresh={load} on:back={()=>dispatch('back')}>
   {#if mixed?.members}<p class="shared">{$t('share.with',{names:mixed.members.join(', ')})}</p>{/if}
+  {#if waiting}<p class="shared" role="status"><i aria-hidden="true" class="ph ph-cloud-arrow-up"></i> {$t('playlists.unsent')}</p>{/if}
   {#if pending}<p class="shared" role="status">{$t('share.pending',{count:pending})}</p>{/if}
   <button class="add-song" on:click={()=>adding=true}><i class="ph ph-plus"></i>{$t('playlists.addHere')}</button>
 </PhonePlaylist>

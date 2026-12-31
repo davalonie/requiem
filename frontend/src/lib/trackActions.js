@@ -131,14 +131,17 @@ function libraryDownload(song,track){
 }
 
 // «Descargar en el telefono» of the Kotlin menus, worded for the state the song is in on this phone.
-const ON_PHONE={NONE:'phone.none',DOWNLOADING:'phone.downloading',DOWNLOADED:'phone.downloaded',IN_COLLECTION:'phone.inCollection'};
+const ON_PHONE={NONE:'phone.none',DOWNLOADING:'phone.downloading',DOWNLOADED:'phone.downloaded',IN_COLLECTION:'phone.inCollection',
+  FAILED:'phone.failed',COLLECTION_DOWNLOADING:'phone.collectionDownloading',COLLECTION_FAILED:'phone.collectionFailed'};
+// Those the menu can take off the phone. A failed one is asked for again.
+const ON_ITS_OWN=new Set(['DOWNLOADING','DOWNLOADED']);
 // The state comes from the native player's last report, so the menu opens at once, as in the app.
 export function phoneDownloadItem(song,labels={}){
   const state=get(songDownloads)[song.id]||'NONE';
   const words={...ON_PHONE,...labels};
-  return {label:tr(words[state]||words.DOWNLOADED),micon:state==='NONE'?'download_for_offline':'download_done',disabled:state==='IN_COLLECTION',
+  return {label:tr(words[state]||words.DOWNLOADED),micon:ON_ITS_OWN.has(state)?'download_done':'download_for_offline',disabled:state.includes('COLLECTION'),
     action:async()=>{
-      try{await mobile.songDownload({id:song.id,track:song,action:state==='NONE'?'save':'remove'});changed();}
+      try{await mobile.songDownload({id:song.id,track:song,action:ON_ITS_OWN.has(state)?'remove':'save'});changed();}
       catch(e){say(e);}
     }};
 }
