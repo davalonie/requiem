@@ -62,6 +62,7 @@ class Stack:
         self.port = free_port()
         self.project = "requiem-smoke-" + uuid.uuid4().hex[:8]
         self.image = image
+        self.env = dict(os.environ)  # A failure before the first `use` is cleaned up as well.
         docker_config = os.environ.get("DOCKER_CONFIG", str(ROOT / "runtime/docker-config"))
         self.docker = ["docker", "--config", docker_config]
         self.compose = [*self.docker, "compose", "-p", self.project, "--project-directory", str(self.dir), "-f",
