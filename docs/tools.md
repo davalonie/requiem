@@ -45,7 +45,7 @@ active. Accounts are managed with the server itself: `requiem-server reset-passw
 | `tools/lab/real_stack.py` | What the two above share: a real Navidrome with the built server, the page from its sources, and a proxy to cut between them |
 | `tools/lab/camino_lento.py` | A slow, delayed link between the emulator and the lab server (speed and delay read live from `camino-lento.json`) |
 | `tools/lab/desktop_audio_lab.py SERVER LISTEN` | The player of computers against a real server and Navidrome: variants, seeking, an outage, a session and a certificate that are not valid ([results](multiplatform/desktop.md#libmpv-on-linux)). About a minute |
-| `tools/lab/desktop_app_lab.py SERVER APP [PICTURES]` | The Linux app or its AppImage, used with keyboard and mouse against a real server and Navidrome: sign in, play, media keys, close, restart, search, download, play with the server off, sign out ([results](multiplatform/desktop.md#the-linux-app)). Under two minutes |
+| `tools/lab/desktop_app_lab.py SERVER APP [PICTURES [PART]]` | The Linux app or its AppImage, used with keyboard and mouse against a real server and Navidrome: sign in, play, media keys, close, restart, search, download, play and save with the server off, a song that is gone, sign out ([results](multiplatform/desktop.md#the-linux-app)). Two parts at the same time, under three minutes |
 | `tools/lab/match_corpus.py`, `tools/lab/match_audio.py select\|fetch\|run\|report` | The songs of the [matching study](multiplatform/matching.md), from MusicBrainz and the Free Music Archive, and its acoustic part |
 
 ### Studies (`tools/lab/studies/`)

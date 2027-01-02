@@ -1,6 +1,6 @@
 """The computer app (#66) as a person uses it, against the real server and a real Navidrome 0.66.0.
 
-    python tools/lab/desktop_app_lab.py path/to/requiem-server path/to/app [pictures folder]
+    python tools/lab/desktop_app_lab.py path/to/requiem-server path/to/app [pictures folder [use | gone_and_saved]]
 
 The app (the binary, or the AppImage) opens on a virtual screen in the container of tools/app/linux.sh, without a sound
 device. xdotool types and presses; playerctl, which reads what the system's own player shows, says what is playing.
@@ -17,6 +17,8 @@ import subprocess
 import sys
 import tempfile
 import time
+import uuid
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import httpx
@@ -284,6 +286,7 @@ def use(report: Report, desk: Desk, base: str, api: httpx.Client, serve) -> None
     time.sleep(1)
     desk.picture("9-cover")
 
+
     desk.click(75, 288)
     time.sleep(1)
     desk.click(718, 361)
@@ -303,10 +306,76 @@ def use(report: Report, desk: Desk, base: str, api: httpx.Client, serve) -> None
     desk.picture("11-login-again")
 
 
-def main(argv: list[str]) -> int:
-    server_binary, app = (Path(a).resolve() for a in argv[:2])
-    pictures = Path(argv[2] if len(argv) > 2 else ROOT / "runtime/app-linux/pictures").resolve()
-    pictures.mkdir(parents=True, exist_ok=True)
+def gone_and_saved(report: Report, desk: Desk, base: str, api: httpx.Client, serve) -> None:
+    """A song that YouTube no longer has, inside a list, and «Guardar en una playlist» with the server off."""
+    check = report.check
+    lisbon = next(s for s in api.get("/api/library/search3", params={"query": "Lisboa"}).json()["subsonic-response"]["searchResult3"]["song"])
+    rows = [("youtube", "gone0000001", "Ya no está", "Nadie", 200), ("navidrome", lisbon["id"], "Lisboa", "Vera Solano", SECONDS)]
+    api.post("/api/mixed-playlists", json={"name": "Con una borrada", "revision": 0, "items": [
+        {"id": str(uuid.uuid4()), "track": dict(zip(("source", "source_id", "title", "artist", "duration"), row, strict=True))}
+        for row in rows]}).raise_for_status()
+    desk.open()
+    if not wait(lambda: desk.windows() == 1, 40, 0.2):
+        raise RuntimeError("the app did not open")
+    time.sleep(4)
+    desk.keys("shift+Tab", "ctrl+a")
+    for text in (base, "ana", PASSWORD):
+        desk.type(text)
+        desk.keys("Tab" if text != PASSWORD else "Return")
+    time.sleep(4)
+    desk.click(75, 236)
+    time.sleep(2)
+    desk.picture("12-library")
+    desk.click(467, 475)
+    time.sleep(2)
+    desk.picture("12-gone-list")
+    log = desk.home.parent / "server.log"
+    asked = lambda: log.read_text().count("kind=external")  # noqa: E731
+    before, pressed = asked(), time.monotonic()
+    desk.click(398, 506)
+    check("a song that is gone is skipped at once", wait(lambda: desk.now()[:2] == ("Playing", "Lisboa") and desk.now()[2] > 0, 10, 0.1), desk.now())
+    report.measures["goneSeconds"] = round(time.monotonic() - pressed, 1)
+    time.sleep(3)  # Nobody insists meanwhile.
+    lines = [line for line in log.read_text().splitlines() if "kind=external" in line][before:]
+    # libmpv does not say why it failed: the app asks the server, which remembers it.
+    check("YouTube is asked for it once", sum("cache=miss" in line for line in lines) == 1, lines)
+    check("and the app insists no more", len(lines) == 2 and "cache=gone" in lines[1], lines)
+    desk.picture("12-gone-playing")
+    desk.click(658, 736)
+    time.sleep(1.5)
+    desk.picture("13-save")
+
+    # With the server off: one more list and one less. It is sent when the app opens again with it.
+    def has() -> tuple[bool, list[str]]:
+        starred = api.get("/api/library/getStarred2").json()["subsonic-response"]["starred2"].get("song", [])
+        lists = api.get("/api/library/getPlaylists").json()["subsonic-response"]["playlists"]["playlist"]
+        trip = next(p["id"] for p in lists if p["name"] == "Para el viaje")
+        entries = api.get("/api/library/getPlaylist", params={"id": trip}).json()["subsonic-response"]["playlist"]["entry"]
+        return [s["title"] for s in starred] == ["Lisboa"], [s["title"] for s in entries]
+
+    everything = [s[0] for s in SONGS]
+    check("before, in the trip and not a favourite", has() == (False, everything), has())
+    desk.player("pause")
+    serve(False)
+    desk.click(796, 410)
+    desk.click(796, 578)
+    time.sleep(1.5)
+    desk.picture("13-save-away")
+    desk.click(796, 198)
+    time.sleep(1)
+    desk.keys("ctrl+q")
+    check("it closes with changes to send", wait(lambda: not desk.alive(), 8, 0.2))
+    serve(True)
+    check("the server does not know them yet", has() == (False, everything), has())
+    desk.open()
+    check("they are sent on opening it again", wait(lambda: has() == (True, [t for t in everything if t != "Lisboa"]), 30, 0.5), has())
+    time.sleep(3)
+    check("and only once", has() == (True, [t for t in everything if t != "Lisboa"]), has())
+    desk.picture("13-saved")
+
+
+def lab(part, server_binary: Path, app: Path, pictures: Path) -> Report:
+    """One part with a server, a Navidrome and a screen of its own."""
     report = Report()
     temp = Path(tempfile.mkdtemp(prefix="desktop-app-lab-", dir=ROOT / "runtime"))
     music, nd_data, data, keys, web, home = (temp / n for n in ("music", "nd-data", "data", "keys", "web", "home"))
@@ -321,6 +390,14 @@ def main(argv: list[str]) -> int:
     env = {"PATH": os.environ["PATH"], "REQUIEM_LISTEN": f"127.0.0.1:{app_port}", "REQUIEM_DATA_DIR": str(data),
            "REQUIEM_WEB_DIR": str(web), "MUSIC_DIR": str(music), "NAVIDROME_URL": nd + "/", "MUSIC_KEYS_DIR": str(keys),
            "MUSIC_COOKIE_SECURE": "false", "MUSIC_PUBLIC_ORIGIN": base, "MUSIC_FREE_SPACE_RESERVE_BYTES": "0"}
+    # Songs from outside that YouTube refuses, in its own words.
+    (temp / "helper.py").write_text(
+        "import os, runpy, sys\n"
+        f"os.environ.update(REQUIEM_HELPER_EXTRA='failing_provider', REQUIEM_FAILING_LOG={str(temp / 'extractions')!r})\n"
+        f"sys.path.insert(0, {str(ROOT / 'tools/lab')!r})\n"
+        f"runpy.run_path({str(ROOT / 'server/helper/requiem_helper.py')!r}, run_name='__main__')\n")
+    env |= {"REQUIEM_HELPER_PYTHON": sys.executable, "REQUIEM_HELPER_SCRIPT": str(temp / "helper.py"),
+            "MUSIC_YOUTUBE_CAPABILITIES": "stream", "MUSIC_EXTERNAL_PROVIDERS": "off"}
     server = desk = None
     try:
         subprocess.run(["docker", "run", "-d", "--name", container, "--label", LABEL, "--user",
@@ -361,18 +438,29 @@ def main(argv: list[str]) -> int:
         by_title = {s["title"]: s["id"] for s in songs}
         api.get("/api/library/createPlaylist", params={"name": "Para el viaje", "songId": [by_title[s[0]] for s in SONGS]}).raise_for_status()
         desk = Desk(app, pictures, home)
-        use(report, desk, base, api, serve)
+        part(report, desk, base, api, serve)
     finally:
         if desk is not None:
-            shutil.copy(home / "app.log", pictures / "app.log")
+            shutil.copy(home / "app.log", pictures / f"{part.__name__}.log")
             desk.close()
         if server is not None:
             server.terminate()
             server.wait(15)
         subprocess.run(["docker", "rm", "-f", container], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         shutil.rmtree(temp, ignore_errors=True)
-    print(json.dumps({"checks": report.checks, "measures": report.measures}, indent=1, ensure_ascii=False))
-    return 1 if report.failed else 0
+    return report
+
+
+def main(argv: list[str]) -> int:
+    server_binary, app = (Path(a).resolve() for a in argv[:2])
+    pictures = Path(argv[2] if len(argv) > 2 else ROOT / "runtime/app-linux/pictures").resolve()
+    pictures.mkdir(parents=True, exist_ok=True)
+    parts = [part for part in (use, gone_and_saved) if len(argv) < 4 or part.__name__ == argv[3]]
+    with ThreadPoolExecutor() as pool:
+        reports = list(pool.map(lambda part: lab(part, server_binary, app, pictures), parts))
+    print(json.dumps({"checks": [c for r in reports for c in r.checks],
+                      "measures": {k: v for r in reports for k, v in r.measures.items()}}, indent=1, ensure_ascii=False))
+    return 1 if not reports or any(r.failed for r in reports) else 0
 
 
 if __name__ == "__main__":

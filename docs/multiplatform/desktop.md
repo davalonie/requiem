@@ -43,7 +43,9 @@ The AppImage has WebKitGTK, libmpv and the codecs inside. `whole-appimage.sh` ad
 in every system, used only where they are missing. It needs the glibc of Debian 13 or newer. The DEB asks `apt` for them.
 
 `tools/lab/desktop_app_lab.py` uses the AppImage as a person would, on a Debian 13 without WebKitGTK or libmpv, with
-FLAC of 1.4 Mbit/s. Tried on 27-12-2026 against 1.0 and the 0.9.1 image, without a sound device.
+FLAC of 1.4 Mbit/s. Tried on 27-12-2026 against 1.0 and the 0.9.1 image, without a sound device. On 02-01-2027 the
+debug build also passed with Navidrome 0.66.0, a list with a song YouTube no longer has, and *Guardar en una playlist*
+with the server off: what was ticked is sent once, after closing the app and opening it again.
 
 The design follows the web's on purpose. Missing: Core still runs in the page (WebAssembly) instead of the process, so
 there is no gapless playback. Also signing in with Authentik and measuring the speed: the server is told 8000 kbit/s
@@ -75,6 +77,8 @@ What the adapter must take care of:
   end. Compare the position with the duration before telling Core `ended`.
 - **Every failure to open looks the same.** 401, 404 and no network are one error. Core needs to tell them
   apart, so the app must ask the server after a failure, or read the song itself.
+  libmpv itself asks once whatever the error is (404, 410, 502 and 503 tried). A song that is gone costs two requests
+  and one question to YouTube: the server remembers the answer. The next song starts about a second later.
 - **Tell the server the speed.** Without `X-Requiem-Ritmo` it sends 768 kbit/s, less than a FLAC needs: a
   957 kbit/s one stopped to wait. With it, there were no waits after the seek. At the very start a FLAC with
   a large cover can still wait for about a second.
