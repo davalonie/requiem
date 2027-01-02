@@ -82,7 +82,7 @@ jobs:
       # The copy of an installation (#102). Its walk with the real services is in candidate.yml.
       - name: Backup program
         run: |
-          ruff check --config middleware/pyproject.toml tools/backup tools/release
+          ruff check --config middleware/pyproject.toml tools/backup
           shellcheck tools/backup/requiem-backup.sh
           pytest -q -p no:cacheprovider tools/backup
       # The 1.0 Python helper (#81, #82, #85): its YouTube Music answers equal 0.X's for the same

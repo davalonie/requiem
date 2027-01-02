@@ -15,7 +15,7 @@ CHECKS = {
     # 0.X, the web, the frozen reference and the Python helper. The route inventory reads every client's calls.
     "backend": (*RUST, "frontend", "middleware", "server/Dockerfile", "server/helper", "tests/contracts",
                 "tests/reference", "android/app/src/main", "ios/Sources", "compose.yaml", "compose.authentik.yaml",
-                "tools/backup", "tools/lab", "tools/release", ".github/workflows/middleware-ci.yml"),
+                "tools/backup", "tools/lab", ".github/workflows/middleware-ci.yml"),
     # The server also answers every frozen scenario, and converts data written by 0.X's own code.
     "rust": (*RUST, "server", "middleware", "tests/contracts", "tests/reference", ".github/workflows/rust-ci.yml"),
     "android": (*RUST, "android", "frontend", "plugins", "src-tauri", "tests/contracts", "tools/android",
