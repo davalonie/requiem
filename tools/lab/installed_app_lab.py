@@ -277,7 +277,7 @@ def use(report: Report, app: Windows, served: Served) -> None:
     covers = lambda: page.evaluate("[...document.images].filter(i => i.complete && i.naturalWidth > 1).length")  # noqa: E731
     check("the covers of the server are seen", wait(lambda: covers() > 0, 10), covers())
     pressed = time.monotonic()
-    page.get_by_role("button", name=either("Reproducir", "Play")).first.click()
+    page.locator("button:visible", has_text=re.compile(r"^\W*(Reproducir|Play)\s*$")).first.click()
     check("it plays, and the system says what", playing(TITLES[0], 20), app.now())
     report.measures["playSeconds"] = round(time.monotonic() - pressed, 1)
     check("with its artist, album, cover and length", wait(lambda: (n := app.now())["cover"] and abs(n["length"] - SECONDS) < 1 and n["artist"] == "Lúa Norte"
@@ -349,7 +349,7 @@ def use(report: Report, app: Windows, served: Served) -> None:
     page.get_by_text(re.compile("Sin conexión con tu servidor|No connection to your server")).wait_for(timeout=30_000)
     page.get_by_role("button", name=either("Biblioteca", "Library")).first.click()
     page.get_by_role("button", name=re.compile(f"(Abrir|Open) {LIST}")).click()
-    page.get_by_role("button", name=either("Reproducir", "Play")).first.click()
+    page.locator("button:visible", has_text=re.compile(r"^\W*(Reproducir|Play)\s*$")).first.click()
     check("without the server the downloaded list plays", playing(TITLES[0]), app.now())
     app.press("next")
     check("and its next song", playing(TITLES[1]), app.now())
