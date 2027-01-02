@@ -1,5 +1,6 @@
 import { call, getSession, coverArtUrl } from './api.js';
 import { timeZone } from './home.js';
+import { retryStale } from './playlistEdits.js';
 
 export const api = {
   sources: () => call('/api/sources'),
@@ -7,6 +8,15 @@ export const api = {
   playlist: id => call(`/api/mixed-playlists/${encodeURIComponent(id)}`),
   save: p => call('/api/mixed-playlists' + (p.id ? `/${p.id}` : ''), {
     method:p.id?'PUT':'POST', body:JSON.stringify({name:p.name,revision:p.revision,items:p.items})}),
+  /** Reads the list, applies `edit` and saves it; again if somebody else saved it in between. */
+  change: (id, edit) => retryStale(async () => {
+    const now = await api.playlist(id), next = edit(now);
+    return next === now ? now : api.save(next);
+  }),
+  people: () => call('/api/people'),
+  share: (id, name) => call(`/api/mixed-playlists/${id}/members`, {method:'POST',body:JSON.stringify({name})}),
+  /** A Navidrome playlist becomes a shared list. */
+  shareLocal: (id, name) => call(`/api/playlists/${encodeURIComponent(id)}/share`, {method:'POST',body:JSON.stringify({name})}),
   remove: p => call(`/api/mixed-playlists/${p.id}?revision=${p.revision}`, {method:'DELETE'}),
   export: p => call(`/api/mixed-playlists/${p.id}/export-navidrome`, {method:'POST',body:JSON.stringify({revision:p.revision})}),
   capabilities: t => call(`/api/sources/${t.source}/${t.source_id}/capabilities`),
@@ -58,6 +68,9 @@ export function artUrl(ref, size=300) {
   if (ref.source === 'youtube') return `https://i.ytimg.com/vi/${encodeURIComponent(ref.source_id)}/mqdefault.jpg`;
   return '';
 }
+
+/** An entry of a mixed list. `_pending`: somebody else's song, still on its way to this library. */
+export const entryTrack = ({track, pending}) => ({...toQueueTrack(track), ...(pending ? {_pending: true} : {})});
 
 export function fromQueueTrack(song) {
   if (song._musicTrack) return song._musicTrack;

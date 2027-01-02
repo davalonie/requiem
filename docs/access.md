@@ -50,6 +50,10 @@ now. Navidrome 0.65 and earlier would take the other person's copy for the remov
 that person's playlists, favourites and ratings would lose it ([navidrome#6587](https://github.com/navidrome/navidrome/pull/6587)).
 Once Navidrome fixes it, removing a shared song will only remove your link and the others keep it.
 
+Sharing a playlist links its songs into the library of everyone who has it, so from then on none of them can remove
+those songs from their library (they can still take them out of the playlist); see
+[library.md](library.md#shared-playlists). A song put in a library folder by hand also gets its copy in the store then.
+
 Hard links need the store and the libraries on the same filesystem: keep the whole `MUSIC_DIR` on one disk. Some
 network shares do not support hard links.
 

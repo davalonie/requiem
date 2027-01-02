@@ -92,9 +92,9 @@
       {/if}
       {#each shown as p (p.id)}
         <li><button class="item" role="checkbox" aria-checked={selected.has(p.id)} disabled={!ready || busy} on:click={() => toggle(p.id)}>
-          <span class="art"><Cover covers={p.coverArt ? [coverArtUrl(p.coverArt, artSize(48, 96, 300))] : []} size={96} /></span>
+          <span class="art"><Cover covers={p.coverArt ? [coverArtUrl(p.coverArt, artSize(48, 96, 300))] : (p.covers || [])} size={96} /></span>
           <span class="text-col"><b>{p.name}</b>
-            <small class:in={included.has(p.id)}>{included.has(p.id) ? $t('save.inPlaylist') : $t('common.songs',{count:p.songCount || 0})}</small></span>
+            <small class:in={included.has(p.id)}>{p.members ? $t('share.with',{names:p.members.join(', ')}) + ' · ' : ''}{included.has(p.id) ? $t('save.inPlaylist') : $t('common.songs',{count:p.songCount || 0})}</small></span>
           <span class="box" class:on={selected.has(p.id)} aria-hidden="true"><i class="ph-bold ph-check"></i></span></button></li>
       {/each}
     </ul>

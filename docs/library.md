@@ -31,6 +31,26 @@ the same recording is not saved twice.
 - **The phone keeps it.** The song cache, the Wi-Fi prefill and *Descargar en el teléfono* keep copies on the phone
   only; see [playback-and-cache.md](playback-and-cache.md).
 
+## Shared playlists
+
+**Compartir**, in the menu of a playlist, shows the people of the server by name; a tap shares it with one. It appears
+in their playlists at once and there is nothing to accept. Everyone who has it can add, remove and reorder songs,
+rename it, change its cover and share it with more people, and everyone sees each change (an open playlist looks for
+them every ten seconds).
+
+- **Its songs enter everyone's library.** Requiem links the stored copy, so nothing is downloaded again and the audio
+  stays once on disk. Until Navidrome has read a new song, the playlist says it is on its way. External songs stay
+  external.
+- **A shared playlist is a mixed playlist.** Sharing a normal one turns it into a shared one, with its songs and its
+  cover, and it leaves Navidrome's playlists. It holds at most 500 songs. It stays among the last ones played, and a
+  copy kept on the device goes on under the new list. If an import made it, the songs you choose later go to the shared
+  one, and what people changed there stays.
+- **Everywhere.** The web, the computer app and the phone share from the playlist's menu, or from the open playlist;
+  the player's **+** saves into shared playlists too. The car shows and plays them.
+- **Salir de la lista** takes it away only from you; the others keep it, and it is deleted with the last person. The
+  songs stay in your library.
+- It needs an installation where Requiem manages the accounts (the main Compose file).
+
 ## YouTube permissions
 
 YouTube is off until the administrator sets `MUSIC_YOUTUBE_CAPABILITIES` in `.env` to one or more of:

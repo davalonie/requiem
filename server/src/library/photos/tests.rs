@@ -113,7 +113,8 @@ fn connect(lab: &Lab) -> Asked {
 async fn idle(lab: &Lab) {
     let begin = Instant::now();
     while !lab.s.library.photos.idle() {
-        assert!(begin.elapsed() < Duration::from_secs(20));
+        // Twenty photos of a debug build take a while on a busy machine.
+        assert!(begin.elapsed() < Duration::from_secs(60));
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
 }

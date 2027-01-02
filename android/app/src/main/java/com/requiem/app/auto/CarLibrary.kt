@@ -123,7 +123,7 @@ class CarLibrary @Inject constructor(
         "artist" -> repository.getArtist(list.id).getOrNull()?.artist?.song.orEmpty()
         "album" -> repository.getAlbum(list.id).getOrNull()?.album?.song
         "playlist" -> repository.getPlaylist(list.id).getOrNull()?.playlist?.let { it.entry.orEmpty() }
-        "mixed" -> musicApi.playlist(list.id).checked().items.map { carSong(it.track) }
+        "mixed" -> musicApi.playlist(list.id).checked().items.filterNot { it.pending }.map { carSong(it.track) }
         "generated" -> musicApi.homePlaylist(list.id).checked().items.orEmpty().map { carSong(it.track, it.cover) }
         "release" -> releaseSongs(list.id)
         "recent_songs" -> musicApi.summary("month").checked().recent.map { carSong(it.track) }.distinctBy { it.id }.take(RECENT_SONGS)

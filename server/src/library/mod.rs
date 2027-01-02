@@ -15,6 +15,7 @@ mod photos;
 mod preferences;
 mod proxy;
 mod scan;
+pub(crate) mod shared;
 mod sources;
 mod tag;
 pub(crate) use artists::performers_of;
@@ -156,6 +157,7 @@ pub(crate) struct Library {
     pub(crate) catalogue: Catalogue,
     pub(crate) downloads: downloads::Downloads,
     pub(crate) imports: imports::Imports,
+    pub(crate) sharing: shared::Sharing,
 }
 impl Library {
     pub(crate) fn new(config: &crate::Config) -> Self {
@@ -170,6 +172,7 @@ impl Library {
                 crate::env::text("MUSIC_DOWNLOAD_MAX_BYTES").and_then(|v| v.parse().ok()),
             ),
             imports: imports::Imports::default(),
+            sharing: shared::Sharing::default(),
         }
     }
 }

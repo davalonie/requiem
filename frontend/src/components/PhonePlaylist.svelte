@@ -9,6 +9,7 @@
   import {coverArtUrl} from '../lib/api.js';
   import MaterialIcon from './MaterialIcon.svelte';
   import Cover from './Cover.svelte';
+  import {isExternal} from '../lib/externalSongs.js';
   import {matchesSearch} from '../lib/textSearch.js';
 
   export let title, songs=[], playlistId=null, cover=null, offline=false, onRefresh=null;
@@ -48,7 +49,7 @@
     <h1>{title}</h1>
     <p class="meta">{$t('common.songs',{count:songs.length})}{minutes?' · '+$t('phonelist.minutes',{count:minutes}):''}</p>
   </header>
-  {#if kind!=='liked'}<small>{offline?$t('phonelist.onPhone'):$t(kind==='mixed'?'phonelist.external':'phonelist.library')+(caption||$t('phonelist.notDownloaded'))}</small>{/if}
+  {#if kind!=='liked'}<small>{offline?$t('phonelist.onPhone'):$t(kind==='mixed'&&songs.some(isExternal)?'phonelist.external':'phonelist.library')+(caption||$t('phonelist.notDownloaded'))}</small>{/if}
   <div class="controls">
     {#if !offline && playlistId}<PhoneDownloads id={playlistId} kind={kind==='mixed'?'mixed':'playlist'} {title} tracks={songs} bind:caption />{/if}
     <div class="space"></div><ShuffleToggle />

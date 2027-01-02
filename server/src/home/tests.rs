@@ -1319,7 +1319,10 @@ async fn a_radio_is_about_its_song_or_artist() {
     assert!(!ids.contains("nd-1") && !ids.contains("vidcopiaxxx"), "{v}");
     assert!(!ids.contains("nd-3"), "nothing says it fits: {v}");
     let artists = artists_of(&v);
-    assert!(artists.windows(2).all(|w| w[0] != w[1]), "{artists:?}");
+    // The order is drawn, so the last ones may all be by one artist: only then does one follow itself.
+    let spaced =
+        |i: usize| artists[i] != artists[i - 1] || artists[i..].iter().all(|a| *a == artists[i]);
+    assert!((1..artists.len()).all(spaced), "{artists:?}");
 
     let (_, v) = radio(&lab, &ana, json!({"artist": "Faro Sur"})).await;
     let artists: BTreeSet<&str> = artists_of(&v).into_iter().collect();

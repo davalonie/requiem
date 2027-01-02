@@ -1870,6 +1870,9 @@
    "/api/home/lists",
    "/api/home/radio",
    "/api/home/welcome",
+   "/api/mixed-playlists/{}/members",
+   "/api/people",
+   "/api/playlists/{}/share",
    "/api/{}/{}"
   ],
   "android": [

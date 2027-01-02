@@ -14,7 +14,7 @@ use axum::{
 };
 use futures_util::StreamExt;
 use image::{ImageDecoder, ImageFormat, ImageReader};
-use rusqlite::{OptionalExtension, params};
+use rusqlite::params;
 use serde_json::json;
 use sha2::{Digest, Sha256};
 
@@ -168,13 +168,7 @@ pub(super) async fn upload(
                 return Ok(Err(ApiError::expired()));
             }
             if kind == "mixed"
-                && c.query_row(
-                    "SELECT 1 FROM playlists WHERE public_id=? AND account_id=?",
-                    params![&uuid_bytes(&key)[..], p.id],
-                    |_| Ok(()),
-                )
-                .optional()?
-                .is_none()
+                && shared::visible(c, p.id, &key)?.is_none()
             {
                 return Ok(Err(not_found()));
             }

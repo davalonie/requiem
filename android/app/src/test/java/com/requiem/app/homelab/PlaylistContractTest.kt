@@ -15,4 +15,8 @@ class PlaylistContractTest {
         assertEquals(2,result.items.size)
         assertEquals("external|tone",result.items[1].track.toSong().id)
     }
+    @Test fun `a shared list says which songs are still on their way`() {
+        val result = Gson().fromJson("""{"id":"p","name":"Shared","revision":2,"members":["bruno"],"items":[{"id":"1","track":{"source":"navidrome","source_id":"a","title":"T","artist":"A"}},{"id":"2","pending":true,"track":{"source":"navidrome","source_id":"b","title":"T","artist":"A"}}]}""", MixedPlaylist::class.java)
+        assertEquals(listOf(false, true), result.items.map { it.pending })
+    }
 }

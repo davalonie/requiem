@@ -1,15 +1,18 @@
 // «Guardar en una playlist» as in the app (AddToPlaylistSheet): Tus favoritos and your library playlists, ticked
-// where the song already is; a YouTube preview is downloaded first. The players' + / ✓ asks the server whether the
+// where the song already is, and the lists Requiem keeps (the shared ones are these); a YouTube preview is downloaded first. The players' + / ✓ asks the server whether the
 // song is saved anywhere (GET /api/playlists/membership?summary=true).
 import {writable, get} from 'svelte/store';
 import {tr} from './i18n.js';
 import {call, library, download, status, getSession} from './api.js';
+import {api, fromQueueTrack} from './homelab.js';
 import {decodeCopies, encodeCopies, withCopy, withoutCopy, saveTarget, exactCopy} from './previewCopies.js';
 import {mobile} from './native.js';
 import {phoneOnline} from './stores/connection.js';
 
 export {saveTarget};
 export const FAVORITES = ':favoritos';
+/** How the sheet names a list Requiem keeps, among Navidrome's ids. */
+export const mixedId = id => `mixed:${id}`;
 /** The track whose sheet is open, or null. */
 export const saveSheet = writable(null);
 /** saved[key] = true / false once known; key is the library id or «preview|videoId». */
@@ -37,7 +40,7 @@ export function checkSaved(track, force = false) {
   if (!force && (key in get(saved) || asking.has(key))) return;
   const local = localCopy(target);
   if (!local) { saved.update(s => ({...s, [key]: false})); return; }
-  const pending = call(`/api/playlists/membership?song=${encodeURIComponent(local)}&summary=true`)
+  const pending = call(`/api/playlists/membership?song=${encodeURIComponent(local)}&summary=true&mixed=true`)
     .then(r => { failed.delete(key); saved.update(s => ({...s, [key]: !!r?.saved})); })
     .catch(() => {
       // Unknown for now: the button keeps showing + (and, on the phone, asks again).
@@ -72,15 +75,17 @@ export async function loadSheet(track) {
   const target = saveTarget(track);
   if (!target) throw new Error(tr('save.cannot'));
   const me = getSession()?.username;
-  const listing = await library('getPlaylists');
-  const playlists = (listing.playlists?.playlist || []).filter(p => p.owner === me);
+  const [listing, own] = await Promise.all([library('getPlaylists'), api.playlists().catch(() => ({playlists: []}))]);
+  const playlists = [...(listing.playlists?.playlist || []).filter(p => p.owner === me),
+    ...own.playlists.map(p => ({...p, id: mixedId(p.id), songCount: p.item_count}))];
   let local = localCopy(target);
   if (local && !(await stillThere(target, track, local))) local = null;
   const included = new Set();
   if (local) {
-    const m = await call(`/api/playlists/membership?song=${encodeURIComponent(local)}`);
+    const m = await call(`/api/playlists/membership?song=${encodeURIComponent(local)}&mixed=true`);
     if (m.favorite) included.add(FAVORITES);
     for (const id of m.playlists || []) included.add(id);
+    for (const id of m.mixed || []) included.add(mixedId(id));
   }
   // The players' + / ✓ follows what the sheet has just seen (for example, a copy deleted since).
   saved.update(st => ({...st, [keyOf(target)]: included.size > 0}));
@@ -112,15 +117,24 @@ async function downloadCopy(target, track, onNote) {
   return id;
 }
 
+/** A list with this library song at its end, or without it. The list itself when there is nothing to do. */
+export function withSong(list, song, add) {
+  const same = i => i.track.source === 'navidrome' && i.track.source_id === song.source_id;
+  if (list.items.some(same) === add) return list;
+  return {...list, items: add ? [...list.items, {id: crypto.randomUUID(), track: song}] : list.items.filter(i => !same(i))};
+}
+
 /** Applies the ticks that changed. Returns the failures (empty when all went well) and what is now included. */
 export async function saveChanges(track, included, selected, onNote = () => {}) {
   const target = saveTarget(track);
   const local = localCopy(target) || await downloadCopy(target, track, onNote);
+  const song = {...fromQueueTrack(track), source: 'navidrome', source_id: local};
   const now = new Set(included), failures = [];
   for (const id of new Set([...selected].filter(x => !included.has(x)).concat([...included].filter(x => !selected.has(x))))) {
     const add = selected.has(id);
     try {
       if (id === FAVORITES) await library(add ? 'star' : 'unstar', {id: local});
+      else if (id.startsWith(mixedId(''))) await api.change(id.slice(mixedId('').length), list => withSong(list, song, add));
       else await call(`/api/playlists/${encodeURIComponent(id)}/membership`, {method: 'PUT', body: JSON.stringify({song: local, included: add})});
       if (add) now.add(id); else now.delete(id);
     } catch { failures.push(tr('save.changeFailed')); }

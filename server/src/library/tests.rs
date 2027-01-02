@@ -91,7 +91,7 @@ fn library_root(nd: &Nd, library: i64) -> std::path::PathBuf {
 
 impl Nd {
     /// The fixture's scanner: new tagged files become songs, removed files stop being listed.
-    async fn scan(&self) {
+    pub(crate) async fn scan(&self) {
         let mut songs = self.songs.lock().await;
         songs.retain(|s| {
             s["_file"] != json!(true)
@@ -1192,7 +1192,7 @@ async fn preference_limit_refuses_new_tracks_but_updates_existing_ones() {
     );
 }
 
-fn mp3(path: &Path, title: &str, artist: &str) {
+pub(crate) fn mp3(path: &Path, title: &str, artist: &str) {
     let status = std::process::Command::new("ffmpeg")
         .args([
             "-nostdin",
