@@ -238,7 +238,9 @@ def use(report: Report, phone: Iphone, served: Served) -> None:
     phone.tap(LIST)
     phone.tap(TITLES[0])
     check("saving data, a song sounds", phone.sounds(TITLES[0], 30), phone.now())
-    said = wait(lambda: [line for line in served.ask("log")[before:].splitlines() if "requiem.playback" in line], 10, 0.5) or []
+    asked = lambda: [line for line in served.ask("log")[before:].splitlines() if "requiem.playback" in line]  # noqa: E731
+    wait(asked, 10, 0.5)  # It is written once the answer is over.
+    said = asked()
     check("and it is the small copy", said and all("variant=ahorro" in line for line in said), said)
     phone.tap("Pausar", kind="button")
 
