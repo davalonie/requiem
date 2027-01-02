@@ -912,7 +912,8 @@
    "note": "",
    "consumers": {
     "web": [
-     "frontend/src/lib/api.js"
+     "frontend/src/lib/api.js",
+     "frontend/src/lib/saveSong.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/data/api/RequiemApi.kt"
