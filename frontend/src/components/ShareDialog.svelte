@@ -30,6 +30,8 @@
 <dialog bind:this={dialog} aria-labelledby="share-title" on:cancel={e=>{if(busy)e.preventDefault();}} on:close={()=>dispatch('close',changed)}>
   <h2 id="share-title">{$t('share.title',{name:playlist.name})}</h2>
   <p>{$t('share.hint')}</p>
+  <!-- Until Navidrome removes one person's link without the others' (#44). -->
+  <p class="keep">{$t('share.keep')}</p>
   {#if playlist.kind!=='mixed'&&!changed}<p>{$t('share.convert')}</p>{/if}
   {#if error}<p role="alert" class="error">{error}</p>{/if}
   {#if people}
@@ -46,6 +48,7 @@
   dialog::backdrop{background:#000000b3}
   h2{font-size:22px;line-height:30px;margin-bottom:8px;overflow-wrap:anywhere}
   p{color:#bbb;font-size:14px;line-height:20px;margin-bottom:8px}
+  .keep{color:#eee}
   .error{color:#f2b8b5}
   li{display:flex;align-items:center;gap:12px;min-height:52px}
   li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
