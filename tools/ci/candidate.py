@@ -20,6 +20,9 @@ KINDS = (
     (r"app-debug\.apk", "Android app", "android arm64, arm, x86_64", "signed with a debug key: it does not update an installed Requiem"),
     (r"requiem-app", "Desktop app for Linux, without an installer", "linux/amd64", "debug build"),
     (r"Requiem_.+_x64-setup\.exe", "Desktop app for Windows, with its installer", "windows/amd64", "not signed: Windows warns before running it"),
+    # Only when GitHub had a free Mac before the rest ended.
+    (r"Requiem_.+_universal\.dmg", "Desktop app for macOS", "macOS arm64, x86_64", "signed ad hoc: macOS refuses it until the person allows it"),
+    (r"Requiem\.ipa", "iPhone app", "iOS arm64", "not signed: each person signs it with their Apple account"),
 )
 
 

@@ -37,6 +37,9 @@ class Candidate(unittest.TestCase):
         (self.folder / "app-debug.apk").write_bytes(b"cut")
         self.assertNotEqual(self.check(), 0)
 
+    def test_the_files_of_every_system_are_known(self):
+        self.assertEqual(self.run_with("Requiem_1.0.0-rc.1_x64-setup.exe", "Requiem_1.0.0-rc.1_universal.dmg", "Requiem.ipa"), 0)
+
     def test_again_over_its_own_files(self):
         self.run_with("compose.yaml")
         self.assertEqual(self.run_with("compose.yaml"), 0)
