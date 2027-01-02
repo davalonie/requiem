@@ -1,14 +1,15 @@
 //! `requiemArtists` and `requiemArtist`: the artist index as the person sees their library (#78).
 //!
 //! Port of 0.X `services/library_artists.py`. Navidrome lists artists by album artist and keeps
-//! old joint credits («A, B») as one artist; this index gives each performer their page.
+//! old joint credits («A, B») as one artist; this index gives each performer their page. 0.X split
+//! only on commas; «A & B» is split too when it is two artists, and a duo stays one (#97).
 //!
 //! Memory: the index of one account holds its library's songs as raw JSON, so it is cached for
 //! 60 s, for at most four accounts, and never for a library above 10,000 songs. Concurrent
 //! requests of one account build it once.
 use super::*;
 use crate::home::Heard;
-use requiem_engine::text::{credits_known, normalized};
+use requiem_engine::text::{credits_known, featuring, normalized, people};
 use serde_json::value::RawValue;
 use sha2::{Digest, Sha256};
 use std::{
@@ -16,6 +17,7 @@ use std::{
     collections::{HashMap, HashSet},
     time::{Duration, Instant},
 };
+use unicode_normalization::UnicodeNormalization;
 
 const PAGE: usize = 500;
 const TTL: Duration = Duration::from_secs(60);
@@ -90,8 +92,11 @@ struct Song {
 /// `{id: (entry, songs)}` in first-seen order.
 pub(crate) struct Index {
     order: Vec<String>,
+    /// Also the joint names («A & B») that `order` leaves out: a link to one still opens its page.
     entries: HashMap<String, (Value, Vec<usize>)>,
     songs: Vec<Box<RawValue>>,
+    /// The joint names in Navidrome whose albums are of this artist too.
+    joined: HashMap<String, Vec<String>>,
     /// The artists without a picture in the library, and what says who each one is (#51).
     pub(super) faceless: Vec<(String, photos::Evidence)>,
 }
@@ -147,6 +152,13 @@ impl Index {
             .collect()
     }
 
+    /// How many albums an artist has, and the joint names some are under.
+    #[cfg(test)]
+    pub(super) fn albums_of(&self, id: &str) -> (u64, Vec<String>) {
+        let count = self.entries[id].0["albumCount"].as_u64().unwrap_or(0);
+        (count, self.joined.get(id).cloned().unwrap_or_default())
+    }
+
     /// An artist and some of its titles, to find out who it is.
     pub(super) fn heard(&self, id: &str, titles: Vec<String>) -> Option<Heard> {
         let (entry, _) = self.entries.get(id)?;
@@ -182,6 +194,86 @@ pub(crate) fn key(name: &str) -> String {
     out.to_lowercase().replace('ß', "ss")
 }
 
+/// [`key`] without accents, as Navidrome joins the names of an artist.
+pub(super) fn plain(name: &str) -> String {
+    let bare = name
+        .nfkd()
+        .filter(|c| !unicode_normalization::char::is_combining_mark(*c));
+    key(&bare.collect::<String>())
+}
+
+/// The names with «&», «y» or the like that YouTube Music credits as one artist with a page of
+/// their own: duos.
+pub(super) async fn credited_as_one(s: &Server) -> HashSet<String> {
+    let read = s.store.facts.read(|c| {
+        let mut q = c.prepare_cached(
+            "SELECT DISTINCT name FROM video_artists WHERE channel_id IS NOT NULL AND
+             (name LIKE '%&%' OR name LIKE '% y %' OR name LIKE '% and %' OR name LIKE '% x %')",
+        )?;
+        let names = q.query_map([], |r| Ok(plain(&r.get::<_, String>(0)?)))?;
+        names
+            .collect::<rusqlite::Result<HashSet<_>>>()
+            .map_err(Into::into)
+    });
+    match read {
+        Ok(read) => read.await.unwrap_or_default(),
+        Err(_) => HashSet::new(),
+    }
+}
+
+/// Who the song credits, one by one: its structured list, or its text.
+fn credited(song: &Fields) -> Vec<String> {
+    let artist = song.artist.as_deref().unwrap_or("");
+    let listed: Vec<String> = names(&song.artists)
+        .filter_map(|a| Some(a.name.as_deref()?.trim().to_owned()))
+        .collect();
+    let listed = performers(artist, song.title.as_deref().unwrap_or(""), listed);
+    let texts = if listed.len() > 1 {
+        listed
+    } else {
+        artist.split(',').map(str::to_owned).collect()
+    };
+    let each = texts.iter().flat_map(|name| featuring(name));
+    each.filter(|n| !n.is_empty()).map(str::to_owned).collect()
+}
+
+/// The album artists that are several people, and who they are: some song of theirs credits each
+/// one apart, and no song is signed with the whole name. In doubt the name stays as it is. `signs`
+/// starts with the known duos and ends with every name that signs a song.
+fn joint_names(songs: &[Song], signs: &mut HashSet<String>) -> HashMap<String, Vec<String>> {
+    for song in songs {
+        let artist = song.f.artist.as_deref().unwrap_or("").trim();
+        let listed: Vec<&str> = names(&song.f.artists)
+            .filter_map(|a| a.name.as_deref())
+            .collect();
+        // With a list, the text of the song is only how it is shown.
+        if listed.len() < 2 || listed.iter().any(|n| key(n) == key(artist)) {
+            signs.insert(plain(artist));
+            let parts = artist.split(',').flat_map(featuring);
+            signs.extend(parts.map(plain));
+        }
+        signs.extend(listed.into_iter().flat_map(featuring).map(plain));
+    }
+    let mut joint = HashMap::new();
+    for song in songs {
+        let owners = names(&song.f.album_artists).filter_map(|a| a.name.as_deref());
+        for owner in owners.chain(song.f.album_artist.as_deref()) {
+            for part in featuring(owner) {
+                for name in [part].into_iter().chain(part.split(',')) {
+                    let name = plain(name);
+                    if name.is_empty() || signs.contains(&name) || joint.contains_key(&name) {
+                        continue;
+                    }
+                    if let Some(who) = people(&name, &credited(&song.f)).filter(|w| w.len() > 1) {
+                        joint.insert(name, who);
+                    }
+                }
+            }
+        }
+    }
+    joint
+}
+
 fn names(list: &Option<Vec<Credit>>) -> impl Iterator<Item = &Credit> {
     list.iter()
         .flatten()
@@ -192,6 +284,7 @@ pub(crate) fn artist_index(
     listed: Vec<Value>,
     songs: Vec<Box<RawValue>>,
     portraits: &HashMap<String, String>,
+    mut signs: HashSet<String>,
 ) -> Index {
     let songs: Vec<Song> = songs
         .into_iter()
@@ -250,20 +343,70 @@ pub(crate) fn artist_index(
             individuals.extend(credits.iter().map(|a| key(a.name.as_deref().unwrap_or(""))));
         }
     }
+    let joint = joint_names(&songs, &mut signs);
     let mut compound: HashSet<String> = HashSet::new();
-    let split = |name: &str, compound: &mut HashSet<String>| -> Vec<String> {
+    let split_one = |name: &str, compound: &mut HashSet<String>| -> Vec<String> {
+        if let Some(people) = joint.get(&plain(name)) {
+            compound.insert(key(name));
+            return people.clone();
+        }
         if !name.contains(',') || individuals.contains(&key(name)) {
             return vec![name.to_owned()];
         }
         let parts: Vec<String> = name.split(',').map(|p| p.trim().to_owned()).collect();
         if parts.iter().all(|p| !p.is_empty()) && parts.iter().any(|p| known.contains(&key(p))) {
             compound.insert(key(name));
-            return parts;
+            let each = parts.into_iter();
+            return each
+                .flat_map(|p| joint.get(&plain(&p)).cloned().unwrap_or_else(|| vec![p]))
+                .collect();
         }
         vec![name.to_owned()]
     };
+    let split = |name: &str, compound: &mut HashSet<String>| -> Vec<String> {
+        let parts = featuring(name);
+        if parts.len() > 1 {
+            compound.insert(key(name));
+        }
+        let each = parts.iter();
+        each.flat_map(|part| split_one(part, compound)).collect()
+    };
+    let apart = |names: &[String]| -> Vec<String> {
+        let each = names.iter().flat_map(|name| featuring(name));
+        each.map(str::to_owned).collect()
+    };
+    let entry_of = |display: &str, song_ids: &HashMap<String, String>| -> Value {
+        let name = key(display);
+        let ids = name_ids.get(&name);
+        let ident = song_ids.get(&name).cloned().or_else(|| {
+            ids.filter(|s| s.len() == 1)
+                .and_then(|s| s.iter().next().cloned())
+        });
+        if let Some(id) = ident {
+            if let Some(&at) = by_id_pos.get(&id) {
+                return by_id[at].1.clone();
+            }
+            let mut e = json!({"id": id, "name": display, "albumCount": 0});
+            if let Some(cover) = portraits.get(&id).filter(|c| !c.is_empty()) {
+                e["coverArt"] = json!(cover);
+            }
+            return e;
+        }
+        let listed = by_name
+            .get(&name)
+            .filter(|_| ids.is_none_or(|s| s.len() <= 1));
+        listed.cloned().unwrap_or_else(|| {
+            let digest: String = Sha256::digest(name.as_bytes())
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect();
+            json!({"id": format!("credit-{digest}"), "name": display, "albumCount": 0})
+        })
+    };
+    let mut left_out: HashMap<String, (Value, Vec<usize>)> = HashMap::new();
     let mut index = Index {
         order: Vec::new(),
+        joined: HashMap::new(),
         entries: HashMap::new(),
         songs: Vec::with_capacity(songs.len()),
         faceless: Vec::new(),
@@ -285,8 +428,8 @@ pub(crate) fn artist_index(
         let credits = performers(&artist, song.f.title.as_deref().unwrap_or(""), credits);
         let lead = match credits.as_slice() {
             [] | [_] if artist.contains(',') => split(&artist, &mut compound).swap_remove(0),
-            [] => artist.clone(),
-            [first, ..] => first.clone(),
+            [] => featuring(&artist)[0].to_owned(),
+            [first, ..] => featuring(first)[0].to_owned(),
         };
         let lead = key(&lead);
         let album_artist = song
@@ -296,7 +439,7 @@ pub(crate) fn artist_index(
             .unwrap_or("")
             .trim()
             .to_owned();
-        let mut chosen = if !owners.is_empty() {
+        let owners = if !owners.is_empty() {
             owners
         } else if !album_artist.is_empty() {
             vec![album_artist]
@@ -305,22 +448,32 @@ pub(crate) fn artist_index(
         } else {
             vec![artist.clone()]
         };
-        if credits.len() > 1 && chosen.iter().all(|n| key(n) == key(&artist)) {
-            chosen = credits.clone();
+        // A duo keeps its album also when a song of it credits each of the two.
+        let several = credits.len() > 1
+            && owners.iter().all(|n| key(n) == key(&artist))
+            && (artist.contains(',') || !signs.contains(&plain(&artist)));
+        // Who owns the album, and the joint names that are not anybody.
+        let mut chosen: Vec<String> = Vec::new();
+        let mut joints: Vec<(String, Vec<String>)> = Vec::new();
+        for owner in owners {
+            let parts = match several {
+                true => credits.clone(),
+                false => vec![owner.clone()],
+            };
+            let parts: Vec<String> = parts.iter().flat_map(|n| split(n, &mut compound)).collect();
+            chosen.extend(parts.iter().cloned());
+            if parts.iter().all(|n| key(n) != key(&owner)) {
+                joints.push((owner, parts));
+            }
         }
-        let mut chosen: Vec<String> = chosen
-            .iter()
-            .flat_map(|n| split(n, &mut compound))
-            .collect();
         // Whoever performs on somebody else's album has a page too. 0.X left them without one.
         chosen.extend(match credits.as_slice() {
             [] | [_] if artist.contains(',') => {
                 let parts = split(&artist, &mut compound);
                 if parts.len() > 1 { parts } else { Vec::new() }
             }
-            [] => vec![artist.clone()],
-            [one] => vec![one.clone()],
-            _ => credits.clone(),
+            [] => apart(std::slice::from_ref(&artist)),
+            _ => apart(&credits),
         });
         // Later credits win, as in 0.X: album artists first, then performers.
         let mut song_ids: HashMap<String, String> = HashMap::new();
@@ -336,6 +489,7 @@ pub(crate) fn artist_index(
         index.songs.push(song.raw);
         titles.push(song.f.title.unwrap_or_default());
         let mut done: HashSet<String> = HashSet::new();
+        let mut theirs: HashMap<String, String> = HashMap::new();
         for n in chosen.iter().filter(|n| !n.is_empty()) {
             let name = key(n);
             if !done.insert(name.clone()) {
@@ -346,44 +500,31 @@ pub(crate) fn artist_index(
                 .find(|c| key(c) == name)
                 .cloned()
                 .unwrap_or_default();
-            let ids = name_ids.get(&name);
-            let ident = song_ids.get(&name).cloned().or_else(|| {
-                ids.filter(|s| s.len() == 1)
-                    .and_then(|s| s.iter().next().cloned())
-            });
-            let entry = match ident {
-                Some(id) if by_id_pos.contains_key(&id) => by_id[by_id_pos[&id]].1.clone(),
-                Some(id) => {
-                    let mut e = json!({"id": id, "name": display, "albumCount": 0});
-                    if let Some(cover) = portraits.get(&id).filter(|c| !c.is_empty()) {
-                        e["coverArt"] = json!(cover);
-                    }
-                    e
-                }
-                None => {
-                    let listed = if ids.is_none_or(|s| s.len() <= 1) {
-                        by_name.get(&name).cloned()
-                    } else {
-                        None
-                    };
-                    listed.unwrap_or_else(|| {
-                        let digest: String = Sha256::digest(name.as_bytes())
-                            .iter()
-                            .map(|b| format!("{b:02x}"))
-                            .collect();
-                        json!({"id": format!("credit-{digest}"), "name": display, "albumCount": 0})
-                    })
-                }
-            };
+            let entry = entry_of(&display, &song_ids);
             let id = entry["id"].as_str().unwrap_or_default().to_owned();
             if name == lead {
                 leads.insert(id.clone());
             }
+            theirs.insert(name, id.clone());
             let slot = index.entries.entry(id.clone()).or_insert_with(|| {
                 index.order.push(id.clone());
                 (entry, Vec::new())
             });
             if seen_song.entry(id).or_default().insert(song_id.clone()) {
+                slot.1.push(position);
+            }
+        }
+        for (name, parts) in joints {
+            let entry = entry_of(&name, &song_ids);
+            let id = entry["id"].as_str().unwrap_or_default().to_owned();
+            for part in parts.iter().filter_map(|part| theirs.get(&key(part))) {
+                let albums = index.joined.entry(part.clone()).or_default();
+                if by_id_pos.contains_key(&id) && !albums.contains(&id) {
+                    albums.push(id.clone());
+                }
+            }
+            let slot = left_out.entry(id).or_insert_with(|| (entry, Vec::new()));
+            if slot.1.last() != Some(&position) {
                 slot.1.push(position);
             }
         }
@@ -396,6 +537,16 @@ pub(crate) fn artist_index(
             index.entries.insert(id, (entry, Vec::new()));
         }
     }
+    left_out.retain(|id, _| !index.entries.contains_key(id));
+    for (id, joints) in &mut index.joined {
+        joints.retain(|joint| left_out.contains_key(joint));
+        let count = |entry: &Value| entry["albumCount"].as_u64().unwrap_or(0);
+        let more: u64 = joints.iter().map(|joint| count(&left_out[joint].0)).sum();
+        if let Some((entry, _)) = index.entries.get_mut(id).filter(|_| more > 0) {
+            entry["albumCount"] = json!(count(entry) + more);
+        }
+    }
+    index.joined.retain(|_, joints| !joints.is_empty());
     for id in &index.order {
         let (entry, positions) = &index.entries[id];
         if entry["coverArt"].as_str().is_none_or(str::is_empty) {
@@ -405,6 +556,7 @@ pub(crate) fn artist_index(
             index.faceless.push((id.clone(), evidence));
         }
     }
+    index.entries.extend(left_out);
     // How many songs there are, and who is only on somebody else's: a guest (#95).
     for (id, (entry, positions)) in &mut index.entries {
         if positions.is_empty() {
@@ -549,11 +701,13 @@ async fn index(s: &Server, p: &session::Principal, grant: &Credential) -> Result
         return Ok(index);
     }
     let (listed, songs, portraits) = build(s, grant).await?;
+    let duos = credited_as_one(s).await;
     let cacheable = songs.len() <= CACHEABLE_SONGS;
-    let index =
-        tokio::task::spawn_blocking(move || Arc::new(artist_index(listed, songs, &portraits)))
-            .await
-            .map_err(|_| ApiError::busy())?;
+    let index = tokio::task::spawn_blocking(move || {
+        Arc::new(artist_index(listed, songs, &portraits, duos))
+    })
+    .await
+    .map_err(|_| ApiError::busy())?;
     if cacheable {
         s.library.artists.put(key, index.clone());
     }
@@ -630,6 +784,19 @@ pub(super) async fn browse(
         albums = result["artist"]["album"].clone();
         if albums.is_null() {
             albums = json!([]);
+        }
+    }
+    for joint in data.joined.get(&id).into_iter().flatten() {
+        // Gone since the index was read, it has no albums to add.
+        let Ok(result) = subsonic_answer(s, grant, "getArtist", &[("id", joint)]).await? else {
+            continue;
+        };
+        let theirs = result["artist"]["album"].as_array().into_iter().flatten();
+        for album in theirs {
+            let albums = albums.as_array_mut().ok_or_else(ApiError::busy)?;
+            if albums.iter().all(|a| a["id"] != album["id"]) {
+                albums.push(album.clone());
+            }
         }
     }
     let songs: Vec<&RawValue> = positions.iter().map(|&i| &*data.songs[i]).collect();

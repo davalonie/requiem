@@ -98,6 +98,13 @@ route forwards a credential sent by the client.
   as a guest in its title: downloads may also list who wrote it, and they get no page. Each one is
   listed with `songCount`, and with `guest` when they have no album and are not the first performer
   of any song (#95). The clients show the two groups apart, and a search finds both.
+  **Joint names** (#97). An album artist such as «A & B» (also «y», «and», «x» and commas) is its
+  people when a song of theirs credits each one apart and the whole name is nobody's: no song is
+  signed with it, and YouTube Music credits no artist with a page under it (`video_artists`). A duo
+  stays one, also on a song that credits its two members, and so does a name in doubt. «feat.»,
+  «ft.» and «featuring» always separate. The joint album counts for each of them and is on their
+  pages. The joint name leaves the list, but its id still opens its page, for older links. This is
+  only how the library is read: no file is changed.
   A library with no songs yet has an empty list. Navidrome refuses `getArtists` there with code 70,
   which 0.X and 1.0.0-rc.1 passed on as an error.
   The index is built once per account, kept 60 s for at most four accounts and never above
@@ -758,6 +765,8 @@ A YouTube video saved into the person's own library, with 0.X's routes, answers 
     within two seconds. 0.X did it only with `MUSIC_METADATA_PROXY_ENABLED`; 1.0 asks through the
     provider broker (#86), so it obeys the installation's and the person's switches. An album the
     source itself states is never changed, and a doubt or a silent store leaves the single as it was.
+    iTunes joins the album's people with «&»: when the song credits them all they are written as the
+    song writes them, with commas, so the album is not two in Navidrome (#97).
 - **Covered by** `library::downloads_tests` with the helper's fake download, which makes a real
   AAC file and thumbnail with ffmpeg. The tests check:
   - the tags, the shared copy and privacy;

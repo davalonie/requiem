@@ -236,6 +236,12 @@
    "covered_by": "library::tests::whoever_performs_on_anothers_album_has_a_page"
   },
   {
+   "id": "joint-names-are-their-artists",
+   "issue": "#97",
+   "reason": "0.X split a joint album artist only on commas, so «A & B» was a third artist next to A and B. 1.0 gives it to each one when a song of theirs credits them apart and no song, nor YouTube Music with a page, has the whole name as one artist; a duo and a name in doubt stay whole. «feat.» always separates. The joint album is on the page of each artist, and the id of the joint name still opens its page; 0.X answered 404 to the ones it split. A single that takes the album iTunes knows gets the album artist written as its song, with commas, where 0.X kept the «&» of iTunes and Navidrome made two albums. No file that exists is changed. The captures have no such name.",
+   "covered_by": "library::tests::a_joint_album_artist_is_its_people_and_a_duo_is_one, library::tests::a_joint_album_is_on_the_page_of_each_artist, library::edition::unit::the_album_artist_is_written_as_the_song_writes_it, library::downloads_tests::a_single_is_filed_under_the_only_album_that_carries_it"
+  },
+  {
    "id": "artists-say-how-many-songs",
    "issue": "#95",
    "scenario": "library",

@@ -435,7 +435,8 @@ async fn a_single_is_filed_under_the_only_album_that_carries_it() {
         )
     };
     let tags = download("singlevid01", "Marea", Value::Null).await;
-    let artist = Some("Ola Lenta & Faro Sur".to_owned());
+    // iTunes says «Ola Lenta & Faro Sur»: written as YouTube Music, the album is not two (#97).
+    let artist = Some("Ola Lenta, Faro Sur".to_owned());
     assert_eq!(tags, ("Costa Norte".to_owned(), artist, Some(7), Some(1)));
     assert_eq!(asked.lock().unwrap().len(), 1);
     // An album its source states is never looked up.

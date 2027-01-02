@@ -809,7 +809,7 @@ async fn fetch(
     let known =
         if order.origin == "youtube_music" && own && edition::is_single(&album, &order.title) {
             let seconds = meta["duration"].as_f64();
-            edition::find(s, p.id, &order.title, &order.artist, seconds).await
+            edition::find(s, p.id, &order.title, &order.artist, &artists, seconds).await
         } else {
             None
         };

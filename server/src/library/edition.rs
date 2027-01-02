@@ -2,8 +2,9 @@
 //! with the album that carries it when the iTunes Search API knows exactly one. 0.X asked the same
 //! (`services/recording_album.py`); here the question goes through the provider broker, with its
 //! pace, its cache and the installation's and the person's switches.
-use super::{App, tag};
+use super::{App, artists, tag};
 use crate::providers::{self, Lookup};
+use requiem_engine::text::people;
 use requiem_providers::{Answer, Capability, Query, ReleaseTrack, StoreReleaseKind};
 use std::{collections::BTreeMap, time::Duration};
 use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
@@ -80,6 +81,7 @@ pub(super) async fn find(
     account: i64,
     title: &str,
     artist: &str,
+    performers: &[String],
     seconds: Option<f64>,
 ) -> Option<Edition> {
     let seconds = seconds.filter(|d| *d > 0.0)?;
@@ -88,10 +90,27 @@ pub(super) async fn find(
         artist: artist.to_owned(),
         storefront: providers::storefront(),
     };
-    match providers::ask(s, account, Capability::SongReleases, query, PATIENCE).await {
-        Lookup::Found(Answer::Tracks(tracks)) => only(tracks, title, artist, seconds),
-        _ => None,
+    let mut edition =
+        match providers::ask(s, account, Capability::SongReleases, query, PATIENCE).await {
+            Lookup::Found(Answer::Tracks(tracks)) => only(tracks, title, artist, seconds)?,
+            _ => return None,
+        };
+    let one = artists::credited_as_one(s).await;
+    if !one.contains(&artists::plain(&edition.album_artist)) {
+        edition.album_artist = as_the_song(edition.album_artist, artist, performers);
     }
+    Some(edition)
+}
+
+/// iTunes joins the people of an album with «&» and YouTube Music with commas, and Navidrome takes
+/// each text for another artist with another album (#97). When the song credits them all, they are
+/// written as the song writes them. They keep the order of the release, the same for its every song.
+fn as_the_song(album_artist: String, artist: &str, performers: &[String]) -> String {
+    let listed: Vec<String> = match performers {
+        [] => artist.split(',').map(|n| n.trim().to_owned()).collect(),
+        _ => performers.to_vec(),
+    };
+    people(&album_artist, &listed).map_or(album_artist, |names| names.join(", "))
 }
 
 #[cfg(test)]
@@ -147,6 +166,39 @@ mod unit {
             change(&mut other);
             assert_eq!(find(vec![other]), None);
         }
+    }
+
+    /// #97: every song of a joint album gets the same album artist, with or without guests.
+    #[test]
+    fn the_album_artist_is_written_as_the_song_writes_it() {
+        let written = |release: &str, artist: &str, performers: &[&str]| {
+            let performers: Vec<String> = performers.iter().map(|n| n.to_string()).collect();
+            as_the_song(release.to_owned(), artist, &performers)
+        };
+        let joint = "Mar Azul & El Viento";
+        let guests = ["Mar Azul", "El Viento", "Faro"];
+        for (artist, performers) in [
+            ("Mar Azul, El Viento", &guests[..2]),
+            ("Mar Azul, El Viento", &[]),
+            ("Mar Azul, El Viento, Faro", &guests[..]),
+            ("El Viento, Mar Azul", &["El Viento", "Mar Azul"]),
+        ] {
+            assert_eq!(written(joint, artist, performers), "Mar Azul, El Viento");
+        }
+        // Other people, or a duo the song credits by its name.
+        assert_eq!(written(joint, "Mar Azul", &[]), joint);
+        assert_eq!(
+            written("Sol & Sal", "Sol & Sal, Faro", &["Sol & Sal", "Faro"]),
+            "Sol & Sal"
+        );
+        assert_eq!(
+            written("Tyler, The Creator", "Tyler, The Creator", &[]),
+            "Tyler, The Creator"
+        );
+        assert_eq!(
+            written("Varios artistas", "Mar Azul", &[]),
+            "Varios artistas"
+        );
     }
 
     #[test]

@@ -367,7 +367,8 @@ async fn handle(
             let songs = nd.songs.lock().await;
             let mut artists: Vec<Value> = Vec::new();
             for s in songs.iter().filter(|s| visible(s)) {
-                let name = s["artist"].as_str().unwrap_or("");
+                let name = s["displayAlbumArtist"].as_str().or(s["artist"].as_str());
+                let name = name.unwrap_or("");
                 let id = format!("ar-{}", loose(name));
                 if !name.contains(',') && !artists.iter().any(|a| a["id"] == json!(id)) {
                     let mut artist = json!({"id":id,"name":name,"albumCount":1});
@@ -390,9 +391,13 @@ async fn handle(
                 .strip_prefix("ar-mb-")
                 .map(|n| format!("6b1f0d5e-0000-4000-8000-{n:0>12}"))
                 .unwrap_or_default();
-            ok(
-                json!({"artist":{"id":id,"musicBrainzId":mbid,"album":[{"id":"al-1","name":"Costa"}]}}),
-            )
+            let songs = nd.songs.lock().await;
+            let owned = (songs.iter()).filter(|s| s["albumArtists"][0]["id"] == json!(id));
+            let mut albums: Vec<Value> = owned.map(|s| json!({"id": s["albumId"]})).collect();
+            if albums.is_empty() {
+                albums.push(json!({"id":"al-1","name":"Costa"}));
+            }
+            ok(json!({"artist":{"id":id,"musicBrainzId":mbid,"album":albums}}))
         }
         "getPlaylists" => {
             let list: Vec<Value> = nd
@@ -1026,7 +1031,7 @@ fn whoever_performs_on_anothers_album_has_a_page() {
     for artist in &mut listed {
         artist["albumCount"] = json!(1);
     }
-    let index = super::artists::artist_index(listed, songs, &HashMap::new());
+    let index = super::artists::artist_index(listed, songs, &HashMap::new(), Default::default());
     let found: Vec<(String, bool, usize)> = index.summary();
     let expected = [
         ("Faro Sur", false, 2),
@@ -1041,6 +1046,148 @@ fn whoever_performs_on_anothers_album_has_a_page() {
     ];
     let expected = expected.map(|(name, songs, positions)| (name.to_owned(), songs, positions));
     assert_eq!(found, expected);
+}
+
+/// «A & B» is two artists when a song credits each one and nobody signs with the whole name (#97).
+#[test]
+fn a_joint_album_artist_is_its_people_and_a_duo_is_one() {
+    let named = |names: &[&str]| -> Vec<Value> {
+        let list = names.iter();
+        list.map(|n| json!({"id": format!("ar-{n}"), "name": n}))
+            .collect()
+    };
+    let song = |id: &str, artist: &str, artists: &[&str], owner: &str| {
+        let song = json!({"id": id, "title": format!("Tema {id}"), "artist": artist,
+            "artists": named(artists), "albumArtists": named(&[owner])});
+        serde_json::value::to_raw_value(&song).unwrap()
+    };
+    let songs = vec![
+        // The joint album of the issue: one song with a guest, and another without a list.
+        song(
+            "s-1",
+            "Mar, Viento, Faro",
+            &["Mar", "Viento", "Faro"],
+            "Mar & Viento",
+        ),
+        song("s-2", "Mar, Viento", &["Mar, Viento"], "Mar & Viento"),
+        song("s-3", "Mar", &["Mar"], "Mar"),
+        // A duo, with a song that credits its two members.
+        song("s-4", "Sol y Sal", &["Sol y Sal"], "Sol y Sal"),
+        song("s-5", "Sol, Sal", &["Sol", "Sal"], "Sol y Sal"),
+        song("s-6", "Sol y Sal", &["Sol", "Sal"], "Sol y Sal"),
+        // A duo only YouTube Music tells, by its page.
+        song("s-7", "Luz, Nube", &["Luz", "Nube"], "Luz & Nube"),
+        // In doubt: signed with the whole name, or nobody credits them apart.
+        song("s-8", "Roca & Río", &["Roca & Río"], "Roca & Río"),
+        song("s-9", "Roca, Río", &["Roca", "Río"], "Roca & Río"),
+        song("s-10", "Eco", &["Eco"], "Eco & Bruma"),
+        // «feat.» is never part of a name.
+        song(
+            "s-11",
+            "Nasta feat Louk",
+            &["Nasta feat Louk"],
+            "Nasta feat Louk",
+        ),
+        song("s-12", "Uno, Dos", &["Uno", "Dos"], "Uno x Dos"),
+    ];
+    let albums = [
+        "Mar & Viento",
+        "Mar",
+        "Sol y Sal",
+        "Luz & Nube",
+        "Roca & Río",
+        "Eco & Bruma",
+        "Nasta feat Louk",
+        "Uno x Dos",
+    ];
+    let mut listed = named(&albums);
+    for artist in &mut listed {
+        artist["albumCount"] = json!(1);
+    }
+    let duos = ["luz & nube".to_owned()].into();
+    let index = super::artists::artist_index(listed, songs, &HashMap::new(), duos);
+    let found = index.summary();
+    let expected = [
+        ("Mar", false, 3),
+        ("Viento", false, 2),
+        ("Faro", true, 1),
+        ("Sol y Sal", false, 3),
+        ("Sol", false, 2),
+        ("Sal", true, 2),
+        ("Luz & Nube", false, 1),
+        ("Luz", false, 1),
+        ("Nube", true, 1),
+        ("Roca & Río", false, 2),
+        ("Roca", false, 1),
+        ("Río", true, 1),
+        ("Eco & Bruma", false, 1),
+        ("Eco", false, 1),
+        ("Nasta", false, 1),
+        ("Louk", false, 1),
+        ("Uno", false, 1),
+        ("Dos", false, 1),
+    ];
+    let expected = expected.map(|(name, guest, songs)| (name.to_owned(), guest, songs));
+    assert_eq!(found, expected);
+    // A link to the joint name still opens its page, and its album is of both.
+    assert_eq!(index.count_of("ar-Mar & Viento"), 2);
+    assert_eq!(index.key_of("ar-Mar & Viento"), "mar & viento");
+    assert_eq!(
+        index.albums_of("ar-Mar"),
+        (2, vec!["ar-Mar & Viento".to_owned()])
+    );
+    assert_eq!(
+        index.albums_of("ar-Viento"),
+        (1, vec!["ar-Mar & Viento".to_owned()])
+    );
+    assert_eq!(index.albums_of("ar-Faro"), (0, vec![]));
+    assert_eq!(index.albums_of("ar-Sol y Sal"), (1, vec![]));
+}
+
+/// The album of two people is on the page of each one, and its old link still opens (#97).
+#[tokio::test]
+async fn a_joint_album_is_on_the_page_of_each_artist() {
+    let lab = Lab::new(None).await;
+    for (id, artist, owner, album) in [
+        ("s-1", "Mar, Viento", "Mar & Viento", "al-7"),
+        ("s-2", "Mar", "Mar", "al-8"),
+        ("s-3", "Viento", "Viento", "al-9"),
+    ] {
+        lab.nd.songs.lock().await.push(
+            json!({"id": id, "title": format!("Tema {id}"), "artist": artist, "albumId": album,
+            "displayAlbumArtist": owner, "_lib": 1, "_path": format!("{id}.mp3"),
+            "albumArtists": [{"id": format!("ar-{}", loose(owner)), "name": owner}]}),
+        );
+    }
+    let ana = lab.login("ana").await;
+    let page = async |path: String| lab.json(Method::GET, &path, &ana, None).await;
+    let (_, list) = page("/api/library/requiemArtists".into()).await;
+    let list = list["subsonic-response"]["artists"]["index"][0]["artist"].clone();
+    let names = list.as_array().unwrap().iter().map(|a| a["name"].as_str());
+    let names: Vec<&str> = names.map(Option::unwrap).collect();
+    assert!(
+        names.contains(&"Mar") && names.contains(&"Viento"),
+        "{names:?}"
+    );
+    assert!(!names.contains(&"Mar & Viento"), "{names:?}");
+    let joint = format!("ar-{}", loose("Mar & Viento"));
+    let joint = joint.replace(' ', "%20").replace('&', "%26");
+    let ids = |list: &Value| -> Vec<String> {
+        let list = list.as_array().into_iter().flatten();
+        list.map(|one| one["id"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    for (id, songs, albums) in [
+        ("ar-mar", vec!["s-1", "s-2"], vec!["al-8", "al-7"]),
+        ("ar-viento", vec!["s-1", "s-3"], vec!["al-9", "al-7"]),
+        (joint.as_str(), vec!["s-1"], vec!["al-7"]),
+    ] {
+        let (status, body) = page(format!("/api/library/requiemArtist?id={id}")).await;
+        let artist = &body["subsonic-response"]["artist"];
+        assert_eq!(status, 200, "{id}");
+        assert_eq!(ids(&artist["song"]), songs, "{id}");
+        assert_eq!(ids(&artist["album"]), albums, "{id}");
+    }
 }
 
 #[tokio::test]
