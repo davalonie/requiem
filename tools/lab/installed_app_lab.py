@@ -1,15 +1,16 @@
-"""The installed app of Windows (#66) as a person uses it, against the real server and a real Navidrome 0.66.0.
+"""The installed app of Windows and macOS (#66) as a person uses it, against the real server and a real Navidrome 0.66.0.
 
     python installed_app_lab.py windows SETUP.exe PICTURES     on Windows, with the server inside WSL
+    python installed_app_lab.py macos Requiem.dmg PICTURES     on a Mac, with the server beside it: a shorter walk
     python installed_app_lab.py serve                          what it starts there: see `Served`
 
 It installs the package for this person, as they would, and uses it: sign in, play, the media controls of the system, close
 and open again, quit and come back, download and play without the server, and uninstall. The page is driven through the
 debugging port that WebView2 opens when it is asked to from outside, and the media controls through the same interface as the
-keyboard and the panel of Windows. The sound goes to nowhere (REQUIEM_SILENT): a computer of GitHub has no sound device.
+keyboard and the panel of Windows. On a Mac, what is pressed is what a screen reader would. The sound goes to nowhere (REQUIEM_SILENT): a computer of GitHub has no sound device.
 
 `serve` needs REQUIEM_SERVER (the built server) and NAVIDROME_BINARY. Everything is temporary and fictitious. Prints a JSON
-report and exits non-zero when a check fails. Meant for .github/workflows/app-build.yml: it installs and uninstalls Requiem.
+report and exits non-zero when a check fails. Meant for app-build.yml and app-macos.yml: it installs and uninstalls Requiem.
 """
 from __future__ import annotations
 
@@ -376,10 +377,146 @@ def use(report: Report, app: Windows, served: Served) -> None:
     check("uninstalling takes it away", wait(lambda: not (app.home / "requiem-app.exe").exists() and not (app.home / "libmpv-2.dll").exists(), 30), sorted(files()))
 
 
+# ---- The app on a Mac.
+
+class Mac:
+    """Presses through the accessibility of macOS, which GitHub allows to what its computers run."""
+    APP = Path("/Applications/Requiem.app")
+    DATA = Path.home() / "Library/Application Support/io.github.davalonie.requiem"
+    PLAY, NEXT = 16, 17  # The keys of the keyboard, NX_KEYTYPE_PLAY and NX_KEYTYPE_NEXT.
+
+    def __init__(self, pictures: Path):
+        self.pictures = pictures
+
+    def install(self, image: Path) -> None:
+        place = subprocess.run(["hdiutil", "attach", "-nobrowse", "-readonly", str(image)], check=True, capture_output=True, text=True).stdout
+        volume = place.strip().splitlines()[-1].split("\t")[-1]
+        subprocess.run(["ditto", f"{volume}/Requiem.app", str(self.APP)], check=True)
+        subprocess.run(["hdiutil", "detach", volume], check=True, stdout=subprocess.DEVNULL)
+
+    def pid(self) -> int | None:
+        found = subprocess.run(["pgrep", "-f", str(self.APP)], capture_output=True, text=True).stdout.split()
+        return int(found[0]) if found else None
+
+    def open(self) -> None:
+        subprocess.run(["open", "--env", "REQUIEM_SILENT=1", str(self.APP)], check=True)
+
+    def picture(self, name: str) -> None:
+        subprocess.run(["screencapture", "-x", str(self.pictures / f"{name}.png")], check=False)
+
+    @staticmethod
+    def read(element, name: str):
+        import ApplicationServices as AX
+        return AX.AXUIElementCopyAttributeValue(element, name, None)[1]
+
+    def elements(self):
+        """What the windows of the app have, each thing after what holds it."""
+        import ApplicationServices as AX
+        if (pid := self.pid()) is None:
+            return
+        left = list(reversed(self.read(AX.AXUIElementCreateApplication(pid), "AXWindows") or []))
+        while left:
+            one = left.pop()
+            yield one
+            left.extend(reversed(self.read(one, "AXChildren") or []))
+
+    def says(self, element) -> str:
+        return " ".join(str(v) for name in ("AXTitle", "AXDescription", "AXValue") if (v := self.read(element, name)))
+
+    def windows(self) -> int:
+        return sum(self.read(e, "AXRole") == "AXWindow" for e in self.elements())
+
+    def sees(self, *texts: str, seconds: float = 15) -> bool:
+        return wait(lambda: any(t in self.says(e) for e in self.elements() for t in texts), seconds, 0.3)
+
+    def press(self, *names: str, seconds: float = 15) -> None:
+        import ApplicationServices as AX
+
+        def done() -> bool:
+            for e in self.elements():
+                if self.read(e, "AXRole") in ("AXButton", "AXLink") and self.says(e).strip() in names:
+                    return AX.AXUIElementPerformAction(e, "AXPress") == 0
+            return False
+        if not wait(done, seconds, 0.3):
+            self.picture("nothing-to-press")
+            (self.pictures / "nothing-to-press.txt").write_text("\n".join(f"{self.read(e, 'AXRole')} {self.says(e)}" for e in self.elements()))
+            raise RuntimeError(f"nothing to press: {names}")
+
+    def type(self, place: int, text: str) -> None:
+        import ApplicationServices as AX
+        import Quartz
+        field = [e for e in self.elements() if self.read(e, "AXRole") == "AXTextField"][place]
+        AX.AXUIElementSetAttributeValue(field, "AXFocused", True)
+        time.sleep(0.3)
+        for key, flags, letters in [(0, Quartz.kCGEventFlagMaskCommand, "a"), *((0, 0, c) for c in text)]:
+            for down in (True, False):
+                event = Quartz.CGEventCreateKeyboardEvent(None, key, down)
+                Quartz.CGEventSetFlags(event, flags)
+                if not flags:
+                    Quartz.CGEventKeyboardSetUnicodeString(event, len(letters), letters)
+                Quartz.CGEventPostToPid(self.pid(), event)
+            time.sleep(0.01)
+
+    def key(self, key: int) -> None:
+        import AppKit
+        import Quartz
+        for state in (0xA, 0xB):
+            event = AppKit.NSEvent.otherEventWithType_location_modifierFlags_timestamp_windowNumber_context_subtype_data1_data2_(
+                AppKit.NSEventTypeSystemDefined, (0, 0), state << 8, 0, 0, None, 8, key << 16 | state << 8, -1)
+            Quartz.CGEventPost(Quartz.kCGHIDEventTap, event.CGEvent())
+
+
+def use_mac(report: Report, app: Mac, served: Served) -> None:
+    import ApplicationServices as AX
+    check = report.check
+    check("its signature is whole", subprocess.run(["codesign", "--verify", "--deep", "--strict", str(app.APP)]).returncode == 0)
+    if not check("this computer lets the lab press", AX.AXIsProcessTrusted()):
+        return
+    began = time.monotonic()
+    app.open()
+    if not check("it opens", wait(lambda: app.windows() == 1, 40)):
+        return
+    report.measures["windowSeconds"] = round(time.monotonic() - began, 1)
+    check("and asks for an account", app.sees("Entrar", "Sign in"))
+    app.picture("1-login")
+    for n, text in enumerate((served.base, "ana", PASSWORD)):
+        app.type(n, text)
+    app.press("Entrar", "Sign in")
+    check("it signs in", app.sees("Biblioteca", "Library", seconds=30))
+    time.sleep(3)
+    app.picture("2-home")
+    app.press("Biblioteca", "Library")
+    app.press(f"Abrir {LIST}", f"Open {LIST}")
+    app.press("Reproducir", "Play")
+    sounding = ("Pausar", "Pause")
+    check("it plays", app.sees(*sounding, seconds=20))
+    app.picture("3-playing")
+    heard = lambda: json.loads(served.ask("heard"))["count"]  # noqa: E731
+    check("for real: half a song later it is in the history", wait(lambda: heard() >= 1, SECONDS + 20, 2), heard())
+    app.key(app.PLAY)
+    check("the Play key of the keyboard pauses", app.sees("Reproducir audio", "Play audio", seconds=8))
+    app.key(app.PLAY)
+    app.press("Descargar", "Download")
+    whole = lambda: len(list(app.DATA.glob("downloads/*/*.flac")))  # noqa: E731
+    check("the playlist is downloaded", wait(lambda: whole() == len(TITLES), 40, 0.3), [str(p) for p in app.DATA.rglob("*")][:20])
+    check("the session is in the keychain, and not in a file", not list(app.DATA.glob("session*")))
+    subprocess.run(["pkill", "-f", str(app.APP)], check=False)
+    wait(lambda: app.pid() is None, 10)
+    served.ask("off")
+    app.open()
+    check("without the server it opens", app.sees("Sin conexión con tu servidor", "No connection to your server", seconds=40))
+    app.press("Biblioteca", "Library")
+    app.press(f"Abrir {LIST}", f"Open {LIST}")
+    app.press("Reproducir", "Play")
+    check("and what was downloaded plays", app.sees(*sounding, seconds=15))
+    app.picture("4-away")
+    served.ask("on")
+
+
 def main(argv: list[str]) -> int:
     if argv == ["serve"]:
         return serve()
-    if len(argv) != 3 or argv[0] != "windows":
+    if len(argv) != 3 or argv[0] not in ("windows", "macos"):
         print(__doc__, file=sys.stderr)
         return 2
     pictures = Path(argv[2]).resolve()
@@ -387,16 +524,22 @@ def main(argv: list[str]) -> int:
     report, served, app = Report(), None, None
     try:
         served = Served(json.loads(os.environ["REQUIEM_LAB_SERVE"]))
-        app = Windows(pictures)
-        app.debuggable()
-        app.install(Path(argv[1]).resolve())
-        use(report, app, served)
+        if argv[0] == "macos":
+            app = Mac(pictures)
+            app.install(Path(argv[1]).resolve())
+            use_mac(report, app, served)
+        else:
+            app = Windows(pictures)
+            app.debuggable()
+            app.install(Path(argv[1]).resolve())
+            use(report, app, served)
     except Exception as error:  # noqa: BLE001 - a crash is a failed run, with what passed before it
         report.check("the lab ran to the end", False, f"{type(error).__name__}: {error}"[:2000])
     finally:
         if app is not None:
             app.picture("9-last")
-            subprocess.run(["taskkill", "/F", "/IM", app.EXE], capture_output=True)
+            stop = ["pkill", "-f", str(app.APP)] if isinstance(app, Mac) else ["taskkill", "/F", "/IM", app.EXE]
+            subprocess.run(stop, capture_output=True)
         if served is not None:
             with contextlib.suppress(Exception):
                 (pictures / "server.log").write_text(served.ask("log"), encoding="utf-8")

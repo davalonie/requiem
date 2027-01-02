@@ -1,6 +1,7 @@
 name: macOS app validation
 # The Tauri app (src-tauri, plugins) on a Mac (#66): its tests and the DMG, for Apple and Intel processors. The signature
-# is only ad hoc: nobody here has an Apple account to sign with. Nothing is published.
+# is only ad hoc: nobody here has an Apple account to sign with. Then it is installed and used, as nobody of the project
+# has a Mac. Nothing is published.
 # Nothing waits for it: GitHub sometimes has no free Mac and cancels the job after 15 minutes without starting it.
 # A job that did run and failed is a real error to look at.
 on:
@@ -56,7 +57,22 @@ jobs:
           codesign --verify --deep --strict --verbose=2 "$app"
           lipo -archs "$app/Contents/MacOS/requiem-app"
           ls -l "$app/Contents/Frameworks"
+      - name: Server, Navidrome and what they need
+        run: |
+          tools/app/lab-macos.sh
+          lab/venv/bin/pip install -q pyobjc-framework-ApplicationServices==13.1 pyobjc-framework-Quartz==13.1 pyobjc-framework-Cocoa==13.1
+      - name: Install it and use it
+        env:
+          NAVIDROME_BINARY: ${{ github.workspace }}/lab/navidrome
+          REQUIEM_SERVER: ${{ github.workspace }}/target/debug/requiem-server
+          REQUIEM_LAB_SERVE: '["lab/venv/bin/python", "tools/lab/installed_app_lab.py", "serve"]'
+        run: |
+          lab/venv/bin/python tools/lab/installed_app_lab.py macos src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg pictures
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with: {name: "macos-installed-${{ github.sha }}", path: pictures, retention-days: 7}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
         with:
           name: requiem-app-macos-${{ github.sha }}
           path: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
