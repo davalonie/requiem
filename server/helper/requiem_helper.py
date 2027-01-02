@@ -85,8 +85,8 @@ UNAVAILABLE = (
     ("private video", ("private video", "video is private")),
     ("no audio format", ("requested format is not available", "no video formats", "no audio", "drm protected")),
     ("requires sign-in", ("members-only", "join this channel", "requires payment", "only available for registered")),
-    ("video unavailable", ("video unavailable", "is not available", "isn't available", "no longer available",
-                           "has been removed", "been terminated", "available in your country", "blocked it")),
+    ("video unavailable", ("video unavailable", "video is unavailable", "is not available", "isn't available",
+                           "no longer available", "has been removed", "been terminated", "available in your country", "blocked it")),
     ("requires sign-in", ("sign in",)))
 TRANSIENT = (("blocked by the provider", ("http error 403", "forbidden")),
              ("provider unreachable", ("timed out", "timeout", "connection", "temporarily", "503", "500",

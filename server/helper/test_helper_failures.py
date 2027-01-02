@@ -27,6 +27,7 @@ HINT = ("Use --cookies-from-browser or --cookies for the authentication. See  ht
      "limited", "rate limited"),
     # The song cannot be had.
     ("Video unavailable", "unavailable", "video unavailable"),
+    ("This video is unavailable", "unavailable", "video unavailable"),
     ("Video unavailable. This video is no longer available because the YouTube account associated with this video has "
      "been terminated.", "unavailable", "video unavailable"),
     ("This video has been removed by the uploader", "unavailable", "video unavailable"),
