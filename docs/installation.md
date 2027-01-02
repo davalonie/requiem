@@ -213,9 +213,8 @@ would have to be downloaded again and how much it takes.
 - **Which songs go in.** Everything except what Requiem downloaded from YouTube: uploaded MP3s, authorized sources and
   any file you copied by hand. In doubt, the song goes in. A song that people share is one file and counts once.
 - **The list.** `backup/songs.json`, inside the copy, has every song with its path and its video, and whether it is
-  inside. Requiem does not download the missing ones by itself yet
-  ([#101](https://github.com/davalonie/requiem/issues/101)); until then, `--con-musica` is the copy that needs nothing
-  else.
+  inside. Requiem can [download the missing ones again](#bringing-back-the-songs-from-youtube), slowly and if YouTube
+  still has them; `--con-musica` is the copy that needs nothing else.
 - **The copy carries passwords and keys.** Only your user can read it. To keep it in another place, encrypt it with a
   password of your own, in a file: `--cifrar /root/requiem-clave.txt`. Without that password nobody can open it, you
   included.
@@ -256,6 +255,30 @@ another one (`MUSIC_UID`), unpack it as root.
 
 People sign in with their password and keep their lists, favourites and history. A song that was not in the copy keeps
 its place in Navidrome's playlists, and appears there again when its file is back in the same path.
+
+### Bringing back the songs from YouTube
+
+After restoring a copy without the music, or losing the music folder, **Más → Recuperar canciones** lists what is
+missing. Each person does it for their own library:
+
+1. Look at the list and untick what you do not want. Songs that were missing before the rest come unticked: you may have
+   removed them yourself.
+2. If the music folder is empty, Requiem asks you to confirm it. Check first that its disk is mounted.
+3. Choose **Recuperar**. It goes on with the app closed, and **Pausar** and **Seguir** stop it and take it up again.
+
+Each song goes back to the same place, with the title, artist and album it had, so it is still in the same playlists and
+favourites.
+
+- **It is slow on purpose**: one song at a time, about 150 an hour. If YouTube asks for fewer requests, Requiem waits a
+  quarter of an hour, then longer, and goes on by itself. You can listen meanwhile.
+- **After a restart it waits for you.** Choose **Seguir**.
+- **A video that is gone** stays in a list. You can look for another version, listen to it and use it in its place.
+- **A song that people share** comes back for everybody who had it, even for somebody who left it out. Otherwise
+  Navidrome could give one person's copy to another
+  ([navidrome#6587](https://github.com/navidrome/navidrome/issues/6587)).
+- **Songs that did not come from YouTube**, such as uploaded MP3s, only come back from a copy. The normal copy has them.
+
+It needs `MUSIC_YOUTUBE_CAPABILITIES` to allow saving songs, as any download does.
 
 If the encryption key (`credential.key`) is missing while there is encrypted data, Requiem refuses to start and says
 which file to restore.

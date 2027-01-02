@@ -113,6 +113,11 @@ pub const REQUIEM: Schema = Schema {
             name: "shared_playlists",
             sql: include_str!("../migrations/requiem/0014_shared_playlists.sql"),
         },
+        Step {
+            version: 15,
+            name: "recoveries",
+            sql: include_str!("../migrations/requiem/0015_recoveries.sql"),
+        },
     ],
 };
 

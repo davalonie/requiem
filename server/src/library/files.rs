@@ -312,12 +312,20 @@ pub(crate) fn library_name(stem: &str, stored: &str) -> io::Result<String> {
     Ok(format!("{stem} [{hex}].{suffix}"))
 }
 
+/// The folder and name of a song that comes back to `path`. The provider may give another format now.
+pub(crate) fn same_name(path: &str, stored: &str) -> io::Result<(String, String)> {
+    let (folder, name) = path.rsplit_once('/').ok_or_else(invalid_path)?;
+    let suffix = stored.rsplit_once('.').ok_or_else(invalid_path)?.1;
+    let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
+    Ok((folder.to_owned(), format!("{stem}.{suffix}")))
+}
+
 fn plain_name(text: &str) -> bool {
     !text.is_empty() && text != "." && text != ".." && !text.contains('/') && !text.contains('\0')
 }
 
-/// Link a stored copy into `<root>/<artist>/<name>`. The library root must already exist: no
-/// arbitrary host tree is ever created.
+/// Link a stored copy into `<root>/<artist>/<name>`; `artist` may be a folder inside another. The
+/// library root must already exist: no arbitrary host tree is ever created.
 pub(crate) fn link(
     music: &Path,
     root: &Path,
@@ -325,7 +333,7 @@ pub(crate) fn link(
     artist: &str,
     name: &str,
 ) -> io::Result<()> {
-    if !plain_name(artist) || !plain_name(name) {
+    if !artist.split('/').all(plain_name) || !plain_name(name) {
         return Err(invalid_path());
     }
     drop(directory(root, false)?);
@@ -414,7 +422,7 @@ pub(crate) fn link_shared(
     stored: &str,
     artist: &str,
     stem: &str,
-) -> io::Result<()> {
+) -> io::Result<String> {
     use sha2::{Digest, Sha256};
     let hex: String = Sha256::digest(stored.as_bytes())
         .iter()
@@ -425,17 +433,17 @@ pub(crate) fn link_shared(
     // A file name holds 255 bytes, and a character takes up to four.
     let stem = &stem[..stem.floor_char_boundary(200)];
     let name = format!("{stem} [{hex}].{suffix}");
+    let path = format!("{artist}/{name}");
     match link(music, root, stored, artist, &name) {
         Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
             let store = directory(&music.join(STORE), false)?;
-            let there = file_id(root, &format!("{artist}/{name}"))?;
-            if there == id_of(&stat_at(&store, stored)?) {
-                Ok(())
+            if file_id(root, &path)? == id_of(&stat_at(&store, stored)?) {
+                Ok(path)
             } else {
                 Err(e)
             }
         }
-        other => other,
+        other => other.map(|()| path),
     }
 }
 
@@ -529,6 +537,20 @@ pub(super) async fn delete_track(
         }
         Err(_) => return Err(outside()),
     };
+    // So that it is never taken for a song that was lost (#101).
+    if let Some(path) = file.strip_prefix(&owned.root).ok().and_then(Path::to_str) {
+        let (library, path) = (owned.local_id, path.to_owned());
+        s.store
+            .facts
+            .write(move |c| {
+                c.execute(
+                    "DELETE FROM publication_intents WHERE library_id=? AND path=?",
+                    params![library, path],
+                )?;
+                Ok(())
+            })?
+            .await?;
+    }
     let title = song["title"].as_str().unwrap_or("").to_owned();
     let folder = file.parent().unwrap_or(&owned.root).to_path_buf();
     let targets = scan::scan_target(owned.navidrome_id, &owned.root, &folder)

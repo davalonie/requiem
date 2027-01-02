@@ -359,6 +359,31 @@ async fn settle(s: &App, playlist: i64) -> Result<bool> {
     Ok(complete && linked.is_empty())
 }
 
+/// Write down which video a linked song came from, as for the person's own: if the file is ever
+/// lost, it can come back (#101).
+async fn keep_source(s: &Server, account: i64, stored: &str, path: String) -> Result<()> {
+    let Some((video, _)) = stored
+        .strip_prefix("youtube-")
+        .and_then(|name| name.rsplit_once('.'))
+    else {
+        return Ok(());
+    };
+    let source = format!("youtube:{video}");
+    s.store
+        .facts
+        .write(move |c| {
+            c.execute(
+                "INSERT INTO publication_intents(library_id,source,path,created_at_ms)
+                 SELECT library_id,?,?,? FROM account_libraries WHERE account_id=? AND access='owner'
+                 ON CONFLICT DO NOTHING",
+                params![source, path, now_ms(), account],
+            )?;
+            Ok(())
+        })?
+        .await?;
+    Ok(())
+}
+
 async fn share(
     s: &Server,
     who: &Credential,
@@ -406,15 +431,16 @@ async fn share(
         let artist = files::sanitize(credit);
         let stem = files::sanitize(&format!("{credit} - {}", tags.title));
         let folder = to.join(&artist);
-        let name = blocking(move || {
+        let (name, path) = blocking(move || {
             let name = match known {
                 Some(name) => name,
                 None => files::adopt(&music, &from, &path)?,
             };
-            files::link_shared(&music, &to, &name, &artist, &stem)?;
-            Ok(name)
+            let path = files::link_shared(&music, &to, &name, &artist, &stem)?;
+            Ok((name, path))
         })
         .await?;
+        keep_source(s, person.account, &name, path).await?;
         stored.insert(file, name);
         targets.extend(scan::scan_target(person.library, &person.root, &folder));
         linked.push(Linked {

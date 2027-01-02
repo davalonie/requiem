@@ -1875,6 +1875,9 @@
    "/api/mixed-playlists/{}/members",
    "/api/people",
    "/api/playlists/{}/share",
+   "/api/recover",
+   "/api/recover/songs",
+   "/api/recover/{}",
    "/api/updates",
    "/api/{}/{}"
   ],

@@ -5,7 +5,7 @@ use super::*;
 use axum::http::Method;
 use std::time::{Duration, Instant};
 
-async fn lab(log: &std::path::Path) -> Lab {
+pub(super) async fn lab(log: &std::path::Path) -> Lab {
     let log = log.to_owned();
     Lab::new_with(None, move |cfg| {
         cfg.sources.youtube = vec!["stream".into(), "persist".into()];
@@ -20,11 +20,11 @@ async fn lab(log: &std::path::Path) -> Lab {
     .await
 }
 
-fn order(video: &str, title: &str) -> Value {
+pub(super) fn order(video: &str, title: &str) -> Value {
     json!({"videoId": video, "artist": "Ola Lenta", "title": title})
 }
 
-async fn start(lab: &Lab, token: &str, body: Value) -> String {
+pub(super) async fn start(lab: &Lab, token: &str, body: Value) -> String {
     let (status, v) = lab
         .json(Method::POST, "/api/download", token, Some(body))
         .await;
@@ -34,7 +34,7 @@ async fn start(lab: &Lab, token: &str, body: Value) -> String {
 }
 
 /// The job's status once it is no longer pending or running.
-async fn settled(lab: &Lab, token: &str, job: &str) -> Value {
+pub(super) async fn settled(lab: &Lab, token: &str, job: &str) -> Value {
     let begin = Instant::now();
     loop {
         let (status, v) = lab
@@ -63,7 +63,7 @@ async fn running(lab: &Lab, token: &str, job: &str) {
     }
 }
 
-fn fetched(log: &std::path::Path) -> Vec<String> {
+pub(super) fn fetched(log: &std::path::Path) -> Vec<String> {
     std::fs::read_to_string(log)
         .unwrap_or_default()
         .lines()

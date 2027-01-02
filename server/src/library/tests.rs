@@ -47,6 +47,8 @@ pub(crate) type Call = (String, String, Vec<(String, String)>);
 pub(crate) struct Nd {
     music: std::path::PathBuf,
     pub(crate) songs: Mutex<Vec<Value>>,
+    /// Songs whose file went missing: Navidrome keeps them, and gives them back their id.
+    pub(crate) missing: Mutex<Vec<Value>>,
     /// Songs `getSong` knows and no search returns: the ones only a history names.
     pub(crate) heard: Mutex<HashSet<String>>,
     starred: Mutex<HashSet<(String, String)>>,
@@ -93,12 +95,18 @@ impl Nd {
     /// The fixture's scanner: new tagged files become songs, removed files stop being listed.
     pub(crate) async fn scan(&self) {
         let mut songs = self.songs.lock().await;
-        songs.retain(|s| {
+        let mut missing = self.missing.lock().await;
+        let (there, gone): (Vec<Value>, Vec<Value>) = songs.drain(..).partition(|s| {
             s["_file"] != json!(true)
                 || library_root(self, s["_lib"].as_i64().unwrap())
                     .join(s["_path"].as_str().unwrap())
                     .exists()
         });
+        *songs = there;
+        missing.extend(gone.into_iter().map(|mut s| {
+            s["_missed"] = json!(jiff::Timestamp::now().to_string());
+            s
+        }));
         for user in &USERS {
             let root = library_root(self, user.library);
             let Ok(folders) = fs::read_dir(&root) else {
@@ -126,7 +134,12 @@ impl Nd {
                     let Some(tag) = tagged.primary_tag().or_else(|| tagged.first_tag()) else {
                         continue;
                     };
-                    let id = format!("s-{}-{}", user.library, songs.len());
+                    let same =
+                        |s: &Value| s["_lib"] == json!(user.library) && s["_path"] == json!(rel);
+                    let id = match missing.iter().position(same) {
+                        Some(i) => missing.remove(i)["id"].as_str().unwrap().to_owned(),
+                        None => format!("s-{}-{}", user.library, songs.len() + missing.len()),
+                    };
                     // Whole seconds, cut off, as Navidrome reports them.
                     let seconds = tagged.properties().duration().as_secs();
                     songs.push(json!({"id":id,"title":tag.title(),"artist":tag.artist(),"album":tag.album(),
@@ -176,6 +189,28 @@ async fn handle(
             {"id":u.library,"name":u.name,"path":library_root(&nd,u.library)}]}),
         )
         .into_response();
+    }
+    if path == "/api/missing" || path == "/api/song" {
+        assert_eq!(bearer, "Bearer native-technical");
+        let params: std::collections::HashMap<String, String> =
+            serde_urlencoded::from_str(uri.query().unwrap_or("")).unwrap();
+        let number = |k: &str| params[k].parse::<usize>().unwrap();
+        let (lost, library) = (path == "/api/missing", number("library_id") as i64);
+        let list = if lost { &nd.missing } else { &nd.songs };
+        let list = list.lock().await;
+        let page: Vec<Value> = list
+            .iter()
+            .filter(|s| s["_lib"] == json!(library))
+            .skip(number("_start"))
+            .take(number("_end") - number("_start"))
+            .map(|s| {
+                json!({"id":s["id"],"libraryId":library,"path":s["_path"],"title":s["title"],
+                "artist":s["artist"],"album":s["album"],"albumArtist":s["artist"],"trackNumber":3,
+                "discNumber":1,"size":1000,"missing":lost,"updatedAt":s["_missed"].as_str().unwrap_or(""),
+                "participants":{"artist":[{"id":"x","name":s["artist"]}]}})
+            })
+            .collect();
+        return Json(json!(page)).into_response();
     }
     if let Some(id) = path.strip_prefix("/api/song/") {
         assert_eq!(bearer, "Bearer native-technical");

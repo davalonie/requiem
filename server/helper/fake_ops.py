@@ -205,8 +205,9 @@ def music(op, Failure):
 def downloads(op, Failure):
     """Stands in for yt-dlp's download: one second of AAC and a JPEG thumbnail made by ffmpeg.
     Ids starting with gone fail for good, flaky fail for now, blip fail for now their first two
-    times (counted in the log), slow take five seconds (checking for cancellation) and big go
-    over the size limit. Each call is logged, one id per line."""
+    times (counted in the log), block is refused its first time as YouTube does to who asks too
+    much, slow take five seconds (checking for cancellation) and big go over the size limit.
+    Each call is logged, one id per line."""
 
     @op("download")
     def download(job, args):
@@ -224,6 +225,10 @@ def downloads(op, Failure):
             with open(log) as f:
                 if f.read().split().count(video) <= 2:
                     raise Failure("transient", "provider unreachable", True)
+        if video.startswith("block") and log:
+            with open(log) as f:
+                if f.read().split().count(video) <= 1:
+                    raise Failure("limited", "the provider asks for fewer requests", True)
         if video.startswith("flaky"):
             raise Failure("transient", "provider unreachable", True)
         if video.startswith("big"):

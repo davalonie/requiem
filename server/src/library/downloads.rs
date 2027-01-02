@@ -129,6 +129,28 @@ pub(crate) struct Order {
     pub(crate) track: Option<u32>,
     pub(crate) disc: Option<u32>,
     pub(crate) date: Option<String>,
+    /// A song that comes back (#101): where its file was, and the tags it had when they are known.
+    pub(crate) back: Option<Back>,
+}
+
+#[derive(Clone)]
+pub(crate) struct Back {
+    pub(crate) path: String,
+    pub(crate) tags: Option<tag::Tags>,
+    pub(crate) since: Option<i64>,
+    /// The same song in other people's libraries, lost too, from the oldest to the newest.
+    pub(crate) others: Vec<Place>,
+}
+
+/// One of the places where a lost song was (see `recover`).
+#[derive(Clone, Debug)]
+pub(crate) struct Place {
+    pub(crate) library: i64,
+    pub(crate) navidrome: i64,
+    pub(crate) root: std::path::PathBuf,
+    pub(crate) path: String,
+    /// Since when Navidrome knew it there.
+    pub(crate) since: Option<i64>,
 }
 
 fn job_not_found() -> ApiError {
@@ -572,6 +594,9 @@ pub(crate) struct Published {
     /// The artist folder inside the library, where a scan should look.
     pub(crate) folder: String,
     pub(crate) size: Option<i64>,
+    /// Where it is, relative to the library, and whether the provider was asked for it.
+    pub(crate) path: String,
+    pub(crate) fetched: bool,
 }
 
 /// Fetch (or reuse the stored copy of) one video, tag it and link it into the person's library,
@@ -633,9 +658,14 @@ pub(crate) async fn publish(
         release(stored).await;
         return Err(e.into());
     }
-    let artist = files::sanitize(&order.artist);
-    let stem = files::sanitize(&format!("{} - {}", order.artist, order.title));
-    let Ok(name) = files::library_name(&stem, &stored) else {
+    let named = match &order.back {
+        Some(back) => files::same_name(&back.path, &stored),
+        None => {
+            let stem = files::sanitize(&format!("{} - {}", order.artist, order.title));
+            files::library_name(&stem, &stored).map(|name| (files::sanitize(&order.artist), name))
+        }
+    };
+    let Ok((artist, name)) = named else {
         release(stored).await;
         return Err(Stop::Failed("download unavailable".into()));
     };
@@ -644,6 +674,15 @@ pub(crate) async fn publish(
     // from a published song that is not indexed yet.
     let (library, intent_source, intent_path) = (owned.local_id, source.clone(), relative.clone());
     let song = order.clone();
+    // Each place keeps its folder and name, with the format of now.
+    let others: Vec<(Place, String, String)> = (order.back.iter().flat_map(|b| &b.others))
+        .filter_map(|at| {
+            let (folder, name) = files::same_name(&at.path, &stored).ok()?;
+            Some((at.clone(), folder, name))
+        })
+        .collect();
+    let places = others.clone();
+    let mine = order.back.as_ref().and_then(|b| b.since);
     let recorded = s
         .store
         .facts
@@ -653,6 +692,13 @@ pub(crate) async fn publish(
                  ON CONFLICT DO NOTHING",
                 params![library, intent_source, intent_path, now_ms()],
             )?;
+            for (at, folder, name) in &places {
+                c.execute(
+                    "INSERT INTO publication_intents(library_id,source,path,created_at_ms) VALUES(?,?,?,?)
+                     ON CONFLICT DO NOTHING",
+                    params![at.library, intent_source, format!("{folder}/{name}"), now_ms()],
+                )?;
+            }
             photos::youtube::keep_video(c, library, &song.video, &song.title, &song.artist)?;
             if let Some(job) = job {
                 c.execute(
@@ -687,7 +733,20 @@ pub(crate) async fn publish(
         );
         // Not cancellable: the link either happens whole or not at all.
         let linked = tokio::task::spawn_blocking(move || {
-            files::link(&link_music, &root, &link_stored, &link_artist, &link_name)
+            // Somebody who has the song there already, or a folder that cannot be made, stays as is.
+            let elsewhere = |older: bool| {
+                for (at, folder, name) in
+                    others.iter().filter(|(at, ..)| (at.since < mine) == older)
+                {
+                    let _ = files::directory(&at.root, true).and_then(|_| {
+                        files::link(&link_music, &at.root, &link_stored, folder, name)
+                    });
+                }
+            };
+            elsewhere(true);
+            files::link(&link_music, &root, &link_stored, &link_artist, &link_name)?;
+            elsewhere(false);
+            Ok::<(), std::io::Error>(())
         })
         .await;
         if !matches!(linked, Ok(Ok(()))) {
@@ -705,6 +764,8 @@ pub(crate) async fn publish(
         owned,
         folder: artist,
         size,
+        path: relative,
+        fetched: created,
     })
 }
 
@@ -806,6 +867,7 @@ async fn fetch(
     let own = requested.is_empty()
         || requested == tag::DEFAULT_ALBUM
         || meta["album"].as_str() == Some(requested);
+    let own = own && order.back.as_ref().is_none_or(|b| b.tags.is_none());
     let known =
         if order.origin == "youtube_music" && own && edition::is_single(&album, &order.title) {
             let seconds = meta["duration"].as_f64();
@@ -827,6 +889,9 @@ async fn fetch(
         date: order.date.clone(),
         ..tag::Tags::default()
     };
+    if let Some(had) = order.back.as_ref().and_then(|b| b.tags.clone()) {
+        tags = had;
+    }
     if let Some(edition) = known {
         tags.album = edition.album;
         tags.album_artist = Some(edition.album_artist);

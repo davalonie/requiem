@@ -2,8 +2,8 @@ import { writable, get } from 'svelte/store';
 import {parseAlbumRoute} from '../albumRoute.js';
 
 const LAST_VIEW_KEY = 'requiem:last-view';
-const VALID_VIEWS = [...(import.meta.env?.MODE==='android'?['import-review']:[]),'home', 'more', 'search', 'library', 'manual-inbox', 'import-all', 'liked', 'artists', 'playlists', 'jobs', 'settings', 'mixed', 'listening'];
-const MORE_VIEWS = new Set(['more','jobs','settings','listening','manual-inbox']);
+const VALID_VIEWS = [...(import.meta.env?.MODE==='android'?['import-review']:[]),'home', 'more', 'search', 'library', 'manual-inbox', 'import-all', 'liked', 'artists', 'playlists', 'jobs', 'settings', 'mixed', 'listening', 'recover'];
+const MORE_VIEWS = new Set(['more','jobs','settings','listening','manual-inbox','recover']);
 
 const saved = localStorage.getItem(LAST_VIEW_KEY) || 'home';
 const web = import.meta.env?.MODE !== 'android';

@@ -423,7 +423,8 @@ def copy(everything, allow):
     owner = data.stat()
     again = summary["songs_again"]
     archive.text("backup/README.txt", README.format(date=time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()), songs="Lleva toda la música.\n" if everything or not again
-                 else f"No lleva {again} canciones que vinieron de YouTube y se pueden volver a descargar.\n"), owner)
+                 else f"No lleva {again} canciones que vinieron de YouTube. Requiem puede volver a descargarlas (desde la 1.0.0-rc.5):\n"
+                 "Más > Recuperar canciones.\n"), owner)
     archive.text("backup/songs.json", json.dumps({"format": FORMAT, "songs": index}, indent=1), owner)
     for name in [*compose, ".env"]:
         if (project / name).is_file():

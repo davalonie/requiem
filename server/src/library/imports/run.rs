@@ -532,6 +532,7 @@ impl Worker {
                 .get("date")
                 .and_then(Value::as_str)
                 .map(str::to_owned),
+            back: None,
         };
         for attempt in 0..2 {
             if self.run.cancelled.load(Ordering::SeqCst) {

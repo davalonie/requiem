@@ -134,7 +134,11 @@ impl Clients {
     fn library_url(&self, path: &str) -> Url {
         let mut url = self.origin.clone();
         let base = url.path().trim_end_matches('/').to_owned();
+        let (path, query) = path
+            .split_once('?')
+            .map_or((path, None), |(p, q)| (p, Some(q)));
         url.set_path(&format!("{base}/{path}"));
+        url.set_query(query);
         url
     }
 

@@ -51,6 +51,7 @@
   import Collection from './views/Collection.svelte';
   import UpdateNotice from './components/UpdateNotice.svelte';
   import ManualInbox from './views/ManualInbox.svelte';
+  import Recover from './views/Recover.svelte';
   import PhoneImport from './views/PhoneImport.svelte';
   import ImportAll from './views/ImportAll.svelte';
   import {hasPendingLogin} from './lib/spotifyLogin.js';
@@ -69,7 +70,7 @@
     playlists: Playlists, jobs: Downloads, settings: Settings,
     mixed: MixedPlaylists, listening: Listening,
     ...(mobile?{'import-review':PhoneImport}:{}),
-    'manual-inbox': ManualInbox, 'import-all': ImportAll,
+    'manual-inbox': ManualInbox, 'import-all': ImportAll, recover: Recover,
   };
 
   let mainEl, displayed=null;

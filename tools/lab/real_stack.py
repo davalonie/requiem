@@ -71,10 +71,12 @@ class Stack:
 
     def start_navidrome(self, image: str | None = None):
         music = self.music
+        # As in compose.yaml: Navidrome's own first library is apart, and each person's is added to it.
+        (music / "shared").mkdir(exist_ok=True)
         subprocess.run([*DOCKER, "run", "-d", "--name", self.container, "--label", LABEL, "--log-driver", "json-file",
                         "--user", f"{os.getuid()}:{os.getgid()}", "-p", f"127.0.0.1:{self.nd_port}:4533",
                         "-v", f"{music}:{music}:ro", "-v", f"{self.temp / 'nd-data'}:/data",
-                        "-e", f"ND_MUSICFOLDER={music}", "-e", "ND_DATAFOLDER=/data", "-e", "ND_LOGLEVEL=warn", "-e", f"TZ={self.timezone}",
+                        "-e", f"ND_MUSICFOLDER={music}/shared", "-e", "ND_DATAFOLDER=/data", "-e", "ND_LOGLEVEL=warn", "-e", f"TZ={self.timezone}",
                         "-e", "ND_SCANNER_SCHEDULE=0", "-e", "ND_SCANNER_WATCHERWAIT=0",
                         "-e", "ND_ENABLEEXTERNALSERVICES=false", "-e", "ND_ENABLEINSIGHTSCOLLECTOR=false",
                         "--memory", "384m", image or self.image], check=True, stdout=subprocess.DEVNULL)

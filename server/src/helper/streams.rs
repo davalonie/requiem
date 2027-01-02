@@ -188,6 +188,11 @@ impl Streams {
         (!left.is_zero()).then_some(left)
     }
 
+    #[cfg(test)]
+    pub(crate) fn forget_pause(&self) {
+        *self.paused.lock().unwrap() = None;
+    }
+
     fn failed(&self, video: &str, failure: Failure) -> Refusal {
         let cause = failure.cause();
         if cause == Cause::Limited {

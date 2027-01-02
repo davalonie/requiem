@@ -4,14 +4,16 @@
   import {currentView,showView} from '../lib/stores/viewStore.js';
   import {getSession,listDownloads} from '../lib/api.js';
   import {loadManualInbox} from '../lib/manualInbox.js';
+  import {loadRecovery} from '../lib/recover.js';
   import {t} from '../lib/i18n.js';
   export let asSheet=false;
   const dispatch=createEventDispatcher();
   function navigate(view){dispatch('navigate');showView(view);}
   const account=getSession()?.username||'';
-  let failures=0,pending=0;
+  let failures=0,pending=0,recovery=null;
   async function refresh(){
-    const [jobs,inbox]=await Promise.allSettled([listDownloads(),loadManualInbox()]);
+    const [jobs,inbox,lost]=await Promise.allSettled([listDownloads(),loadManualInbox(),loadRecovery()]);
+    if(lost.status==='fulfilled')recovery=lost.value;
     // Cancelled by the user does not count: only what went wrong and can be retried.
     if(jobs.status==='fulfilled')failures=(jobs.value.downloads||[]).filter(d=>d.status==='error'||d.status==='timeout').length;
     if(inbox.status==='fulfilled')pending=(inbox.value.items||[]).filter(i=>i.status!=='saved').length;
@@ -34,6 +36,13 @@
       <span><b>{$t('more.pending')}</b><small>{pending?$t('more.pendingCount',{count:pending}):$t('more.pendingNone')}</small></span>
       <i aria-hidden="true" class="ph ph-caret-right go"></i>
     </button>
+    {#if recovery?.missing||recovery?.waiting||recovery?.failed.length}
+      <button class="item" on:click={()=>navigate('recover')}>
+        <i aria-hidden="true" class="ph ph-arrow-counter-clockwise lead"></i>
+        <span><b>{$t('recover.title')}</b><small>{recovery.state==='running'?$t('recover.going',{count:recovery.waiting}):$t('recover.missing',{count:recovery.missing||recovery.failed.length})}</small></span>
+        <i aria-hidden="true" class="ph ph-caret-right go"></i>
+      </button>
+    {/if}
     {#if failures}
       <button class="item" on:click={()=>navigate('jobs')}>
         <i aria-hidden="true" class="ph ph-download-simple lead warn"></i>

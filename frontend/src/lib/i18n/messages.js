@@ -17,6 +17,7 @@ import device from './device.js';
 import detail from './detail.js';
 import stats from './stats.js';
 import misc from './misc.js';
+import recover from './recover.js';
 
-export const areas = {common, account, settings, nav, home, choices, search, player, imports, importReview, playlists, importAll, tracks, library, device, detail, stats, misc};
+export const areas = {common, account, settings, nav, home, choices, search, player, imports, importReview, playlists, importAll, tracks, library, device, detail, stats, misc, recover};
 export default Object.assign({}, ...Object.values(areas));

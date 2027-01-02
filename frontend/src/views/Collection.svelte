@@ -25,11 +25,15 @@
   import {loaders,albumEntry,count} from '../lib/lists.js';
   import {library} from '../lib/api.js';
   import {onMount} from 'svelte';
+  import {loadRecovery,mostlyGone} from '../lib/recover.js';
   import {showView,currentView} from '../lib/stores/viewStore.js';
   import {ALBUM_GRID,albumHash,parseAlbumRoute} from '../lib/albumRoute.js';
   const TABS=[['playlists','search.playlists'],['albums','collection.albums'],['artists','search.artists'],['songs','search.songs'],...(mobile?[['offline','collection.offline']]:desktop?[['offline','kept.title']]:[])];
   const TAB_KEY='requiem:biblioteca';
   const savedTab=()=>{try{const t=localStorage.getItem(TAB_KEY);return TABS.some(([id])=>id===t)?t:'playlists';}catch{return 'playlists';}};
+  // A server restored without its music: said here, where the songs are missed. Once, until the app is opened again.
+  let lost=null;
+  onMount(()=>{loadRecovery().then(v=>{if(mostlyGone(v))lost=v;}).catch(()=>{});});
   let insidePlaylist=false,insideArtist=false,phone=null,phoneAlbum=null;
   let tab=savedTab(),playlistsPane,albums=null,error='',albumFilter='',albumSort='name',detail=null,token=0;
   $: if ($libraryArtist) {tab='artists';phone=null;phoneAlbum=null;detail=null;setAddress('');}
@@ -106,6 +110,8 @@
 {:else}
 <section class="collection" hidden={mobile && (insidePlaylist && tab==='playlists' || insideArtist && tab==='artists' || tab==='liked')}>
   <div class="heading"><h1>{$t('collection.title')}</h1></div>
+  {#if lost}<div class="lost" role="status"><p><b>{$t('recover.missing',{count:lost.missing})}</b> {$t('recover.offer')}</p>
+    <button class="go" on:click={()=>{lost=null;showView('recover');}}>{$t('recover.see')}</button><button on:click={()=>lost=null}>{$t('update.later')}</button></div>{/if}
   {#if tab==='liked'}
     <button class="back" on:click={()=>select(savedTab())}><i aria-hidden="true" class="ph ph-arrow-left"></i> {$t('collection.title')}</button>
   {:else}
@@ -179,4 +185,9 @@
   .album small{color:var(--color-requiem-muted);font-size:.82rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .none{color:var(--color-requiem-muted);padding:32px 8px;text-align:center}
   .retry{text-decoration:underline;margin-left:6px}
+  .lost{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 16px;padding:16px;border-radius:14px;background:#ffffff0d;font-size:.9rem;line-height:1.4}
+  .lost p{flex:1 1 260px;color:var(--color-requiem-muted)}
+  .lost b{color:#fff}
+  .lost button{min-height:40px;padding:0 18px;border-radius:20px;font-weight:600;background:#ffffff14}
+  .lost .go{background:var(--color-requiem-accent);color:#16121d}
 </style>

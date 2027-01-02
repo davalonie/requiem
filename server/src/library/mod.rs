@@ -14,6 +14,9 @@ pub(crate) mod imports;
 mod photos;
 mod preferences;
 mod proxy;
+mod recover;
+#[cfg(test)]
+mod recover_tests;
 mod scan;
 pub(crate) mod shared;
 mod sources;
@@ -98,6 +101,15 @@ pub(crate) fn routes() -> Router<App> {
         .route("/api/downloads", get(downloads::list))
         .route("/api/downloads/{job_id}", delete(downloads::remove))
         .route("/api/downloads/{job_id}/retry", post(downloads::retry))
+        .route(
+            "/api/recover",
+            get(recover::state).post(recover::start).put(recover::go_on),
+        )
+        .route("/api/recover/songs", get(recover::songs))
+        .route(
+            "/api/recover/{video}",
+            post(recover::replace).delete(recover::leave),
+        )
         .layer(axum::extract::DefaultBodyLimit::max(64 * 1024))
 }
 
@@ -159,6 +171,7 @@ pub(crate) struct Library {
     pub(crate) downloads: downloads::Downloads,
     pub(crate) imports: imports::Imports,
     pub(crate) sharing: shared::Sharing,
+    pub(crate) recoveries: recover::Recoveries,
 }
 impl Library {
     pub(crate) fn new(config: &crate::Config) -> Self {
@@ -175,6 +188,7 @@ impl Library {
             ),
             imports: imports::Imports::default(),
             sharing: shared::Sharing::default(),
+            recoveries: recover::Recoveries::default(),
         }
     }
 }

@@ -813,6 +813,36 @@ A YouTube video saved into the person's own library, with 0.X's routes, answers 
   - A synthetic m4a tagged the same way and scanned by Navidrome 0.64.2 in the lab read as
     one album artist, two performers (from ARTISTS), the year from ORIGINALDATE, and a cover.
 
+## Recovering lost songs (#101)
+
+Songs of YouTube whose file is gone, downloaded again into the same place (`library/recover.rs`).
+
+| Route | What it does |
+| --- | --- |
+| `GET /api/recover` | How it goes: `state` (`idle`, `running`, `paused`), `missing` and `total` of YouTube, `waiting`, `done`, `failed`, the song in hand, why it waits and until when (`wait`), why it stopped by itself (`stopped`), and the seconds each song takes (`each`) |
+| `GET /api/recover/songs` | The whole list, with `earlier` for those that were missing before the rest, `without` for those that were not of YouTube, and `empty` when there is nothing in the music folder |
+| `POST /api/recover` | Starts: `leave`, the videos the person does not want, and `empty`, needed with an empty folder |
+| `PUT /api/recover` | `{"on": false}` stops it; `{"on": true}` goes on, also with those that failed |
+| `POST /api/recover/{video}` | `{"with": video}`: another recording for one that failed, in its place |
+| `DELETE /api/recover/{video}` | Gives up on one that failed |
+
+- **What is missing** is a `publication_intents` row of YouTube without its file. Its tags are those Navidrome remembers
+  (`GET /api/missing` with the technical account) or still believes (`GET /api/song`): with a whole library empty it does
+  not mark anything as missing. Songs shared before 1.0.0-rc.5 have no row, and are known by the fixed part of their name.
+- **The same song for Navidrome** is the same path. With another format now, the name changes its ending and Navidrome
+  follows it by its tags.
+- **Everybody at once.** Before any scan, the file is linked into every library that lost it, the oldest copy first.
+  Navidrome takes a song missing in one library and newer in another for one that moved, and changes its owner
+  (`scanner/phase_2_missing_tracks.go`, 0.66.0).
+- **Pace.** One song in the whole server, with 12 to 24 s after each. A limit stops everybody 15 minutes, doubling up to
+  two hours; two songs in a row without an answer, five minutes. What is already in `.store/` is linked without waiting.
+- **Stops by itself** when the disk of the music changes or is full, or the session or the permission ends. A restart
+  leaves it paused: going on needs the person's session.
+- **Covered by** `library::recover_tests`, and `tools/lab/recover_lab.py` with a real Navidrome: everything lost, two
+  people who share songs, a restart half way, a limit, a video that is gone, and the ids, stars, favourites and playlists
+  of both compared.
+- **Checked by hand** on 02-01-2027 with YouTube: a saved video was lost and came back with the same id, size and album.
+
 ## Playlist imports (#85)
 
 A playlist read from Spotify or from the owner's own export, matched against the person's
