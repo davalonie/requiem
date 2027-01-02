@@ -1,5 +1,6 @@
 <script>
   // Keeps a list on this computer, says how it goes and, once it is here, removes it.
+  import {sure} from '../lib/ask.js';
   import {t,tr} from '../lib/i18n.js';
   import {desktop} from '../lib/native.js';
   import {isExternal} from '../lib/externalSongs.js';
@@ -21,7 +22,7 @@
   $: look=!row?'ph-arrow-circle-down':running?'ph-circle-notch animate-spin-slow':row.failed?'ph-warning-circle':'ph-check-circle';
   async function press(){
     const away=row&&(running||!row.failed);
-    if(away&&!confirm(tr('kept.removeAsk',{name:title})))return;
+    if(away&&!await sure(tr('kept.removeAsk',{name:title}),tr('common.remove')))return;
     busy=true;
     try{
       if(away)await desktop.kept.remove(row.key);

@@ -1,4 +1,5 @@
 <script>
+  import {sure} from '../lib/ask.js';
   import {t,tr} from '../lib/i18n.js';
   import {mobile} from '../lib/native.js';
   import PreviewControls from './PreviewControls.svelte';
@@ -132,7 +133,7 @@
   function showFailedDecision(current,id,index){return current?.importId===id && reviewImportItems(current).some(row=>row.index===index);}
   async function removeHistory(){
     const job=$activeImport;
-    if(!job||job.status==='running'||!confirm(tr('review.removeConfirm')))return;
+    if(!job||job.status==='running'||!await sure(tr('review.removeConfirm'),tr('common.delete')))return;
     await call(`/api/import/${job.importId}`,{method:'DELETE',body:JSON.stringify({revision:job.revision})});
     stopPreview();clearImport();await load();
   }

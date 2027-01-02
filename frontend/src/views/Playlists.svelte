@@ -1,4 +1,5 @@
 <script>
+  import {sure} from '../lib/ask.js';
   import {t,tr} from '../lib/i18n.js';
   import MaterialIcon from '../components/MaterialIcon.svelte';
   import {pullRefresh} from '../lib/pullRefresh.js';
@@ -157,7 +158,7 @@
 
   function askRename(p) { renameId = p.id; renameKind = p.kind; renameCurrentName = p.name; renameName = p.name; renameOpen = true; renameDialogEl?.showModal(); }
   async function removeMixed(p) {
-    if (!confirm(tr(p.members ? 'share.leaveConfirm' : 'mixed.deleteConfirm', {name: p.name}))) return;
+    if (!await sure(tr(p.members ? 'share.leaveConfirm' : 'mixed.deleteConfirm', {name: p.name}), tr(p.members ? 'share.leaveShort' : 'playlists.delete'))) return;
     try { await api.remove(await api.playlist(p.id)); await loadPlaylists(); }
     catch (e) { showToast(e.message, 'error'); }
   }
@@ -175,7 +176,7 @@
     }
     const rename = () => askRename(p);
     const remove = async () => {
-      if (!confirm(tr('playlists.deleteConfirm', {name: p.name}))) return;
+      if (!await sure(tr('playlists.deleteConfirm', {name: p.name}), tr('playlists.delete'))) return;
       await libApi('deletePlaylist', { id: p.id });
       await loadPlaylists();
     };

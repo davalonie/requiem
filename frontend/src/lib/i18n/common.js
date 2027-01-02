@@ -15,6 +15,7 @@ export default {
   'common.close': ['Cerrar', 'Close'],
   'common.save': ['Guardar', 'Save'],
   'common.delete': ['Borrar', 'Delete'],
+  'common.remove': ['Quitar', 'Remove'],
   'common.back': ['Atrás', 'Back'],
   'common.return': ['Volver', 'Back'],
   'common.loading': ['Cargando…', 'Loading…'],

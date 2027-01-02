@@ -127,11 +127,10 @@ impl Engine {
     }
 
     fn start(output: Output, authorities: Option<&str>) -> Result<Self, EngineError> {
+        // Nothing of the person's own mpv, nor programs of others.
+        let scripts = [("load-scripts", "no"), ("ytdl", "no")];
         let mut options = vec![
-            // Nothing of the person's own mpv, nor programs of others.
             ("config", "no"),
-            ("load-scripts", "no"),
-            ("ytdl", "no"),
             ("terminal", "no"),
             ("input-default-bindings", "no"),
             ("input-vo-keyboard", "no"),
@@ -157,7 +156,7 @@ impl Engine {
         if let Some(file) = authorities {
             options.push(("tls-ca-file", file));
         }
-        let mpv = Handle::new(&options)?;
+        let mpv = Handle::new(&options, &scripts)?;
         mpv.observe_flag("paused-for-cache", STARVED)?;
         Ok(Self {
             mpv,

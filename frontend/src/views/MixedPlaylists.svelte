@@ -1,4 +1,5 @@
 <script>
+  import {sure} from '../lib/ask.js';
   import {uuid} from '../lib/uuid.js';
   import {t,tr} from '../lib/i18n.js';
   import {coverArtUrl} from '../lib/api.js';
@@ -97,7 +98,7 @@
         <button disabled={busy||!$currentTrack} on:click={()=>act(addCurrent)}>{$t('mixed.addCurrent')}</button>
         <button disabled={busy} on:click={()=>act(async()=>{const r=await api.export(selected);error=tr('mixed.exported',{exported:r.exported,omitted:r.omitted});})}>{$t('mixed.export')}</button>
         <button disabled={busy} on:click={()=>sharing=true}>{$t('share.menu')}</button>
-        <button disabled={busy} on:click={()=>{if(confirm(tr(selected.members?'share.leaveConfirm':'mixed.deleteConfirm',{name:selected.name})))void act(async()=>{await api.remove(selected);selected=null;await load();});}}>{$t(selected.members?'share.leave':'playlists.deletePlaylist')}</button>
+        <button disabled={busy} on:click={async()=>{if(await sure(tr(selected.members?'share.leaveConfirm':'mixed.deleteConfirm',{name:selected.name}),tr(selected.members?'share.leaveShort':'playlists.delete')))void act(async()=>{await api.remove(selected);selected=null;await load();});}}>{$t(selected.members?'share.leave':'playlists.deletePlaylist')}</button>
       </div>
       {#key selected.id}<PlaylistSearch onAdd={addTracks} />{/key}
       </details>

@@ -1,5 +1,6 @@
 <script>
   // «Cuentas» (#21): only for Requiem's administrators; the server checks the role on every call.
+  import {sure} from '../lib/ask.js';
   import {onMount} from 'svelte';
   import {call} from '../lib/api.js';
   import {accountStatus} from '../lib/accounts.js';
@@ -28,9 +29,9 @@
     return row;
   }, tr('accounts.created', {name: username.trim()}));
   const retry = a => act(a.username, () => post(`/api/admin/accounts/${encodeURIComponent(a.username)}/retry`), tr('accounts.retried'));
-  const toggle = a => {
+  const toggle = async a => {
     const off = a.state === 'active';
-    if (off && !confirm(tr('accounts.confirmDisable', {name: a.username}))) return;
+    if (off && !await sure(tr('accounts.confirmDisable', {name: a.username}), tr('accounts.disable'))) return;
     act(a.username, () => post(`/api/admin/accounts/${encodeURIComponent(a.username)}/${off ? 'disable' : 'enable'}`),
       tr(off ? 'accounts.wasDisabled' : 'accounts.wasEnabled', {name: a.username}));
   };

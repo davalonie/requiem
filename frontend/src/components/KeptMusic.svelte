@@ -1,5 +1,6 @@
 <script>
   // «En este equipo»: what was downloaded, which plays with the server away.
+  import {sure} from '../lib/ask.js';
   import {locale,t,tr} from '../lib/i18n.js';
   import {desktop} from '../lib/native.js';
   import {size} from '../platform/desktop/kept.js';
@@ -25,7 +26,7 @@
     if(songs.length)playList(songs.map(s=>({...s,...(r?from(r):{}),_from:r?.title||tr('kept.all')})));
   }
   async function remove(r){
-    if(!confirm(tr('kept.removeAsk',{name:r.title})))return;
+    if(!await sure(tr('kept.removeAsk',{name:r.title}),tr('common.remove')))return;
     try{await desktop.kept.remove(r.key);}catch{showToast(tr('kept.failedRemove'),'error');}
   }
 </script>

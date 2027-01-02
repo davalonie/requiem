@@ -17,6 +17,7 @@ pub struct Code(pub i32);
 impl Code {
     pub const INVALID: Self = Self(sys::mpv_error_MPV_ERROR_INVALID_PARAMETER);
     pub const NO_PLAYER: Self = Self(sys::mpv_error_MPV_ERROR_UNINITIALIZED);
+    const NO_OPTION: Self = Self(sys::mpv_error_MPV_ERROR_OPTION_NOT_FOUND);
 
     pub fn text(self) -> String {
         // SAFETY: mpv answers a static string for every number.
@@ -55,7 +56,8 @@ unsafe impl Send for Handle {}
 unsafe impl Sync for Handle {}
 
 impl Handle {
-    pub fn new(options: &[(&str, &str)]) -> Result<Self, Code> {
+    /// `extras`: what this libmpv may have been built without, and then there is nothing to set.
+    pub fn new(options: &[(&str, &str)], extras: &[(&str, &str)]) -> Result<Self, Code> {
         // SAFETY: a static string. GTK adopts the locale of the system when it starts, and with a decimal comma
         // libmpv refuses to be created. On Windows nobody does.
         #[cfg(unix)]
@@ -68,12 +70,18 @@ impl Handle {
             ctx,
             waiting: Mutex::new(()),
         };
-        for (name, value) in options {
+        let set = |name: &str, value: &str| {
             let (name, value) = (text(name)?, text(value)?);
             // SAFETY: both strings outlive the call, which copies them.
             check(unsafe {
                 sys::mpv_set_option_string(ctx.as_ptr(), name.as_ptr(), value.as_ptr())
-            })?;
+            })
+        };
+        for (name, value) in extras {
+            set(name, value).or_else(|e| if e == Code::NO_OPTION { Ok(()) } else { Err(e) })?;
+        }
+        for (name, value) in options {
+            set(name, value)?;
         }
         // SAFETY: created above and not initialised yet.
         check(unsafe { sys::mpv_initialize(ctx.as_ptr()) })?;

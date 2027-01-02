@@ -1,4 +1,5 @@
 <script>
+  import {sure} from '../lib/ask.js';
   import {t,tr} from '../lib/i18n.js';
   import {mobile,mobileImport} from '../lib/native.js';
   import {onMount} from 'svelte';
@@ -37,7 +38,7 @@
   }
   async function act(item,action) {
     if(busy)return;
-    if(action==='delete'&&!confirm(tr('inbox.removeConfirm',{title:item.track.title})))return;
+    if(action==='delete'&&!await sure(tr('inbox.removeConfirm',{title:item.track.title}),tr('common.remove')))return;
     const session=getSession();generation++;loadController?.abort();busy=item.id;error='';notice='';rowErrors={...rowErrors,[item.id]:''};
     controller=new AbortController();
     const timer=setTimeout(()=>controller?.abort(),360000);

@@ -14,7 +14,7 @@
   import {saveSheet,startSaving} from './lib/saveSong.js';
   import {playlistPickerState,closePlaylistPicker} from './lib/stores/playlistPickerStore.js';
   function phoneBack(event){
-    const dialog=document.querySelector('dialog[open]');
+    const dialog=[...document.querySelectorAll('dialog[open]')].at(-1);
     const pane=mainEl?.querySelector(':scope > div:not([hidden])');
     const back=pane?.querySelector('[data-phone-back], button[data-back]');
     if(dialog)dialog.close();
@@ -50,6 +50,7 @@
   import Home from './views/Home.svelte';
   import Collection from './views/Collection.svelte';
   import UpdateNotice from './components/UpdateNotice.svelte';
+  import AskDialog from './components/AskDialog.svelte';
   import ManualInbox from './views/ManualInbox.svelte';
   import Recover from './views/Recover.svelte';
   import PhoneImport from './views/PhoneImport.svelte';
@@ -192,6 +193,7 @@
     {/key}{/if}
 
     <UpdateNotice />
+    <AskDialog />
     {#if mobile}<PhoneSnackbar />{:else}
     <div id="toast-container" class="fixed top-4 right-4 z-300 flex flex-col gap-2 pointer-events-none">
       <Toasts />

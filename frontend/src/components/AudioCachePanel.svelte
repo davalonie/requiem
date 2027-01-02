@@ -1,6 +1,7 @@
 <script>
   // «Copias de audio en el servidor» (#84): what the server keeps to avoid asking a provider twice.
   // Only for administrators; a server without this route (0.X) shows nothing.
+  import {sure} from '../lib/ask.js';
   import {onMount} from 'svelte';
   import {call} from '../lib/api.js';
   import {t, tr} from '../lib/i18n.js';
@@ -13,7 +14,7 @@
     try { status = await call(path); } catch { status = null; }
   }
   async function clear() {
-    if (busy || !confirm(tr('audioCache.confirm'))) return;
+    if (busy || !await sure(tr('audioCache.confirm'), tr('audioCache.clear'))) return;
     busy = true; message = ''; failed = false;
     try {
       const done = await call(path, {method: 'DELETE'});

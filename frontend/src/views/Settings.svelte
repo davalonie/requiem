@@ -1,6 +1,7 @@
 <script>
   // Ajustes y cuenta, in the same order as the app: Reproduccion, Servidor, Buscar, Biblioteca, Cuenta. The phone-only
   // sections of the app (cache, data saving, music on the phone, Android Auto) have nothing to set in a browser.
+  import {sure} from '../lib/ask.js';
   import DeviceSettings from '../components/DeviceSettings.svelte';
   import AccountsPanel from '../components/AccountsPanel.svelte';
   import SwitchRow from '../components/SwitchRow.svelte';
@@ -59,7 +60,7 @@
 
   let logoutError='';
   async function doLogout(){
-    if(!confirm(tr('settings.logoutConfirm',{app:APP_NAME})))return;
+    if(!await sure(tr('settings.logoutConfirm',{app:APP_NAME}),tr('settings.logout')))return;
     closePlayer();logoutError='';
     try{await logout();setSession(null);location.reload();}
     catch{logoutError=tr('settings.logoutError');}

@@ -1,4 +1,5 @@
 <script>
+  import {showToast} from '../lib/stores/toastStore.js';
   import {locale,t,tr} from '../lib/i18n.js';
   import {pullRefresh} from '../lib/pullRefresh.js';
   import { onMount } from 'svelte';
@@ -39,14 +40,14 @@
       await deleteDownload(id);
       dbDownloads = dbDownloads.filter(d => d.id !== id);
       activeJobs.update(jobs => jobs.filter(j => j.id !== id));
-    } catch (err) { alert(tr('downloads.deleteFailed', {error: err.message})); }
+    } catch (err) { showToast(tr('downloads.deleteFailed', {error: err.message}), 'error'); }
   }
 
   async function cancel(id) {
     try {
       await cancelJob(id);
       activeJobs.update(jobs => jobs.map(j => j.id === id ? { ...j, status: 'cancelled' } : j));
-    } catch (err) { alert(tr('downloads.cancelFailed', {error: err.message})); }
+    } catch (err) { showToast(tr('downloads.cancelFailed', {error: err.message}), 'error'); }
   }
 
   async function retry(job) {
@@ -56,7 +57,7 @@
       dbDownloads = dbDownloads.filter(d => d.id !== job.id);
       activeJobs.update(jobs => jobs.filter(j => j.id !== job.id));
       trackJob(jobId, job.artist, job.title);
-    } catch (err) { alert(tr('downloads.retryFailed', {error: err.message})); }
+    } catch (err) { showToast(tr('downloads.retryFailed', {error: err.message}), 'error'); }
   }
 
   const ACTIVE_STATUSES = new Set(['pending','downloading','tagging','scanning']);

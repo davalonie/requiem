@@ -1,4 +1,5 @@
 <script>
+  import {sure} from '../lib/ask.js';
   import {locale,t,tr} from '../lib/i18n.js';
   import MaterialIcon from './MaterialIcon.svelte';
   import {mobile} from '../lib/native.js';
@@ -57,7 +58,7 @@
     if (!track) return;
     const selected = track;
     const deleteFile = async () => {
-      if (!confirm(tr('player.deleteConfirm', {title: selected.title}))) return;
+      if (!await sure(tr('player.deleteConfirm', {title: selected.title}), tr('common.remove'))) return;
       // On the phone the native player is closed first, as the Kotlin app did: it must not keep playing a deleted file.
       if (mobile) { await command('close'); expandedPlayerOpen.set(false); }
       try { await deleteTrack(selected.id); expandedPlayerOpen.set(false); }

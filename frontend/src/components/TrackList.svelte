@@ -1,4 +1,5 @@
 <script>
+  import {sure} from '../lib/ask.js';
   import {t,tr} from '../lib/i18n.js';
   import {artSize} from '../lib/api.js';
   import NowPlayingMark from './NowPlayingMark.svelte';
@@ -144,7 +145,7 @@
 
   // Says what went and keeps the failed songs selected; Reintentar sends only those again.
   async function bulkDelete(targets = songs.filter((_, i) => selected.has(i))) {
-    if (!targets.length || deleting || !confirm(deleteConfirm(new Set(targets.map(s => s.id)).size))) return;
+    if (!targets.length || deleting || !await sure(deleteConfirm(new Set(targets.map(s => s.id)).size), tr('common.remove'))) return;
     deleting = true;
     const result = await deleteEach(targets, apiDeleteTrack);
     deleting = false;
@@ -169,7 +170,7 @@
     e.stopPropagation();
     if (rowMenu || isExternal(song)) { void songMenu(e.currentTarget, song, {extra: rowMenu?.(song, i) ?? [], onChange: () => onRefresh?.()}); return; }
     const deleteFile = async () => {
-      if (!confirm(tr('player.deleteConfirm', {title: song.title}))) return;
+      if (!await sure(tr('player.deleteConfirm', {title: song.title}), tr('common.remove'))) return;
       try { await apiDeleteTrack(song.id); onRefresh?.(); }
       catch (err) { showToast(tr('player.deleteFailed', {error: err.message}), 'error'); }
     };
