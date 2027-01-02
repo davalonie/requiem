@@ -10,6 +10,37 @@ on:
 permissions:
   contents: read
 jobs:
+  sonda: # TEMPORAL
+    if: contains(inputs.only, 'sonda')
+    runs-on: macos-15-intel
+    env:
+      REQUIEM_LIBMPV: ${{ github.workspace }}/src-tauri/libmpv
+      DYLD_FALLBACK_LIBRARY_PATH: ${{ github.workspace }}/src-tauri/libmpv
+      RUSTFLAGS: -C link-arg=-Wl,-rpath,${{ github.workspace }}/src-tauri/libmpv
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: {persist-credentials: false}
+      - run: |
+          tools/app/libmpv.sh macos
+          cd src-tauri
+          cargo test -q -p tauri-plugin-playback --test desktop_tls --locked --no-run
+          exe=$(cargo test -p tauri-plugin-playback --test desktop_tls --locked --no-run 2>&1 | sed -n 's/.*(\(.*\))$/\1/p' | tail -1); echo "$exe"
+          for way in "" "--test-threads=1"; do
+            bad=0; for i in $(seq 15); do "$exe" -q $way >/tmp/out 2>&1 || { bad=$((bad+1)); tail -5 /tmp/out; }; done; echo "RESULTADO '$way': $bad de 15 mal"
+          done
+          sleep 15
+          for f in $(ls ~/Library/Logs/DiagnosticReports/*.ips /Library/Logs/DiagnosticReports/*.ips 2>/dev/null | head -4); do echo "== $f"; python3 - "$f" <<'P'
+          import json,sys
+          head,body=open(sys.argv[1]).read().split("\n",1); d=json.loads(body)
+          print(d.get("exception"), d.get("termination"), d.get("asi"))
+          images=d["usedImages"]
+          for t in d["threads"]:
+              if t.get("triggered") or any("tls" in (f.get("symbol") or "") or "psa" in (f.get("symbol") or "") for f in t["frames"]):
+                  print("THREAD", t.get("name"), "TRIGGERED" if t.get("triggered") else "")
+                  for f in t["frames"][:22]: print("   ", images[f["imageIndex"]].get("name"), f.get("symbol"), f.get("imageOffset"))
+          P
+          done
+
   macos:
     if: contains(inputs.only, 'macos')
     uses: ./.github/workflows/app-macos.yml
