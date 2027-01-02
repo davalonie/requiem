@@ -137,24 +137,37 @@ class Windows:
     def uninstall(self) -> None:
         subprocess.run([str(self.home / "uninstall.exe"), "/S"], check=True, timeout=120)
 
+    def debuggable(self) -> None:
+        """WebView2 reads this beside what the app asks for. Its variable of the environment is not heard by an app that runs as
+        administrator, like everything in a computer of GitHub."""
+        import winreg
+        key = r"SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
+        with winreg.CreateKeyEx(winreg.HKEY_LOCAL_MACHINE, key) as made:
+            winreg.SetValueEx(made, self.EXE, 0, winreg.REG_SZ, f"--remote-debugging-port={self.PORT}")
+
     def open(self) -> None:
-        arguments = f"--remote-debugging-port={self.PORT} --lang=es-ES"
-        env = {**os.environ, "REQUIEM_SILENT": "1", "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": arguments}
+        env = {**os.environ, "REQUIEM_SILENT": "1"}
         with open(self.pictures / "app.log", "ab") as log:
             subprocess.Popen([str(self.home / self.EXE)], env=env, stdout=log, stderr=log)
 
     def attach(self) -> None:
         """The page of an app that has just opened."""
+        why = None
+
         def found():
+            nonlocal why
             try:
                 self.browser = self.play.chromium.connect_over_cdp(f"http://127.0.0.1:{self.PORT}")
-            except Exception:  # noqa: BLE001 - not listening yet
+            except Exception as error:  # noqa: BLE001 - not listening yet
+                why = error
                 return False
             pages = [p for c in self.browser.contexts for p in c.pages if "requiem" in p.url]
             self.page = pages[0] if pages else None
             return self.page is not None
         if not wait(found, 40, 0.5):
-            raise RuntimeError("its page was not found")
+            views = subprocess.run(["powershell", "-Command", "(Get-CimInstance Win32_Process -Filter \"name='msedgewebview2.exe'\").CommandLine"],
+                                   capture_output=True, text=True).stdout
+            raise RuntimeError(f"its page was not found: {why}\n{views[:1500]}")
         self.page.set_default_timeout(15_000)
 
     def alive(self) -> int:
@@ -369,6 +382,7 @@ def main(argv: list[str]) -> int:
     try:
         served = Served(json.loads(os.environ["REQUIEM_LAB_SERVE"]))
         app = Windows(pictures)
+        app.debuggable()
         app.install(Path(argv[1]).resolve())
         use(report, app, served)
     except Exception as error:  # noqa: BLE001 - a crash is a failed run, with what passed before it
