@@ -24,6 +24,7 @@ import sys
 import threading
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -134,7 +135,7 @@ class Windows:
         self.home = Path(os.environ["LOCALAPPDATA"]) / "Requiem"
         self.play = sync_playwright().start()
         self.browser = self.page = None
-        self.loop = asyncio.new_event_loop()
+        self.thread = ThreadPoolExecutor(1)  # Playwright has its own loop in this one.
 
     def install(self, setup: Path) -> None:
         subprocess.run([str(setup), "/S"], check=True, timeout=300)
@@ -230,7 +231,7 @@ class Windows:
             return {"app": session.source_app_user_model_id, "status": {4: "playing", 5: "paused"}.get(int(status), int(status)), "title": song.title,
                     "artist": song.artist, "album": song.album_title, "cover": song.thumbnail is not None,
                     "at": line.position.total_seconds(), "length": line.end_time.total_seconds()}
-        return self.loop.run_until_complete(read())
+        return self.thread.submit(asyncio.run, read()).result(20)
 
     def press(self, key: str) -> None:
         async def ask():
@@ -241,7 +242,7 @@ class Windows:
                 await session.try_change_playback_position_async(int(float(key[3:]) * 10_000_000))
             else:
                 await getattr(session, {"play": "try_play_async", "pause": "try_pause_async", "next": "try_skip_next_async"}[key])()
-        self.loop.run_until_complete(ask())
+        self.thread.submit(asyncio.run, ask()).result(20)
 
 
 def either(spanish: str, english: str) -> re.Pattern:

@@ -81,7 +81,11 @@ export function createIphone({ask, listen, kept, fetch, storage, reload}) {
   }
 
   const jobs = followJobs({
-    ask: id => get('/api/status/' + encodeURIComponent(id)),
+    async ask(id) {
+      const {status, text: said} = await request({path: '/api/status/' + encodeURIComponent(id)});
+      if (status === 404) return {status: 'error'}; // The server forgot it: nobody will end it.
+      return status === 200 ? JSON.parse(said) : null;
+    },
     load: () => read('jobs', {}), save: now => write('jobs', now),
     ended({title, status, error}) {
       const done = status === 'done';
