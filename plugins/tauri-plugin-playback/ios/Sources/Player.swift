@@ -23,6 +23,8 @@ final class Player: NSObject {
   private var saidReady = false
   private var saidFailed = false
   private var last: String?
+  /// How far the current song was heard, in ms. Once an item is over, it no longer says it.
+  private var reached = 0
   private var song: [String: Any] = [:]
   private var watching: [NSKeyValueObservation] = []
   private var watchingItems: [NSKeyValueObservation] = []
@@ -105,6 +107,7 @@ final class Player: NSObject {
       saidReady = false
       saidFailed = false
       last = nil
+      reached = 0
       let prepared = loads[1]
       loads = [prepared]
       player.advanceToNextItem()
@@ -130,6 +133,7 @@ final class Player: NSObject {
     saidReady = false
     saidFailed = false
     last = nil
+    reached = 0
     player.pause()
     player.removeAllItems()
   }
@@ -165,6 +169,7 @@ final class Player: NSObject {
       DispatchQueue.main.async {
         guard let self, self.loads.first?.load == current.load, done else { return }  // Another seek is on its way.
         self.seeking = false
+        self.reached = self.position()
         if self.wanted { self.start() }
         self.place()
         self.say(self.wanted ? "progress" : "paused")
@@ -207,6 +212,7 @@ final class Player: NSObject {
     ticker = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 2), queue: .main) {
       [weak self] _ in
       guard let self, self.player.timeControlStatus == .playing, !self.seeking, self.startAt == nil else { return }
+      self.reached = self.position()
       self.say("progress")
     }
     let center = NotificationCenter.default
@@ -272,6 +278,7 @@ final class Player: NSObject {
     saidReady = false
     saidFailed = false
     last = nil
+    reached = 0
     tell(Heard(type: "transitioned", load: loads[0].load))
     opened(loads[0].load)
     flow()
@@ -290,8 +297,8 @@ final class Player: NSObject {
 
   /// It stopped long before its end: the connection was lost.
   private func cut(_ item: AVPlayerItem) -> Bool {
-    guard let at = ms(item.currentTime()), let whole = ms(item.duration) else { return false }
-    return at + 3_000 < whole
+    guard let whole = ms(item.duration) else { return false }
+    return reached + 3_000 < whole
   }
 
   @objc private func stopped(_ note: Notification) {
@@ -303,9 +310,11 @@ final class Player: NSObject {
   private func failed(_ error: Error?) {
     guard let load = loads.first?.load, !saidFailed else { return }
     saidFailed = true
-    let at = position()
+    let at = startAt.flatMap { ms($0) } ?? reached
+    // Not to go on to the next one: Core asks for this one again, or for another.
+    loads = Array(loads.prefix(1))
     watchingItems = []
-    player.removeAllItems()  // Not to go on to the next one: this one is asked for again.
+    player.removeAllItems()
     let why = error as NSError?
     NSLog("requiem: a song stopped: \(why?.domain ?? "-") \(why?.code ?? 0) \((why?.userInfo[NSUnderlyingErrorKey] as? NSError)?.code ?? 0)")
     let format: [AVError.Code] = [

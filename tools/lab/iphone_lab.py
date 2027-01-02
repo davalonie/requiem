@@ -156,6 +156,17 @@ def use(report: Report, phone: Iphone, served: Served) -> None:
     check("and with another app in front", phone.sounds(TITLES[2], SECONDS + 15), phone.now())
     phone.do("open")
 
+    # The server goes away in the middle of a song, and comes back.
+    check("the last one", phone.sounds(TITLES[3], SECONDS + 15), phone.now())
+    served.ask("off")
+    time.sleep(22)
+    at = phone.now()
+    phone.picture("4-cut")
+    served.ask("on")
+    check("a song that was cut goes on, and it is the same", phone.sounds(TITLES[3], 30) and phone.now()["position"] >= at["position"], [at, phone.now()])
+    phone.tap(TITLES[2])
+    phone.sounds(TITLES[2])
+
     phone.tap("Pausar", kind="button")
     check("it pauses", wait(lambda: not phone.now()["playing"], 6, 0.3), phone.now())
     held = phone.now()

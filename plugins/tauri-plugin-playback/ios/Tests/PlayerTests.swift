@@ -38,14 +38,25 @@ final class PlayerTests: XCTestCase {
   private func said(_ type: String, _ load: String) -> Heard? { heard.last { $0.type == type && $0.load == load } }
 
   func testASongStartsWhereItIsAskedAndTheNextOneFollows() throws {
-    player.run(Told(type: "load", load: "a", media: try song(3), positionMs: 1_500, play: true))
+    player.run(Told(type: "load", load: "a", media: try song(8), positionMs: 6_500, play: true))
     player.run(Told(type: "preload", load: "b", media: try song(1)))
-    waits("it is ready") { self.said("ready", "a")?.durationMs == 3_000 }
+    waits("it is ready") { self.said("ready", "a")?.durationMs == 8_000 }
     waits("it plays") { self.said("playing", "a") != nil }
-    XCTAssertGreaterThanOrEqual(try XCTUnwrap(said("playing", "a")?.positionMs), 1_400)
+    XCTAssertGreaterThanOrEqual(try XCTUnwrap(said("playing", "a")?.positionMs), 6_400)
     waits("the next one follows") { self.said("transitioned", "b") != nil }
     waits("and ends") { self.said("ended", "b") != nil }
     XCTAssertNil(said("ended", "a"))
+    XCTAssertNil(heard.first { $0.type == "failed" })
+  }
+
+  func testThePreparedOnePlaysAtOnceWhenItIsAskedFor() throws {
+    player.run(Told(type: "load", load: "a", media: try song(20), positionMs: 0, play: true))
+    let next = try song(20)
+    player.run(Told(type: "preload", load: "b", media: next))
+    waits("it plays") { self.said("playing", "a") != nil }
+    player.run(Told(type: "load", load: "b", media: next, positionMs: 0, play: true))
+    waits("the other plays") { self.said("playing", "b") != nil }
+    XCTAssertNil(said("transitioned", "b"), "nobody asked for that news")
     XCTAssertNil(heard.first { $0.type == "failed" })
   }
 
