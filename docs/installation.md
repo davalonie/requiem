@@ -186,23 +186,79 @@ replaced once it exists:
 `secrets/oidc-client-secret` (Authentik) is yours to bring. `secrets/backup.key` is only needed by
 `tools/release/deploy.py` for its encrypted backups; see [tools.md](tools.md#release).
 
-| Folder | Contents | Back it up |
+| Folder | Contents | In the copy |
 | --- | --- | --- |
-| `runtime/data/` | Requiem's database, its key, and `cache.db`, which is made again if missing | Yes, with Requiem stopped |
-| `runtime/navidrome/` | Navidrome's accounts, playlists, favourites and ratings | Yes, with Navidrome stopped |
-| `runtime/keys/`, `secrets/`, `.env`, `config/` | Keys and configuration | Yes, apart from the music |
-| `runtime/music/` | The songs | Yes, with a tool that keeps hard links (`rsync -aH`, `tar`) |
+| `runtime/data/` | Requiem's database and its key. `cache.db` is made again if missing | The database and the key |
+| `runtime/navidrome/` | Navidrome's accounts, playlists, favourites, ratings and uploaded covers | Yes, apart from its cache |
+| `runtime/keys/`, `secrets/`, `.env`, `config/`, the Compose files in use | Keys and configuration | Yes |
+| `runtime/music/` | The songs | Those that cannot be downloaded again, or all with `--con-musica` |
 | `runtime/cache/` | Copies the server makes again | No |
 
+### Backing up
+
+`requiem-backup.sh` makes **one `.tar.gz` with everything needed to restore**, while people listen or with Requiem
+stopped. Download it next to `compose.yaml`. It also works with the version you have installed, so make a copy before
+updating:
+
 ```sh
-docker compose stop
-tar -czf ~/requiem-$(date +%F).tar.gz --exclude=runtime/music --exclude=runtime/cache runtime secrets config .env compose*.yaml
-docker compose start
+V=1.0.0-rc.4   # the last version published
+curl -fLO "https://github.com/davalonie/requiem/releases/download/v$V/requiem-backup.sh" && chmod +x requiem-backup.sh
+./requiem-backup.sh                 # without the songs that came from YouTube
+./requiem-backup.sh --con-musica    # with all the music
 ```
 
-(leave out of the command what you do not have). To restore, unpack it into an empty folder with the music next to it
-and run `docker compose up -d --wait`. If the encryption key is missing while there is encrypted data, Requiem refuses
-to start and says which file to restore.
+The copy is left in `backups/`, or in the folder of `--salida`. At the end it says how many songs are inside, how many
+would have to be downloaded again and how much it takes.
+
+- **Which songs go in.** Everything except what Requiem downloaded from YouTube: uploaded MP3s, authorized sources and
+  any file you copied by hand. In doubt, the song goes in. A song that people share is one file and counts once.
+- **The list.** `backup/songs.json`, inside the copy, has every song with its path and its video, and whether it is
+  inside. Requiem does not download the missing ones by itself yet
+  ([#101](https://github.com/davalonie/requiem/issues/101)); until then, `--con-musica` is the copy that needs nothing
+  else.
+- **The copy carries passwords and keys.** Only your user can read it. To keep it in another place, encrypt it with a
+  password of your own, in a file: `--cifrar /root/requiem-clave.txt`. Without that password nobody can open it, you
+  included.
+- **It stops instead of leaving a bad copy** when the disk of the music is not mounted, there is no room, or a database
+  is damaged. The file gets its name only after it has been read again and compared.
+- **With your own Navidrome** (`compose.minimo.yaml`), its accounts, playlists and music are not within reach: copy them
+  on their own.
+
+It asks nothing and ends with an error code when it fails, so it can be scheduled. With cron, every Sunday at five:
+
+```
+0 5 * * 0  /srv/requiem/requiem-backup.sh --salida /mnt/copias --cifrar /root/requiem-clave.txt
+```
+
+It needs Docker and nothing else. The work is done inside Requiem's image, without network and with your folders
+mounted read-only. It does not delete old copies.
+
+### Restoring
+
+In an empty folder, on the same computer or another one:
+
+```sh
+mkdir requiem && cd requiem
+tar -xzf /mnt/copias/requiem-2027-01-03-050000.tar.gz
+docker compose up -d --wait
+```
+
+An encrypted one is opened with OpenSSL:
+
+```sh
+openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass file:/root/requiem-clave.txt \
+  -in /mnt/copias/requiem-2027-01-03-050000.tar.gz.enc | tar -xz
+```
+
+Everything goes back to `runtime/`. If `.env` has `MUSIC_RUNTIME_DIR` or `MUSIC_DIR`, take those two lines out to use it
+from there, or move what is inside `runtime/` to those folders, before the first start. If the owner of the files is
+another one (`MUSIC_UID`), unpack it as root.
+
+People sign in with their password and keep their lists, favourites and history. A song that was not in the copy keeps
+its place in Navidrome's playlists, and appears there again when its file is back in the same path.
+
+If the encryption key (`credential.key`) is missing while there is encrypted data, Requiem refuses to start and says
+which file to restore.
 
 ## 5. Updating
 
@@ -215,7 +271,7 @@ docker compose pull
 docker compose up -d --wait
 ```
 
-A new version may change the database, and an older one will not open it again: copy `runtime/data/` before. For a
+A new version may change the database, and an older one will not open it again: [make a copy](#backing-up) before. For a
 running install, `tools/release/deploy.py` updates only the `music` service with an encrypted backup first; see
 [tools.md](tools.md#release).
 

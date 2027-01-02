@@ -64,7 +64,7 @@ the loopback interface only; set up HTTPS in front of it to open the library fro
 
 ## Backups
 
-Keep the installation keys and the music apart. `runtime/` (with `runtime/keys/` and `runtime/data/credential.key`)
-and `secrets/` hold private state. [What to copy and how](installation.md#4-what-the-stack-generates-and-what-to-keep);
-test a restore before moving to another server. `tools/release/deploy.py` also writes an
-encrypted backup of Requiem's data and configuration to `backups/` before each update.
+`requiem-backup.sh` makes one file with accounts, lists, favourites, history, keys, configuration and the songs that
+cannot be downloaded again ([how to make it, encrypt it and restore it](installation.md#backing-up)). Test a restore
+before moving to another server. `tools/release/deploy.py` also writes an encrypted backup of Requiem's data and
+configuration to `backups/` before each update.

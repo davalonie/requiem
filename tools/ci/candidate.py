@@ -16,6 +16,7 @@ OURS = ("candidate.json", "SHA256SUMS")
 KINDS = (
     (r"requiem-image-.+-amd64\.tar\.gz", "Server image: server, web, Core and Python helper", "linux/amd64", "not pushed to a registry"),
     (r"compose(\.\w+)?\.yaml", "Compose file pinned to this version", "any", None),
+    (r"requiem-backup\.sh", "Makes the copy of an installation", "any with Docker", None),
     (r"app-debug\.apk", "Android app", "android arm64, arm, x86_64", "signed with a debug key: it does not update an installed Requiem"),
     (r"requiem-app", "Desktop app for Linux, without an installer", "linux/amd64", "debug build"),
 )

@@ -28,7 +28,7 @@ class Candidate(unittest.TestCase):
         return subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=self.folder, capture_output=True).returncode
 
     def test_every_file_is_described_and_can_be_checked(self):
-        names = ["app-debug.apk", "compose.minimo.yaml", "compose.yaml", "requiem-app", "requiem-image-1.0.0-rc.1-amd64.tar.gz"]
+        names = ["app-debug.apk", "compose.minimo.yaml", "compose.yaml", "requiem-app", "requiem-backup.sh", "requiem-image-1.0.0-rc.1-amd64.tar.gz"]
         self.assertEqual(self.run_with(*names), 0)
         manifest = json.loads((self.folder / "candidate.json").read_text())
         self.assertEqual([f["name"] for f in manifest["files"]], names)

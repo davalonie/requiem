@@ -35,6 +35,8 @@ jobs:
         run: |
           python3 tools/release/stack_smoke.py --image "$IMAGE" --compose candidate/compose.yaml
           python3 tools/release/stack_smoke.py --image "$IMAGE" --compose candidate/compose.yaml --update-from 0.9.1
+      - name: A copy, and its restoration in an empty folder
+        run: python3 tools/release/stack_smoke.py --image "$IMAGE" --compose candidate/compose.yaml --backup --script candidate/requiem-backup.sh
       - name: Image as a file
         run: docker save "$IMAGE" | gzip > "candidate/requiem-image-$VERSION-amd64.tar.gz"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

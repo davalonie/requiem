@@ -87,7 +87,7 @@ class Stack:
 
     def stop_navidrome(self):
         subprocess.run([*DOCKER, "stop", "-t", "10", self.container], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        subprocess.run([*DOCKER, "rm", "-f", self.container], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run([*DOCKER, "rm", "-fv", self.container], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def start_server(self):
         env = {"PATH": os.environ["PATH"], "REQUIEM_LISTEN": f"127.0.0.1:{self.port}", "REQUIEM_DATA_DIR": str(self.temp / "data"),
