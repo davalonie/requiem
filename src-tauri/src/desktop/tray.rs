@@ -1,5 +1,8 @@
 //! The icon of the system's tray: where the app is when its window is closed. A desktop without a tray goes without it.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+
 use ksni::menu::{MenuItem, StandardItem};
 use ksni::{Icon, TrayMethods};
 use tauri::AppHandle;
@@ -10,6 +13,15 @@ struct Tray {
     app: AppHandle,
     icon: Vec<Icon>,
     spanish: bool,
+}
+
+/// Whether somebody shows the icon now: without it, a window that is closed in silence could not be seen again.
+static SHOWN: AtomicBool = AtomicBool::new(false);
+/// How long a tray may be away while the desktop starts it again.
+const BLINK: Duration = Duration::from_secs(10);
+
+pub fn shown() -> bool {
+    SHOWN.load(Ordering::Relaxed)
 }
 
 pub fn start(app: &AppHandle) {
@@ -33,13 +45,18 @@ pub fn start(app: &AppHandle) {
             .is_some_and(|v| v.starts_with("es")),
     };
     tauri::async_runtime::spawn(async move {
-        // The tray may start after the app, at the beginning of the session.
+        // The tray may start after the app, at the beginning of the session. Without one, `tray_unavailable` says so
+        // before this ends.
+        SHOWN.store(true, Ordering::Relaxed);
         match tray.assume_sni_available(true).spawn().await {
             Ok(handle) => {
                 // It lives as long as the app.
                 std::mem::forget(handle);
             }
-            Err(e) => eprintln!("without a tray icon: {e}"),
+            Err(e) => {
+                SHOWN.store(false, Ordering::Relaxed);
+                eprintln!("without a tray icon: {e}");
+            }
         }
     });
 }
@@ -55,6 +72,22 @@ impl ksni::Tray for Tray {
 
     fn icon_pixmap(&self) -> Vec<Icon> {
         self.icon.clone()
+    }
+
+    fn tray_available(&self) {
+        SHOWN.store(true, Ordering::Relaxed);
+    }
+
+    fn tray_unavailable(&self, _reason: ksni::Error) -> bool {
+        SHOWN.store(false, Ordering::Relaxed);
+        let app = self.app.clone();
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(BLINK).await;
+            if !shown() {
+                super::leave_if_forgotten(&app);
+            }
+        });
+        true // It goes on waiting for one.
     }
 
     fn activate(&mut self, _x: i32, _y: i32, _token: Option<String>) {

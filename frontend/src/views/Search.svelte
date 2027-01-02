@@ -16,6 +16,7 @@
   import {accountKey,api} from '../lib/homelab.js';
   import {loaders,context,count,albumEntry,playlistEntry,rowThumbs} from '../lib/lists.js';
   import {showToast} from '../lib/stores/toastStore.js';
+  import Shelf from '../components/Shelf.svelte';
   import Cover from '../components/Cover.svelte';
   import PlaylistDetail from '../components/PlaylistDetail.svelte';
   import LocalArtist from '../components/LocalArtist.svelte';
@@ -259,14 +260,14 @@
     {/if}
 
     {#if shown.artists&&cards.length}
-      <section><h2>{$t('search.artists')}</h2>
-        <div class="shelf">
+      <section class="artists"><h2>{$t('search.artists')}</h2>
+        <Shelf name={$t('search.artists')}>
           {#each cards as c (c.key)}
             {@const art=c.local?.coverArt?[coverArtUrl(c.local.coverArt,200)]:c.external?.thumbnail?[c.external.thumbnail]:[]}
             <button class="artist" aria-label={$t('home.open',{name:c.name})} on:click={()=>c.local?openLocalArtist(c.local,c.external):stack=[...stack,{kind:'ytartist',id:c.external.channelId,name:c.name}]}>
               <Cover covers={art} variant="artist" size={200} /><b>{c.name}</b><small>{$t(c.local&&c.external?'search.bothSources':c.local?'search.libraryOnly':'search.artist')}</small></button>
           {/each}
-        </div>
+        </Shelf>
       </section>
     {/if}
 
@@ -336,12 +337,12 @@
   .chevron{color:var(--color-requiem-muted)}
   .icon{width:44px;height:44px;flex-shrink:0;display:grid;place-items:center;border-radius:50%;color:var(--color-requiem-muted);font-size:1.3rem}
   .icon:hover{color:#fff;background:#ffffff14}
-  .shelf{display:flex;gap:14px;overflow-x:auto;padding:6px 0 4px;scrollbar-width:thin}
-  .artist{flex:0 0 112px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px;border-radius:10px;text-align:center}
+  .artists{--column:112px;--middle:56px;padding-top:6px}
+  .artist{display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px;border-radius:10px;text-align:center}
   .artist:hover{background:#ffffff0d}
   .artist b{font-size:.9rem;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .artist small{font-size:.75rem;color:var(--color-requiem-muted)}
-  @media(min-width:768px){.artist{flex-basis:148px}}
+  @media(min-width:768px){.artists{--column:148px;--middle:74px}}
   .state{display:flex;flex-direction:column;align-items:center;gap:12px;padding:56px 16px;text-align:center;color:var(--color-requiem-muted)}
   .state i{font-size:2.6rem}
   .state p{max-width:34ch}

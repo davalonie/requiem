@@ -23,6 +23,8 @@ export default {
   'home.recent': ['Escuchado recientemente', 'Recently played'],
   'home.open': ['Abrir {name}', 'Open {name}'],
   'home.play': ['Reproducir {name}', 'Play {name}'],
+  'home.shelfBack': ['{name}: ver los anteriores', '{name}: see the previous ones'],
+  'home.shelfOn': ['{name}: ver más', '{name}: see more'],
   'home.recentEmpty': ['Las playlists que escuches aparecerán aquí.', 'The playlists you listen to will show up here.'],
   'home.madeForYouShelf': ['Hecho para ti', 'Made for you'],
   'home.updating': ['Actualizando…', 'Refreshing…'],

@@ -25,9 +25,9 @@ PASSWORD = "{}-lab-password"
 
 
 class Stack:
-    def __init__(self, songs: dict[str, tuple[str, str]], image: str = IMAGE, web: Path | None = None, timezone: str = "UTC",
+    def __init__(self, songs: dict[str, tuple[str, ...]], image: str = IMAGE, web: Path | None = None, timezone: str = "UTC",
                  binary: Path = ROOT / "target/debug/requiem-server"):
-        """`songs`: {key: (title, artist)}, which an account gets with `save`."""
+        """`songs`: {key: (title, artist[, album])}, which an account gets with `save`."""
         self.image, self.binary, self.timezone = image, binary, timezone
         self.temp = Path(tempfile.mkdtemp(prefix="requiem-library-lab-")).resolve()
         for name in ("music", "nd-data", "data", "keys", "web", "staged"):
@@ -41,7 +41,7 @@ class Stack:
         self.source, port = source_server(self.temp / "staged", {})
         (self.temp / "sources.json").write_text(json.dumps({f"authorized_http:{key}": {
             "authorization": "lab tone", "stream": True, "persist": True, "url": f"http://127.0.0.1:{port}/{key}.mp3",
-            "metadata": {"title": title, "artist": artist, "album": ""}} for key, (title, artist) in songs.items()}))
+            "metadata": {"title": title, "artist": artist, "album": "".join(album)}} for key, (title, artist, *album) in songs.items()}))
         # The server gives its helper a clean environment, so what makes it a fake goes in its launcher.
         fake = {"REQUIEM_HELPER_EXTRA": "fake_ops", "REQUIEM_HELPER_FAKE_MUSIC": "1", "REQUIEM_HELPER_FAKE_DOWNLOAD": "1",
                 "REQUIEM_HELPER_FAKE_RESOLVE": "1", "REQUIEM_HELPER_FAKE_DOWNLOAD_LOG": str(self.temp / "downloads.log")}

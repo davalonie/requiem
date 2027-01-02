@@ -1,6 +1,6 @@
 """The computer app (#66) as a person uses it, against the real server and a real Navidrome 0.66.0.
 
-    python tools/lab/desktop_app_lab.py path/to/requiem-server path/to/app [pictures folder [use | gone_and_saved]]
+    python tools/lab/desktop_app_lab.py path/to/requiem-server path/to/app [pictures folder [use | gone_and_saved | tray_and_menu]]
 
 The app (the binary, or the AppImage) opens on a virtual screen in the container of tools/app/linux.sh, without a sound
 device. xdotool types and presses; playerctl, which reads what the system's own player shows, says what is playing.
@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import secrets
 import shutil
 import subprocess
@@ -36,6 +37,30 @@ d = x.XOpenDisplay(None); w = int(sys.argv[1])
 event = (ctypes.c_long * 24)(33, 0, 1, d, w, x.XInternAtom(d, b"WM_PROTOCOLS", 0), 32, x.XInternAtom(d, b"WM_DELETE_WINDOW", 0), 0)
 x.XSendEvent(ctypes.c_void_p(d), ctypes.c_ulong(w), 0, ctypes.c_long(0), ctypes.byref(event)); x.XFlush(ctypes.c_void_p(d))
 """
+# A tray of the desktop: the service that says there is one, and takes the icons that register with it.
+TRAY = r"""
+import ctypes
+d = ctypes.CDLL("libdbus-1.so.3"); new = lambda: ctypes.create_string_buffer(256); ref = ctypes.byref
+for name in ("dbus_bus_get", "dbus_connection_pop_message", "dbus_message_new_method_return"): getattr(d, name).restype = ctypes.c_void_p
+d.dbus_message_get_member.restype = ctypes.c_char_p
+def yes(at):
+    value = new(); d.dbus_message_iter_open_container(at, ord("v"), b"b", value)
+    d.dbus_message_iter_append_basic(value, ord("b"), ref(ctypes.c_int(1))); d.dbus_message_iter_close_container(at, value)
+bus = ctypes.c_void_p(d.dbus_bus_get(0, None)); d.dbus_bus_request_name(bus, b"org.kde.StatusNotifierWatcher", 0, None)
+while d.dbus_connection_read_write(bus, -1):
+    while message := d.dbus_connection_pop_message(bus):
+        message = ctypes.c_void_p(message)
+        if d.dbus_message_get_type(message) != 1: continue
+        answer, at = ctypes.c_void_p(d.dbus_message_new_method_return(message)), new(); d.dbus_message_iter_init_append(answer, at)
+        member = d.dbus_message_get_member(message)
+        if member == b"Get": yes(at)
+        if member == b"GetAll":
+            rows, row = new(), new(); d.dbus_message_iter_open_container(at, ord("a"), b"{sv}", rows)
+            d.dbus_message_iter_open_container(rows, ord("e"), None, row)
+            d.dbus_message_iter_append_basic(row, ord("s"), ref(ctypes.c_char_p(b"IsStatusNotifierHostRegistered"))); yes(row)
+            d.dbus_message_iter_close_container(rows, row); d.dbus_message_iter_close_container(at, rows)
+        d.dbus_connection_send(bus, answer, None)
+"""
 PASSWORD = "ana-lab-password"
 ENV = {**os.environ, "PODMAN_USERNS": os.environ.get("PODMAN_USERNS", "keep-id")}
 
@@ -46,7 +71,7 @@ def seed(folder: Path) -> None:
         place.mkdir(parents=True)
         cover = place / "cover.jpg"
         subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-f", "lavfi", "-i",
-                        f"color=c={['teal', 'orange', 'purple', 'crimson'][n]}:s=600x600", "-frames:v", "1", str(cover)], check=True)
+                        f"color=c={['teal', 'orange', 'purple', 'crimson'][n % 4]}:s=600x600", "-frames:v", "1", str(cover)], check=True)
         subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-f", "lavfi", "-i",
                         # Noise hardly compresses: as heavy as a real FLAC, some 1.4 Mbit/s. A tone would hide a stall.
                         f"anoisesrc=r=44100:a=0.3:seed={tone}:d={SECONDS},aformat=s16:channel_layouts=stereo",
@@ -76,8 +101,9 @@ class Desk:
     def run(self, *args, detach=False) -> subprocess.CompletedProcess:
         return subprocess.run(["docker", "exec", *(["-d"] if detach else []), self.name, *args], capture_output=True, text=True, env=ENV)
 
-    def open(self) -> None:
-        self.run("bash", "-c", f"exec '{self.app}' >>{self.home}/app.log 2>&1", detach=True)
+    def open(self, package: Path | None = None) -> None:
+        """`package`: where the app believes that its AppImage is."""
+        self.run("bash", "-c", f"APPIMAGE='{package or self.app}' exec '{self.app}' >>{self.home}/app.log 2>&1", detach=True)
 
     def windows(self) -> int:
         return len(self.run("xdotool", "search", "--onlyvisible", "--name", "^Requiem$").stdout.split())
@@ -104,12 +130,19 @@ class Desk:
         at = self.player("position")
         return self.player("status"), self.player("metadata", "title"), float(at or 0)
 
-    def tray(self) -> None:
-        """A press on the icon. There is no tray here: the order goes to the app, as a tray sends it."""
+    def tray(self, option: str = "") -> None:
+        """A press on the icon, or on an option of its menu. There is no tray here: the order goes to the app, as a tray sends it."""
         names = self.run("dbus-send", "--session", "--print-reply", "--dest=org.freedesktop.DBus", "/",
                          "org.freedesktop.DBus.ListNames").stdout.split('"')
         for name in names:
-            if name.startswith("org.kde.StatusNotifierItem"):
+            if name.startswith("org.kde.StatusNotifierItem") and option:
+                menu = ["gdbus", "call", "--session", "--dest", name, "--object-path", "/MenuBar", "--method"]
+                options = self.run(*menu, "com.canonical.dbusmenu.GetLayout", "--", "0", "-1", "@as []")
+                number = re.search(r"\((\d+), \{[^{}]*'label': <'" + option + "'>", options.stdout)
+                if not number:
+                    raise RuntimeError(f"the tray has no «{option}»: {(options.stdout + options.stderr)[:600]}")
+                self.run(*menu, "com.canonical.dbusmenu.Event", number[1], "clicked", "<int32 0>", "0")
+            elif name.startswith("org.kde.StatusNotifierItem"):
                 self.run("dbus-send", "--session", "--print-reply", f"--dest={name}", "/StatusNotifierItem",
                          "org.kde.StatusNotifierItem.Activate", "int32:0", "int32:0")
 
@@ -306,6 +339,92 @@ def use(report: Report, desk: Desk, base: str, api: httpx.Client, serve) -> None
     desk.picture("11-login-again")
 
 
+def left(desk: Desk) -> bool:
+    """Closes the window. Whether the app left with it."""
+    window = desk.run("xdotool", "search", "--onlyvisible", "--name", "^Requiem$").stdout.split()[0]
+    desk.run("python3", "-c", CLOSE, window)
+    wait(lambda: desk.windows() == 0, 5, 0.2)
+    return wait(lambda: not desk.alive(), 5, 0.2)
+
+
+def tray_and_menu(report: Report, desk: Desk, base: str, api: httpx.Client, serve) -> None:
+    """Where the app is when its window closes in silence (#100), and the AppImage in the system's menu."""
+    check, opened = report.check, lambda: wait(lambda: desk.windows() == 1, 30, 0.2)  # noqa: E731
+    desk.open()
+    check("it opens", opened())
+    time.sleep(3)
+    check("without a tray, closing in silence leaves", left(desk))
+
+    desk.run("python3", "-c", TRAY, detach=True)
+    time.sleep(1)
+    desk.open()
+    opened()
+    time.sleep(3)
+    check("with a tray, closing in silence only hides it", not left(desk) and desk.windows() == 0)
+    desk.tray()
+    check("and its icon shows it again", wait(lambda: desk.windows() == 1, 5, 0.2))
+
+    entry = desk.home / ".local/share/applications/Requiem.desktop"
+    desk.keys("shift+Tab", "ctrl+a")
+    for text in (base, "ana", PASSWORD):
+        desk.type(text)
+        desk.keys("Tab" if text != PASSWORD else "Return")
+    time.sleep(4)
+    desk.keys("ctrl+f")
+    time.sleep(1)
+    desk.type("lisboa")
+    time.sleep(4)
+    desk.click(390, 297)
+    wait(lambda: desk.now()[0] == "Playing" and desk.now()[2] > 0, 10, 0.2)
+    desk.player("pause")
+    check("with a song paused, closing only hides it", not left(desk) and desk.windows() == 0 and desk.now()[:2] == ("Paused", "Lisboa"), desk.now())
+    desk.tray("Reproducir o pausar")
+    check("and the tray's menu plays", wait(lambda: desk.now()[:2] == ("Playing", "Lisboa"), 5, 0.1) and desk.windows() == 0, desk.now())
+    desk.tray("Mostrar Requiem")
+    check("shows it", wait(lambda: desk.windows() == 1, 5, 0.2))
+    desk.tray("Salir")
+    check("and leaves", wait(lambda: not desk.alive(), 8, 0.2))
+
+    desk.open()
+    opened()
+    time.sleep(4)
+    check("nothing is added without asking", not entry.exists())
+    desk.click(75, 288)
+    time.sleep(1)
+    desk.click(717, 351)
+    time.sleep(1.5)
+    desk.run("xdotool", "mousemove", "717", "500", "click", "--repeat", "30", "--delay", "20", "5")
+    time.sleep(1)
+    desk.click(1038, 181)
+    check("it is added when it is asked for", wait(entry.exists, 5, 0.2))
+    time.sleep(1)
+    desk.picture("14-settings")
+    text = entry.read_text()
+    check("its entry opens this file", f'\nExec="{desk.app}"\n' in text, text)
+    check("and has its icon", (desk.home / ".local/share/icons/hicolor/256x256/apps/io.github.davalonie.requiem.png").stat().st_size > 1000)
+    desk.keys("ctrl+q")
+    wait(lambda: not desk.alive(), 8, 0.2)
+    desk.open(Path("/opt/Otra versión.AppImage"))
+    check("a file with another name puts it right", wait(lambda: '\nExec="/opt/Otra versión.AppImage"\n' in entry.read_text(), 20, 0.2), entry.read_text())
+    opened()
+    time.sleep(4)
+    desk.click(75, 288)
+    time.sleep(1)
+    desk.click(717, 351)
+    time.sleep(1.5)
+    desk.run("xdotool", "mousemove", "717", "500", "click", "--repeat", "30", "--delay", "20", "5")
+    time.sleep(1)
+    desk.click(1038, 181)
+    check("and it is taken away", wait(lambda: not entry.exists(), 5, 0.2))
+    check("with its icon", not list(desk.home.glob(".local/share/icons/**/*.png")))
+
+    left(desk)
+    desk.run("pkill", "-f", "StatusNotifierWatcher")
+    time.sleep(5)
+    check("a tray that blinks takes nothing away", desk.alive())
+    check("one that does not come back leaves no app that nobody sees", wait(lambda: not desk.alive(), 10, 0.2))
+
+
 def gone_and_saved(report: Report, desk: Desk, base: str, api: httpx.Client, serve) -> None:
     """A song that YouTube no longer has, inside a list, and «Guardar en una playlist» with the server off."""
     check = report.check
@@ -455,7 +574,7 @@ def main(argv: list[str]) -> int:
     server_binary, app = (Path(a).resolve() for a in argv[:2])
     pictures = Path(argv[2] if len(argv) > 2 else ROOT / "runtime/app-linux/pictures").resolve()
     pictures.mkdir(parents=True, exist_ok=True)
-    parts = [part for part in (use, gone_and_saved) if len(argv) < 4 or part.__name__ == argv[3]]
+    parts = [part for part in (use, gone_and_saved, tray_and_menu) if len(argv) < 4 or part.__name__ == argv[3]]
     with ThreadPoolExecutor() as pool:
         reports = list(pool.map(lambda part: lab(part, server_binary, app, pictures), parts))
     print(json.dumps({"checks": [c for r in reports for c in r.checks],

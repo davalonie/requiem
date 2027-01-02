@@ -8,6 +8,7 @@ mod answers;
 mod audio;
 mod downloads;
 mod media;
+mod menu;
 mod server;
 mod tray;
 
@@ -48,6 +49,8 @@ pub fn with_server(builder: tauri::Builder<Wry>) -> tauri::Builder<Wry> {
             audio::audio_volume,
             media::media_song,
             media::media_state,
+            menu::menu_entry,
+            menu::menu_entry_keep,
             quit,
         ])
         .setup(|app| {
@@ -67,18 +70,19 @@ pub fn with_server(builder: tauri::Builder<Wry>) -> tauri::Builder<Wry> {
                 })
                 .build()?;
             tray::start(handle);
+            menu::start(handle);
             Ok(())
         })
         .on_window_event(|window, event| {
-            // Closing the window stops neither the music nor the downloads. The tray icon, the system's player or
-            // opening the app again show it.
+            // Closing the window only hides it while there is a tray icon to come back from. Without one, it stays
+            // for the music and the downloads, and the system's player or opening the app again show it.
             if let WindowEvent::CloseRequested { api, .. } = event {
                 let app = window.app_handle();
-                let busy = busy(app);
-                if busy || app.state::<audio::Audio>().going_on() {
+                let stays = busy(app) || tray::shown();
+                if stays || app.state::<audio::Audio>().going_on() {
                     api.prevent_close();
                     let _ = window.hide();
-                    if !busy {
+                    if !stays {
                         leave_if_silent(app.clone());
                     }
                 }
@@ -103,6 +107,15 @@ fn leave_if_silent(app: AppHandle) {
         }
         app.exit(0);
     });
+}
+
+/// The tray went away with the window hidden and nothing playing: nobody could find the app.
+fn leave_if_forgotten(app: &AppHandle) {
+    let window = app.get_webview_window("main");
+    let seen = window.is_some_and(|w| w.is_visible().unwrap_or(true));
+    if !seen && !busy(app) && !app.state::<audio::Audio>().going_on() {
+        app.exit(0);
+    }
 }
 
 fn show(app: &AppHandle) {

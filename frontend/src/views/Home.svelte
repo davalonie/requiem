@@ -17,6 +17,7 @@
   import {showToast} from '../lib/stores/toastStore.js';
   import {listText,whyMissing} from '../lib/home.js';
   import HomeChoices from '../components/HomeChoices.svelte';
+  import Shelf from '../components/Shelf.svelte';
   import Cover from '../components/Cover.svelte';
   import PlaylistDetail from '../components/PlaylistDetail.svelte';
   import ArtistPage from '../components/ArtistPage.svelte';
@@ -238,7 +239,7 @@
         </span>
       </header>
       {#if generated.length}
-        <div class="shelf">
+        <Shelf name={$t('home.madeForYouShelf')}>
           {#each generated.map(g=>generatedEntry(g,$language)) as entry (entry.id)}
             <div class="card">
               <button class="card-open" on:click={()=>open(entry)} aria-label={$t('home.open',{name:entry.title})}>
@@ -249,9 +250,9 @@
               {#if entry.count}<span class="card-overlay"><button class="card-play" on:click={()=>play(entry)} aria-label={$t('home.play',{name:entry.title})}><i aria-hidden="true" class="ph-fill ph-play"></i></button></span>{/if}
             </div>
           {/each}
-        </div>
+        </Shelf>
       {:else if !loaded||status.updating}
-        <div class="shelf" aria-hidden="true">{#each Array(4) as _}<div class="card skeleton"><span class="block"></span><i></i><i></i></div>{/each}</div>
+        <Shelf still>{#each Array(4) as _}<div class="card skeleton"><span class="block"></span><i></i><i></i></div>{/each}</Shelf>
         {#if status.updating}<p class="hint">{$t('home.preparing')}</p>{/if}
       {:else}
         {#if homeError}<p class="hint">{homeError}</p>{/if}
@@ -268,7 +269,7 @@
         {#if rows.length}
           <section>
             <header class="shelf-head"><h2>{heading}</h2></header>
-            <div class="shelf">
+            <Shelf name={heading}>
               {#each rows as r (r.id)}
                 <div class="card">
                   <button class="card-open" on:click={()=>openRelease(r)} aria-label={$t('home.open',{name:r.title})}>
@@ -278,7 +279,7 @@
                   </button>
                 </div>
               {/each}
-            </div>
+            </Shelf>
           </section>
         {/if}
       {/each}
@@ -287,7 +288,7 @@
     {#if artists.length}
       <section>
         <header class="shelf-head"><h2>{$t('home.similarArtists')}</h2></header>
-        <div class="shelf">
+        <Shelf name={$t('home.similarArtists')}>
           {#each artists as artist (artist.channelId)}
             <div class="card">
               <button class="card-open" on:click={()=>pages=[{type:'artist',id:artist.channelId}]} aria-label={$t('home.open',{name:artist.name})}>
@@ -297,7 +298,7 @@
               </button>
             </div>
           {/each}
-        </div>
+        </Shelf>
       </section>
     {/if}
 
@@ -305,7 +306,7 @@
       {#if albums.length}
         <section>
           <header class="shelf-head"><h2>{heading}</h2></header>
-          <div class="shelf">
+          <Shelf name={heading}>
             {#each albums.map(albumEntry) as entry (entry.id)}
               <div class="card">
                 <button class="card-open" on:click={()=>open(entry)} aria-label={$t('home.open',{name:entry.title})}>
@@ -316,7 +317,7 @@
                 <span class="card-overlay"><button class="card-play album" on:click={()=>play(entry)} aria-label={$t('home.play',{name:entry.title})}><i aria-hidden="true" class="ph-fill ph-play"></i></button></span>
               </div>
             {/each}
-          </div>
+          </Shelf>
         </section>
       {/if}
     {/each}
@@ -353,9 +354,7 @@
   .later{margin-top:14px;min-height:44px;padding:0 .6rem;color:#b3b3b3;font-weight:600}
   .updating{flex:none;font-size:.78rem;color:#c4a3ff;display:inline-flex;align-items:center;gap:.3rem}
   .updating i{animation:spin 1.2s linear infinite}
-  .shelf{display:grid;grid-auto-flow:column;grid-auto-columns:148px;gap:14px;overflow-x:auto;margin:0 calc(-1 * var(--gutter));padding:0 var(--gutter) 6px;scroll-snap-type:x proximity;scroll-padding-left:var(--gutter);scrollbar-width:none}
-  .shelf::-webkit-scrollbar{display:none}
-  .card{position:relative;scroll-snap-align:start;min-width:0}
+  .card{position:relative;min-width:0}
   .card-open{display:flex;flex-direction:column;width:100%;text-align:left;gap:0}
   .card-open strong{margin-top:10px;font-size:.92rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .card-open small{margin-top:3px;color:#b3b3b3;font-size:.8rem;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -373,7 +372,7 @@
   /* On a phone a tap opens the album; the direct play button stays on the lists made for the listener. */
   @media(max-width:767px){.card-play.album{display:none}}
   @media(min-width:768px){
-    .home{--gutter:32px;padding-top:28px}
+    .home{--gutter:32px;--column:clamp(170px,15vw,212px);--gap:8px;--start:20px;--middle:calc(var(--column) / 2);padding-top:28px}
     .greeting{font-size:2rem;margin-bottom:18px}
     section{margin-bottom:36px}
     .quick{grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
@@ -383,7 +382,6 @@
     .quick-open strong{font-size:.95rem}
     .quick-play{width:40px;height:40px;font-size:1.1rem;margin-right:12px}
     h2{font-size:1.5rem}
-    .shelf{grid-auto-columns:clamp(170px,15vw,212px);gap:8px;padding-left:calc(var(--gutter) - 12px);scroll-padding-left:calc(var(--gutter) - 12px)}
     .card{padding:12px;border-radius:8px;transition:background .15s}
     .card:hover{background:#ffffff12}
     .card-open strong{font-size:1rem}

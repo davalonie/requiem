@@ -2950,6 +2950,7 @@ dependencies = [
  "tauri-plugin-device",
  "tauri-plugin-playback",
  "tauri-plugin-single-instance",
+ "tempfile",
  "tokio",
 ]
 

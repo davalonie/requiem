@@ -32,8 +32,9 @@ A first version to try, with the interface of the web. `src-tauri/src/desktop/` 
 When the server does not answer, the app says so, shows those answers and asks again every 5 seconds. Core receives
 the songs that are kept and plays only those. Listens wait in the page and are sent afterwards.
 
-Closing the window while something plays or downloads hides it. The tray icon or opening the app again shows it, and
-Ctrl+Q leaves. Space pauses, Ctrl+arrows change song and Ctrl+F searches.
+Closing the window hides it, whatever plays, and the tray icon or opening the app again shows it. «Salir» in the tray or
+Ctrl+Q leave. In a desktop without a tray, such as GNOME without extensions, it only hides while something plays or
+downloads, and otherwise the app closes: nobody would find it. Space pauses, Ctrl+arrows change song and Ctrl+F searches.
 
 ```sh
 tools/app/package.sh   # AppImage and DEB in runtime/app-linux/packages
@@ -42,10 +43,17 @@ tools/app/package.sh   # AppImage and DEB in runtime/app-linux/packages
 The AppImage has WebKitGTK, libmpv and the codecs inside. `whole-appimage.sh` adds the libraries that linuxdeploy expects
 in every system, used only where they are missing. It needs the glibc of Debian 13 or newer. The DEB asks `apt` for them.
 
+An AppImage installs nothing, so the system has neither an entry in its menu nor an icon for the window. Settings offers
+it, «En el menú de aplicaciones»: `menu.rs` writes `~/.local/share/applications/Requiem.desktop` and the icon, and takes
+them away when it is turned off. The entry opens the file where it is. If the file moves, or is replaced by a newer one
+with another name, opening it once puts the entry right. An entry with that name that Requiem did not write is not touched.
+
 `tools/lab/desktop_app_lab.py` uses the AppImage as a person would, on a Debian 13 without WebKitGTK or libmpv, with
 FLAC of 1.4 Mbit/s. Tried on 27-12-2026 against 1.0 and the 0.9.1 image, without a sound device. On 02-01-2027 the
 debug build also passed with Navidrome 0.66.0, a list with a song YouTube no longer has, and *Guardar en una playlist*
-with the server off: what was ticked is sent once, after closing the app and opening it again.
+with the server off: what was ticked is sent once, after closing the app and opening it again. So did closing in silence,
+the tray and the entry in the menu, with a tray made for the test that receives what a real one would. The icon in the
+dock of a real GNOME on Wayland has only been seen with the DEB.
 
 The design follows the web's on purpose. Missing: Core still runs in the page (WebAssembly) instead of the process, so
 there is no gapless playback. Also signing in with Authentik and measuring the speed: the server is told 8000 kbit/s

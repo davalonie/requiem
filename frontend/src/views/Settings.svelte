@@ -3,9 +3,10 @@
   // sections of the app (cache, data saving, music on the phone, Android Auto) have nothing to set in a browser.
   import DeviceSettings from '../components/DeviceSettings.svelte';
   import AccountsPanel from '../components/AccountsPanel.svelte';
+  import SwitchRow from '../components/SwitchRow.svelte';
   import AudioCachePanel from '../components/AudioCachePanel.svelte';
   import BlocksPanel from '../components/BlocksPanel.svelte';
-  import {mobile} from '../lib/native.js';
+  import {desktop,mobile} from '../lib/native.js';
   import {dataSaver,setDataSaver,knowsNetwork} from '../lib/playback/copies.js';
   import {onMount} from 'svelte';
   import {getSession,setSession,logout,me,rescan as requestRescan,library as libApi,getStats} from '../lib/api.js';
@@ -73,7 +74,16 @@
   $: bars=stats?[bar($t('settings.disk'),stats.disk.used,stats.disk.total),bar($t('settings.ram'),stats.ram.used,stats.ram.total)]:[];
   // Requiem's administrator role (#21) shows «Cuentas»; the server checks it again on every operation.
   let admin=false,myName='';
-  onMount(()=>{void refreshAll();me().then(r=>{admin=r.admin===true;myName=r.username;}).catch(()=>{});});
+  // The AppImage is only a file: the person decides whether it is also in the menu of applications.
+  let inMenu=null,savingMenu=false,menuError='';
+  async function toggleMenu(){
+    savingMenu=true;menuError='';
+    try{await desktop.menu.keep(!inMenu);inMenu=await desktop.menu.added();}
+    catch{menuError=$t('settings.menuError');}
+    finally{savingMenu=false;}
+  }
+
+  onMount(()=>{desktop?.menu.added().then(added=>inMenu=added).catch(()=>{});void refreshAll();me().then(r=>{admin=r.admin===true;myName=r.username;}).catch(()=>{});});
 </script>
 
 <section class="settings">
@@ -85,12 +95,8 @@
 
   <h2>{$t('settings.playback')}</h2>
   <div class="card">
-    <button class="row" role="switch" aria-checked={$continueSimilar} disabled={savingSimilar} on:click={toggleSimilar}>
-      <span><b>{$t('settings.similar')}</b>
-        <small>{$t($continueSimilar?'settings.similarOn':'settings.similarOff')}</small>
-        {#if similarError}<small class="error" role="alert">{similarError}</small>{/if}</span>
-      <span class="switch" class:on={$continueSimilar} aria-hidden="true"><span></span></span>
-    </button>
+    <SwitchRow title={$t('settings.similar')} hint={$t($continueSimilar?'settings.similarOn':'settings.similarOff')} on={$continueSimilar}
+      disabled={savingSimilar} error={similarError} on:click={toggleSimilar} />
     <div class="choice">
       <b id="shuffle-label">{$t('settings.shuffle')}</b>
       <div class="segmented" role="radiogroup" aria-labelledby="shuffle-label">
@@ -159,6 +165,12 @@
     </div>
   {/if}
   {#if admin}<AccountsPanel me={myName} /><AudioCachePanel {fmtBytes} />{/if}
+  {#if inMenu!==null}
+    <h2>{$t('settings.computer')}</h2>
+    <div class="card">
+      <SwitchRow title={$t('settings.menu')} hint={$t(inMenu?'settings.menuOn':'settings.menuOff')} on={inMenu} disabled={savingMenu} error={menuError} on:click={toggleMenu} />
+    </div>
+  {/if}
   <h2>{$t('settings.account')}</h2>
   <div class="card pad">
     <p class="status"><i aria-hidden="true" class="ph-fill ph-user-circle user"></i><span><b>{session?.username??'—'}</b><small>{$t('settings.navidromeAccount')}</small></span></p>
@@ -181,18 +193,13 @@
   .card{background:#ffffff0a;border-radius:14px;overflow:hidden}
   .card.pad{padding:1rem;display:grid;gap:.85rem}
   .choice{display:grid;gap:.6rem;padding:.25rem 1rem 1rem}
-  .row{display:flex;align-items:center;gap:.9rem;width:100%;padding:1rem;text-align:left}
-  .row>span:first-child,.status>span:not(.dot){flex:1;min-width:0;display:flex;flex-direction:column;gap:.15rem}
+  .status>span:not(.dot){flex:1;min-width:0;display:flex;flex-direction:column;gap:.15rem}
   b{font-weight:600;color:#fff}
   small,.muted{color:var(--color-requiem-muted);font-size:.85rem;line-height:1.35}
   .error{color:#ffb4a8;font-size:.85rem}
   .ok{color:#9be7c4;font-size:.85rem}
   .icon{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;font-size:1.3rem;color:var(--color-requiem-muted)}
   .icon:hover{background:#ffffff14;color:#fff}
-  .switch{flex:none;width:46px;height:28px;border-radius:99px;background:#ffffff26;padding:3px;transition:background .15s}
-  .switch span{display:block;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .15s}
-  .switch.on{background:var(--color-requiem-accent)}
-  .switch.on span{transform:translateX(18px)}
   .status{display:flex;align-items:center;gap:.75rem}
   .dot{width:10px;height:10px;border-radius:50%;background:#ffffff40;flex:none}
   .dot.ok{background:#2ec4b6}.dot.bad{background:#ff6b6b}
