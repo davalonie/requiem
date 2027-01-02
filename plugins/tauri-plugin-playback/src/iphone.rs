@@ -7,16 +7,21 @@ use tauri::{AppHandle, Manager, Runtime, Wry};
 /// Its orders are in `ios/Sources/PlaybackPlugin.swift`.
 pub struct Iphone<R: Runtime = Wry>(PluginHandle<R>);
 
+#[allow(unsafe_code)]
 mod swift {
-    #![allow(unsafe_code)]
     tauri::ios_plugin_binding!(init_plugin_playback);
+
+    /// The macro makes it private.
+    pub fn plugin() -> unsafe fn() -> *const std::ffi::c_void {
+        init_plugin_playback
+    }
 }
 
 pub(crate) fn register<R: Runtime>(
     app: &AppHandle<R>,
     api: &PluginApi<R, ()>,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let handle = api.register_ios_plugin(swift::init_plugin_playback)?;
+    let handle = api.register_ios_plugin(swift::plugin())?;
     app.manage(Iphone(handle));
     Ok(())
 }

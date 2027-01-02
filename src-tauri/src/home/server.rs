@@ -112,8 +112,10 @@ impl Server {
             .read_timeout(Duration::from_secs(120))
             // A redirect to another place would carry the session with it.
             .redirect(reqwest::redirect::Policy::none())
-            .user_agent(format!("Requiem/{} ({APP})", env!("CARGO_PKG_VERSION")))
-            .build()?;
+            .user_agent(format!("Requiem/{} ({APP})", env!("CARGO_PKG_VERSION")));
+        #[cfg(target_os = "ios")]
+        let client = client.use_preconfigured_tls(trusting_the_phone()?);
+        let client = client.build()?;
         let account = remembered(&folder);
         Ok(Self {
             app: app.clone(),
@@ -426,6 +428,18 @@ fn base(typed: &str) -> Result<String, &'static str> {
     }
     let path = url.path().trim_end_matches('/');
     Ok(format!("{}{path}", url.origin().ascii_serialization()))
+}
+
+/// The certificates that the iPhone trusts, with those the person added.
+#[cfg(target_os = "ios")]
+#[allow(deprecated)] // The provider that reqwest 0.12 brings.
+fn trusting_the_phone() -> Result<rustls::ClientConfig, rustls::Error> {
+    use rustls_platform_verifier::BuilderVerifierExt;
+    let provider = std::sync::Arc::new(rustls::crypto::ring::default_provider());
+    Ok(rustls::ClientConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()?
+        .with_platform_verifier()?
+        .with_no_client_auth())
 }
 
 #[tauri::command]

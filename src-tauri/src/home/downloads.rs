@@ -13,6 +13,7 @@ use reqwest::StatusCode;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, Manager, State};
+#[cfg(not(target_os = "ios"))]
 use tokio::io::AsyncWriteExt;
 use tokio::sync::Notify;
 
@@ -430,7 +431,7 @@ impl Downloads {
         }
     }
 
-    #[cfg_attr(feature = "phone-lab", allow(dead_code))]
+    #[cfg(all(desktop, not(feature = "phone-lab")))]
     pub fn busy(&self) -> bool {
         let shelf = self.shelf();
         shelf.problem.is_none() && shelf.pending().is_some()

@@ -77,6 +77,9 @@ sys-locale = "0.3"
 # The iPhone app (#55).
 [target.'cfg(target_os = "ios")'.dependencies]
 keyring = { version = "3.6", default-features = false, features = ["apple-native"] }
+# An iPhone does not list the authorities it trusts: it is asked about each certificate.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-platform-verifier = "0.7.1"
 
 # The window, the tray, the keyring and the media keys, as each system has them.
 [target.'cfg(target_os = "linux")'.dependencies]

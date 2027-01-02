@@ -12,9 +12,12 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import socket
+import ssl
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -28,14 +31,56 @@ def simctl(*args: str, **more) -> str:
     return subprocess.run(["xcrun", "simctl", *args], check=True, capture_output=True, text=True, timeout=300, **more).stdout
 
 
+class Https:
+    """`https` before the server, with an authority of its own that the simulator is told to trust: the page, AVPlayer and the
+    downloads of iOS each ask for themselves whether the certificate is good."""
+
+    def __init__(self, port: int, folder: Path):
+        self.to, self.authority = port, folder / "authority.pem"
+        (folder / "leaf.ext").write_text("subjectAltName=DNS:localhost\nextendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\n")
+        (folder / "authority.cnf").write_text("[req]\ndistinguished_name=n\nx509_extensions=v\nprompt=no\n[n]\nCN=Requiem lab\n[v]\n"
+                                              "basicConstraints=critical,CA:TRUE\nkeyUsage=critical,keyCertSign\nsubjectKeyIdentifier=hash\n")
+        for command in ("req -x509 -newkey rsa:2048 -nodes -days 30 -config authority.cnf -keyout authority.key -out authority.pem",
+                        "req -newkey rsa:2048 -nodes -subj /CN=localhost -keyout leaf.key -out leaf.csr",
+                        "x509 -req -in leaf.csr -CA authority.pem -CAkey authority.key -CAcreateserial -days 30 -extfile leaf.ext -out leaf.pem"):
+            subprocess.run(["openssl", *command.split()], check=True, cwd=folder, capture_output=True)
+        self.context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        self.context.load_cert_chain(folder / "leaf.pem", folder / "leaf.key")
+        self.door = socket.create_server(("127.0.0.1", 0))
+        self.base = f"https://localhost:{self.door.getsockname()[1]}"
+        threading.Thread(target=self.accept, daemon=True).start()
+
+    def accept(self) -> None:
+        while True:
+            threading.Thread(target=self.carry, args=(self.door.accept()[0],), daemon=True).start()
+
+    def carry(self, raw: socket.socket) -> None:
+        with contextlib.suppress(OSError), self.context.wrap_socket(raw, server_side=True) as near:
+            with socket.create_connection(("127.0.0.1", self.to), 5) as far:
+                far.settimeout(None)
+                back = threading.Thread(target=self.pour, args=(far, near), daemon=True)
+                back.start()
+                self.pour(near, far)
+                back.join()
+
+    @staticmethod
+    def pour(one: socket.socket, other: socket.socket) -> None:
+        with contextlib.suppress(OSError):
+            while data := one.recv(65_536):
+                other.sendall(data)
+        with contextlib.suppress(OSError):
+            other.shutdown(socket.SHUT_RDWR)
+
+
 class Iphone:
-    def __init__(self, app: Path, pictures: Path):
+    def __init__(self, app: Path, pictures: Path, port: int):
         self.pictures, self.folder, self.turn = pictures, Path(tempfile.mkdtemp(prefix="requiem-iphone-lab-")).resolve(), 0
         kind, runtime = os.environ.get("DEVICE", "iPhone 16"), os.environ.get("RUNTIME", "iOS18.5")
         self.id = simctl("create", "Requiem lab", kind, runtime).strip()
         simctl("boot", self.id)
         simctl("bootstatus", self.id, "-b")
         simctl("install", self.id, str(app))
+        self.https = Https(port, self.folder)
         subprocess.run(["xcodegen", "--quiet", "--spec", str(HERE / "iphone/project.yml"), "--project", str(self.folder),
                         "--project-root", str(HERE / "iphone")], check=True)
         build = ["xcodebuild", "-project", str(self.folder / "Hands.xcodeproj"), "-scheme", "Hands", "-destination", f"id={self.id}",
@@ -125,9 +170,13 @@ def use(report: Report, phone: Iphone, served: Served) -> None:
         return
     report.measures["openSeconds"] = round(time.monotonic() - began, 1)
     phone.picture("1-login")
-    sign_in(phone, served.base, "not-her-password")
+    sign_in(phone, phone.https.base, PASSWORD)
+    check("a certificate that the phone does not know is refused", phone.sees("no es de confianza", 20))
+    phone.picture("1-refused")
+    simctl("keychain", phone.id, "add-root-cert", str(phone.https.authority))
+    sign_in(phone, phone.https.base, "not-her-password")
     check("a wrong password is said", phone.sees("Usuario o contraseña incorrectos"))
-    sign_in(phone, served.base, PASSWORD)
+    sign_in(phone, phone.https.base, PASSWORD)
     check("it opens the library", phone.sees("Biblioteca", 20))
     time.sleep(3)
     phone.picture("2-home")
@@ -225,7 +274,7 @@ def main(argv: list[str]) -> int:
     report, served, phone = Report(), None, None
     try:
         served = Served([sys.executable, str(HERE / "installed_app_lab.py"), "serve"])
-        phone = Iphone(app, pictures)
+        phone = Iphone(app, pictures, int(served.base.rsplit(":", 1)[1]))
         use(report, phone, served)
     except Exception as error:  # noqa: BLE001 - a crash is a failed run, with what passed before it
         report.check("the lab ran to the end", False, f"{type(error).__name__}: {error}"[:2000])
