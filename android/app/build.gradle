@@ -34,7 +34,7 @@ android {
         buildConfigField "String", "OIDC_CLIENT", '"android"'
         minSdk = 26
         targetSdk = 36
-        // Above every earlier build (0.9.1 is 10091), so it installs as an update. 1.0.0 will be 10100.
+        // Above every earlier build (0.9.1 is 10091), so it installs as an update. 1.0.0-rc.N is 10094 + N.
         versionCode = Integer.parseInt(providers.gradleProperty("musicVersionCode").orElse('10097').get())
         versionName = "1.0.0-rc.3"
 

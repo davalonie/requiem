@@ -42,6 +42,15 @@ A long queue does not travel with every report. `view` answers the queue only wh
 - **Lost connection.** The same second is tried again after 2, 5 and 10 s. Then Core goes on with
   the next song that is on the phone, and the message says how many were passed over. In airplane
   mode there is one retry only.
+- **The server answers with an error.** `SongLoadErrors` decides, for the song that plays and for the one
+  loaded ahead. A 4xx is final; 5xx, 408 and 429 are asked for four times at most.
+  - Waiting for the song: after 1, 2 and 5 s. With song in hand: after 2, 8 and 18 s, so that a server that
+    restarts is not heard.
+  - `Retry-After` is obeyed. Further away than the last of those waits, the next song plays at once.
+  - A song that failed while it was loaded ahead is passed over when its turn comes, without a silence.
+  - Until 1.0.0-rc.3 Media3 and the app tried one on top of the other: 16 requests in 29 s, and no limit ahead.
+  - Measured in an emulator by `PlaybackFailuresTest`, with ExoPlayer, Core and a server on the device: 410, one
+    request; 503, four in 8 s, or in 28 s ahead; 25–33 ms between the songs around a failed one.
 - **Headphones or car gone.** Music pauses. A Play that arrives by itself when they come back is not
   obeyed. Choosing a song in the car is.
 - **Another app speaks for a moment.** Music goes on afterwards. If that app keeps the sound, it

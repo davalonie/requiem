@@ -105,10 +105,71 @@ pub(crate) enum Failure {
         kind: String,
         message: String,
         retryable: bool,
+        /// The start of the provider's own message, without anything private, when it is a new one.
+        said: Option<String>,
     },
 }
 
+/// What a failure means for whoever asked for the song.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Cause {
+    /// It cannot be had: removed, private, not in this country.
+    Unavailable,
+    /// The provider wants fewer requests.
+    Limited,
+    /// A bad moment of the provider, the network or the helper.
+    Temporary,
+    TimedOut,
+    /// Too many songs wait to be resolved.
+    Busy,
+    /// An answer that is not valid, or that nobody has a name for.
+    Unknown,
+}
+
+impl Cause {
+    /// As the log line says it.
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Cause::Unavailable => "unavailable",
+            Cause::Limited => "limited",
+            Cause::Temporary => "temporary",
+            Cause::TimedOut => "timeout",
+            Cause::Busy => "busy",
+            Cause::Unknown => "unknown",
+        }
+    }
+}
+
 impl Failure {
+    pub(crate) fn cause(&self) -> Cause {
+        match self {
+            Failure::Busy => Cause::Busy,
+            Failure::Unavailable(_) | Failure::Crashed | Failure::Cancelled => Cause::Temporary,
+            Failure::TimedOut => Cause::TimedOut,
+            Failure::Remote { kind, .. } => match kind.as_str() {
+                "unavailable" => Cause::Unavailable,
+                "limited" => Cause::Limited,
+                "transient" => Cause::Temporary,
+                _ => Cause::Unknown,
+            },
+        }
+    }
+
+    /// A few words about it for the log.
+    pub(crate) fn words(&self) -> String {
+        match self {
+            Failure::Busy => "queue full".into(),
+            Failure::Unavailable(why) => why.clone(),
+            Failure::Crashed => "the helper died".into(),
+            Failure::TimedOut => "no answer in time".into(),
+            Failure::Cancelled => "cancelled".into(),
+            Failure::Remote { message, said, .. } => match said {
+                Some(said) => format!("{message}: {said}"),
+                None => message.clone(),
+            },
+        }
+    }
+
     pub(crate) fn retryable(&self) -> bool {
         match self {
             Failure::Busy | Failure::Crashed | Failure::TimedOut => true,
@@ -575,6 +636,7 @@ impl Helper {
                         kind: e["kind"].as_str().unwrap_or("failed").into(),
                         message: e["message"].as_str().unwrap_or("").into(),
                         retryable: e["retryable"].as_bool().unwrap_or(false),
+                        said: e["said"].as_str().map(str::to_owned),
                     }),
                     _ => continue,
                 };

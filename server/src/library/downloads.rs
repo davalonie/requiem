@@ -14,7 +14,7 @@
 use super::*;
 use super::{edition, files, photos, scan, sources, tag};
 use crate::catalog::{self, Source, Track};
-use crate::helper::{Failure, Priority};
+use crate::helper::{Cause, Failure, Priority};
 use axum::extract::Path as UrlPath;
 use std::time::Duration;
 use tokio::sync::Semaphore;
@@ -609,7 +609,16 @@ pub(crate) async fn publish(
     let stage_dir = staging(s).await?;
     let (stored, created) = match existing {
         Some(name) => (name, false),
-        None => fetch(s, p, order, &owned, &stage_dir, &key).await?,
+        None => {
+            // The provider asked for fewer requests: this song waits, as the ones to play do.
+            while let Some(left) = s.streams.pause_left() {
+                tokio::time::sleep(left.min(Duration::from_secs(1))).await;
+                if *gate.lock().await {
+                    return Err(Stop::Cancelled);
+                }
+            }
+            fetch(s, p, order, &owned, &stage_dir, &key).await?
+        }
     };
     let release = |name: String| {
         let music = music.clone();
@@ -740,6 +749,11 @@ async fn fetch(
             None,
         )
         .await
+        .inspect_err(|e| {
+            if e.cause() == Cause::Limited {
+                s.streams.limited();
+            }
+        })
         .map_err(|e| match e {
             Failure::Cancelled => Stop::Cancelled,
             Failure::Remote {
@@ -747,19 +761,7 @@ async fn fetch(
                 retryable: true,
                 ..
             } => Stop::Transient(message),
-            // The helper's own words (`describe` in requiem_helper.py).
-            Failure::Remote { message, .. }
-                if matches!(
-                    message.as_str(),
-                    "video unavailable"
-                        | "private video"
-                        | "age-restricted"
-                        | "requires sign-in"
-                        | "no audio format"
-                ) =>
-            {
-                Stop::Gone(message)
-            }
+            Failure::Remote { kind, message, .. } if kind == "unavailable" => Stop::Gone(message),
             Failure::Remote { message, .. } => Stop::Failed(message),
             Failure::TimedOut => Stop::Failed("download size or time limit reached".into()),
             _ => Stop::Failed("download unavailable".into()),

@@ -10,11 +10,15 @@
 //! - A whole song is fetched once into the account's own copy (`cache.rs`, #84): later ranges,
 //!   seeks and replays need no provider at all. It is written to disk only when the
 //!   administrator gave the source the `cache` permission.
+//! - A song that cannot be had says why in its status, so that an app knows whether to ask again:
+//!   410 it is gone, 503 the provider limits requests (with the time to wait in `Retry-After`) or
+//!   has a bad moment, 504 it took too long, 502 anything else, 429 too many wait.
 
 use super::cache::{Fill, Key, Song};
-use super::guard::{Observation, guarded, media_tag, playback_id};
-use super::{Result, status};
-use crate::helper::Priority;
+use super::guard::{Observation, guarded, media_tag};
+use super::{ANSWER, Result, status};
+use crate::helper::streams::{From as Answered, Refusal, Resolved};
+use crate::helper::{Cause, Priority};
 use crate::session::{self, Principal};
 use crate::{ApiError, Server};
 use axum::{
@@ -27,6 +31,7 @@ use axum::{
 };
 use futures_util::{Stream, StreamExt};
 use requiem_contract::ErrorCode;
+use requiem_providers::TransportError;
 use serde::Deserialize;
 use serde_json::json;
 use std::collections::HashMap;
@@ -53,12 +58,28 @@ pub(crate) fn routes() -> Router<App> {
         .route("/api/external/{source_id}", get(external))
 }
 
-fn fetch_failed() -> ApiError {
-    status(
-        StatusCode::BAD_GATEWAY,
-        ErrorCode::SourceUnavailable,
-        "couldn't fetch preview",
-    )
+/// The answer for a song that cannot be had, noting the cause for the log line.
+fn refused(cause: Cause, wait: Option<Duration>, observe: &mut Observation) -> ApiError {
+    observe.cause = cause.name();
+    let (code, detail) = match cause {
+        Cause::Unavailable => (StatusCode::GONE, "the source does not have this song"),
+        Cause::Limited => (
+            StatusCode::SERVICE_UNAVAILABLE,
+            "the source is limiting requests",
+        ),
+        Cause::Temporary => (
+            StatusCode::SERVICE_UNAVAILABLE,
+            "the source cannot be reached now",
+        ),
+        Cause::TimedOut => (StatusCode::GATEWAY_TIMEOUT, "the source took too long"),
+        Cause::Busy => (StatusCode::TOO_MANY_REQUESTS, "audio resolution queue full"),
+        Cause::Unknown => (StatusCode::BAD_GATEWAY, "couldn't fetch preview"),
+    };
+    let error = status(code, ErrorCode::SourceUnavailable, detail);
+    match wait {
+        Some(left) => error.retry_after(left.as_millis().div_ceil(1000).max(1) as u64),
+        None => error,
+    }
 }
 
 fn video_id(id: &str) -> Result<()> {
@@ -133,6 +154,8 @@ pub(super) enum RelayError {
     Status(u16),
     /// No answer, or it broke off.
     Transport,
+    /// No answer in time.
+    TimedOut,
     /// It answered other bytes than asked.
     Protocol,
 }
@@ -142,8 +165,30 @@ impl RelayError {
     pub(super) fn retryable(&self) -> bool {
         match self {
             Self::Status(code) => *code >= 500 || *code == 429,
-            Self::Transport => true,
+            Self::Transport | Self::TimedOut => true,
             Self::Protocol => false,
+        }
+    }
+
+    /// `renewed`: a song of YouTube, which refuses some locations and not others. Elsewhere the
+    /// address is always the same one.
+    fn cause(&self, renewed: bool) -> Cause {
+        match self {
+            Self::Status(429) => Cause::Limited,
+            Self::Status(403 | 404 | 410) if renewed => Cause::Temporary,
+            Self::Status(404 | 410) => Cause::Unavailable,
+            Self::Status(500..) | Self::Transport => Cause::Temporary,
+            Self::TimedOut => Cause::TimedOut,
+            Self::Status(_) | Self::Protocol => Cause::Unknown,
+        }
+    }
+}
+
+impl From<TransportError> for RelayError {
+    fn from(why: TransportError) -> Self {
+        match why {
+            TransportError::TimedOut => Self::TimedOut,
+            _ => Self::Transport,
         }
     }
 }
@@ -179,6 +224,8 @@ struct Renewal {
     video: String,
     priority: Priority,
     left: Arc<AtomicUsize>,
+    /// The request that began it, for the log.
+    id: String,
 }
 
 impl Origin {
@@ -233,9 +280,16 @@ impl Origin {
                 })
                 .ok()
         } else if refused {
-            location(&s, renewal.account, &renewal.video, renewal.priority)
-                .await
-                .ok()
+            location(
+                &s,
+                renewal.account,
+                &renewal.video,
+                renewal.priority,
+                &renewal.id,
+            )
+            .await
+            .ok()
+            .and_then(|found| safe_stream(&s, &found.url, &found.headers).ok())
         } else {
             None
         };
@@ -298,9 +352,9 @@ pub(super) fn relay_ranged(
                     .await
                 {
                     Ok(r) => r,
-                    Err(_) => {
+                    Err(why) => {
                         st.done = true;
-                        return Some((Err(RelayError::Transport), st));
+                        return Some((Err(why.into()), st));
                     }
                 };
                 let code = response.status().as_u16();
@@ -397,8 +451,7 @@ async fn probe(
         let response = s
             .clients
             .media_get(url.clone(), &headers, Some("bytes=0-0"))
-            .await
-            .map_err(|_| RelayError::Transport)?;
+            .await?;
         let code = response.status().as_u16();
         if response.status().is_redirection() {
             let (Some(video), Some(location)) = (video, redirection(&response)) else {
@@ -501,20 +554,40 @@ fn ranged_response(
     Ok((out.body(Body::empty()).unwrap(), body(start, end)))
 }
 
-fn finish(
-    s: &App,
+/// What a request opened: whose it is, its answer and body (or an answer without one), and what
+/// Server-Timing tells.
+struct Opened {
     principal: Principal,
     parts: std::result::Result<(Response, super::BoxedBody), Response>,
-    observe: Observation,
     timing: String,
+}
+
+/// The answer of a request and the line about it: within [`ANSWER`], so that one that takes too
+/// long says so itself.
+async fn answer(
+    s: &App,
+    mut observe: Observation,
+    open: impl AsyncFnOnce(&mut Observation) -> Result<Opened>,
 ) -> Response {
-    let mut response = match parts {
-        Ok((head, body)) => {
-            let (parts, _) = head.into_parts();
-            let body = guarded(body, s.clone(), principal, None, observe);
-            Response::from_parts(parts, Body::from_stream(body))
+    let opened = match tokio::time::timeout(ANSWER, open(&mut observe)).await {
+        Ok(Ok(opened)) => opened,
+        Ok(Err(error)) => return observe.refuse(error),
+        Err(_) => {
+            let error = refused(Cause::TimedOut, None, &mut observe);
+            return observe.refuse(error);
         }
-        Err(response) => response,
+    };
+    let timing = format!("{}id;desc=\"{}\"", opened.timing, observe.pid);
+    let mut response = match opened.parts {
+        Ok((mut head, body)) => {
+            observe.answered(&mut head);
+            let body = guarded(body, s.clone(), opened.principal, None, observe);
+            Response::from_parts(head.into_parts().0, Body::from_stream(body))
+        }
+        Err(mut response) => {
+            observe.answered(&mut response);
+            response
+        }
     };
     if let Ok(value) = timing.parse() {
         response.headers_mut().insert("server-timing", value);
@@ -549,8 +622,15 @@ async fn opened(
     let mut found = probe(s, url, headers, video).await;
     if let (Some(renewal), Err(RelayError::Status(_))) = (&renewal, &found) {
         s.streams.forget(&renewal.video);
-        if let Ok((url, headers)) =
-            location(s, renewal.account, &renewal.video, renewal.priority).await
+        if let Ok(next) = location(
+            s,
+            renewal.account,
+            &renewal.video,
+            renewal.priority,
+            &renewal.id,
+        )
+        .await
+            && let Ok((url, headers)) = safe_stream(s, &next.url, &next.headers)
         {
             found = probe(s, url, headers, video).await;
         }
@@ -573,15 +653,23 @@ async fn proxy_audio(
     copy: Option<(Key, bool)>,
     observe: &mut Observation,
 ) -> Result<std::result::Result<(Response, super::BoxedBody), Response>> {
+    let youtube = renewal.is_some();
+    let failed = |why: RelayError, observe: &mut Observation| {
+        eprintln!(
+            "WARNING: requiem.preview id={} media={}: upstream {why:?}",
+            observe.pid, observe.media
+        );
+        let cause = why.cause(youtube);
+        let limited = youtube && cause == Cause::Limited;
+        if limited {
+            s.streams.limited();
+        }
+        let wait = s.streams.pause_left().filter(|_| limited);
+        refused(cause, wait, observe)
+    };
     let (origin, info) = match opened(s, url, headers, renewal).await {
         Ok(found) => found,
-        Err(why) => {
-            eprintln!(
-                "WARNING: requiem.preview {}: upstream {why:?}",
-                observe.media
-            );
-            return Err(fetch_failed());
-        }
+        Err(why) => return Err(failed(why, observe)),
     };
     let Some(total) = info.total else {
         // A source without ranges: one plain request, relayed as it comes.
@@ -591,9 +679,10 @@ async fn proxy_audio(
             .clients
             .media_get(url, &headers, None)
             .await
-            .map_err(|_| fetch_failed())?;
+            .map_err(|why| failed(why.into(), observe))?;
         if !response.status().is_success() {
-            return Err(fetch_failed());
+            let why = RelayError::Status(response.status().as_u16());
+            return Err(failed(why, observe));
         }
         let body = super::relay_any(response);
         let head = Response::builder()
@@ -664,41 +753,55 @@ fn purpose(
         .capability()
 }
 
-/// The location of a YouTube song, checked; 429 when too many wait to be resolved.
+/// The location of a YouTube song, or why not. Only an extraction really made writes its warning,
+/// with the id of the request that asked for it.
 async fn location(
     s: &App,
     account: i64,
     video: &str,
     priority: Priority,
-) -> Result<(reqwest::Url, Vec<(String, String)>)> {
-    let resolved = s
-        .streams
+    id: &str,
+) -> std::result::Result<Arc<Resolved>, Refusal> {
+    s.streams
         .resolve(&s.helper, account, priority, video)
         .await
-        .map_err(|failure| match failure {
-            crate::helper::Failure::Busy => status(
-                StatusCode::TOO_MANY_REQUESTS,
-                ErrorCode::SourceUnavailable,
-                "audio resolution queue full",
-            ),
-            other => {
+        .inspect_err(|refusal| {
+            if refusal.from == Answered::Extraction {
                 eprintln!(
-                    "WARNING: requiem.preview {}: extraction failed ({other:?})",
-                    media_tag(video)
+                    "WARNING: requiem.preview id={id} media={}: extraction failed cause={} ({})",
+                    media_tag(video),
+                    refusal.failure.cause().name(),
+                    refusal.failure.words(),
                 );
-                fetch_failed()
             }
-        })?;
-    safe_stream(s, &resolved.url, &resolved.headers)
+        })
 }
 
-fn renewal(s: &App, principal: &Principal, video: &str, priority: Priority) -> Option<Renewal> {
+/// What the log line says of a refusal.
+fn note(refusal: &Refusal, observe: &mut Observation) -> ApiError {
+    observe.cache = match refusal.from {
+        Answered::Extraction => "miss",
+        Answered::Shared => "shared",
+        Answered::Remembered => "gone",
+        Answered::Paused => "paused",
+    };
+    refused(refusal.failure.cause(), refusal.wait, observe)
+}
+
+fn renewal(
+    s: &App,
+    principal: &Principal,
+    video: &str,
+    priority: Priority,
+    id: &str,
+) -> Option<Renewal> {
     Some(Renewal {
         server: Arc::downgrade(s),
         account: principal.id,
         video: video.to_owned(),
         priority,
         left: Arc::new(AtomicUsize::new(RENEWALS)),
+        id: id.to_owned(),
     })
 }
 
@@ -715,7 +818,7 @@ fn hit(song: &Song, observe: &mut Observation) -> &'static str {
     } else {
         ("buffer-hit", "buffer")
     };
-    observe.source = source;
+    (observe.source, observe.cache) = (source, "copy");
     name
 }
 
@@ -724,43 +827,58 @@ async fn preview(
     headers: HeaderMap,
     Path(video): Path<String>,
     query: std::result::Result<Query<Purpose>, axum::extract::rejection::QueryRejection>,
-) -> Result<Response> {
-    let principal = session::media(&s, &headers).await?;
+) -> Response {
+    let observe = Observation::new(&s, "external", media_tag(&video), &headers);
+    answer(&s, observe, async |observe| {
+        open_preview(&s, &headers, &video, query, observe).await
+    })
+    .await
+}
+
+async fn open_preview(
+    s: &App,
+    headers: &HeaderMap,
+    video: &str,
+    query: std::result::Result<Query<Purpose>, axum::extract::rejection::QueryRejection>,
+    observe: &mut Observation,
+) -> Result<Opened> {
+    let principal = session::media(s, headers).await?;
     let capability = purpose(query)?;
-    video_id(&video)?;
-    s.library.catalogue.allowed("youtube", &video, capability)?;
+    video_id(video)?;
+    s.library.catalogue.allowed("youtube", video, capability)?;
     let started = Instant::now();
-    let pid = playback_id();
-    let mut observe = Observation::new(&pid, "external", media_tag(&video), "buffer-hit");
-    let (key, disk) = youtube_copy(&s, &principal, &video);
+    let (key, disk) = youtube_copy(s, &principal, video);
     if let Some(song) = s.audio.copies.get(&key, disk) {
         // This account already has it here: a seek or replay needs no provider at all.
-        let side = hit(&song, &mut observe);
-        let parts = buffered(&song, &headers, &mut observe);
-        let timing = format!("resolve;dur=0, probe;dur=0, {side};desc=\"hit\", id;desc=\"{pid}\"");
-        return Ok(finish(&s, principal, parts, observe, timing));
+        let side = hit(&song, observe);
+        return Ok(Opened {
+            principal,
+            parts: buffered(&song, headers, observe),
+            timing: format!("resolve;dur=0, probe;dur=0, {side};desc=\"hit\", "),
+        });
     }
-    let cached = s.streams.cached_now(&video);
-    let (url, kept) = location(&s, principal.id, &video, Priority::Playback).await?;
+    let cached = s.streams.cached_now(video);
+    let found = location(s, principal.id, video, Priority::Playback, &observe.pid)
+        .await
+        .map_err(|refusal| note(&refusal, observe))?;
+    observe.cache = if cached { "location" } else { "miss" };
+    let (url, kept) = safe_stream(s, &found.url, &found.headers)
+        .inspect_err(|_| observe.cause = Cause::Unknown.name())?;
     let resolved = Instant::now();
-    s.library.catalogue.allowed("youtube", &video, capability)?;
-    let parts = proxy_audio(
-        &s,
-        url,
-        kept,
-        &headers,
-        renewal(&s, &principal, &video, Priority::Playback),
-        Some((key, disk)),
-        &mut observe,
-    )
-    .await?;
-    let timing = format!(
-        "resolve;dur={:.1}, probe;dur={:.1}, url_cache;desc=\"{}\", id;desc=\"{pid}\"",
-        (resolved - started).as_secs_f64() * 1000.0,
-        resolved.elapsed().as_secs_f64() * 1000.0,
-        if cached { "hit" } else { "miss" },
-    );
-    Ok(finish(&s, principal, parts, observe, timing))
+    s.library.catalogue.allowed("youtube", video, capability)?;
+    let renewal = renewal(s, &principal, video, Priority::Playback, &observe.pid);
+    let copy = Some((key, disk));
+    let parts = proxy_audio(s, url, kept, headers, renewal, copy, observe).await?;
+    Ok(Opened {
+        principal,
+        parts,
+        timing: format!(
+            "resolve;dur={:.1}, probe;dur={:.1}, url_cache;desc=\"{}\", ",
+            (resolved - started).as_secs_f64() * 1000.0,
+            resolved.elapsed().as_secs_f64() * 1000.0,
+            if cached { "hit" } else { "miss" },
+        ),
+    })
 }
 
 /// Who is preparing what, and when each person last asked.
@@ -790,6 +908,13 @@ async fn prepare(
             "preparing"
         }));
     }
+    // Nothing to get ready: it is known that it cannot be had, or the provider is left alone.
+    if s.streams.gone(&video) {
+        return Ok(state("unavailable"));
+    }
+    if !s.streams.cached_now(&video) && s.streams.pause_left().is_some() {
+        return Ok(state("skipped"));
+    }
     let owner = principal.id;
     {
         let now = Instant::now();
@@ -813,7 +938,9 @@ async fn prepare(
         let mut recent = recent;
         recent.push(now);
         asked.insert(owner, recent);
-        let work = tokio::spawn(prepare_work(s.clone(), principal, video));
+        let mut observe = Observation::new(&s, "prepare", media_tag(&video), &headers);
+        observe.end_as("stopped"); // Unless it gets to say something else.
+        let work = tokio::spawn(prepare_work(s.clone(), principal, video, observe));
         running.insert(owner, work.abort_handle());
     }
     Ok(state("preparing"))
@@ -832,36 +959,77 @@ async fn still_allowed(s: &App, principal: &Principal, video: &str) -> bool {
             .is_ok()
 }
 
-async fn prepare_work(s: App, principal: Principal, video: String) {
+/// The outcome of a preparation without a song, with the words of the requests that play.
+fn not_had(cause: Cause) -> &'static str {
+    match cause {
+        Cause::Unavailable => "unavailable",
+        Cause::Limited => "provider-limited",
+        Cause::TimedOut => "timeout",
+        Cause::Busy => "busy",
+        Cause::Temporary | Cause::Unknown => "provider-error",
+    }
+}
+
+async fn prepare_work(s: App, principal: Principal, video: String, mut observe: Observation) {
     let (key, disk) = youtube_copy(&s, &principal, &video);
     let work = async {
-        let (url, kept) = location(&s, principal.id, &video, Priority::Prefetch)
-            .await
-            .ok()?;
+        let account = principal.id;
+        let found = match location(&s, account, &video, Priority::Prefetch, &observe.pid).await {
+            Ok(found) => found,
+            Err(refusal) => {
+                note(&refusal, &mut observe);
+                return not_had(refusal.failure.cause());
+            }
+        };
+        let Ok((url, kept)) = safe_stream(&s, &found.url, &found.headers) else {
+            observe.cause = Cause::Unknown.name();
+            return not_had(Cause::Unknown);
+        };
         if !still_allowed(&s, &principal, &video).await {
-            return None;
+            return "denied";
         }
-        let renewal = renewal(&s, &principal, &video, Priority::Prefetch);
-        let (origin, info) = opened(&s, url, kept, renewal).await.ok()?;
+        let renewal = renewal(&s, &principal, &video, Priority::Prefetch, &observe.pid);
+        let (origin, info) = match opened(&s, url, kept, renewal).await {
+            Ok(found) => found,
+            Err(why) => {
+                let cause = why.cause(true);
+                if cause == Cause::Limited {
+                    s.streams.limited();
+                }
+                observe.cause = cause.name();
+                return not_had(cause);
+            }
+        };
         // A sign-out or a permission change while resolving must not leave a new buffer.
         if !still_allowed(&s, &principal, &video).await {
-            return None;
+            return "denied";
         }
+        let Some(total) = info.total else {
+            return "not-kept";
+        };
         let source = Fill {
             clients: s.clients.clone(),
             origin,
-            total: info.total?,
+            total,
             content_type: info.content_type,
         };
-        let song = s.audio.copies.start(key.clone(), disk, source).await?;
+        let Some(song) = s.audio.copies.start(key.clone(), disk, source).await else {
+            return "not-kept";
+        };
         song.settled().await;
-        Some(song)
+        if song.complete() {
+            "ready"
+        } else {
+            "aborted:source"
+        }
     };
-    if tokio::time::timeout(PREPARE_TIMEOUT, work).await.is_err() {
+    let outcome = tokio::time::timeout(PREPARE_TIMEOUT, work).await;
+    if outcome.is_err() {
         // Given up: the download stops only when nobody listens. The song may already be
         // playing from this same fill, and abandoning its preparation must not cut it.
         s.audio.copies.give_up(&key);
     }
+    observe.end_as(outcome.unwrap_or("timeout"));
 }
 
 async fn external(
@@ -869,43 +1037,51 @@ async fn external(
     headers: HeaderMap,
     Path(source): Path<String>,
     query: std::result::Result<Query<Purpose>, axum::extract::rejection::QueryRejection>,
-) -> Result<Response> {
-    let principal = session::media(&s, &headers).await?;
+) -> Response {
+    let observe = Observation::new(&s, "external", media_tag(&source), &headers);
+    answer(&s, observe, async |observe| {
+        open_external(&s, &headers, &source, query, observe).await
+    })
+    .await
+}
+
+async fn open_external(
+    s: &App,
+    headers: &HeaderMap,
+    source: &str,
+    query: std::result::Result<Query<Purpose>, axum::extract::rejection::QueryRejection>,
+    observe: &mut Observation,
+) -> Result<Opened> {
+    let principal = session::media(s, headers).await?;
     let capability = purpose(query)?;
-    let url = s.library.catalogue.audio_url(&source, capability)?;
+    let url = s.library.catalogue.audio_url(source, capability)?;
     let record = s
         .library
         .catalogue
-        .allowed("authorized_http", &source, capability)?;
-    let pid = playback_id();
-    let mut observe = Observation::new(&pid, "external", media_tag(&source), "relay");
+        .allowed("authorized_http", source, capability)?;
     // Only a source the administrator marked `cache` is kept, as in 0.X.
-    let key = Key::new(&principal.uid, "authorized_http", &source, url.as_str());
+    let key = Key::new(&principal.uid, "authorized_http", source, url.as_str());
     let copy = if record["cache"] == json!(true) {
         Some((key, true))
     } else {
         s.audio.copies.withdraw(&key);
         None
     };
+    let timing = String::new();
     if let Some((key, disk)) = &copy
         && let Some(song) = s.audio.copies.get(key, *disk)
     {
-        hit(&song, &mut observe);
-        let parts = buffered(&song, &headers, &mut observe);
-        return Ok(finish(
-            &s,
+        hit(&song, observe);
+        return Ok(Opened {
             principal,
-            parts,
-            observe,
-            format!("id;desc=\"{pid}\""),
-        ));
+            parts: buffered(&song, headers, observe),
+            timing,
+        });
     }
-    let parts = proxy_audio(&s, url, Vec::new(), &headers, None, copy, &mut observe).await?;
-    Ok(finish(
-        &s,
+    let parts = proxy_audio(s, url, Vec::new(), headers, None, copy, observe).await?;
+    Ok(Opened {
         principal,
         parts,
-        observe,
-        format!("id;desc=\"{pid}\""),
-    ))
+        timing,
+    })
 }

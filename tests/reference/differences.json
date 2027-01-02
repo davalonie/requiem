@@ -282,6 +282,12 @@
     "steps.ana-continue-video.effects.navidrome"
    ],
    "reason": "The end of a queue goes through the engine, which chooses with the songs the library has by its artists and with the account's favourites, so both are read each time. 0.X read the library only when the queue had library songs, and never the favourites. Only reads: the answers match."
+  },
+  {
+   "id": "external-failures-have-their-status",
+   "issue": "#59",
+   "reason": "A song of YouTube or of an authorised source that cannot be had is 410, 503, 504 or 502 after its cause. 0.X answered 502 to everything, which the Android app took for a passing failure: 16 requests in 29 s for a song that was gone.",
+   "covered_by": "stream::external_tests::each_failure_has_its_own_answer, tools/lab/playback_failures_lab.py"
   }
  ]
 }

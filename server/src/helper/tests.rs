@@ -2,7 +2,7 @@
 //! clock for the idle time, slow and crashing operations, a stop racing a new request and two
 //! accounts. Needs `python3` (or REQUIEM_TEST_PYTHON).
 
-use super::streams::Streams;
+use super::streams::{From, PAUSE, Refusal, Streams};
 use super::*;
 use std::path::Path;
 
@@ -417,7 +417,7 @@ async fn resolved_urls_outlive_the_helper_and_are_resolved_once() {
     let temp = tempfile::tempdir().unwrap();
     let clock = FakeClock::new();
     let helper = Helper::new(config(Mode::Idle, temp.path()), clock.clone());
-    let streams = Arc::new(Streams::new(2));
+    let streams = Arc::new(Streams::new(2, clock.clone()));
     let resolves = (0..6).map(|n| {
         let (helper, streams) = (helper.clone(), streams.clone());
         tokio::spawn(async move {
@@ -489,7 +489,7 @@ async fn measure() {
         .unwrap();
     let mut resolved = Value::Null;
     if let Ok(video) = std::env::var("REQUIEM_HELPER_LAB_VIDEO") {
-        let streams = Streams::new(4);
+        let streams = Streams::new(4, clock.clone());
         let start = std::time::Instant::now();
         let r = streams
             .resolve(&helper, 1, Priority::Playback, &video)
@@ -579,7 +579,6 @@ async fn measure_search() {
 #[tokio::test]
 #[ignore = "network and the backend's Python"]
 async fn measure_batches() {
-    use super::streams::Streams;
     let videos: Vec<String> = std::env::var("REQUIEM_HELPER_LAB_VIDEOS")
         .unwrap()
         .split(',')
@@ -607,7 +606,7 @@ async fn measure_batches() {
     for size in [1usize, 3, 5, 10] {
         let batch = &videos[next..next + size];
         next += size;
-        let streams = Arc::new(Streams::new(64));
+        let streams = Arc::new(Streams::new(64, Arc::new(RealClock)));
         let started = std::time::Instant::now();
         let calls = batch.iter().enumerate().map(|(i, video)| {
             let (helper, streams, video) = (helper.clone(), streams.clone(), video.clone());
@@ -642,30 +641,118 @@ async fn measure_batches() {
     helper.stop().await;
 }
 
-#[tokio::test]
-async fn a_lasting_refusal_is_not_asked_again_in_a_loop() {
-    let temp = tempfile::tempdir().unwrap();
-    let helper = Helper::new(config(Mode::Idle, temp.path()), FakeClock::new());
-    let streams = Streams::new(8);
-    for _ in 0..5 {
-        let refused = streams
-            .resolve(&helper, 1, Priority::Playback, "gonegonegon")
-            .await
-            .unwrap_err();
-        assert!(matches!(
-            refused,
-            Failure::Remote {
-                retryable: false,
-                ..
-            }
-        ));
-    }
-    // The helper was asked once; the other four answers came from the refusal kept in Rust.
-    let first = streams
-        .resolve(&helper, 1, Priority::Playback, "aaaaaaaaaaa")
+/// How many resolutions the helper has made.
+async fn resolved(helper: &Arc<Helper>) -> u64 {
+    let answer = helper
+        .call(9, Priority::Playback, "resolves", json!({}), LONG, None)
         .await
         .unwrap();
-    assert!(first.url.ends_with("&n=2"), "{}", first.url);
+    answer["n"].as_u64().unwrap()
+}
+
+#[tokio::test]
+async fn how_long_each_refusal_is_believed() {
+    let temp = tempfile::tempdir().unwrap();
+    let clock = FakeClock::new();
+    let helper = Helper::new(config(Mode::Persistent, temp.path()), FakeClock::new());
+    let streams = Streams::new(8, clock.clone());
+    let ask = async |video: &str| {
+        let refusal = streams
+            .resolve(&helper, 1, Priority::Playback, video)
+            .await
+            .unwrap_err();
+        (refusal.failure.cause(), refusal.from)
+    };
+    // Gone: ten minutes. Something nobody has a name for: one. A bad moment: not at all.
+    for (video, cause, seconds) in [
+        ("gonegonegon", Cause::Unavailable, 600),
+        ("oddoddoddod", Cause::Unknown, 60),
+    ] {
+        let before = resolved(&helper).await;
+        assert_eq!(ask(video).await, (cause, From::Extraction));
+        for _ in 0..4 {
+            assert_eq!(ask(video).await, (cause, From::Remembered));
+        }
+        assert!(streams.gone(video));
+        clock.advance(Duration::from_secs(seconds - 1));
+        assert_eq!(ask(video).await, (cause, From::Remembered));
+        assert_eq!(resolved(&helper).await, before + 1);
+        clock.advance(Duration::from_secs(1));
+        assert!(!streams.gone(video));
+        assert_eq!(ask(video).await, (cause, From::Extraction));
+        assert_eq!(resolved(&helper).await, before + 2);
+    }
+    let before = resolved(&helper).await;
+    for _ in 0..2 {
+        assert_eq!(
+            ask("badbadbadba").await,
+            (Cause::Temporary, From::Extraction)
+        );
+        assert!(!streams.gone("badbadbadba"));
+    }
+    assert_eq!(resolved(&helper).await, before + 2);
+    helper.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_failure_is_shared_with_those_already_waiting() {
+    let temp = tempfile::tempdir().unwrap();
+    let helper = Helper::new(config(Mode::Persistent, temp.path()), FakeClock::new());
+    let streams = Arc::new(Streams::new(8, FakeClock::new()));
+    let before = resolved(&helper).await;
+    let calls = (0..10).map(|n| {
+        let (helper, streams) = (helper.clone(), streams.clone());
+        tokio::spawn(async move {
+            streams
+                .resolve(&helper, n % 3, Priority::Playback, "badslowbads")
+                .await
+                .unwrap_err()
+        })
+    });
+    let answers: Vec<Refusal> = futures_util::future::join_all(calls)
+        .await
+        .into_iter()
+        .map(Result::unwrap)
+        .collect();
+    assert_eq!(resolved(&helper).await, before + 1);
+    assert!(
+        answers
+            .iter()
+            .all(|a| a.failure.cause() == Cause::Temporary)
+    );
+    let by = |from| answers.iter().filter(|a| a.from == from).count();
+    assert_eq!((by(From::Extraction), by(From::Shared)), (1, 9));
+    helper.stop().await;
+}
+
+#[tokio::test]
+async fn a_limit_stops_every_extraction_for_a_minute() {
+    let temp = tempfile::tempdir().unwrap();
+    let clock = FakeClock::new();
+    let helper = Helper::new(config(Mode::Persistent, temp.path()), FakeClock::new());
+    let streams = Streams::new(8, clock.clone());
+    let ask = async |video: &str| streams.resolve(&helper, 1, Priority::Playback, video).await;
+    let known = ask("aaaaaaaaaaa").await.unwrap();
+    ask("gonegonegon").await.unwrap_err();
+    let limit = ask("limitlimitl").await.unwrap_err();
+    assert_eq!(limit.failure.cause(), Cause::Limited);
+    assert_eq!(limit.wait, Some(PAUSE));
+    let before = resolved(&helper).await;
+    clock.advance(Duration::from_secs(20));
+    let paused = ask("bbbbbbbbbbb").await.unwrap_err();
+    assert_eq!(
+        (paused.failure.cause(), paused.from),
+        (Cause::Limited, From::Paused)
+    );
+    assert_eq!(paused.wait, Some(Duration::from_secs(40)));
+    // What was already known does not change: what plays goes on, what is gone stays so.
+    assert_eq!(ask("aaaaaaaaaaa").await.unwrap().url, known.url);
+    let gone = ask("gonegonegon").await.unwrap_err();
+    assert_eq!(gone.failure.cause(), Cause::Unavailable);
+    assert_eq!(resolved(&helper).await, before);
+    clock.advance(Duration::from_secs(40));
+    assert!(ask("bbbbbbbbbbb").await.is_ok());
+    assert_eq!(resolved(&helper).await, before + 1);
     helper.stop().await;
 }
 

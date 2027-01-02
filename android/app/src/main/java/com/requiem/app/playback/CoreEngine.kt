@@ -217,7 +217,8 @@ class CoreEngine(
 
     /**
      * A lost connection is tried again from the same second, a few times, before Core hears of it
-     * (PlaybackRecovery). Anything else goes to Core at once, which moves on to the next song.
+     * (PlaybackRecovery). Anything else goes to Core at once, which moves on to the next song: an answer of the
+     * server was already asked for again, if it was worth it, before the player stopped (SongLoadErrors).
      */
     override fun onPlayerError(error: PlaybackException) {
         val load = currentLoad() ?: return

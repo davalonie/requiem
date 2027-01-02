@@ -30,6 +30,8 @@ pub(super) struct Media {
     /// Ranges starting here wait until let go (a slow provider).
     pub(super) held: Mutex<HashSet<u64>>,
     pub(super) hits: AtomicUsize,
+    /// Songs answered with this status, whatever is asked.
+    failing: Mutex<HashMap<String, u16>>,
 }
 
 pub(super) fn file(n: usize, seed: u8) -> Vec<u8> {
@@ -66,6 +68,9 @@ async fn serve(
     }
     if m.refused.lock().unwrap().contains(&id) {
         return StatusCode::FORBIDDEN.into_response();
+    }
+    if let Some(code) = m.failing.lock().unwrap().get(&id) {
+        return StatusCode::from_u16(*code).unwrap().into_response();
     }
     let Some(data) = m.files.lock().unwrap().get(&id).cloned() else {
         return StatusCode::NOT_FOUND.into_response();
@@ -280,12 +285,12 @@ async fn provider_locations_are_checked_and_renewed() {
     );
 
     // A stale location (403) is forgotten: another is asked for at once, and again by the next
-    // request.
+    // request. It is a bad moment: the song may have a good one later.
     m.refused.lock().unwrap().insert("fffffffffff".into());
     let (status, _, body) = get(&lab, &ana, "/api/preview/fffffffffff", None).await;
     assert_eq!(
         (status, detail(&body)),
-        (502, json!("couldn't fetch preview"))
+        (503, json!("the source cannot be reached now"))
     );
     m.refused.lock().unwrap().clear();
     let (status, _, _) = get(&lab, &ana, "/api/preview/fffffffffff", None).await;
@@ -484,4 +489,107 @@ async fn authorised_sources_are_relayed_and_kept_when_allowed() {
     );
     let (status, _, _) = get(&lab, &ana, "/api/external/missing", None).await;
     assert_eq!(status, 403);
+}
+
+#[tokio::test]
+async fn each_failure_has_its_own_answer() {
+    let (m, origin) = media().await;
+    for (id, code) in [
+        ("error500abc", 500),
+        ("refused403a", 403),
+        ("teapot418ab", 418),
+        ("missing", 404),
+        ("down", 503),
+        ("private", 403),
+    ] {
+        m.failing.lock().unwrap().insert(id.into(), code);
+    }
+    let sources: serde_json::Map<String, Value> = ["missing", "down", "private"]
+        .into_iter()
+        .map(|id| {
+            (
+                format!("authorized_http:{id}"),
+                json!({"authorization": "fixture", "stream": true, "url": format!("{origin}/{id}"),
+                    "metadata": {"artist": "Faro Sur", "title": id}}),
+            )
+        })
+        .collect();
+    let lab = lab_with(&origin, Some(Value::Object(sources))).await;
+    let ana = lab.login("ana").await;
+    for (path, expected) in [
+        // What the helper says.
+        ("preview/gonegonegon", 410),
+        ("preview/badbadbadba", 503),
+        ("preview/oddoddoddod", 502),
+        // What YouTube's media servers say, which refuse one location and not another.
+        ("preview/error500abc", 503),
+        ("preview/refused403a", 503),
+        ("preview/teapot418ab", 502),
+        // An administrator's source has one address only.
+        ("external/missing", 410),
+        ("external/down", 503),
+        ("external/private", 502),
+        ("external/nowhere", 403),
+    ] {
+        let (status, h, body) = get(&lab, &ana, &format!("/api/{path}"), None).await;
+        assert_eq!(status, expected, "{path}: {}", detail(&body));
+        let id = h.get("x-requiem-id").and_then(|v| v.to_str().ok());
+        assert!(id.is_some_and(|id| id.len() == 8), "{path}: {id:?}");
+        assert_eq!(h.contains_key(header::RETRY_AFTER), expected == 503);
+    }
+    // A song that plays has it too, the one of its Server-Timing.
+    m.files
+        .lock()
+        .unwrap()
+        .insert("aaaaaaaaaaa".into(), file(1000, 1));
+    let (_, h, _) = get(&lab, &ana, "/api/preview/aaaaaaaaaaa", None).await;
+    let id = h["x-requiem-id"].to_str().unwrap();
+    assert!(timing(&h).contains(&format!("id;desc=\"{id}\"")));
+}
+
+#[tokio::test]
+async fn a_limit_of_the_media_servers_stops_the_extractions_too() {
+    let (m, origin) = media().await;
+    m.files
+        .lock()
+        .unwrap()
+        .insert("aaaaaaaaaaa".into(), file(1000, 1));
+    m.failing.lock().unwrap().insert("toomany429a".into(), 429);
+    let lab = lab_with(&origin, None).await;
+    let ana = lab.login("ana").await;
+    let ask = async |video: &str| get(&lab, &ana, &format!("/api/preview/{video}"), None).await;
+    assert_eq!(ask("aaaaaaaaaaa").await.0, 200);
+    for video in ["toomany429a", "bbbbbbbbbbb"] {
+        let (status, h, body) = ask(video).await;
+        assert_eq!(
+            (status, detail(&body)),
+            (503, json!("the source is limiting requests"))
+        );
+        let wait: u64 = h[header::RETRY_AFTER].to_str().unwrap().parse().unwrap();
+        assert!((50..=60).contains(&wait), "{wait}");
+    }
+    // What is here goes on playing, and nothing is got ready meanwhile.
+    assert_eq!(ask("aaaaaaaaaaa").await.0, 200);
+    let prepare = async |video: &str| {
+        let path = format!("/api/preview/{video}/prepare");
+        lab.json(Method::POST, &path, &ana, None).await.1["state"].clone()
+    };
+    assert_eq!(prepare("bbbbbbbbbbb").await, json!("skipped"));
+}
+
+#[tokio::test]
+async fn a_song_known_to_be_gone_is_not_prepared() {
+    let (_, origin) = media().await;
+    let lab = lab_with(&origin, None).await;
+    let ana = lab.login("ana").await;
+    let path = "/api/preview/gonegonegon/prepare";
+    let state = async || lab.json(Method::POST, path, &ana, None).await.1["state"].clone();
+    assert_eq!(state().await, json!("preparing"));
+    for _ in 0..200 {
+        if state().await == json!("unavailable") {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    panic!("never told");
 }

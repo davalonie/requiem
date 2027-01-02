@@ -9,11 +9,13 @@ protocol 1: one JSON object per line on stdin and stdout.
     <- {"hello": {"protocol": 1, "pid": 123}}       once, when ready
     <- {"id": 7, "progress": {...}}                  any number of times
     <- {"id": 7, "result": ...}                      or
-    <- {"id": 7, "error": {"kind": ..., "message": ..., "retryable": ...}}
+    <- {"id": 7, "error": {"kind": ..., "message": ..., "retryable": ..., "said": ...}}
 
 It never receives an account: Rust decides who may ask for what. Its temporary files go to
 TMPDIR, a folder Rust gives each instance and removes when the instance ends. Provider
 messages can hold signed URLs, cookies or paths, so errors carry a short description instead.
+Only a failure nobody has a name for brings some of its own words in `said`, for the log
+(`own_words`).
 """
 
 import importlib
@@ -35,9 +37,13 @@ class Cancelled(Exception):
 
 
 class Failure(Exception):
-    def __init__(self, kind, message, retryable=False):
+    def __init__(self, kind, message, retryable=False, said=None):
         super().__init__(message)
-        self.kind, self.message, self.retryable = kind, message, retryable
+        self.kind, self.message, self.retryable, self.said = kind, message, retryable, said
+
+    def answer(self):
+        return {"kind": self.kind, "message": self.message, "retryable": self.retryable,
+                **({"said": self.said} if self.said else {})}
 
 
 class Job:
@@ -64,27 +70,52 @@ def op(name):
     return register
 
 
+# yt-dlp starts with the site and the video: an id may hold any word or number looked for below.
+SUBJECT = re.compile(r"^(?:error:\s*)?(?:\[[^\]]*\]\s*)?(?:[\w-]{11}:\s*)?", re.IGNORECASE)
+WORD = re.compile(r"[^\W\d_]{1,20}(?:['’-][^\W\d_]{1,20})?[.,:;!?)]*|\d{1,4}[.,:;%)]*")
+
+# What YouTube and yt-dlp say, by kind, in the order it is looked for. A limit goes first: YouTube calls the song
+# unavailable too, and yt-dlp writes both in one message. Then what no other try will change, and last a bad moment.
+# The short reasons are 0.X's describe_error.
+LIMITED = (("bot check", ("not a bot",)), ("captcha", ("captcha",)),
+           ("rate limited", ("rate-limited", "this content isn't available, try again later", "too many requests",
+                             "http error 429")))
+UNAVAILABLE = (
+    ("age-restricted", ("confirm your age", "verify your age", "inappropriate for some", "sure you're an adult")),
+    ("private video", ("private video", "video is private")),
+    ("no audio format", ("requested format is not available", "no video formats", "no audio", "drm protected")),
+    ("requires sign-in", ("members-only", "join this channel", "requires payment", "only available for registered")),
+    ("video unavailable", ("video unavailable", "is not available", "isn't available", "no longer available",
+                           "has been removed", "been terminated", "available in your country", "blocked it")),
+    ("requires sign-in", ("sign in",)))
+TRANSIENT = (("blocked by the provider", ("http error 403", "forbidden")),
+             ("provider unreachable", ("timed out", "timeout", "connection", "temporarily", "503", "500",
+                                       "unable to download", "unable to extract", "nsig", "signature", "fragment",
+                                       "try again later", "network error", "needs to be reloaded")))
+
+
 def describe(exc):
-    """A short reason and whether a retry may help, as 0.X's describe_error and is_retryable."""
-    low = str(exc).lower()
-    if any(s in low for s in ("confirm your age", "verify your age", "inappropriate for some", "sure you're an adult")):
-        return "age-restricted", False
-    if "not a bot" in low:
-        return "bot check", False
-    if "private video" in low:
-        return "private video", False
-    if any(s in low for s in ("requested format is not available", "no video formats", "no audio")):
-        return "no audio format", False
-    if any(s in low for s in ("video unavailable", "is not available", "no longer available", "has been removed")):
-        return "video unavailable", False
-    if "sign in" in low or "members-only" in low:
-        return "requires sign-in", False
-    if "http error 403" in low or "forbidden" in low:
-        return "blocked by the provider", True
-    if any(s in low for s in ("timed out", "timeout", "connection", "temporarily", "503", "500",
-                              "unable to download", "unable to extract", "nsig", "signature", "fragment")):
-        return "provider unreachable", True
-    return "source unavailable or unsupported", False
+    """What a provider's failure is: `limited` (it wants fewer requests), `unavailable` (the song cannot be had),
+    `transient` (a bad moment) or `unknown`; the short reason, and whether asking again may help."""
+    low = SUBJECT.sub("", str(exc)).lower().replace("’", "'")
+    for kind, retryable, reasons in (("limited", True, LIMITED), ("unavailable", False, UNAVAILABLE),
+                                     ("transient", True, TRANSIENT)):
+        for reason, signs in reasons:
+            if any(sign in low for sign in signs):
+                return kind, reason, retryable
+    return "unknown", "source unavailable or unsupported", False
+
+
+def own_words(exc):
+    """The start of a provider's message, for the log: plain words and short numbers only. Anything else (addresses,
+    paths, cookies, signatures, ids) becomes a gap."""
+    words = [w if WORD.fullmatch(w.strip("(\"'")) else "…" for w in SUBJECT.sub("", str(exc)).split()]
+    return " ".join(w for i, w in enumerate(words) if w != "…" or words[i - 1:i] != ["…"])[:120]
+
+
+def failure_of(exc):
+    kind, reason, retryable = describe(exc)
+    return Failure(kind, reason, retryable, own_words(exc) if kind == "unknown" else None)
 
 
 @op("version")
@@ -175,10 +206,9 @@ def resolve(job, args):
     try:
         info = _resolver.resolve(video)
     except Exception as exc:
-        reason, retryable = describe(exc)
-        raise Failure("unavailable" if not retryable else "transient", reason, retryable) from None
+        raise failure_of(exc) from None
     if not info:
-        raise Failure("unavailable", "no information", False)
+        raise Failure("unknown", "no information", False)
     chosen = (info.get("requested_formats") or [info])[0]
     url = chosen.get("url")
     if not isinstance(url, str):
@@ -279,8 +309,7 @@ def _provider(call):
     except (Cancelled, Failure):
         raise
     except Exception as exc:
-        reason, retryable = describe(exc)
-        raise Failure("transient" if retryable else "unavailable", reason, retryable) from None
+        raise failure_of(exc) from None
 
 
 @op("search")
@@ -630,15 +659,15 @@ def download(job, args):
                 cause = None
             if cause is not None:
                 raise cause from None
-            reason, retryable = describe(exc)
-            if reason == "blocked by the provider" and attempt < REFUSED_URL_RETRIES:
+            failure = failure_of(exc)
+            if failure.message == "blocked by the provider" and attempt < REFUSED_URL_RETRIES:
                 # The folder was empty when given: whatever is in it now is this attempt's.
                 for name in os.listdir(folder):
                     os.remove(os.path.join(folder, name))
                 continue
-            raise Failure("transient" if retryable else "unavailable", reason, retryable) from None
+            raise failure from None
     if not info:
-        raise Failure("unavailable", "no information", False)
+        raise Failure("unknown", "no information", False)
     names = sorted(os.listdir(folder))
     audio = [n for n in names if n.startswith("audio.") and n.rsplit(".", 1)[-1] in AUDIO_SUFFIXES]
     if len(audio) != 1:
@@ -709,10 +738,9 @@ def main():
         except Cancelled:
             send({"id": job.id, "error": {"kind": "cancelled", "message": "cancelled", "retryable": False}})
         except Failure as f:
-            send({"id": job.id, "error": {"kind": f.kind, "message": f.message, "retryable": f.retryable}})
+            send({"id": job.id, "error": f.answer()})
         except Exception as exc:  # One failed operation must never end the helper.
-            reason, retryable = describe(exc)
-            send({"id": job.id, "error": {"kind": "failed", "message": reason, "retryable": retryable}})
+            send({"id": job.id, "error": failure_of(exc).answer()})
         finally:
             with jobs_lock:
                 jobs.pop(job.id, None)

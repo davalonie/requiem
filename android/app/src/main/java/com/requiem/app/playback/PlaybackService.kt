@@ -116,11 +116,13 @@ class PlaybackService : MediaLibraryService() {
         notificationProvider.setSmallIcon(R.drawable.ic_requiem_notification)
         setMediaNotificationProvider(notificationProvider)
 
+        val loadErrors = SongLoadErrors()
         val player: ExoPlayer = ExoPlayer.Builder(this)
             // Route every stream through the on-device cache (see StreamCache).
             // Songs check every 64 KB whether to go on loading, so the limit below holds (SongMediaSourceFactory).
             .setMediaSourceFactory(streamCache.dataSourceFactory().let { source ->
                 SongMediaSourceFactory(source, DefaultMediaSourceFactory(this).setDataSourceFactory(source))
+                    .setLoadErrorHandlingPolicy(loadErrors)
             })
             .setAudioAttributes(
                 AudioAttributes.Builder()
@@ -137,6 +139,7 @@ class PlaybackService : MediaLibraryService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         exoPlayer = player
+        player.addListener(loadErrors)
 
         val sessionActivity = PendingIntent.getActivity(
             this,
