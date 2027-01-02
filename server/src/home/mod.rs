@@ -162,7 +162,7 @@ fn invalid() -> ApiError {
 
 // Storage ------------------------------------------------------------------------------------
 
-fn setting(c: &Connection, account: i64, key: &str) -> rusqlite::Result<Option<Value>> {
+pub(crate) fn setting(c: &Connection, account: i64, key: &str) -> rusqlite::Result<Option<Value>> {
     Ok(c.query_row(
         "SELECT value FROM account_settings WHERE account_id=? AND key=?",
         params![account, key],
@@ -172,7 +172,12 @@ fn setting(c: &Connection, account: i64, key: &str) -> rusqlite::Result<Option<V
     .and_then(|v| serde_json::from_str(&v).ok()))
 }
 
-fn set_setting(c: &Connection, account: i64, key: &str, value: &Value) -> rusqlite::Result<()> {
+pub(crate) fn set_setting(
+    c: &Connection,
+    account: i64,
+    key: &str,
+    value: &Value,
+) -> rusqlite::Result<()> {
     c.execute(
         "INSERT INTO account_settings(account_id,key,value,updated_at_ms) VALUES(?,?,?,?)
          ON CONFLICT(account_id,key) DO UPDATE SET value=excluded.value,updated_at_ms=excluded.updated_at_ms",

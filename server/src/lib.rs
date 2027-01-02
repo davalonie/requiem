@@ -13,6 +13,7 @@ mod providers;
 mod recommend;
 mod search;
 mod stream;
+mod updates;
 pub use library::SourcesConfig;
 pub mod http;
 mod runtime;

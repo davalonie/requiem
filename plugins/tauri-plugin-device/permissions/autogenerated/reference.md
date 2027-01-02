@@ -27,6 +27,7 @@ Everything the interface asks the phone. The phone itself answers only for the a
 - `allow-song-download`
 - `allow-pin`
 - `allow-unpin`
+- `allow-install-update`
 - `allow-open-bulk-import`
 - `allow-pick-cover`
 - `allow-pick-manual-audio`
@@ -270,6 +271,32 @@ Enables the identity command without any pre-configured scope.
 <td>
 
 Denies the identity command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`device:allow-install-update`
+
+</td>
+<td>
+
+Enables the install_update command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`device:deny-install-update`
+
+</td>
+<td>
+
+Denies the install_update command without any pre-configured scope.
 
 </td>
 </tr>

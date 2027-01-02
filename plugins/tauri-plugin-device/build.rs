@@ -29,6 +29,8 @@ const COMMANDS: &[&str] = &[
     "song_download",
     "pin",
     "unpin",
+    // A newer version of the app.
+    "install_update",
     // Files.
     "open_bulk_import",
     "pick_cover",

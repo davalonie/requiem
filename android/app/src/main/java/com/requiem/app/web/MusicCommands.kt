@@ -1,5 +1,6 @@
 package com.requiem.app.web
 
+import com.requiem.app.BuildConfig
 import com.requiem.app.Texts
 import com.requiem.app.t
 import android.app.ActivityManager
@@ -17,6 +18,7 @@ import com.requiem.app.data.repository.DownloadEvent
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.conflate
+import com.requiem.app.data.AppUpdate
 import com.requiem.app.data.api.ApiCompat
 import com.requiem.app.data.api.Song
 import com.requiem.app.data.repository.AuthSnapshot
@@ -100,10 +102,26 @@ class MusicCommands(private val screen: MainActivity) {
     /** Whether this app and the signed-in server speak the same API; when not, which one to update. */
     fun compat(call: Call) = perform(call, checkAfter = false) {
         when (val result = ApiCompat.check(screen.auth().serverUrl)) {
-            ApiCompat.Check.Ok -> JSObject().put("ok", true)
-            is ApiCompat.Check.Outdated -> JSObject().put("ok", false).put("message", result.message)
-                .put("update", if (result.update == ApiCompat.Update.APP) "app" else "server").put("releases", ApiCompat.RELEASES)
+            ApiCompat.Check.Ok -> JSObject().put("ok", true).put("version", BuildConfig.VERSION_NAME)
+            is ApiCompat.Check.Outdated -> JSObject().put("ok", false).put("message", result.message).put("version", BuildConfig.VERSION_NAME)
+                .put("update", if (result.update == ApiCompat.Update.APP) "app" else "server")
             is ApiCompat.Check.Unreachable -> JSObject().put("ok", false).put("offline", true).put("message", result.message)
+        }
+    }
+
+    /** Only the answer to somebody who pressed the button. When it works, Android closes the app and there is no answer. */
+    fun installUpdate(call: Call) {
+        screen.lifecycleScope.launch {
+            try {
+                AppUpdate(screen).install(call.getString("version").orEmpty()) { phase, fraction ->
+                    screen.runOnUiThread { screen.tell("update", JSObject().put("phase", phase).put("fraction", fraction)) }
+                }
+                call.resolve()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                call.reject(e.message?.takeIf { _ -> e is AppUpdate.Failed } ?: t("No se pudo actualizar la app.", "Could not update the app."))
+            }
         }
     }
 

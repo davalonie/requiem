@@ -269,6 +269,20 @@ impl Clients {
         self.execute(call, timeout).await
     }
 
+    /// The list of published versions, for whoever administers.
+    #[cfg(not(test))]
+    pub(crate) async fn releases(
+        &self,
+        url: &str,
+        timeout: Duration,
+    ) -> Result<HttpResponse, TransportError> {
+        let _slot = self.public_slots.acquire().await.map_err(unreachable)?;
+        let (agent, requiem) = crate::providers::agent();
+        let call = self.public.get(url).header(agent, requiem);
+        let call = call.header("Accept", "application/vnd.github+json");
+        self.execute(call, timeout).await
+    }
+
     pub(crate) async fn library_request(
         &self,
         method: reqwest::Method,

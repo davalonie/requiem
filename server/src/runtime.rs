@@ -116,6 +116,7 @@ pub struct Server {
     pub(crate) providers: crate::providers::Providers,
     pub(crate) home: crate::home::Home,
     pub(crate) audio: crate::stream::Audio,
+    pub(crate) updates: crate::updates::Updates,
     stop: CancellationToken,
     #[cfg(unix)]
     _lock: std::fs::File,
@@ -168,6 +169,7 @@ impl Server {
                 searches: crate::search::Searches::default(),
                 providers: crate::providers::Providers::from_env()?,
                 home: crate::home::Home::default(),
+                updates: crate::updates::Updates::default(),
                 streams: crate::helper::streams::Streams::new(
                     500,
                     Arc::new(crate::helper::RealClock),
@@ -221,6 +223,7 @@ impl Server {
             .merge(crate::playlists::routes())
             .merge(crate::search::routes())
             .merge(crate::stream::routes())
+            .merge(crate::updates::routes())
             .route("/api/stats", get(session::stats))
             .with_state(self.clone())
             .merge(crate::public_routes())

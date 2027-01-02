@@ -26,6 +26,7 @@ permissions = [
   "allow-song-download",
   "allow-pin",
   "allow-unpin",
+  "allow-install-update",
   "allow-open-bulk-import",
   "allow-pick-cover",
   "allow-pick-manual-audio",

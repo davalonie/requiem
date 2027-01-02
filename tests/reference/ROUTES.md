@@ -146,10 +146,10 @@ The 1.0 proxy must allow at least these verbs (`stream` and `download` stay refu
 
 ## Android bridge commands
 
-- **DevicePlugin** (#61 #64 #67): `authentik`, `browserSignIn`, `changeDeviceSetting`, `command`, `compat`, `defaults`, `deviceSettings`, `downloads`, `identity`, `language`, `librarySongs`, `logout`, `offlineTracks`, `openBulkImport`, `pickCover`, `pickManualAudio`, `pin`, `playlists`, `request`, `searchHistory`, `setup`, `signIn`, `snapshot`, `songDownload`, `trackDownload`, `unpin`
+- **DevicePlugin** (#61 #64 #67): `authentik`, `browserSignIn`, `changeDeviceSetting`, `command`, `compat`, `defaults`, `deviceSettings`, `downloads`, `identity`, `installUpdate`, `language`, `librarySongs`, `logout`, `offlineTracks`, `openBulkImport`, `pickCover`, `pickManualAudio`, `pin`, `playlists`, `request`, `searchHistory`, `setup`, `signIn`, `snapshot`, `songDownload`, `trackDownload`, `unpin`
 
 ## Client paths with no 0.X route
 
 Dead code or a removed route; check before porting the client.
-- web: `/api/admin/audio-cache`, `/api/artist-photos/{}`, `/api/home/blocks`, `/api/home/lists`, `/api/home/radio`, `/api/home/welcome`, `/api/mixed-playlists/{}/members`, `/api/people`, `/api/playlists/{}/share`, `/api/{}/{}`
+- web: `/api/admin/audio-cache`, `/api/artist-photos/{}`, `/api/home/blocks`, `/api/home/lists`, `/api/home/radio`, `/api/home/welcome`, `/api/mixed-playlists/{}/members`, `/api/people`, `/api/playlists/{}/share`, `/api/updates`, `/api/{}/{}`
 - android: `/api/artist-photos/{}`, `/api/home/radio`, `/api/manual-inbox/[^/]+/upload`, `/api/stream`

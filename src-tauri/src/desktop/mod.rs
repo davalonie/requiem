@@ -51,6 +51,7 @@ pub fn with_server(builder: tauri::Builder<Wry>) -> tauri::Builder<Wry> {
             media::media_state,
             menu::menu_entry,
             menu::menu_entry_keep,
+            version,
             quit,
         ])
         .setup(|app| {
@@ -124,6 +125,12 @@ fn show(app: &AppHandle) {
         let _ = window.unminimize();
         let _ = window.set_focus();
     }
+}
+
+/// So that the page knows whether the server has a newer one.
+#[tauri::command]
+fn version() -> &'static str {
+    env!("CARGO_PKG_VERSION")
 }
 
 #[tauri::command]

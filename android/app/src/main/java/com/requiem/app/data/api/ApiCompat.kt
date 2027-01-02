@@ -19,7 +19,6 @@ object ApiCompat {
     const val CLIENT_API = 1
     /** The oldest server contract this app understands. */
     const val MIN_SERVER_API = 1
-    const val RELEASES = "https://github.com/davalonie/requiem/releases"
 
     enum class Update { APP, SERVER }
 

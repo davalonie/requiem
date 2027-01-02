@@ -47,6 +47,7 @@ export function createDesktop() {
     kept: createKept(invoke, listen),
     /** The AppImage in the system's menu: whether it is there, or null when there is nothing to add. */
     menu: {added: () => invoke('menu_entry'), keep: on => invoke('menu_entry_keep', {on})},
+    version: () => invoke('version'),
     quit: () => invoke('quit'),
     sendable,
   };

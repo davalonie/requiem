@@ -12,8 +12,8 @@ export const deviceLogin = orders(['defaults', 'authentik', 'setup', 'signIn', '
 export const deviceMusic = {
   ...orders(['compat', 'identity', 'request', 'logout', 'command', 'snapshot', 'deviceSettings', 'changeDeviceSetting',
     'language', 'searchHistory', 'downloads', 'offlineTracks', 'playlists', 'trackDownload', 'librarySongs', 'songDownload',
-    'pin', 'unpin']),
-  /** `heard(detail)` after each event the phone tells the page: `notice`, `network` or `changed`. */
+    'pin', 'unpin', 'installUpdate']),
+  /** `heard(detail)` after each event the phone tells the page: `notice`, `network`, `changed` or `update`. */
   async addListener(name, heard) {
     const on = event => heard(event.detail);
     window.addEventListener('requiem-' + name, on);

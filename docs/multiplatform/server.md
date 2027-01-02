@@ -77,6 +77,15 @@ Core, and Python only for the helper: yt-dlp, ytmusicapi and their dependencies,
   Saturation yields HTTP 503 with `Retry-After: 1`. No request URL, cookie, credential,
   SQLite message or upstream error body is included in these errors or access logs.
 
+## Newer versions
+
+`GET /api/updates?app=1.0.0-rc.4` answers `version`, this server's, and `app`: the same version when the app that asks
+is behind it, or null. Whoever administers also gets `server`: `allowed` (`MUSIC_EXTERNAL_PROVIDERS`), `on` (their
+choice, `PUT /api/updates {"on": false}`) and `latest`, a newer release or null.
+
+GitHub is asked at most once a day, or an hour after a failure, and only when an administrator with the notice on opens
+Requiem. The answer never has an address: each client builds it from the version.
+
 ## Library (#78)
 
 These routes need a valid session and act with that session's own Navidrome credential. No

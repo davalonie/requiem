@@ -45,6 +45,7 @@ class DevicePlugin(activity: Activity) : Plugin(activity) {
     @Command fun songDownload(invoke: Invoke) = on(invoke) { music.songDownload(it) }
     @Command fun pin(invoke: Invoke) = on(invoke) { music.pin(it) }
     @Command fun unpin(invoke: Invoke) = on(invoke) { music.unpin(it) }
+    @Command fun installUpdate(invoke: Invoke) = on(invoke) { music.installUpdate(it) }
 
     // Files
     @Command fun openBulkImport(invoke: Invoke) = on(invoke) { files.openBulkImport(it) }

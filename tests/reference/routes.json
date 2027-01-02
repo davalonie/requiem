@@ -1840,6 +1840,7 @@
     "deviceSettings",
     "downloads",
     "identity",
+    "installUpdate",
     "language",
     "librarySongs",
     "logout",
@@ -1874,6 +1875,7 @@
    "/api/mixed-playlists/{}/members",
    "/api/people",
    "/api/playlists/{}/share",
+   "/api/updates",
    "/api/{}/{}"
   ],
   "android": [

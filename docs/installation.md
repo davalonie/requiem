@@ -71,7 +71,7 @@ MUSIC_GID=1000
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `MUSIC_YOUTUBE_CAPABILITIES` | empty (YouTube off) | Any of `stream,offline,persist,cache`; see [library.md](library.md#youtube-permissions). `cache` lets the server keep the songs people play on its disk |
-| `MUSIC_EXTERNAL_PROVIDERS` | `on` | `off` sends nothing to the metadata providers: recommendations come only from your library and history, and there is no release calendar |
+| `MUSIC_EXTERNAL_PROVIDERS` | `on` | `off` sends nothing to the metadata providers: recommendations come only from your library and history, there is no release calendar, and nobody is told of newer versions of Requiem |
 | `MUSIC_DISABLED_PROVIDERS` | empty | Providers to leave out, separated by commas: `musicBrainz`, `listenBrainz`, `listenBrainzLabs`, `coverArtArchive`, `wikidata`, `wikimediaCommons`, `itunesSearch` |
 | `MUSIC_STOREFRONT` | `ES` | Two letters: the store country of the release calendar |
 | `MUSIC_GENERATED_PLAYLIST_SIZE` | `30` | Songs per generated list, 10–50; see [recommendations.md](recommendations.md) |
@@ -261,6 +261,17 @@ If the encryption key (`credential.key`) is missing while there is encrypted dat
 which file to restore.
 
 ## 5. Updating
+
+Requiem says when there is something to update, each time it is opened:
+
+- **Whoever administers** hears of a newer version on GitHub. The server asks once a day at most, and only while an
+  administrator uses it. Turn it off in Ajustes → *Versiones nuevas*. A stable version only hears of stable ones, a
+  candidate also of candidates. Requiem never updates the server by itself.
+- **The Android app** hears that its server is newer. With *Actualizar* it downloads the APK of that version from this
+  project's GitHub, compares its checksum and hands it to Android, which asks for permission the first time.
+- **The computer app** hears the same, with a link to the download.
+
+*Ahora no* keeps quiet until the next version.
 
 ### Between 1.0 versions
 

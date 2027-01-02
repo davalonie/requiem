@@ -4,6 +4,7 @@
   import DeviceSettings from '../components/DeviceSettings.svelte';
   import AccountsPanel from '../components/AccountsPanel.svelte';
   import SwitchRow from '../components/SwitchRow.svelte';
+  import UpdatesPanel from '../components/UpdatesPanel.svelte';
   import AudioCachePanel from '../components/AudioCachePanel.svelte';
   import BlocksPanel from '../components/BlocksPanel.svelte';
   import {desktop,mobile} from '../lib/native.js';
@@ -164,7 +165,7 @@
       {#if $dataSaver==='datos'&&!knowsNetwork()}<p class="muted">{$t('device.browserUnknown')}</p>{/if}
     </div>
   {/if}
-  {#if admin}<AccountsPanel me={myName} /><AudioCachePanel {fmtBytes} />{/if}
+  {#if admin}<AccountsPanel me={myName} /><AudioCachePanel {fmtBytes} /><UpdatesPanel />{/if}
   {#if inMenu!==null}
     <h2>{$t('settings.computer')}</h2>
     <div class="card">

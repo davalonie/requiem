@@ -61,6 +61,13 @@ A long queue does not travel with every report. `view` answers the queue only wh
 - **App closed by Android.** Play on the headphones goes on at the same second without opening a
   screen. With no queue kept, the key does nothing.
 
+### A newer version of the app
+
+`data/AppUpdate.kt` installs a published version, only when the person presses *Actualizar*. The page says which
+version and nothing else: the address is built here, always under this project's releases on GitHub, and without the
+session of Requiem. The file is compared with its published SHA-256. Android refuses one with another signature, or an
+older one. It needs *Instalar aplicaciones desconocidas*, which Android asks for the first time.
+
 ### Differences from 0.9.1
 
 - Next and previous from the car, the headset and the phone follow one rule. Previous restarts the
