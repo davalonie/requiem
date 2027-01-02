@@ -16,3 +16,5 @@ RUN rustup component add clippy rustfmt && rustup target add wasm32-unknown-unkn
 RUN curl -fsSL -o /tmp/w.tar.gz https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl.tar.gz \
  && echo "9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f  /tmp/w.tar.gz" | sha256sum -c - \
  && tar -xzf /tmp/w.tar.gz --strip-components=1 -C /usr/local/bin --wildcards '*/wasm-bindgen' && rm /tmp/w.tar.gz
+# It drives the page of the phone app (tools/lab/phone_app_lab.py).
+RUN apt-get update && apt-get install -y --no-install-recommends webkit2gtk-driver && rm -rf /var/lib/apt/lists/*

@@ -1,4 +1,4 @@
-//! The person's server: the session, kept on this computer, and every request of the page.
+//! The person's server: the session, kept on this device, and every request of the page.
 
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
@@ -16,6 +16,13 @@ use super::answers::{Answers, worth};
 use super::downloads::Downloads;
 
 const KEYRING: (&str, &str) = ("io.github.davalonie.requiem", "session");
+const APP: &str = if cfg!(any(target_os = "ios", feature = "phone-lab")) {
+    "ios"
+} else {
+    "desktop"
+};
+/// Asks only for what is kept here, for a page that shows it while the server answers.
+const ONLY_KEPT: &str = "x-requiem-kept";
 /// Covers already seen: the page does not keep what comes from its own scheme.
 const COVERS_MAX: usize = 48 * 1024 * 1024;
 /// What the page may tell the server, and the server the page. Neither the session nor cookies are here.
@@ -105,7 +112,7 @@ impl Server {
             .read_timeout(Duration::from_secs(120))
             // A redirect to another place would carry the session with it.
             .redirect(reqwest::redirect::Policy::none())
-            .user_agent(concat!("Requiem/", env!("CARGO_PKG_VERSION"), " (desktop)"))
+            .user_agent(format!("Requiem/{} ({APP})", env!("CARGO_PKG_VERSION")))
             .build()?;
         let account = remembered(&folder);
         Ok(Self {
@@ -225,6 +232,63 @@ impl Server {
         answer.status().is_success().then(|| answer.into_body())
     }
 
+    /// A picture from elsewhere, asked without the session.
+    #[cfg_attr(desktop, allow(dead_code))]
+    pub async fn picture(&self, address: &str) -> Option<Vec<u8>> {
+        let request = self.client.get(address).timeout(Duration::from_secs(20));
+        let answer = request.send().await.ok()?.error_for_status().ok()?;
+        Some(answer.bytes().await.ok()?.to_vec())
+    }
+
+    /// Something the app itself asks of the server. `None` when nobody answers.
+    #[cfg_attr(desktop, allow(dead_code))]
+    pub async fn call(
+        &self,
+        method: &str,
+        path: &str,
+        body: Option<serde_json::Value>,
+    ) -> Option<(StatusCode, serde_json::Value)> {
+        let account = self.account()?;
+        let method = reqwest::Method::from_bytes(method.as_bytes()).ok()?;
+        let mut request = self
+            .client
+            .request(method, format!("{}{path}", account.server))
+            .header("X-Session-Id", account.session_id)
+            .header("X-Music-Owner", account.user_id)
+            .timeout(Duration::from_secs(60));
+        if let Some(body) = body {
+            request = request
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(body.to_string());
+        }
+        let Ok(answer) = request.send().await else {
+            self.missed();
+            return None;
+        };
+        let status = answer.status();
+        let bytes = answer.bytes().await.ok()?;
+        Some((status, serde_json::from_slice(&bytes).unwrap_or_default()))
+    }
+
+    /// Who is signed in.
+    #[cfg_attr(desktop, allow(dead_code))]
+    pub fn who(&self) -> Option<Person> {
+        let account = self.account()?;
+        Some(Person {
+            username: account.username,
+            user_id: account.user_id,
+        })
+    }
+
+    /// Nobody is signed in any more. The downloads stay for when the same person comes back.
+    pub async fn leave(&self) {
+        if let Some(home) = self.home() {
+            self.answers.forget(&home);
+        }
+        self.set_account(None);
+        forget(&self.folder).await;
+    }
+
     async fn pass(&self, request: Request<Vec<u8>>) -> Response<Vec<u8>> {
         let path = request
             .uri()
@@ -248,6 +312,11 @@ impl Server {
             }
         }
         let worth = request.method() == "GET" && worth(&path);
+        if request.headers().contains_key(ONLY_KEPT) {
+            return self
+                .kept(&path, is_cover)
+                .unwrap_or_else(|| plain(StatusCode::NOT_FOUND));
+        }
         let away = self.away.load(Ordering::Relaxed);
         if away && (worth || is_cover) {
             return self
@@ -303,12 +372,7 @@ impl Server {
             self.answers.keep(&home, &path, &bytes);
         }
         if success && path == "/api/logout" {
-            // The downloads stay for when the same person comes back.
-            if let Some(home) = self.home() {
-                self.answers.forget(&home);
-            }
-            self.set_account(None);
-            forget(&self.folder).await;
+            self.leave().await;
         }
         answer
             .body(bytes.to_vec())
@@ -322,6 +386,7 @@ fn asked(headers: &HeaderMap) -> HeaderMap {
         .filter(|(name, _)| {
             ASKED.contains(name)
                 || *name == "x-music-owner"
+                || *name == "x-item-revision"
                 || name.as_str().starts_with("x-requiem-")
         })
         .map(|(name, value)| (name.clone(), value.clone()))

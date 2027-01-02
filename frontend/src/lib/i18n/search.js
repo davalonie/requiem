@@ -33,6 +33,8 @@ export default {
   'search.artist': ['Artista', 'Artist'],
   'search.moreSongs': ['Más canciones', 'More songs'],
   'search.externalDown': ['La búsqueda en fuentes externas no está disponible ahora mismo. Se muestran solo los resultados de tu biblioteca.', 'Searching external sources is unavailable right now. Only your library results are shown.'],
+  'download.arrived': ['«{title}» ya está en tu biblioteca', '«{title}» is now in your library'],
+  'download.broke': ['No se pudo descargar «{title}»: {error}', 'Could not download «{title}»: {error}'],
   'download.done': ['Descargada', 'Downloaded'],
   'download.duplicate': ['Ya en la biblioteca', 'Already in the library'],
   'download.retry': ['Reintentar descarga', 'Retry download'],

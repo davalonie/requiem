@@ -1,27 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "build": {
-    "beforeDevCommand": { "script": "npm run dev -- --mode tauri --port 1420 --strictPort", "cwd": "../frontend" },
-    "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": { "script": "npm run build -- --mode tauri --outDir dist-tauri", "cwd": "../frontend" },
-    "frontendDist": "../frontend/dist-tauri"
+    "beforeBuildCommand": { "script": "npm run build -- --mode ios --outDir dist-ios", "cwd": "../frontend" },
+    "frontendDist": "../frontend/dist-ios"
   },
-  "app": {
-    "windows": [
-      {
-        "label": "main",
-        "title": "Requiem",
-        "width": 1100,
-        "height": 760,
-        "minWidth": 360,
-        "minHeight": 480
-      }
-    ],
-    "security": {
-      "csp": {
-        "img-src": "'self' data: blob:",
-        "script-src": null
-      }
-    }
-  }
+  "bundle": { "iOS": { "minimumSystemVersion": "16.4" } }
 }

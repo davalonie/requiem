@@ -31,8 +31,10 @@
 
 {#if error}<p class="error" role="alert">{error} <button on:click={load}>{$t('common.retry')}</button></p>{/if}
 {#if state}
-  <h2>{$t('device.cache')}</h2>
+  <!-- What the iPhone does not have is not in its answer. -->
+  <h2>{$t(state.cacheMb?'device.cache':'offline.title')}</h2>
   <div class="card pad">
+    {#if state.cacheMb}
     <p class="muted">{$t('device.cacheHint')}</p>
     <p>{$t('device.cacheUse',{used:fmtBytes(state.cacheBytes),total:state.cacheMb/1024})}</p>
     <div class="segmented" role="group" aria-label={$t('device.cacheLimit')}>
@@ -44,6 +46,7 @@
       <span class="switch" class:on={state.wifi} aria-hidden="true"><span></span></span>
     </button>
     <button class="outline" disabled={busy} on:click={()=>change('clearCache')}>{$t('device.clearCache')}</button>
+    {/if}
     <p class="muted">{$t('device.offline',{count:state.offlineCount,size:fmtBytes(state.offlineBytes)})}</p>
     <button class="outline" disabled={busy||!state.offlineCount} on:click={()=>change('removeOffline')}>{$t('device.removeOffline')}</button>
   </div>
@@ -55,6 +58,7 @@
     <p class="muted">{$t('device.saverHint')}</p>
     {#if state.mobileBytes!=null}<p>{$t('device.month',{app:APP_NAME,mobile:fmtBytes(state.mobileBytes),wifi:fmtBytes(state.wifiBytes)})}</p>{/if}
   </div>
+  {#if state.connections}
   <h2>Android Auto</h2>
   <div class="card pad">
     <p class="muted">{$t('device.autoHint',{app:APP_NAME})}</p>
@@ -63,4 +67,5 @@
     <b>{$t('device.connections')}</b>
     {#each state.connections as c}<small>{dateFormat.format(c.at)} · {($t,known('device.controller',c.name))} {($t,known('device.event',c.event))}</small>{:else}<small>{$t('device.noConnections')}</small>{/each}
   </div>
+  {/if}
 {/if}

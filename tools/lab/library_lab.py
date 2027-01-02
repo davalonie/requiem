@@ -47,8 +47,9 @@ class Report:
         self.checks: list[dict] = []
         self.measures: dict = {}
 
-    def check(self, name: str, ok: bool, detail=None):
+    def check(self, name: str, ok: bool, detail=None) -> bool:
         self.checks.append({"check": name, "ok": bool(ok), **({"detail": detail} if detail is not None else {})})
+        return bool(ok)
 
     @property
     def failed(self):

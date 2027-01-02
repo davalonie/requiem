@@ -44,8 +44,13 @@ def serve() -> int:
     with Stack({}, binary=Path(os.environ["REQUIEM_SERVER"])) as stack:
         stack.people("ana")
         seed(stack.music / stack.call("ana", "GET", "/api/me").json()["userId"])
-        stack.call("ana", "POST", "/api/rescan").raise_for_status()
-        if not wait(lambda: len(stack.songs("ana")) == len(SONGS), 30):
+
+        def indexed() -> bool:
+            # Navidrome may still be at the scan it starts with, which did not see them, and refuses another meanwhile.
+            stack.call("ana", "POST", "/api/rescan").raise_for_status()
+            return wait(lambda: len(stack.songs("ana")) == len(SONGS), 5)
+
+        if not wait(indexed, 60):
             raise RuntimeError("the songs were not indexed: " + stack.navidrome_log()[-2000:])
         ids = {s["title"]: s["id"] for s in stack.songs("ana")}
         stack.call("ana", "GET", "/api/library/createPlaylist", params={"name": LIST, "songId": [ids[t] for t in TITLES]}).raise_for_status()

@@ -154,6 +154,7 @@
 /* Android's embedded frontend follows the Compose dimensions in dp. WebView
    reports its system bar insets in CSS pixels on the account-local origin. */
 .android{--font-sans:'Requiem Inter',sans-serif;--mob-nav-h:80px;--mob-mini-h:62px;--color-requiem-text:#eee;background:#121015;color-scheme:dark}
+.iphone{--font-sans:-apple-system,system-ui,sans-serif}
 /* Chromium rounds the WebView's width in CSS px up (720 px at density 1.625: 443.08 laid out as 444.31, that
    is 722 px) and the last 2 px fall off the screen. --page-w is the real width (LibraryActivity): the page is
    laid out to it, and so is everything fixed in it (containment makes body their containing block). Modal

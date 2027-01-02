@@ -1,4 +1,4 @@
-import './platform/android/page.js'; // First: it may clear what the rest reads.
+import './platform/phone.js'; // First: it may clear what the rest reads.
 import { APP_NAME } from './lib/brand.js';
 document.title=APP_NAME;
 import './main.css';
@@ -19,6 +19,9 @@ if (import.meta.env.MODE === 'android') {
     document.fonts.add(new FontFace('Requiem Inter', 'url(/android-font/inter_' + name + '.ttf)', {weight}));
   }
 }
+
+// The same phone interface, in the letter of the iPhone.
+if (import.meta.env.MODE === 'ios') document.documentElement.classList.add('android', 'iphone');
 
 if (import.meta.env.MODE === 'desktop') document.documentElement.classList.add('desktop');
 

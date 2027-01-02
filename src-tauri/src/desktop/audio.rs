@@ -8,9 +8,9 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_playback::desktop::{Engine, EntryId, Event, Failure, Finish, Media, Output};
 
-use super::downloads::Downloads;
 use super::media::Media as SystemPlayer;
-use super::server::Server;
+use crate::home::downloads::Downloads;
+use crate::home::server::Server;
 
 const HEARD: &str = "audio";
 /// What the server is told the network carries, in kbit/s. Without it a lossless song arrives slower than it plays.

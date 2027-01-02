@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 // Requiem Core (#68) is built with every browser build and dev server start; the installed
 // apps have their own player and need no Rust here. The image builds the module in its
 // Rust stage and sets REQUIEM_CORE_PREBUILT: its web stage has neither Rust nor bash.
-// `android` is the Android app and `tauri` the other systems' (both are src-tauri).
+// `android` and `ios` are the phone apps, which have Core inside (src-tauri).
 const core = () => ({
   name: 'requiem-core',
   buildStart() {
@@ -20,10 +20,13 @@ const core = () => ({
   },
 });
 
-const NATIVE = ['android', 'tauri'];
+const NATIVE = ['android', 'ios'];
+
+// Who is signed in, before any other line. On Android the phone puts it in the page itself.
+const phoneState = {name: 'phone-state', transformIndexHtml: () => [{tag: 'script', attrs: {src: '/phone.js'}, injectTo: 'head-prepend'}]};
 
 export default defineConfig(({ mode }) => ({
-  plugins: [svelte(), NATIVE.includes(mode) ? null : core()],
+  plugins: [svelte(), NATIVE.includes(mode) ? null : core(), mode === 'ios' && phoneState],
   resolve: {
     alias: NATIVE.includes(mode)
       ? [{find: /^\.\/pkg\/requiem_wasm\.js$/, replacement: fileURLToPath(new URL('./src/lib/playback/unavailable.js', import.meta.url))}]

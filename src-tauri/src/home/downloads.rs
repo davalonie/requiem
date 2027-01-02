@@ -1,10 +1,11 @@
-//! Music kept on this computer, chosen by the person: it plays without the server and only they remove it.
+//! Music kept on this device, chosen by the person: it plays without the server and only they remove it.
 //!
 //! Each account has its folder: `index.json` says what was chosen, with a copy for when it is damaged, and the songs are
 //! beside it, named by their id. A file with its final name is whole, so what is left to download is what has no file.
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
@@ -93,7 +94,7 @@ pub struct Kept {
     /// `done`, `pending` or `failed`, by song.
     songs: HashMap<String, &'static str>,
     bytes: u64,
-    /// Why nothing advances: `offline` or `disk`.
+    /// Why nothing advances: `offline`, `wifi` or `disk`.
     problem: Option<&'static str>,
 }
 
@@ -284,6 +285,17 @@ impl Shelf {
             .find(|id| !self.files.contains_key(*id) && !self.failed(id))
     }
 
+    /// The first ones of what is left.
+    #[cfg(target_os = "ios")]
+    fn coming(&self, most: usize) -> Vec<String> {
+        let all = self.index.collections.iter().flat_map(|c| &c.songs);
+        let mut seen = HashSet::new();
+        all.filter(|id| !self.files.contains_key(*id) && !self.failed(id) && seen.insert(*id))
+            .take(most)
+            .cloned()
+            .collect()
+    }
+
     fn next(&self) -> Option<Job> {
         if let Some(id) = self.pending() {
             return Some(Job::Song(id.clone()));
@@ -352,6 +364,10 @@ pub struct Downloads {
     root: PathBuf,
     shelf: Mutex<Shelf>,
     wake: Notify,
+    /// Mobile data: nothing is downloaded until there is Wi-Fi.
+    metered: AtomicBool,
+    #[cfg(target_os = "ios")]
+    fetches: crate::phone::fetch::Fetches,
 }
 
 impl Downloads {
@@ -361,6 +377,9 @@ impl Downloads {
             root: app.path().app_data_dir()?.join("downloads"),
             shelf: Mutex::default(),
             wake: Notify::new(),
+            metered: AtomicBool::new(false),
+            #[cfg(target_os = "ios")]
+            fetches: Default::default(),
         });
         let app = app.clone();
         tauri::async_runtime::spawn(async move { app.state::<Self>().work().await });
@@ -403,6 +422,15 @@ impl Downloads {
         std::fs::read(folder.join("covers").join(cover_name(id))).ok()
     }
 
+    /// Whether the network is one that is paid by what goes through it.
+    #[cfg_attr(desktop, allow(dead_code))]
+    pub fn metered(&self, metered: bool) {
+        if self.metered.swap(metered, Ordering::Relaxed) != metered {
+            self.go_on();
+        }
+    }
+
+    #[cfg_attr(feature = "phone-lab", allow(dead_code))]
     pub fn busy(&self) -> bool {
         let shelf = self.shelf();
         shelf.problem.is_none() && shelf.pending().is_some()
@@ -424,10 +452,18 @@ impl Downloads {
                 let shelf = self.shelf();
                 (shelf.next(), shelf.folder.clone())
             };
+            #[cfg(target_os = "ios")]
+            let job = self.fetches.first().map(Job::Song).or(job);
             let (Some(job), Some(folder)) = (job, folder) else {
                 self.wake.notified().await;
                 continue;
             };
+            if self.metered.load(Ordering::Relaxed) {
+                self.shelf().problem = Some("wifi");
+                self.tell();
+                self.wake.notified().await;
+                continue;
+            }
             let (name, done) = match &job {
                 Job::Song(id) => (id.clone(), self.song(&folder, id).await),
                 Job::Cover(id) => (format!("cover {id}"), self.get_cover(&folder, id).await),
@@ -467,37 +503,78 @@ impl Downloads {
         shelf.folder.as_deref() == Some(folder) && shelf.index.songs.contains_key(id)
     }
 
-    async fn song(&self, folder: &Path, id: &str) -> Result<(), Stop> {
+    /// The song whole, in its `.part`. Answers the name it will have and its size.
+    #[cfg(not(target_os = "ios"))]
+    async fn fetch(&self, folder: &Path, id: &str, part: &Path) -> Result<(String, u64), Stop> {
         let mut answer = self.ask(&format!("/api/stream/{id}")).await?;
         let kind = answer
             .headers()
             .get(reqwest::header::CONTENT_TYPE)
             .and_then(|v| v.to_str().ok())
             .unwrap_or_default();
-        let name = format!("{id}.{}", extension(kind));
-        let (part, whole) = (folder.join(format!("{id}.part")), answer.content_length());
-        let written = async {
-            let mut file = tokio::fs::File::create(&part)
-                .await
-                .map_err(|_| Stop::Disk)?;
-            let mut size = 0;
-            while let Some(piece) = answer.chunk().await.map_err(|_| Stop::Cut)? {
-                if !self.wanted(folder, id) {
-                    return Err(Stop::Gone);
-                }
-                file.write_all(&piece).await.map_err(|_| Stop::Disk)?;
-                size += piece.len() as u64;
+        let (name, whole) = (format!("{id}.{}", extension(kind)), answer.content_length());
+        let mut file = tokio::fs::File::create(part)
+            .await
+            .map_err(|_| Stop::Disk)?;
+        let mut size = 0;
+        while let Some(piece) = answer.chunk().await.map_err(|_| Stop::Cut)? {
+            if !self.wanted(folder, id) {
+                return Err(Stop::Gone);
             }
-            if size == 0 || whole.is_some_and(|w| w != size) {
-                return Err(Stop::Cut);
-            }
-            // On the disk before it has the name of a whole one.
-            file.sync_all().await.map_err(|_| Stop::Disk)?;
-            Ok(size)
+            file.write_all(&piece).await.map_err(|_| Stop::Disk)?;
+            size += piece.len() as u64;
         }
-        .await;
-        let size = match written {
-            Ok(size) => size,
+        if size == 0 || whole.is_some_and(|w| w != size) {
+            return Err(Stop::Cut);
+        }
+        // On the disk before it has the name of a whole one.
+        file.sync_all().await.map_err(|_| Stop::Disk)?;
+        Ok((name, size))
+    }
+
+    /// The same, by the phone itself, which goes on while the app sleeps. So it is given the next ones too.
+    #[cfg(target_os = "ios")]
+    async fn fetch(&self, folder: &Path, id: &str, part: &Path) -> Result<(String, u64), Stop> {
+        let server = self.app.state::<Server>();
+        for next in self.shelf().coming(40) {
+            if let Some(media) = server.media(&format!("/api/stream/{next}")) {
+                let part = folder.join(format!("{next}.part"));
+                self.fetches.ask(&self.app, &next, &part, media);
+            }
+        }
+        let arrival = loop {
+            if let Some(arrival) = self.fetches.take(id) {
+                break arrival;
+            }
+            if !self.wanted(folder, id) {
+                self.fetches.forget(&self.app, id);
+                return Err(Stop::Gone);
+            }
+            // Another one came first, or there is no Wi-Fi any more.
+            if self.fetches.first().is_some() || self.metered.load(Ordering::Relaxed) {
+                return Err(Stop::Gone);
+            }
+            self.wake.notified().await;
+        };
+        let size = tokio::fs::metadata(part).await.map_or(0, |m| m.len());
+        match status(StatusCode::from_u16(arrival.status).ok()) {
+            Ok(()) if size > 0 => Ok((format!("{id}.{}", extension(&arrival.kind)), size)),
+            Ok(()) => Err(Stop::Cut),
+            Err(why) => Err(why),
+        }
+    }
+
+    /// A song that the phone brought by itself, or why it could not.
+    #[cfg(target_os = "ios")]
+    pub fn arrived(&self, arrival: crate::phone::fetch::Arrival) {
+        self.fetches.arrived(arrival);
+        self.wake.notify_one();
+    }
+
+    async fn song(&self, folder: &Path, id: &str) -> Result<(), Stop> {
+        let part = folder.join(format!("{id}.part"));
+        let (name, size) = match self.fetch(folder, id, &part).await {
+            Ok(found) => found,
             Err(why) => {
                 let _ = tokio::fs::remove_file(&part).await;
                 return Err(why);
@@ -540,15 +617,19 @@ impl Downloads {
     async fn ask(&self, path: &str) -> Result<reqwest::Response, Stop> {
         let server = self.app.state::<Server>();
         let answer = server.whole(path).await.ok_or(Stop::Later)?;
-        match answer.status() {
-            s if s.is_success() => Ok(answer),
-            // Signed out elsewhere, or a server that asks to wait.
-            StatusCode::UNAUTHORIZED
-            | StatusCode::TOO_MANY_REQUESTS
-            | StatusCode::SERVICE_UNAVAILABLE => Err(Stop::Later),
-            s if s.is_server_error() => Err(Stop::Cut),
-            _ => Err(Stop::Refused),
-        }
+        status(Some(answer.status())).map(|()| answer)
+    }
+}
+
+fn status(answered: Option<StatusCode>) -> Result<(), Stop> {
+    match answered.ok_or(Stop::Later)? {
+        s if s.is_success() => Ok(()),
+        // Signed out elsewhere, or a server that asks to wait.
+        StatusCode::UNAUTHORIZED
+        | StatusCode::TOO_MANY_REQUESTS
+        | StatusCode::SERVICE_UNAVAILABLE => Err(Stop::Later),
+        s if s.is_server_error() => Err(Stop::Cut),
+        _ => Err(Stop::Refused),
     }
 }
 

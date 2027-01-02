@@ -12,7 +12,7 @@ use souvlaki::{
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 
 use super::audio::Audio;
-use super::server::Server;
+use crate::home::server::Server;
 
 /// `None` until there is a window, or when the system has no session bus: the music plays without its keys.
 #[derive(Default)]

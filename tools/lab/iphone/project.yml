@@ -1,0 +1,17 @@
+# The fingers of tools/lab/iphone_lab.py in a simulator: `xcodegen` makes the Xcode project from here.
+name: Hands
+options:
+  bundleIdPrefix: io.github.davalonie.requiem.lab
+  deploymentTarget: {iOS: "16.4"}
+targets:
+  Hands:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Hands.swift]
+    settings:
+      GENERATE_INFOPLIST_FILE: YES
+      CODE_SIGNING_ALLOWED: NO
+schemes:
+  Hands:
+    build: {targets: {Hands: [test]}}
+    test: {targets: [Hands]}

@@ -25,6 +25,8 @@ export default {
   'spotify.429': ['Spotify está limitando las peticiones. Espera unos minutos y vuelve a intentarlo.', 'Spotify is limiting requests. Wait a few minutes and try again.'],
   'spotify.down': ['Spotify no está disponible ahora. Vuelve a intentarlo.', 'Spotify is not available right now. Try again.'],
   'artistpage.albums': [{one: '{count} álbum', other: '{count} álbumes'}, {one: '{count} album', other: '{count} albums'}],
+  'update.serverBehind': ['El servidor de Requiem es anterior a esta app. Actualiza el servidor para seguir usándola.', 'The Requiem server is older than this app. Update the server to keep using it.'],
+  'update.appBehind': ['Esta app es anterior a la que pide el servidor. Actualiza la app de Requiem.', 'This app is older than the server needs. Update the Requiem app.'],
   'update.app': ['Hay una versión nueva de la app: {version}', 'There is a new version of the app: {version}'],
   'update.appWhy': ['Tu servidor ya la tiene y esta app es la {own}.', 'Your server already has it, and this app is {own}.'],
   'update.size': ['Son unos 35 MB desde GitHub. Al instalarla se cierra: vuelve a abrirla.', 'It is about 35 MB from GitHub. It closes when it installs: open it again.'],

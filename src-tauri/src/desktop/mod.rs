@@ -4,18 +4,17 @@
 //! calls `http://requiem.localhost`. Its `/api/` is the person's server: this side adds the session to each request, and
 //! the page never sees it. Its audio element is libmpv (`frontend/src/platform/desktop/audio.js`).
 
-mod answers;
 mod audio;
-mod downloads;
 mod media;
 mod menu;
-mod server;
 mod tray;
 
 use std::time::{Duration, Instant};
 
 use tauri::webview::NewWindowResponse;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent, Wry};
+
+use crate::home::{downloads, server};
 
 pub const SCHEME: &str = "requiem";
 

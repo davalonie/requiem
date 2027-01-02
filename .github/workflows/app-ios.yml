@@ -1,30 +1,59 @@
 name: iOS app validation
-# The Tauri app (src-tauri, plugins) for the iOS simulator (#64). A debug build, without signing or publishing.
-# Nothing waits for it: GitHub sometimes has no free Mac and cancels the job after 15 minutes without starting it.
-# A job that did run and failed is a real error to look at.
+# The Tauri app (src-tauri, plugins) for the iPhone (#55): its player and the whole app in Apple's simulator, against the
+# real server and a real Navidrome, and the IPA without a signature, which each person signs with their own account.
+# Nothing is published. Nothing waits for it: GitHub sometimes has no free Mac and cancels the job after 15 minutes
+# without starting it. A job that did run and failed is a real error to look at.
 on:
   workflow_call:
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  ios:
+  simulator:
     runs-on: macos-15
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with: {persist-credentials: false}
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v5
         with: {node-version: "24"}
-      - name: Install the pinned toolchain
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: app-ios-server-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+      - name: App for the simulator
+        run: tools/app/ios.sh simulator
+      - name: The player, with Apple's own
+        working-directory: plugins/tauri-plugin-playback/ios
         run: |
-          rustup show active-toolchain || rustup toolchain install
-          rustup target add aarch64-apple-ios-sim
-      - name: Bundled interface and Tauri command line
+          xcodebuild test -scheme tauri-plugin-playback -destination 'platform=iOS Simulator,name=iPhone 16,OS=18.5' \
+            -derivedDataPath "$RUNNER_TEMP/player" -quiet
+      - name: Server, Navidrome and what they need
+        run: tools/app/lab-macos.sh
+      - name: The app in use
+        env: {NAVIDROME_BINARY: "${{ github.workspace }}/lab/navidrome"}
         run: |
-          npm ci --prefix frontend --ignore-scripts --no-audit --no-fund
-          npm ci --prefix src-tauri --no-audit --no-fund
-      - name: Simulator app
-        working-directory: src-tauri
-        run: |
-          npx tauri ios init --ci --skip-targets-install
-          npx tauri ios build --debug --target aarch64-sim
+          lab/venv/bin/python tools/lab/iphone_lab.py src-tauri/gen/apple/build/arm64-sim/Requiem.app target/debug/requiem-server pictures
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with: {name: "iphone-simulator-${{ github.sha }}", path: pictures, retention-days: 7}
+
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v5
+        with: {node-version: "24"}
+      - name: IPA without a signature
+        run: tools/app/ios.sh ipa
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: requiem-app-ios-${{ github.sha }}
+          path: src-tauri/gen/apple/build/*.ipa
+          retention-days: 7
+          compression-level: 0

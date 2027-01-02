@@ -38,7 +38,7 @@ CLAUDE.md
 
 node_modules/
 dist/
-/frontend/dist-tauri/
+/frontend/dist-ios/
 /frontend/dist-desktop/
 /frontend/dist-android/
 /src-tauri/gen/
@@ -66,6 +66,7 @@ runtime/
 *.ogg
 .env.*
 !.env.example
+/lab/
 /tools/lab/covers/
 /tools/lab/music/
 /tools/lab/navidrome-data/

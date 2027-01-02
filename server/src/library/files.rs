@@ -347,8 +347,9 @@ pub(crate) fn link(
 /// What makes two names the same file: device and inode.
 pub(crate) type FileId = (u64, u64);
 
+#[allow(clippy::unnecessary_cast)] // On a Mac, where the labs of the iPhone run, it is an i32.
 fn id_of(st: &rustix::fs::Stat) -> FileId {
-    (st.st_dev, st.st_ino)
+    (st.st_dev as u64, st.st_ino)
 }
 
 /// The folder and name of a library file, checked to be a regular one.

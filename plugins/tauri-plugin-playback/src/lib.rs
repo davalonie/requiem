@@ -4,12 +4,19 @@
 //! already there. The interface sends the commands of the contract and hears `playback://changed` with the new
 //! revision.
 //!
-//! The player behind it is Core's simulated one until each platform brings its own: Media3 in the Android service
-//! (#67), libmpv on computers (#66) and AVPlayer on iOS (#55). It plays no sound and says so in `simulated`.
+//! The player behind that session is Core's simulated one. It plays no sound and says so in `simulated`. What sounds is
+//! here too, each with its own way in: [`desktop`] is libmpv for computers (#66), and `ios/` with [`live`] the iPhone's
+//! AVPlayer and its session (#55). Android has its own in its playback service (#67).
 
 #[cfg(desktop)]
 pub mod desktop;
 mod host;
+#[cfg(target_os = "ios")]
+pub mod iphone;
+pub mod live;
+
+pub use requiem_contract as contract;
+pub use requiem_core as core;
 
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -77,7 +84,9 @@ fn command<R: Runtime>(
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("playback")
         .invoke_handler(tauri::generate_handler![snapshot, command])
-        .setup(|app, _| {
+        .setup(|app, _api| {
+            #[cfg(target_os = "ios")]
+            iphone::register(app, &_api)?;
             app.manage(Playback(Mutex::new(Host::new(now_ms()))));
             Ok(())
         })

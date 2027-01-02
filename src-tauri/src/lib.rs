@@ -1,8 +1,14 @@
 //! Requiem's installed app (#64): the interface is bundled, so it opens without a server, and the playback session
 //! lives outside any window: in the playback plugin, or in Android's playback service (#67).
 
-#[cfg(desktop)]
+#[cfg(all(desktop, not(feature = "phone-lab")))]
 mod desktop;
+#[cfg(not(target_os = "android"))]
+mod home;
+#[cfg(any(target_os = "ios", feature = "phone-lab"))]
+mod phone;
+#[cfg(feature = "phone-lab")]
+use phone as desktop;
 
 /// Plugins and configuration, the same in the real app and in the tests.
 pub fn with_plugins<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
@@ -23,8 +29,8 @@ fn own_page(url: &tauri::Url) -> bool {
     let host = url.host_str();
     match url.scheme() {
         "tauri" => host == Some("localhost"),
-        #[cfg(desktop)]
-        desktop::SCHEME => host == Some("localhost"),
+        #[cfg(not(target_os = "android"))]
+        "requiem" => host == Some("localhost"),
         "http" | "https" => {
             host == Some("tauri.localhost")
                 // The app's own scheme, as Windows has it.
@@ -40,6 +46,8 @@ pub fn run() {
     let builder = with_plugins(tauri::Builder::default());
     #[cfg(desktop)]
     let builder = desktop::with_server(builder);
+    #[cfg(target_os = "ios")]
+    let builder = phone::with_server(builder);
     let app = builder
         .build(tauri::generate_context!())
         .expect("the app could not start");

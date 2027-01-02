@@ -18,7 +18,7 @@
     findUpdate({app, ask: call}).then(found => notice = found).catch(() => {});
     return () => listening?.remove();
   });
-  $: installs = !!mobile && !!notice?.version && (notice.kind === 'app' || notice.update === 'app');
+  $: installs = !!mobile?.installUpdate && !!notice?.version && (notice.kind === 'app' || notice.update === 'app');
   $: busy = phase === 'downloading' || phase === 'installing';
 
   async function install() {

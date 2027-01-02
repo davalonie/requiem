@@ -46,6 +46,10 @@ name = "requiem_app"
 # Android and iOS load the app as a library; computers run the binary.
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+[features]
+# The iPhone's app in a window of Linux, to try it without an iPhone (tools/lab/phone_app_lab.py).
+phone-lab = []
+
 [build-dependencies]
 tauri-build.workspace = true
 
@@ -59,14 +63,20 @@ tauri-plugin-device = { path = "../plugins/tauri-plugin-device" }
 [target.'cfg(not(target_os = "android"))'.dependencies]
 tauri-plugin-playback = { path = "../plugins/tauri-plugin-playback" }
 
-# The computer app (#66).
-[target.'cfg(any(target_os = "linux", target_os = "macos", windows))'.dependencies]
-tauri-plugin-single-instance = "2.5.5"
+# The person's server, for computers and the iPhone.
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots", "stream"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
-sys-locale = "0.3"
 tokio = { version = "1.55.0", features = ["fs", "io-util", "sync", "time"] }
+
+# The computer app (#66).
+[target.'cfg(any(target_os = "linux", target_os = "macos", windows))'.dependencies]
+tauri-plugin-single-instance = "2.5.5"
+sys-locale = "0.3"
+
+# The iPhone app (#55).
+[target.'cfg(target_os = "ios")'.dependencies]
+keyring = { version = "3.6", default-features = false, features = ["apple-native"] }
 
 # The window, the tray, the keyring and the media keys, as each system has them.
 [target.'cfg(target_os = "linux")'.dependencies]
