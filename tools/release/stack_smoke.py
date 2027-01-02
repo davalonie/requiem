@@ -374,7 +374,7 @@ def backup(stack, compose, image, script):
         while playing:
             heard.append(hear())
 
-    listeners = [threading.Thread(target=listen, args=(n / 5,)) for n in range(6)]
+    listeners = [threading.Thread(target=listen, args=(n / 20,)) for n in range(6)]
     for listener in listeners:
         listener.start()
     data = contents(stack.dir / "runtime/music")
