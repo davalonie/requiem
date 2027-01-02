@@ -23,7 +23,9 @@ rm -rf "$out"; mkdir -p "$out"
 if [[ $1 == macos ]]; then
   tar -xzf "$work/libmpv" -C "$out" --strip-components 1
 else
-  unzip -q "$work/libmpv" libmpv-2.dll -d "$out"
+  # The Bash of Git has no unzip, and the tar of Windows reads them.
+  if command -v unzip >/dev/null; then unzip="unzip -q"; else unzip="$(cygpath "$SYSTEMROOT")/System32/tar.exe -xf"; fi
+  ( cd "$work" && $unzip libmpv libmpv-2.dll && mv libmpv-2.dll "$out/" )
   # What links with it asks for mpv.lib, which only has the names that Requiem uses (plugins/…/desktop/ffi.rs).
   { echo "LIBRARY libmpv-2.dll"; echo EXPORTS
     printf '  mpv_%s\n' command command_node create error_string free_node_contents get_property initialize \
