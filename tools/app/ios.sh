@@ -14,8 +14,8 @@ npm ci --prefix frontend --ignore-scripts --no-audit --no-fund
 npm ci --prefix src-tauri --no-audit --no-fund
 cd src-tauri
 [[ -d gen/apple ]] || npx tauri ios init --ci --skip-targets-install
-# Ours, in the place of Tauri's own.
-npx tauri icon icons/icon.png --output gen/icons --ios-color '#000000'
+# Ours, in the place of Tauri's own. It fills its square: iOS cuts the corners.
+npx tauri icon icons/ios.png --output gen/icons
 cp gen/icons/ios/*.png gen/apple/Assets.xcassets/AppIcon.appiconset/
 if [[ $1 == simulator ]]; then
   npx tauri ios build --debug --target "$target"
