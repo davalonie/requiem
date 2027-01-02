@@ -11,6 +11,7 @@ use axum::{
     http::{HeaderValue, header},
     response::{IntoResponse, Response},
 };
+use std::time::{Duration, Instant};
 
 /// Verbs of the web, Android and iOS clients (tests/reference/ROUTES.md) and read-only browsing.
 /// Account, scan, share, podcast, radio and jukebox administration stay with Navidrome.
@@ -146,6 +147,14 @@ pub(super) async fn proxy(
         still_valid(&s, &p).await?;
         return Ok(Json(result).into_response());
     }
+    if verb == "createPlaylist"
+        && param("playlistId").is_none()
+        && let (Some(attempt), Some(name)) = (param("requiemAttempt"), param("name"))
+    {
+        let answer = made_once(&s, p.id, grant, attempt, name).await?;
+        still_valid(&s, &p).await?;
+        return Ok(Json(answer).into_response());
+    }
     let cover = verb == "getCoverArt";
     let cover_id = param("id").unwrap_or("").to_owned();
     if cover && let Some(token) = cover_id.strip_prefix("requiem-art-") {
@@ -261,6 +270,57 @@ pub(super) async fn proxy(
         response.extensions_mut().insert(KeepCacheControl);
     }
     Ok(response)
+}
+
+/// What each `createPlaylist` with its own `requiemAttempt` answered, for a while.
+#[derive(Default)]
+pub(crate) struct Made(std::sync::Mutex<std::collections::VecDeque<(Attempt, Instant, Value)>>);
+type Attempt = (i64, String);
+const MADE_KEPT: usize = 200;
+const MADE_FOR: Duration = Duration::from_secs(600);
+
+impl Made {
+    fn get(&self, attempt: &Attempt) -> Option<Value> {
+        let mut made = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        made.retain(|(_, at, _)| at.elapsed() < MADE_FOR);
+        let found = made.iter().find(|(a, _, _)| a == attempt);
+        found.map(|(_, _, answer)| answer.clone())
+    }
+    fn put(&self, attempt: Attempt, answer: Value) {
+        let mut made = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        made.push_back((attempt, Instant::now(), answer));
+        if made.len() > MADE_KEPT {
+            made.pop_front();
+        }
+    }
+}
+
+/// A new playlist, once for each attempt. A browser sends a request again by itself when the
+/// connection breaks before the answer, and Navidrome would make another one with that name.
+async fn made_once(
+    s: &App,
+    account: i64,
+    grant: Credential,
+    attempt: &str,
+    name: &str,
+) -> Result<Value> {
+    if attempt.len() != 36 || !attempt.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-') {
+        return Err(invalid());
+    }
+    let (s, attempt, name) = (s.clone(), (account, attempt.to_owned()), name.to_owned());
+    // On its own, so a connection that closes half way does not forget what Navidrome made.
+    let work = tokio::spawn(async move {
+        let lock = (s.library.playlists).get((account, format!("attempt {}", attempt.1)));
+        let _one = lock.lock().await;
+        if let Some(answer) = s.library.made.get(&attempt) {
+            return Ok(answer);
+        }
+        let made = subsonic_answer(&s, &grant, "createPlaylist", &[("name", &name)]).await?;
+        let answer = json!({ "subsonic-response": made.map_err(refusal)? });
+        s.library.made.put(attempt, answer.clone());
+        Ok(answer)
+    });
+    work.await.map_err(|_| ApiError::busy())?
 }
 
 async fn read_limited(mut response: reqwest::Response) -> Result<Bytes> {

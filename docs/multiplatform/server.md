@@ -89,6 +89,9 @@ route forwards a credential sent by the client.
   parameters sent by the client are dropped and the session's credential is added.
   Answers are at most 8 MiB and are streamed. The session is checked again before answering:
   a session revoked mid-call gets 401, not the library's answer.
+- `createPlaylist` takes `requiemAttempt`, a UUID of the client's own: the same one within ten minutes
+  answers the playlist it already made. A browser sends a request again by itself when the connection
+  breaks before the answer, and Navidrome would make a second playlist.
 - Covers (`getCoverArt`) keep the library's `ETag` and `Last-Modified` and answer 304 to a
   revalidation. A versioned id (`al-…_hex`) is cached privately for a year, any other for a
   week. `requiem-art-<hex>` serves a playlist cover stored by Requiem to whoever can see the

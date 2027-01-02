@@ -1190,6 +1190,31 @@ async fn a_joint_album_is_on_the_page_of_each_artist() {
     }
 }
 
+/// A browser sends a request again by itself when the connection breaks before the answer.
+#[tokio::test]
+async fn the_same_attempt_makes_one_playlist() {
+    let lab = Lab::new(None).await;
+    let (ana, bruno) = (lab.login("ana").await, lab.login("bruno").await);
+    let make = async |who: &str, attempt: &str| {
+        let path = format!("/api/library/createPlaylist?name=Verano&requiemAttempt={attempt}");
+        let (status, body) = lab.json(Method::GET, &path, who, None).await;
+        let id = &body["subsonic-response"]["playlist"]["id"];
+        (status, id.as_str().map(str::to_owned))
+    };
+    let (one, two) = (
+        "11111111-1111-4111-8111-111111111111",
+        "22222222-2222-4222-8222-222222222222",
+    );
+    let (first, again) = tokio::join!(make(&ana, one), make(&ana, one));
+    assert_eq!(first.0, 200);
+    assert!(first.1.is_some());
+    assert_eq!(first, again);
+    let others = [make(&ana, two).await, make(&bruno, one).await];
+    assert!(others.iter().all(|other| other.0 == 200 && *other != first));
+    assert_eq!(lab.calls("createPlaylist").await.len(), 3);
+    assert_eq!(make(&ana, "one").await.0, 422);
+}
+
 #[tokio::test]
 async fn revoking_a_session_during_a_request_serves_nothing_new() {
     let lab = Lab::new(None).await;

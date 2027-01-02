@@ -47,7 +47,7 @@
   {#each shown as e (e.item.id)}
     <div class="snackbar" role="status" aria-live="polite" inert={!e.visible} style:opacity={e.opacity} style:transform="scale({e.scale})">
       <p use:lines>{e.item.message}</p>
-      {#if e.item.action}<button type="button" on:click={() => phoneSnackbar.act(e.item.id)}>{$t('common.undo')}</button>{/if}
+      {#if e.item.action}<button type="button" on:click={() => phoneSnackbar.act(e.item.id)}>{e.item.label || $t('common.undo')}</button>{/if}
     </div>
   {/each}
 </div>

@@ -1,4 +1,5 @@
 <script>
+  import {uuid} from '../lib/uuid.js';
   import {t,tr} from '../lib/i18n.js';
   import {coverArtUrl} from '../lib/api.js';
   import ShuffleToggle from '../components/ShuffleToggle.svelte';
@@ -56,7 +57,7 @@
     let result;
     await change(p=>{
       result=uniqueAdditions(p.items.map(i=>i.track),tracks,t=>`${t.source}:${t.source_id}`);
-      return result.added.length?{...p,items:[...p.items,...result.added.map(track=>({id:crypto.randomUUID(),track}))]}:p;
+      return result.added.length?{...p,items:[...p.items,...result.added.map(track=>({id:uuid(),track}))]}:p;
     });
     showToast(tr('playlists.appended',{added:result.added.length,duplicates:result.duplicates}));}
   function menu(e,t,i){

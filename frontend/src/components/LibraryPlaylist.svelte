@@ -1,4 +1,5 @@
 <script>
+  import {uuid} from '../lib/uuid.js';
   import {t,tr} from '../lib/i18n.js';
   // A playlist of the library on the phone, opened from Inicio or from Biblioteca: one screen for
   // Navidrome playlists and for mixed lists (library and external songs). Cover, search and order,
@@ -66,7 +67,7 @@
     finally{busy=false;await load();}
   }
   const key=t=>`${t.source}:${t.source_id}`;
-  function append(track,p){return p.items.some(i=>key(i.track)===key(track))?p:{...p,items:[...p.items,{id:crypto.randomUUID(),track}]};}
+  function append(track,p){return p.items.some(i=>key(i.track)===key(track))?p:{...p,items:[...p.items,{id:uuid(),track}]};}
   // By entry, not by place: somebody else may have moved the songs since they were drawn.
   function move(entry,d){return change(p=>{
     const items=[...p.items],i=items.findIndex(e=>e.id===entry);

@@ -11,7 +11,7 @@
 
   import {expandedPlayerOpen,queuePanelOpen} from './lib/stores/uiStore.js';
   import {contextMenuState,closeContextMenu} from './lib/stores/contextMenuStore.js';
-  import {saveSheet} from './lib/saveSong.js';
+  import {saveSheet,startSaving} from './lib/saveSong.js';
   import {playlistPickerState,closePlaylistPicker} from './lib/stores/playlistPickerStore.js';
   function phoneBack(event){
     const dialog=document.querySelector('dialog[open]');
@@ -139,6 +139,10 @@
     return ()=>{if(keys)window.removeEventListener('keydown',keys);window.removeEventListener('storage',changed);window.removeEventListener('requiem-back',phoneBack);};
   });
 
+  // What was ticked in «Guardar en una playlist» and never reached the server, in this account.
+  let stopSaving=null;
+  $: if(authed&&!stopSaving)stopSaving=startSaving();
+  $: if(!authed&&stopSaving){stopSaving();stopSaving=null;}
   function onLoginSuccess() { authed = true; loginNotice = ''; }
 
   $: if (authed && (mobile || audioEl) && !audioInitialized) {
