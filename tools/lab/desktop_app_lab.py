@@ -118,6 +118,8 @@ class Desk:
         self.run("xdotool", "type", "--delay", "25", text)
 
     def click(self, x, y) -> None:
+        """Counted from the corner of the window, which opens in the middle of the screen."""
+        self.run("xdotool", "search", "--onlyvisible", "--name", "^Requiem$", "windowmove", "0", "0")
         self.run("xdotool", "mousemove", str(x), str(y), "click", "1")
 
     def picture(self, name) -> None:
