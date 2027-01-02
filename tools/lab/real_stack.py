@@ -160,7 +160,7 @@ class Vite:
         self.cache = Path(tempfile.mkdtemp(prefix="requiem-vite-"))
         self.config.write_text("import base from './vite.config.js';\nexport default env => ({...base(env), "
                                f"cacheDir: {json.dumps(str(self.cache))}, server: {{port: {self.port}, strictPort: true, hmr: false, ws: false}}}});\n")
-        self.process = subprocess.Popen(["npx", "vite", "--config", self.config.name], cwd=ROOT / "frontend",
+        self.process = subprocess.Popen(["node", "node_modules/vite/bin/vite.js", "--config", self.config.name], cwd=ROOT / "frontend",
                                         env={**os.environ, "REQUIEM_CORE_PREBUILT": "1"}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def __enter__(self):

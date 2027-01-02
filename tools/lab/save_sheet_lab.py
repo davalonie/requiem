@@ -104,10 +104,16 @@ def check_all(lab, proxy, browser, engine, pictures, report) -> None:
     find(page, song("marea"))
     row(page, "Mareas").wait_for()
     wait(lambda: page.locator(".tick.unknown").count() == 0, 5, 0.05)
-    report.measures["tick_ms"] = page.evaluate("""async () => { const row = document.querySelector('[role=checkbox][aria-label="Mareas"]'), began = performance.now();
-        row.click(); while (row.getAttribute('aria-checked') !== 'true' && performance.now() - began < 2000) await new Promise(requestAnimationFrame);
-        return Math.round(performance.now() - began); }""")
-    now = ticked(page, "Mareas") and report.measures["tick_ms"] < 100
+    # In the touch itself, before any timer: how soon it is painted depends on the browser, and is only noted.
+    now, report.measures["painted_ms"] = page.evaluate("""async () => { const row = document.querySelector('[role=checkbox][aria-label="Mareas"]'), began = performance.now();
+        row.click(); await Promise.resolve(); await Promise.resolve(); const now = row.getAttribute('aria-checked') === 'true';
+        await new Promise(requestAnimationFrame); return [now, Math.round(performance.now() - began)]; }""")
+    # How far the search text is from the middle of its box, here and with the styles of the Android app on top.
+    off = page.evaluate("""() => ['', 'android'].map(style => { if (style) document.documentElement.classList.add(style);
+        const middle = e => { const r = e.getBoundingClientRect(); return r.y + r.height / 2; }, input = document.querySelector('section.sheet input[type=search]');
+        const far = [input, input.parentElement.querySelector('i')].map(e => Math.abs(middle(e) - middle(input.parentElement)));
+        if (style) document.documentElement.classList.remove(style); return Math.round(10 * Math.max(...far)) / 10; })""")
+    check("the search text is in the middle of its box, also on Android", max(off) <= 0.5, off)
     close(page)
     check("the tick changes at once and the sheet closes", now)
     check("the song is saved behind", *holds("Mareas", ["Marea"]))

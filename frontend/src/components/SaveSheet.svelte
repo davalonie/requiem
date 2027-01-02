@@ -63,7 +63,7 @@
       </div>
       <button class="x" aria-label={$t('common.close')} on:click={closeSheet}><i aria-hidden="true" class="ph ph-x"></i></button>
     </header>
-    <label class="search"><i aria-hidden="true" class="ph ph-magnifying-glass"></i>
+    <label class="finder"><i aria-hidden="true" class="ph ph-magnifying-glass"></i>
       <input type="search" bind:value={query} placeholder={$t('save.search')} aria-label={$t('save.search')}></label>
     {#if s.problem}<p class="message" role="status">{$t(s.problem)}</p>{/if}
 
@@ -117,11 +117,11 @@
   /* The phone closes with back or outside, as every sheet of the app; the button stays for a screen reader. */
   .x{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .x:focus-visible{position:static;width:40px;height:40px;clip-path:none}
-  .search{display:flex;align-items:center;gap:12px;height:48px;margin:0 20px 8px;padding:0 16px;border-radius:24px;background:#ffffff12;color:var(--color-requiem-muted);flex:none}
-  .search:focus-within{box-shadow:inset 0 0 0 2px var(--color-requiem-accent)}
-  .search i{font-size:20px;line-height:1;display:grid;place-items:center}
-  .search input{flex:1;min-width:0;height:48px;line-height:24px;padding:0;margin:0;font-size:16px;color:#fff;background:transparent;border:0;outline:0;appearance:none}
-  .search input::placeholder{color:var(--color-requiem-muted);opacity:1}
+  .finder{display:flex;align-items:center;gap:12px;height:48px;margin:0 20px 8px;padding:0 16px;border-radius:24px;background:#ffffff12;color:var(--color-requiem-muted);flex:none}
+  .finder:focus-within{box-shadow:inset 0 0 0 2px var(--color-requiem-accent)}
+  .finder i{font-size:20px;line-height:1;display:grid;place-items:center}
+  .finder input{flex:1;min-width:0;height:48px;line-height:24px;padding:0;margin:0;font-size:16px;color:#fff;background:transparent;border:0;outline:0;appearance:none}
+  .finder input::placeholder{color:var(--color-requiem-muted);opacity:1}
   .message{margin:0 20px 8px;font-size:13px;line-height:18px;color:#ddc7ff}
   ul{list-style:none;margin:0;padding:0 8px;overflow-y:auto;min-height:0;overscroll-behavior:contain}
   .item{position:relative}
