@@ -228,8 +228,20 @@ def use(report: Report, phone: Iphone, served: Served) -> None:
     check("and goes on from there", phone.sounds(TITLES[2]) and phone.now()["position"] >= held["position"], [held, phone.now()])
     phone.tap("Pausar", kind="button")
 
+    # Nothing is on the phone yet: this is the small copy, which the server makes now.
+    phone.tap("Más", kind="button")
+    phone.tap("Ajustes y cuenta")
+    phone.tap("Siempre")
+    phone.picture("5-saver")
+    before = len(served.ask("log"))
     phone.tap("Biblioteca")
     phone.tap(LIST)
+    phone.tap(TITLES[0])
+    check("saving data, a song sounds", phone.sounds(TITLES[0], 30), phone.now())
+    said = wait(lambda: [line for line in served.ask("log")[before:].splitlines() if "requiem.playback" in line], 10, 0.5) or []
+    check("and it is the small copy", said and all("variant=ahorro" in line for line in said), said)
+    phone.tap("Pausar", kind="button")
+
     phone.tap("Descargar playlist")
     time.sleep(0.5)
     phone.do("kill")  # iOS goes on with them.
@@ -253,11 +265,6 @@ def use(report: Report, phone: Iphone, served: Served) -> None:
     heard = lambda: json.loads(served.ask("heard"))["count"]  # noqa: E731
     check("what was heard is in the history", wait(lambda: heard() >= 2, 60, 2), heard())
 
-    # A song that is not on the phone, at 64 kbps.
-    phone.tap("Más", kind="button")
-    phone.tap("Ajustes y cuenta")
-    phone.tap("Siempre")
-    phone.picture("6-settings")
     phone.tap("Más", kind="button")
     phone.tap("Ajustes y cuenta")
     phone.tap("Cerrar sesión", kind="button")

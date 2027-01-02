@@ -21,7 +21,7 @@ CHECKS = {
     "android": (*RUST, "android", "frontend", "plugins", "src-tauri", "tests/contracts", "tools/android",
                 ".github/workflows/android-build.yml"),
     # It also starts the builds of macOS and iOS, which are not required: see INFORMATIVE.
-    "app": (*RUST, "src-tauri", "plugins", "frontend", "tests/contracts", "tools/app", ".github/workflows/app-build.yml",
+    "app": (*RUST, "src-tauri", "plugins", "frontend", "tests/contracts", "tools/app", "tools/lab", ".github/workflows/app-build.yml",
             ".github/workflows/app-ios.yml", ".github/workflows/app-macos.yml"),
     "ios": ("ios", ".github/workflows/ios-ci.yml"),
     # What the Dockerfile copies, and the Compose files with the walks that try them.
