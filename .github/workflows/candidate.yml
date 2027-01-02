@@ -5,9 +5,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Pre-release version, as 1.0.0-rc.3
+        description: Pre-release version, as 1.0.0-rc.4
         required: true
-        default: 1.0.0-rc.3
+        default: 1.0.0-rc.4
 permissions:
   contents: read
 jobs:
@@ -21,6 +21,9 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with: {persist-credentials: false}
+      # The checkout brings one commit and no tags. The update starts from the Compose file of that version.
+      - name: The published version to update from
+        run: git fetch --no-tags --depth 1 origin refs/tags/v0.9.1:refs/tags/v0.9.1
       - name: Compose files pinned to this version
         run: python3 tools/release/assets.py "$VERSION" --out candidate
       # With the name the Compose files ask for, so that a loaded image is the one they start.
@@ -32,6 +35,8 @@ jobs:
         run: |
           python3 tools/release/stack_smoke.py --image "$IMAGE" --compose candidate/compose.yaml
           python3 tools/release/stack_smoke.py --image "$IMAGE" --compose candidate/compose.yaml --update-from 0.9.1
+      - name: A copy, and its restoration in an empty folder
+        run: python3 tools/release/stack_smoke.py --image "$IMAGE" --compose candidate/compose.yaml --backup --script candidate/requiem-backup.sh
       - name: Image as a file
         run: docker save "$IMAGE" | gzip > "candidate/requiem-image-$VERSION-amd64.tar.gz"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

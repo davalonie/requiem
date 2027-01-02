@@ -9,7 +9,7 @@ does not.
 | Action | What happens |
 | --- | --- |
 | **Importing a Spotify playlist** (link, Exportify CSV or ZIP) | Each song is first looked up in your library. Songs that are not there are searched on YouTube; when there are several plausible recordings the song waits in a review list for you to pick one. The chosen recording is downloaded (M4A) into your library folder, Navidrome rescans, and a Navidrome playlist is created with the songs found, in the original order |
-| **Saving a YouTube song into a playlist or your favourites** (*Guardar en una playlist* → *Descargar y guardar*) | A normal playlist can only hold library songs, so the recording is downloaded into your library first and then added |
+| **Saving a YouTube song into a playlist or your favourites** (*Guardar en una playlist*) | A normal playlist can only hold library songs, so the recording is downloaded into your library first and then added. It says *Guardando…* meanwhile, and the menu can be closed |
 | **Providing an MP3** (*Pendientes de añadir*) | Songs an import could not find wait in this list. For each one you can pick an MP3 you have the right to keep; it is stored in your library as MP3 192 kbit/s, and the original on your device is kept |
 | **An administrator-authorized HTTP source** with the `persist` permission (`config/sources.json`) | Saved like a YouTube recording |
 

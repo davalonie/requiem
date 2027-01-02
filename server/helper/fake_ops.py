@@ -70,8 +70,12 @@ def register(op, Job, Failure):
         resolved["count"] += 1
         resolved["session"] += bool(args.get("refused"))
         time.sleep(0.05)
-        if args["videoId"].startswith("gone"):
-            raise Failure("unavailable", "video unavailable", False)
+        for start, kind, message, retryable in (
+                ("gone", "unavailable", "video unavailable", False), ("bad", "transient", "provider unreachable", True),
+                ("limit", "limited", "rate limited", True),
+                ("odd", "unknown", "source unavailable or unsupported", False)):
+            if args["videoId"].startswith(start):
+                raise Failure(kind, message, retryable)
         expires = int(time.time()) + 6 * 3600
         # The server's audio tests serve the media themselves (REQUIEM_HELPER_FAKE_MEDIA).
         base = os.environ.get("REQUIEM_HELPER_FAKE_MEDIA", "https://fixture.invalid")
@@ -79,6 +83,10 @@ def register(op, Job, Failure):
             base = "https://media.example.org"
         return {"url": f"{base}/{args['videoId']}?expire={expires}&session={resolved['session']}&n={resolved['count']}",
                 "headers": {"User-Agent": "fixture"}, "expires": expires, "ext": "m4a"}
+
+    @op("resolves")
+    def resolves(job, args):
+        return {"n": resolved["count"]}
 
 
 def music(op, Failure):

@@ -5,6 +5,7 @@ export default {
   'share.menu': ['Compartir', 'Share'],
   'share.title': ['Compartir «{name}»', 'Share «{name}»'],
   'share.hint': ['Todos podréis cambiarla, y los cambios os llegarán a todos. Sus canciones se añaden a la biblioteca de cada persona.', 'Everyone can change it, and everyone gets the changes. Its songs are added to each person’s library.'],
+  'share.keep': ['Por ahora, las canciones compartidas no se pueden quitar de la biblioteca, tampoco al salir de la lista.', 'For now, shared songs cannot be removed from the library, not even after leaving the playlist.'],
   'share.convert': ['Pasará a ser una lista compartida y dejará de estar entre las playlists de Navidrome.', 'It becomes a shared playlist and leaves the Navidrome playlists.'],
   'share.share': ['Compartir', 'Share'],
   'share.sharing': ['Compartiendo…', 'Sharing…'],

@@ -38,13 +38,14 @@ required check may fail, and that the workflow declares the same checks.
 ## Candidate
 
 **Actions → Release candidate → Run workflow**, on the branch to try, with a pre-release version such
-as `1.0.0-rc.3`. It builds and tests everything of that revision again, and leaves one download for 14
+as `1.0.0-rc.4`. It builds and tests everything of that revision again, and leaves one download for 14
 days, `requiem-candidate-<version>`:
 
 | File | How to try it |
 | --- | --- |
 | `requiem-image-<version>-amd64.tar.gz` | `docker load -i` that file. It keeps the name the Compose files ask for |
 | `compose.yaml`, `compose.minimo.yaml`, `compose.authentik.yaml` | In an empty folder, `docker compose up -d` after loading the image ([installation](../installation.md)). Never over the folders of an installation in use: try the update on a copy ([conversion](conversion.md)) |
+| `requiem-backup.sh` | Next to the Compose files of an installation, `./requiem-backup.sh` ([copies](../installation.md#backing-up)) |
 | `app-debug.apk` | `adb install app-debug.apk`. It carries a debug key, so it does not replace an installed Requiem: Android refuses it until that one is removed, with its downloads. Use a phone or an emulator without it |
 | `requiem-app` | `chmod +x requiem-app && ./requiem-app` on Ubuntu 24.04 or later with `libwebkit2gtk-4.1-0`. A debug build, without an installer |
 | `candidate.json` | The revision, the versions of the tools it fixes, and each file with its system, size, checksum and what it lacks to be distributed |
@@ -53,12 +54,13 @@ days, `requiem-candidate-<version>`:
 GitHub serves downloads of a run only to a signed-in person. The same can be made on one machine:
 
 ```sh
-V=1.0.0-rc.3; IMAGE=ghcr.io/davalonie/requiem:$V
+V=1.0.0-rc.4; IMAGE=ghcr.io/davalonie/requiem:$V
 python3 tools/release/assets.py $V --out candidate
 docker build --build-arg REQUIEM_COMMIT=$(git rev-parse HEAD) --build-arg REQUIEM_VERSION=$V -f server/Dockerfile -t $IMAGE .
 python3 tools/release/smoke.py $IMAGE
 python3 tools/release/stack_smoke.py --image $IMAGE --compose candidate/compose.yaml
 python3 tools/release/stack_smoke.py --image $IMAGE --compose candidate/compose.yaml --update-from 0.9.1
+python3 tools/release/stack_smoke.py --image $IMAGE --compose candidate/compose.yaml --backup --script candidate/requiem-backup.sh
 docker save $IMAGE | gzip > candidate/requiem-image-$V-amd64.tar.gz
 python3 tools/ci/candidate.py candidate $V $(git rev-parse HEAD)
 ```

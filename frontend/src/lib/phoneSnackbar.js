@@ -17,8 +17,8 @@ export function createSnackbarHost({setTimer = setTimeout, clearTimer = clearTim
     set(current);
     if (current) { const id = current.id; timer = setTimer(() => dismiss(id), current.duration); }
   }
-  function show({message, action = null, long = false, replace = null}) {
-    const item = {id: next++, message, action, duration: long ? LONG : SHORT, replace};
+  function show({message, action = null, long = false, replace = null, label = null}) {
+    const item = {id: next++, message, action, duration: long ? LONG : SHORT, replace, ...(label ? {label} : {})};
     if (replace) pending = pending.filter(p => p.replace !== replace);
     pending.push(item);
     if (!current || (replace && current.replace === replace)) advance();

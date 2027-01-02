@@ -168,7 +168,10 @@ impl Server {
                 searches: crate::search::Searches::default(),
                 providers: crate::providers::Providers::from_env()?,
                 home: crate::home::Home::default(),
-                streams: crate::helper::streams::Streams::new(500),
+                streams: crate::helper::streams::Streams::new(
+                    500,
+                    Arc::new(crate::helper::RealClock),
+                ),
                 audio: crate::stream::Audio::new(
                     config.low.placed(&config.data, &config.copies.dir),
                     config
@@ -325,6 +328,9 @@ fn budget(req: &Request) -> Duration {
     } else if method == axum::http::Method::PUT && path.starts_with("/api/playlist-covers/") {
         // Up to 8 MiB from a phone, then one conversion at a time.
         Duration::from_secs(120)
+    } else if crate::stream::is_audio(path) {
+        // It has its own limit, which also tells the log what happened.
+        crate::stream::ANSWER + Duration::from_secs(5)
     } else {
         Duration::from_secs(15)
     }

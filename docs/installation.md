@@ -13,7 +13,7 @@ be announced here once the whole stack has been checked on it.
 | You already have a 0.X | [Updating from 0.X](#from-0x-to-10) |
 | You already have a Navidrome and only want Requiem in front of it | [Your own Navidrome](#your-own-navidrome) |
 
-**1.0.0-rc.3 is a release candidate**, to try: 1.0 is not finished. The stable version is 0.9.1, with
+**1.0.0-rc.4 is a release candidate**, to try: 1.0 is not finished. The stable version is 0.9.1, with
 [its own guide](https://github.com/davalonie/requiem/blob/v0.9.1/docs/installation.md). If you
 already use 0.9.1, copy its data before trying this one, as [Updating from 0.X](#from-0x-to-10) says.
 
@@ -23,7 +23,7 @@ Download the files of the version you install into an empty folder and start it:
 
 ```sh
 mkdir requiem && cd requiem
-V=1.0.0-rc.3   # the version you install
+V=1.0.0-rc.4   # the version you install
 curl -fLO "https://github.com/davalonie/requiem/releases/download/v$V/compose.yaml"
 docker compose up -d --wait
 ```
@@ -186,23 +186,79 @@ replaced once it exists:
 `secrets/oidc-client-secret` (Authentik) is yours to bring. `secrets/backup.key` is only needed by
 `tools/release/deploy.py` for its encrypted backups; see [tools.md](tools.md#release).
 
-| Folder | Contents | Back it up |
+| Folder | Contents | In the copy |
 | --- | --- | --- |
-| `runtime/data/` | Requiem's database, its key, and `cache.db`, which is made again if missing | Yes, with Requiem stopped |
-| `runtime/navidrome/` | Navidrome's accounts, playlists, favourites and ratings | Yes, with Navidrome stopped |
-| `runtime/keys/`, `secrets/`, `.env`, `config/` | Keys and configuration | Yes, apart from the music |
-| `runtime/music/` | The songs | Yes, with a tool that keeps hard links (`rsync -aH`, `tar`) |
+| `runtime/data/` | Requiem's database and its key. `cache.db` is made again if missing | The database and the key |
+| `runtime/navidrome/` | Navidrome's accounts, playlists, favourites, ratings and uploaded covers | Yes, apart from its cache |
+| `runtime/keys/`, `secrets/`, `.env`, `config/`, the Compose files in use | Keys and configuration | Yes |
+| `runtime/music/` | The songs | Those that cannot be downloaded again, or all with `--con-musica` |
 | `runtime/cache/` | Copies the server makes again | No |
 
+### Backing up
+
+`requiem-backup.sh` makes **one `.tar.gz` with everything needed to restore**, while people listen or with Requiem
+stopped. Download it next to `compose.yaml`. It also works with the version you have installed, so make a copy before
+updating:
+
 ```sh
-docker compose stop
-tar -czf ~/requiem-$(date +%F).tar.gz --exclude=runtime/music --exclude=runtime/cache runtime secrets config .env compose*.yaml
-docker compose start
+V=1.0.0-rc.4   # the last version published
+curl -fLO "https://github.com/davalonie/requiem/releases/download/v$V/requiem-backup.sh" && chmod +x requiem-backup.sh
+./requiem-backup.sh                 # without the songs that came from YouTube
+./requiem-backup.sh --con-musica    # with all the music
 ```
 
-(leave out of the command what you do not have). To restore, unpack it into an empty folder with the music next to it
-and run `docker compose up -d --wait`. If the encryption key is missing while there is encrypted data, Requiem refuses
-to start and says which file to restore.
+The copy is left in `backups/`, or in the folder of `--salida`. At the end it says how many songs are inside, how many
+would have to be downloaded again and how much it takes.
+
+- **Which songs go in.** Everything except what Requiem downloaded from YouTube: uploaded MP3s, authorized sources and
+  any file you copied by hand. In doubt, the song goes in. A song that people share is one file and counts once.
+- **The list.** `backup/songs.json`, inside the copy, has every song with its path and its video, and whether it is
+  inside. Requiem does not download the missing ones by itself yet
+  ([#101](https://github.com/davalonie/requiem/issues/101)); until then, `--con-musica` is the copy that needs nothing
+  else.
+- **The copy carries passwords and keys.** Only your user can read it. To keep it in another place, encrypt it with a
+  password of your own, in a file: `--cifrar /root/requiem-clave.txt`. Without that password nobody can open it, you
+  included.
+- **It stops instead of leaving a bad copy** when the disk of the music is not mounted, there is no room, or a database
+  is damaged. The file gets its name only after it has been read again and compared.
+- **With your own Navidrome** (`compose.minimo.yaml`), its accounts, playlists and music are not within reach: copy them
+  on their own.
+
+It asks nothing and ends with an error code when it fails, so it can be scheduled. With cron, every Sunday at five:
+
+```
+0 5 * * 0  /srv/requiem/requiem-backup.sh --salida /mnt/copias --cifrar /root/requiem-clave.txt
+```
+
+It needs Docker and nothing else. The work is done inside Requiem's image, without network and with your folders
+mounted read-only. It does not delete old copies.
+
+### Restoring
+
+In an empty folder, on the same computer or another one:
+
+```sh
+mkdir requiem && cd requiem
+tar -xzf /mnt/copias/requiem-2027-01-03-050000.tar.gz
+docker compose up -d --wait
+```
+
+An encrypted one is opened with OpenSSL:
+
+```sh
+openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass file:/root/requiem-clave.txt \
+  -in /mnt/copias/requiem-2027-01-03-050000.tar.gz.enc | tar -xz
+```
+
+Everything goes back to `runtime/`. If `.env` has `MUSIC_RUNTIME_DIR` or `MUSIC_DIR`, take those two lines out to use it
+from there, or move what is inside `runtime/` to those folders, before the first start. If the owner of the files is
+another one (`MUSIC_UID`), unpack it as root.
+
+People sign in with their password and keep their lists, favourites and history. A song that was not in the copy keeps
+its place in Navidrome's playlists, and appears there again when its file is back in the same path.
+
+If the encryption key (`credential.key`) is missing while there is encrypted data, Requiem refuses to start and says
+which file to restore.
 
 ## 5. Updating
 
@@ -215,9 +271,20 @@ docker compose pull
 docker compose up -d --wait
 ```
 
-A new version may change the database, and an older one will not open it again: copy `runtime/data/` before. For a
+A new version may change the database, and an older one will not open it again: [make a copy](#backing-up) before. For a
 running install, `tools/release/deploy.py` updates only the `music` service with an encrypted backup first; see
 [tools.md](tools.md#release).
+
+**1.0.0-rc.4 brings Navidrome 0.66.0**, which changes its own database the first time it starts:
+
+- **Make the copy first.** To go back, Navidrome 0.64.2 needs the database of before. With the new one it starts and
+  looks healthy, but tells everybody that their password is wrong. Stop Requiem, [restore the copy](#restoring) in an
+  empty folder, and start the old Compose files there.
+- **Do not put Navidrome 0.66 under an older Requiem.** Up to 1.0.0-rc.3 nobody could sign in. The Compose files of each
+  version carry the pair that works. With your own Navidrome (`compose.minimo.yaml`) both orders work.
+- **Nothing of yours changes**: songs, playlists, favourites, ratings and plays stay as they were. The albums of *Añadido
+  recientemente* may come in another order: an album now has the date it came to your library, not the one of its files.
+  A full scan is not needed.
 
 ### From 0.X to 1.0
 
@@ -257,9 +324,10 @@ log names, and then `up` again. The options and everything that is converted are
 **Update the Android app** to the same version. An older app was made for 0.X: its Settings page, for example, still
 asks about Aurral.
 
-**Going back.** `docker compose down`, put the old Compose files and `.env` back, and `docker compose up -d --wait`:
+**Going back.** `docker compose down`, put the old Compose files, `.env` and the copy of `runtime/navidrome/` of step 3
+back (1.0 updates Navidrome, and the old one cannot read the new database), and `docker compose up -d --wait`:
 0.X finds its data as you left it. What people did in 1.0 meanwhile (listens, lists) stays in 1.0; the songs they
-saved and Navidrome's own playlists and favourites are in both. If you return to 1.0 later, its data is from the first conversion;
+saved are in both. If you return to 1.0 later, its data is from the first conversion;
 `docker compose logs convert` warns you when 0.X was used afterwards. To convert again, move `runtime/data/` away
 first.
 

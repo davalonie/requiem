@@ -89,6 +89,9 @@ route forwards a credential sent by the client.
   parameters sent by the client are dropped and the session's credential is added.
   Answers are at most 8 MiB and are streamed. The session is checked again before answering:
   a session revoked mid-call gets 401, not the library's answer.
+- `createPlaylist` takes `requiemAttempt`, a UUID of the client's own: the same one within ten minutes
+  answers the playlist it already made. A browser sends a request again by itself when the connection
+  breaks before the answer, and Navidrome would make a second playlist.
 - Covers (`getCoverArt`) keep the library's `ETag` and `Last-Modified` and answer 304 to a
   revalidation. A versioned id (`al-…_hex`) is cached privately for a year, any other for a
   week. `requiem-art-<hex>` serves a playlist cover stored by Requiem to whoever can see the
@@ -98,6 +101,13 @@ route forwards a credential sent by the client.
   as a guest in its title: downloads may also list who wrote it, and they get no page. Each one is
   listed with `songCount`, and with `guest` when they have no album and are not the first performer
   of any song (#95). The clients show the two groups apart, and a search finds both.
+  **Joint names** (#97). An album artist such as «A & B» (also «y», «and», «x» and commas) is its
+  people when a song of theirs credits each one apart and the whole name is nobody's: no song is
+  signed with it, and YouTube Music credits no artist with a page under it (`video_artists`). A duo
+  stays one, also on a song that credits its two members, and so does a name in doubt. «feat.»,
+  «ft.» and «featuring» always separate. The joint album counts for each of them and is on their
+  pages. The joint name leaves the list, but its id still opens its page, for older links. This is
+  only how the library is read: no file is changed.
   A library with no songs yet has an empty list. Navidrome refuses `getArtists` there with code 70,
   which 0.X and 1.0.0-rc.1 passed on as an error.
   The index is built once per account, kept 60 s for at most four accounts and never above
@@ -175,12 +185,30 @@ otherwise they answer 403. The proxy, preferences and rescan also work with an e
 Navidrome, where a scan needs the person to be a Navidrome administrator. Unfinished copies and copies no library links any more are swept
 from `.store` at startup.
 
-`tools/lab/library_lab.py` runs these routes against a real Navidrome 0.64.2 container and the
+`tools/lab/library_lab.py` runs these routes against a real Navidrome 0.66.0 container and the
 built server in managed mode. Everything is temporary and on loopback. It sets up two accounts,
 saves from an authorised loopback source, and checks isolation, sharing, 423, removal,
 covers with their validators, the performer index, the scan and revocation. The server runs
-under `strace -e trace=connect`, and the run fails if it connects to anything but the
-configured Navidrome and source.
+under `strace -e trace=connect` with `MUSIC_EXTERNAL_PROVIDERS=off`, and the run fails if it connects to
+anything but the configured Navidrome and source.
+
+### Navidrome 0.66.0
+
+`compose.yaml` pins it by digest. What changed from 0.64.2 and matters here:
+
+- **Folders are only for administrators.** A person's own account is not told where its library is any more. The sign-in
+  checks that the library is in that person's folder, so the server asks with the technical account when it is left out,
+  and refuses as before when it is another one. An older server answers 403 to everybody.
+- **Dates are in UTC, in milliseconds.** The first start converts the database, and the old version cannot read it: it
+  starts, `/ping` answers, and every sign-in fails.
+- **An album was added when its songs came**, not when their files were made. A song that somebody shares is a link to an
+  older file, and now comes first for who receives it. `RecentlyAddedBy` stays at its default, `scan`.
+- **Lists of size 0 are empty** and `getTopSongs` stops at 500. Nothing here asks for more.
+- **New libraries group albums without the release date.** The ones that exist keep their way, and their ids.
+
+`tools/lab/navidrome_update_lab.py FROM TO [ZONE]` updates a stack where two people share songs and compares ids, lists,
+favourites, ratings, plays and dates after the update, a quick scan and a full one, and after going back with the copy.
+Run from 0.64.2 to 0.66.0 in UTC and in Europe/Madrid, nothing was different apart from the order of recent albums.
 
 ## Listening history (#80)
 
@@ -542,8 +570,20 @@ Other crates:
     from the library within 6 s.
 - **Its own connections.** Library audio has its own pool of 24 connections, so a song paced
   over minutes never holds one of the eight that covers and lists wait for.
-- **One log line per response**, without accounts, addresses or media identifiers: range, bytes
-  sent, first byte, outcome, variant and rates.
+- **One log line per request**, `requiem.playback`, also for the ones that end in an error. Without
+  accounts, sessions, addresses or media identifiers (`media` is a short hash).
+  - `id` is in the answer too (`X-Requiem-Id`), so a line of the server and one of the proxy in front
+    of it can be told to be the same request.
+  - `status`, `range`, bytes `sent` of those announced, first byte, seconds, variant and rates.
+  - `attempt`: which try of the same song it is, when the app says it (`X-Requiem-Intento`).
+  - `cause` and `cache`, for external songs: why it cannot be had, and what was already known of it.
+    `copy` and `location` are hits, `miss` asked the provider, `shared` waited for somebody else's
+    question, `gone` and `paused` were answered without asking.
+  - `outcome`: `complete`, `client-closed`, `unavailable`, `provider-limited`, `provider-error`,
+    `timeout`, `busy`, `bad-range`, `denied`, `invalid`, `not-now` (the library), `stopping`,
+    `internal` or `aborted:` and its reason.
+  - `complete` means that every byte announced was handed to the connection. Behind a proxy that is
+    the proxy, not the listener: nothing here says that the song was heard.
 
 ### External songs
 
@@ -559,6 +599,29 @@ Other crates:
   - The provider's own redirects between its media servers are followed, at most three, with
     the same checks, and the new location is kept. A location the provider refuses is
     forgotten, and another one is resolved for the same request.
+- **A song that cannot be had says why**, so that an app knows whether to ask again. Until
+  1.0.0-rc.3 everything was a 502, which the Android app took for a passing failure.
+
+  | Status | Cause | Remembered |
+  | --- | --- | --- |
+  | 410 | `unavailable`: removed, private, age, country, members only | 10 minutes |
+  | 503 and `Retry-After` | `limited`: YouTube limits requests, or asks for a captcha or a sign-in to prove that nobody is a robot | 60 s without extractions |
+  | 503 | `temporary`: the network, a 5xx, a refused location, or the helper died | no |
+  | 504 | `timeout`: 15 s without starting to answer | no |
+  | 502 | `unknown`: nobody has a name for it, or the answer is not valid | 1 minute |
+  | 429 | `busy`: too many wait to be resolved | no |
+
+  - The helper decides from yt-dlp's message (`describe`), and looks for a limit first: YouTube says
+    «Video unavailable» then as well.
+  - During a limit, what is already resolved or copied goes on playing, a song known to be gone is
+    still 410, and downloads wait. `Retry-After` is what is left of the minute.
+  - Whoever asks for a song while it is being resolved gets the same answer, also a passing
+    failure. The next one asks again.
+  - A new kind of failure leaves the start of yt-dlp's message in the log, in plain words only: no
+    addresses, paths, cookies or ids.
+  - Measured with `tools/lab/playback_failures_lab.py`, which asks as the app does, over HTTP: a
+    removed song cost 16 requests in 29.5 s with 1.0.0-rc.3 and costs one; a network failure, 16
+    requests and 16 extractions in 34 s, and now four in 9 s.
   - **A location that stops halfway.** YouTube refuses some locations with 403 as soon as a range
     goes past the first megabyte, while a one-byte probe is answered: 16 of 59 locations of two
     songs on 23-12-2026. A refused location never recovered (asked again 2 and 6 seconds later).
@@ -569,7 +632,6 @@ Other crates:
     Until 1.0.0-rc.1 it was, and a song could fail for as long as the helper kept it. Not measured
     with a cookies file (`YTDLP_COOKIES_FILE`), which a new session reads again. The same applies
     to a range that is redirected to another server after the probe.
-  - When too many wait to be resolved, the answer is 429, as in 0.X.
 - **Ranges of 2 MiB.** The provider throttles one unranged request to about real time, so
   audio is always fetched in ranges. Each range must come back exactly as asked.
 - **The account's own copy.** The whole song is fetched once, then every range, seek and replay
@@ -578,7 +640,7 @@ Other crates:
     missing byte, three times at most. A refused one is not asked for again there.
 - **Preparing the next song** resolves its location and fetches the account's copy. Not a listen.
   One at a time per person, twelve a minute, sixteen in all; a refusal is
-  `skipped`, never an error.
+  `skipped`, never an error. `unavailable` is a song already known to be impossible.
 - **Revocation** as for library songs (session every half second), without the library check.
 - **Covered by** `stream::external_tests`, with a local media server standing in for the
   provider's:
@@ -612,8 +674,6 @@ Other crates:
     when idle.
   - **Beyond three**, each three more songs add about a second. So preparing a few songs ahead
     is enough, and the rest can wait for demand. That pacing is the queue's (#63).
-  - **A lasting refusal** (removed, private, blocked here) is kept for 10 minutes. A queue that
-    keeps offering that song gets the same answer, without running yt-dlp again.
 - **Differences from 0.X**, intentional:
   - **Authorised sources.** A source marked `cache` is kept like a YouTube song with that
     permission: seven days without use instead of 0.X's one day.
@@ -726,6 +786,8 @@ A YouTube video saved into the person's own library, with 0.X's routes, answers 
     within two seconds. 0.X did it only with `MUSIC_METADATA_PROXY_ENABLED`; 1.0 asks through the
     provider broker (#86), so it obeys the installation's and the person's switches. An album the
     source itself states is never changed, and a doubt or a silent store leaves the single as it was.
+    iTunes joins the album's people with «&»: when the song credits them all they are written as the
+    song writes them, with commas, so the album is not two in Navidrome (#97).
 - **Covered by** `library::downloads_tests` with the helper's fake download, which makes a real
   AAC file and thumbnail with ffmpeg. The tests check:
   - the tags, the shared copy and privacy;

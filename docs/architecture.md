@@ -9,7 +9,7 @@ main [compose.yaml](../compose.yaml). How the server works inside is in
 | Service | Image | Role |
 | --- | --- | --- |
 | `music` | built from [`server/Dockerfile`](../server/Dockerfile) | Requiem: the Rust server, the Svelte web app with Requiem Core (WebAssembly), SQLite and the Python helper |
-| `navidrome` | `deluan/navidrome:0.64.2` | Accounts, music libraries, playlists, favourites, scans (Subsonic API) |
+| `navidrome` | `deluan/navidrome:0.66.0` | Accounts, music libraries, playlists, favourites, scans (Subsonic API) |
 | `init`, `convert` | the same as `music` | Two tasks that run before it on each `up` and end at once: folders and technical key; 0.X's data into 1.0's, once |
 
 Only `music` publishes a port (`MUSIC_BIND:MUSIC_PORT`, `127.0.0.1:8000` by default). Put an HTTPS reverse proxy

@@ -74,6 +74,25 @@ Android's rules, as decided in #63:
   last song waits for them.
 - **An unavailable song** is skipped instead of stopping playback.
 
+## Saving into playlists
+
+*Guardar en una playlist* (`SaveSheet.svelte`, `saveSong.js`, `saveQueue.js`) is the same in the web, Android and
+Linux. A tick changes when it is touched and is sent behind, so the menu can be closed at once.
+
+- **What is kept** is how each song must end up in each playlist («in» or «out»), per account, under
+  `requiem:por-guardar:<account>` in the browser's storage. Sending it twice changes nothing. It is tried again after
+  2, 5, 10, 30, 60, 120 and 300 s, when the connection is back and when Requiem is opened again.
+- **A refusal for good** (404, 403, 400, a failed download) takes the tick off and says why, in its row or in a notice
+  when the menu is closed. *Reintentar* is offered when asking again can help.
+- **A song of YouTube** is downloaded first. Its download is followed by its job, also after a reload.
+- **A new playlist** has an id of its own until the server gives it one. If the answer is lost, an empty playlist with
+  that name that was not there before is the one. `requiemAttempt` stops the browser's own second try
+  ([server.md](server.md)), and a lock stops a second tab where the page has HTTPS.
+- **On Android** this is above the native side: what that answers by itself counts as sent.
+
+`tools/lab/save_sheet_lab.py` runs all of it in Chromium and WebKit with a real Navidrome, behind a proxy that
+cuts the connection and loses answers.
+
 ## Verified in a real browser
 
 On 21-12-2026 with Playwright 1.65, in its Chromium headless shell 1254 and in WebKit 27.2,

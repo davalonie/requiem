@@ -40,9 +40,12 @@ active. Accounts are managed with the server itself: `requiem-server reset-passw
 | `tools/lab/nueva_importacion.py` | A new song tagged the way an import leaves it |
 | `tools/lab/import_bench.py list [N]`, `import_bench.py 0x\|rust\|both [BINARY]` | One import of a real playlist, against the real YouTube Music and a fresh Navidrome: times, songs found and memory ([results](multiplatform/server.md#playlist-imports-85)) |
 | `tools/lab/import_scale.py 0x\|rust COUNT [BINARY]` | One import of COUNT invented songs, first with an empty cache and then repeated, against the same made-up YouTube Music (`fake_provider.py`): times, CPU, memory, requests, questions and wrong songs as one JSON line ([results](multiplatform/server.md#playlist-imports-85)) |
+| `tools/lab/save_sheet_lab.py [chromium\|webkit] [PICTURES]` | *Guardar en una playlist* in a real browser, with the connection cut and answers that are lost ([results](multiplatform/web.md#saving-into-playlists)). Under a minute |
+| `tools/lab/navidrome_update_lab.py FROM TO [ZONE]` | Updates Navidrome under two people who share songs, and goes back: what each one keeps ([results](multiplatform/server.md#navidrome-0660)). Under a minute |
+| `tools/lab/real_stack.py` | What the two above share: a real Navidrome with the built server, the page from its sources, and a proxy to cut between them |
 | `tools/lab/camino_lento.py` | A slow, delayed link between the emulator and the lab server (speed and delay read live from `camino-lento.json`) |
 | `tools/lab/desktop_audio_lab.py SERVER LISTEN` | The player of computers against a real server and Navidrome: variants, seeking, an outage, a session and a certificate that are not valid ([results](multiplatform/desktop.md#libmpv-on-linux)). About a minute |
-| `tools/lab/desktop_app_lab.py SERVER APP [PICTURES]` | The Linux app or its AppImage, used with keyboard and mouse against a real server and Navidrome: sign in, play, media keys, close, restart, search, download, play with the server off, sign out ([results](multiplatform/desktop.md#the-linux-app)). Under two minutes |
+| `tools/lab/desktop_app_lab.py SERVER APP [PICTURES [PART]]` | The Linux app or its AppImage, used with keyboard and mouse against a real server and Navidrome: sign in, play, media keys, close, restart, search, download, play and save with the server off, a song that is gone, sign out ([results](multiplatform/desktop.md#the-linux-app)). Two parts at the same time, under three minutes |
 | `tools/lab/match_corpus.py`, `tools/lab/match_audio.py select\|fetch\|run\|report` | The songs of the [matching study](multiplatform/matching.md), from MusicBrainz and the Free Music Archive, and its acoustic part |
 
 ### Studies (`tools/lab/studies/`)
@@ -74,8 +77,9 @@ top of the file; they only use the lab and fictitious data.
 | --- | --- |
 | `tools/release/smoke.py IMAGE` | Starts a built image in a throwaway container without network and checks health, the web app with Requiem Core, SQLite, the converter, FFmpeg, Deno and the helper; that at rest only the server runs; and that it stops cleanly |
 | `tools/release/deploy.py` | Updates only the `music` service of a running 1.0 stack |
-| `tools/release/assets.py VERSION` | Writes the files to attach to a release: `compose.yaml` with the image pinned to `ghcr.io/davalonie/requiem:VERSION`, plus `compose.minimo.yaml` and `compose.authentik.yaml`, and validates every combination |
-| `tools/release/stack_smoke.py --image IMAGE [--compose FILE]` | The install walk before publishing a beta: in a throwaway project, from an empty folder, creates the administrator, adds a second person from the panel, checks their library, records a listen of theirs, restarts and checks identity, library and history again, and that the Python helper starts, stays, leaves and comes back as each of its three modes says. With `--update-from 0.9.1` it starts from that published version, updates it, and goes back |
+| `tools/release/assets.py VERSION` | Writes the files to attach to a release: `compose.yaml` with the image pinned to `ghcr.io/davalonie/requiem:VERSION`, plus `compose.minimo.yaml` and `compose.authentik.yaml`, and validates every combination. Also `requiem-backup.sh` in one file |
+| `tools/backup/requiem-backup.sh` | Makes [the copy of an installation](installation.md#backing-up) (#102). In a clone it reads `requiem_backup.py`, beside it; `assets.py` puts both in the file that is distributed |
+| `tools/release/stack_smoke.py --image IMAGE [--compose FILE]` | The install walk before publishing a beta: in a throwaway project, from an empty folder, creates the administrator, adds a second person from the panel, checks their library, records a listen of theirs, restarts and checks identity, library and history again, and that the Python helper starts, stays, leaves and comes back as each of its three modes says. With `--update-from 0.9.1` it starts from that published version, updates it, and goes back. With `--backup` it makes a copy while music plays, restores it in another empty folder and checks what came back |
 | `tools/ci/candidate.py FOLDER VERSION REVISION` | Describes the files of a [release candidate](multiplatform/build-and-release.md#candidate): what each one is, the versions of the tools and the checksums |
 
 `deploy.py` takes the stack directory (`--stack`), every active Compose file in order (`-f`), the new local image tag
@@ -94,7 +98,7 @@ Build the image from a clean checkout of the commit you deploy:
 
 ```sh
 REVISION=$(git rev-parse HEAD)
-docker build --build-arg REQUIEM_COMMIT=$REVISION --build-arg REQUIEM_VERSION=1.0.0-rc.3 \
+docker build --build-arg REQUIEM_COMMIT=$REVISION --build-arg REQUIEM_VERSION=1.0.0-rc.4 \
   -f server/Dockerfile -t requiem:local-${REVISION:0:12} .
 python tools/release/smoke.py requiem:local-${REVISION:0:12}
 ```
@@ -108,12 +112,13 @@ Before publishing a beta, once its image is pushed, prepare the Compose files, w
 and attach them to the release:
 
 ```sh
-V=1.0.0-rc.3
+V=1.0.0-rc.4
 python3 tools/release/assets.py $V
 NEW="--image ghcr.io/davalonie/requiem:$V --compose runtime/release/$V/compose.yaml"
 python3 tools/release/stack_smoke.py $NEW
 python3 tools/release/stack_smoke.py $NEW --update-from 0.9.1
-gh release upload v$V runtime/release/$V/*.yaml
+python3 tools/release/stack_smoke.py $NEW --backup --script runtime/release/$V/requiem-backup.sh
+gh release upload v$V runtime/release/$V/*.yaml runtime/release/$V/requiem-backup.sh
 ```
 
 A release candidate is created with `gh release create --prerelease`, and its image does not take the `latest` tag:

@@ -23,7 +23,8 @@ export function createTrackPreparation(request, {
     try {
       const result = await request(job.id, controller.signal);
       if (!valid(job)) return;
-      if (result?.state === 'ready' || result?.state === 'preparing') {
+      // `unavailable`: the server already knows that the song cannot be had.
+      if (['ready', 'preparing', 'unavailable'].includes(result?.state)) {
         ready.set(job.key, now() + ttlMs);
         retry = false;
       }

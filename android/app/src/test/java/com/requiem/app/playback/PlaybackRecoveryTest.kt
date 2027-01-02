@@ -24,16 +24,19 @@ class PlaybackRecoveryTest {
 
     @Test fun denialsAndUndecodableFilesAreShownNotRetried() {
         val r = PlaybackRecovery()
-        for (status in listOf(401, 403, 404, 416)) assertNull(r.onError("a", badStatus, status, true, false, 0))
+        for (status in listOf(401, 403, 404, 410, 416)) assertNull(r.onError("a", badStatus, status, true, false, 0))
         assertNull(r.onError("a", PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED, null, true, false, 0))
         assertNull(r.onError("a", PlaybackException.ERROR_CODE_DECODING_FAILED, null, true, false, 0))
         assertNull(r.onError(null, network, null, true, false, 0))
     }
 
-    @Test fun temporaryServerAnswersAreRetried() {
+    /** SongLoadErrors has already asked four times: another round here multiplied them (16 requests in 29 s). */
+    @Test fun anAnswerOfTheServerIsNotAskedForAgainHere() {
         for (status in listOf(500, 502, 503, 504, 408, 429)) {
-            assertNotNull(PlaybackRecovery().onError("a", badStatus, status, true, false, 0))
+            assertNull(PlaybackRecovery().onError("a", badStatus, status, true, false, 0))
+            assertTrue("$status may pass: Play asks again", PlaybackRecovery.retryable(badStatus, status))
         }
+        assertFalse(PlaybackRecovery.retryable(badStatus, 410))
         assertNotNull(PlaybackRecovery().onError("a", PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT, null, true, false, 0))
     }
 

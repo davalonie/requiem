@@ -141,6 +141,60 @@ pub fn credits_known(
     (normalized(&title), artists)
 }
 
+static JOINT: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)\s*[,&]\s*|\s+(?:and|y|x)\s+").unwrap());
+
+/// The people of a joint name («A & B», «A, B y C», «A x B») as `credited` writes them, in the
+/// order of the name. Only when it lists every one of them: a duo's name reads the same as two
+/// people, and only a credit that names them apart tells. The longest credited name wins, so
+/// «Natos y Waor & Nube» is a duo and a guest when those are the two credited.
+pub fn people(joint: &str, credited: &[String]) -> Option<Vec<String>> {
+    let joint = joint.trim();
+    let cuts: Vec<(usize, usize)> = JOINT
+        .find_iter(joint)
+        .map(|m| (m.start(), m.end()))
+        .collect();
+    let starts: Vec<usize> = [0].into_iter().chain(cuts.iter().map(|c| c.1)).collect();
+    let ends: Vec<usize> = (cuts.iter().map(|c| c.0)).chain([joint.len()]).collect();
+    let credited: Vec<(String, &String)> = credited.iter().map(|n| (normalized(n), n)).collect();
+    // From each part on, who it is and where the next one starts.
+    let mut from: Vec<Option<(&String, usize)>> = vec![None; starts.len() + 1];
+    for start in (0..starts.len()).rev() {
+        from[start] = (start..ends.len()).rev().find_map(|end| {
+            let name = normalized(&joint[starts[start]..ends[end]]);
+            let (_, known) = credited.iter().find(|(n, _)| !n.is_empty() && *n == name)?;
+            (end + 1 == ends.len() || from[end + 1].is_some()).then_some((*known, end + 1))
+        });
+    }
+    let (mut out, mut at) = (Vec::new(), 0);
+    while at < starts.len() {
+        let (name, next) = from[at]?;
+        out.push(name.clone());
+        at = next;
+    }
+    Some(out)
+}
+
+static FEAT_NAME: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)\s+([\[(]?)(?:feat\.?|ft\.?|featuring)\s+").unwrap());
+
+/// A name without its «feat.», «ft.» or «featuring», and whoever comes after: nobody has those in
+/// their name.
+pub fn featuring(name: &str) -> Vec<&str> {
+    let name = name.trim();
+    let parts: Vec<&str> = FEAT_NAME
+        .split(name)
+        .map(|part| part.trim().trim_end_matches([')', ']']).trim_end())
+        .collect();
+    // «Little Feat & Friends» has nobody after it.
+    let people = |part: &&str| part.starts_with(|c: char| c.is_alphanumeric());
+    if parts.len() > 1 && parts.iter().skip(1).all(people) && !parts[0].is_empty() {
+        parts
+    } else {
+        vec![name]
+    }
+}
+
 /// The first listed artist (0.X `primary`): the only credit some providers give.
 pub fn primary(artist: &str) -> String {
     let joined = FEAT_SPLIT.replace_all(artist, ",");
@@ -150,6 +204,68 @@ pub fn primary(artist: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_joint_name_is_told_apart_only_by_who_is_credited() {
+        let people = |joint: &str, credited: &[&str]| {
+            let credited: Vec<String> = credited.iter().map(|n| n.to_string()).collect();
+            people(joint, &credited).map(|names| names.join(" | "))
+        };
+        let found = |names: &str| Some(names.to_owned());
+        let three = ["Mar Azul", "El Viento", "Faro"];
+        assert_eq!(
+            people("MAR AZUL & El Viento", &three),
+            found("Mar Azul | El Viento")
+        );
+        assert_eq!(
+            people("El Viento x Mar Azul", &three),
+            found("El Viento | Mar Azul")
+        );
+        assert_eq!(
+            people("Mar Azul, El Viento y Faro", &three),
+            found("Mar Azul | El Viento | Faro")
+        );
+        assert_eq!(
+            people("Mar Azul & Otra", &three),
+            None,
+            "one of them is not credited"
+        );
+        // A duo next to somebody else is one of the two.
+        let duo = ["Sol y Sal", "Faro"];
+        assert_eq!(people("Sol y Sal & Faro", &duo), found("Sol y Sal | Faro"));
+        assert_eq!(people("Sol y Sal", &duo), found("Sol y Sal"));
+        assert_eq!(people("Sol y Sal", &["Sol", "Faro"]), None);
+        assert_eq!(people("", &three), None);
+        assert_eq!(people("& & &", &three), None);
+        // Letters inside a word join nobody.
+        assert_eq!(people("Maxy Yoyo", &["Ma", "Yoyo"]), None);
+    }
+
+    #[test]
+    fn whoever_comes_after_feat_is_somebody_else() {
+        for name in [
+            "Faro feat Nube",
+            "Faro ft. Nube",
+            "Faro Featuring Nube",
+            "Faro (feat. Nube)",
+        ] {
+            assert_eq!(featuring(name), ["Faro", "Nube"], "{name}");
+        }
+        for name in [
+            "Faro",
+            "Little Feat",
+            "Little Feat & Friends",
+            "Feat Nube",
+            "Lofty Nube",
+            "",
+        ] {
+            assert_eq!(featuring(name), [name], "{name}");
+        }
+        assert_eq!(
+            featuring("Faro feat. Nube & Mar ft. Sal"),
+            ["Faro", "Nube & Mar", "Sal"]
+        );
+    }
 
     #[test]
     fn keys_follow_0x() {

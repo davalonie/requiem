@@ -66,7 +66,7 @@ cargo build -p requiem-wasm --target wasm32-unknown-unknown --release
 
 ## The lab
 
-The lab is an isolated install with fictitious data: its own Navidrome 0.64.2, the real Requiem server, generated
+The lab is an isolated install with fictitious data: its own Navidrome 0.66.0, the real Requiem server, generated
 tracks and covers, and the fictitious user `ana`. It only listens on 127.0.0.1 and never touches a real install.
 
 ```sh

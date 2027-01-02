@@ -5,6 +5,7 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import com.requiem.app.data.repository.PreferencesRepository
+import com.requiem.app.playback.SongTries
 import com.requiem.app.playback.StreamCacheKeys
 import com.requiem.app.playback.Variant
 import okhttp3.OkHttpClient
@@ -47,7 +48,9 @@ object AuthenticatedMedia {
             val base = StreamCacheKeys.keyFor(url, auth.namespace)
             val expected = setOf(base) + if (download) emptySet() else Variant.entries.map { it.key(base) }
             if (spec.key != null && spec.key !in expected) throw IOException("Download belongs to another account")
-            spec.withRequestHeaders(spec.httpRequestHeaders + transfer(spec.key) + mapOf("X-Session-Id" to auth.sessionId,"X-Music-Owner" to auth.userId))
+            val attempt = if (download) emptyMap() else mapOf(SongTries.HEADER to SongTries.next(url).toString())
+            spec.withRequestHeaders(spec.httpRequestHeaders + transfer(spec.key) + attempt +
+                mapOf("X-Session-Id" to auth.sessionId,"X-Music-Owner" to auth.userId))
         }
     }
 }

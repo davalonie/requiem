@@ -153,6 +153,7 @@ pub(crate) struct Library {
     pub(crate) photos: photos::Photos,
     /// Playlist writes of one account and playlist run one at a time (shared with #79).
     pub(crate) playlists: KeyedLocks<(i64, String)>,
+    pub(crate) made: proxy::Made,
     pub(crate) saves: sources::Saves,
     pub(crate) catalogue: Catalogue,
     pub(crate) downloads: downloads::Downloads,
@@ -165,6 +166,7 @@ impl Library {
             artists: artists::Cache::default(),
             photos: photos::Photos::default(),
             playlists: KeyedLocks::default(),
+            made: proxy::Made::default(),
             saves: sources::Saves::default(),
             catalogue: Catalogue::new(config.sources.clone()),
             // 0.X MUSIC_DOWNLOAD_MAX_BYTES, never above 64 MiB.

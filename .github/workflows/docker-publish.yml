@@ -24,3 +24,4 @@ jobs:
         run: |
           python3 tools/release/assets.py 1.0.0-ci
           python3 tools/release/stack_smoke.py --image requiem:ci
+          python3 tools/release/stack_smoke.py --image requiem:ci --backup --script runtime/release/1.0.0-ci/requiem-backup.sh

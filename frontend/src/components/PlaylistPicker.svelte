@@ -1,4 +1,5 @@
 <script>
+  import {uuid} from '../lib/uuid.js';
   import {t,tr} from '../lib/i18n.js';
   import {playlistPickerState,closePlaylistPicker} from '../lib/stores/playlistPickerStore.js';
   import {library,getSession,coverArtUrl,artSize} from '../lib/api.js';
@@ -42,7 +43,7 @@
           else{let fresh=[];
             await api.change(p.id,current=>{
               fresh=uniqueAdditions(current.items.map(i=>i.track),tracks,t=>`${t.source}:${t.source_id}`).added;
-              return fresh.length?{...current,items:[...current.items,...fresh.map(track=>({id:crypto.randomUUID(),track}))]}:current;
+              return fresh.length?{...current,items:[...current.items,...fresh.map(track=>({id:uuid(),track}))]}:current;
             });added+=fresh.length;}
           selected=new Set([...selected].filter(k=>k!==key(p)));membership={...membership,[key(p)]:'included'};
         }catch(e){failures.push(`${p.name}: ${e.message}`);}

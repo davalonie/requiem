@@ -5,7 +5,7 @@
 
 `list` reads N songs (default 12) from two YouTube Music albums and writes them as an owner's
 export (CSV) under runtime/lab, so every run imports exactly the same positions. Each run then
-starts a fresh Navidrome 0.64.2 container on 127.0.0.1 with its own data, sets up a managed
+starts a fresh Navidrome 0.66.0 container on 127.0.0.1 with its own data, sets up a managed
 installation with one person, imports that file, and waits until the import stops. It prints the
 wall time, the stage timings the import itself reports, the counts and the server's peak memory.
 
@@ -32,7 +32,7 @@ import httpx
 ROOT = Path(__file__).resolve().parents[2]
 LAB = ROOT / "runtime/lab"
 PLAYLIST = LAB / "import-bench.csv"
-IMAGE = "deluan/navidrome@sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52"
+IMAGE = "deluan/navidrome@sha256:3df0fca81d2b81d3ccff31ab654dff091f87925aaf88ff1724fc4a6baed2e04f"
 LABEL = "io.github.davalonie.requiem.lab=true"
 DOCKER = ["docker", "--config", os.environ.get("DOCKER_CONFIG", str(ROOT / "runtime/docker-config"))]
 ALBUMS = ["Vetusta Morla Mapas", "Love of Lesbian 1999"]

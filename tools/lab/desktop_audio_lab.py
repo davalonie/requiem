@@ -1,4 +1,4 @@
-"""The player of computers (#66) against the real server and a real Navidrome 0.64.2.
+"""The player of computers (#66) against the real server and a real Navidrome 0.66.0.
 
     tools/app/linux.sh bash -c 'cargo build --locked -p tauri-plugin-playback --example listen'
     python tools/lab/desktop_audio_lab.py path/to/requiem-server path/to/listen

@@ -8,16 +8,22 @@ In a throwaway project with its own folders and port, it never touches another i
 - Update (--update-from): does the same with the Compose file of a published 0.X, stops it, puts the new file in its
   place and checks that people, passwords, libraries, history, lists and favourites are there, that 0.X's data was not
   touched, and that going back to 0.X still works.
+- Copy (--backup): with a song copied by hand, an MP3 uploaded from the panel and a song of YouTube, makes the copy of
+  requiem-backup.sh while music plays and again with everything stopped, restores it in another empty folder, and
+  checks that people sign in, keep their lists, favourites and history, and that what was inside plays.
 
 Usage: python3 tools/release/stack_smoke.py --image requiem:local [--compose runtime/release/1.0.0/compose.yaml]
        python3 tools/release/stack_smoke.py --image requiem:local --update-from 0.9.1
+       python3 tools/release/stack_smoke.py --image requiem:local --backup [--script runtime/release/1.0.0/requiem-backup.sh]
 """
 import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import socket
+import sqlite3
 import subprocess
 import tempfile
 import threading
@@ -46,6 +52,21 @@ for process in found:
 while any(map(helper, found)):
     time.sleep(.05)
 """
+# What Requiem does with a song it downloads from YouTube (server/src/library/downloads.rs), without asking YouTube.
+DOWNLOADED = """
+import os, sqlite3, subprocess, sys
+folder, video, title = sys.argv[1:]
+stored, path = f'/music/.store/youtube-{video}.m4a', f'Ola Lenta/Ola Lenta - {title}.m4a'
+subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=880:duration=30', '-metadata', f'title={title}',
+                '-metadata', 'artist=Ola Lenta', '-c:a', 'aac', stored], check=True)
+os.makedirs(f'/music/{folder}/Ola Lenta', exist_ok=True)
+os.link(stored, f'/music/{folder}/{path}')
+db = sqlite3.connect('/app/data/requiem.db', timeout=30)
+db.execute("INSERT INTO publication_intents SELECT l.id, ?, ?, 0 FROM libraries l JOIN account_libraries a ON a.library_id = l.id "
+           "JOIN accounts p ON p.id = a.account_id WHERE p.username = 'bea' AND a.access = 'owner'", (f'youtube:{video}', path))
+assert db.total_changes == 1
+db.commit()
+"""
 PASSWORDS = {"admin": "smoke-admin-1", "bea": "smoke-bea-12"}
 
 
@@ -62,6 +83,7 @@ class Stack:
         self.port = free_port()
         self.project = "requiem-smoke-" + uuid.uuid4().hex[:8]
         self.image = image
+        self.env = dict(os.environ)  # A failure before the first `use` is cleaned up as well.
         docker_config = os.environ.get("DOCKER_CONFIG", str(ROOT / "runtime/docker-config"))
         self.docker = ["docker", "--config", docker_config]
         self.compose = [*self.docker, "compose", "-p", self.project, "--project-directory", str(self.dir), "-f",
@@ -250,6 +272,9 @@ def update(stack, compose, image, old):
     data = stack.dir / "runtime/music-app"
     kept = contents(data)
     check("music.db" in kept, f"{old} is stopped and its data is in runtime/music-app")
+    # The guide's copy. A newer Navidrome converts its database, and the one of before cannot read it again.
+    navidrome, copied = stack.dir / "runtime/navidrome", stack.dir / "copy/navidrome"
+    shutil.copytree(navidrome, copied)
     stack.use(compose, image)
     stack.up()
     print(stack.run("logs", "--no-log-prefix", "convert").strip())
@@ -263,8 +288,183 @@ def update(stack, compose, image, old):
     recheck(stack, bea, "after starting again")
     stack.run("down")
     stack.use(before, published)
+    for path in navidrome.iterdir():
+        shutil.rmtree(path) if path.is_dir() else path.unlink()
+    shutil.copytree(copied, navidrome, dirs_exist_ok=True)
     stack.up()
-    recheck(stack, bea, f"going back to {old}")
+    recheck(stack, bea, f"going back to {old} with the copy of Navidrome's data")
+
+
+def raw(stack, path, body=None, session=None, headers=None):
+    request = urllib.request.Request(f"http://127.0.0.1:{stack.port}{path}", data=body,
+                                     headers={**(headers or {}), "X-Session-Id": session or ""})
+    with urllib.request.urlopen(request, timeout=60) as response:
+        return response.read()
+
+
+def sub(stack, session, verb, query=""):
+    return stack.call(f"/api/library/{verb}?{query}", session=session)["subsonic-response"]
+
+
+def upload(stack, session, title):
+    """An MP3 of bea's for a song that an import did not find, through the panel's own requests."""
+    content = f"Track Name,Artist Name(s),Album Name,Duration (ms)\n{title},Faro Sur,,40000\n"
+    made = stack.call("/api/import/file", {"name": "A mano", "content": content}, session=session)["importId"]
+    for _ in range(60):
+        job = stack.call(f"/api/import/{made}", session=session)
+        if job["status"] != "running":
+            break
+        time.sleep(.5)
+    item = job["items"][0]
+    stack.call(f"/api/import/{made}/decision", {"revision": job["revision"], "action": "skip", "index": 0,
+                                               "itemRevision": item["choiceRevision"]}, session=session)
+    entry = stack.call("/api/manual-inbox", session=session)["items"][0]
+    tone = subprocess.run([*stack.compose, "exec", "-T", "music", "ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+                           "sine=frequency=660:duration=40", "-f", "mp3", "-"], env=stack.env, check=True, capture_output=True).stdout
+    raw(stack, f"/api/manual-inbox/{entry['id']}/upload", tone, session, {"Content-Type": "audio/mpeg", "X-Item-Revision": str(entry["revision"])})
+
+
+def copy(stack, script, *options):
+    """The copy, as the person or cron runs it: (its path or None, everything it said)."""
+    env = {**stack.env, "COMPOSE_PROJECT_NAME": stack.project, "DOCKER_CONFIG": stack.docker[2]}
+    result = subprocess.run([str(script), "--carpeta", str(stack.dir), *options], env=env, capture_output=True, text=True,
+                            stdin=subprocess.DEVNULL)
+    said = result.stdout + result.stderr
+    found = re.search(r"Copia hecha y comprobada: (.+)", result.stdout)
+    check((result.returncode == 0) == bool(found), f"the copy ends with {result.returncode}" + ("" if found else f": {said.strip().splitlines()[-2:]}"))
+    return Path(found[1]) if found else None, said
+
+
+def backup(stack, compose, image, script):
+    stack.use(compose, image)
+    stack.up()
+    bea = fill(stack)
+    session = stack.login("bea")
+    upload(stack, session, "Subida a mano")
+    stack.run("exec", "-T", "music", "python3", "-", str(bea["user_id"]), "abcdefghijk", "De fuera", input=DOWNLOADED)
+    stack.call("/api/rescan", {}, session=session)
+    ids = {}
+    for _ in range(60):
+        ids = {song["title"]: song["id"] for song in songs(stack, session)}
+        if len(ids) == 3:
+            break
+        time.sleep(1)
+    check(sorted(ids) == ["De fuera", "Prueba de humo", "Subida a mano"], "bea has a song copied by hand, one uploaded and one of YouTube")
+    playlist = sub(stack, session, "createPlaylist", "name=Todas")["playlist"]["id"]
+    for ident in ids.values():
+        sub(stack, session, "updatePlaylist", f"playlistId={playlist}&songIdToAdd={ident}")
+    sub(stack, session, "star", f"id={ids['De fuera']}")
+    before = {title: hashlib.sha256(raw(stack, f"/api/stream/{ident}", session=session)).hexdigest() for title, ident in ids.items()}
+
+    # While music plays. The server sends the end of a song at a fixed pace, so what counts is how soon it starts, and
+    # that it does not take longer than without a copy.
+    def hear():
+        began = time.monotonic()
+        request = urllib.request.Request(f"http://127.0.0.1:{stack.port}/api/stream/{ids['Prueba de humo']}", headers={"X-Session-Id": session})
+        with urllib.request.urlopen(request, timeout=60) as song:
+            song.read(1)
+            first = time.monotonic() - began
+            song.read()
+        return first, time.monotonic() - began
+
+    alone, heard, playing = hear()[1], [], True
+
+    def listen(wait):
+        time.sleep(wait)
+        while playing:
+            heard.append(hear())
+
+    listeners = [threading.Thread(target=listen, args=(n / 20,)) for n in range(6)]
+    for listener in listeners:
+        listener.start()
+    data = contents(stack.dir / "runtime/music")
+    small, said = copy(stack, script)
+    playing = False
+    for listener in listeners:
+        listener.join()
+    starts, whole = max(first for first, _ in heard), max(total for _, total in heard)
+    check(small and len(heard) >= 6 and starts < .5 and whole < alone + 1,
+          f"music goes on meanwhile: {len(heard)} songs, the slowest starts in {starts:.2f} s and takes {whole:.1f} s ({alone:.1f} s without a copy)")
+    check("Canciones dentro: 2 " in said and "volver a descargarlas: 1" in said and "Ocupa" in said, "it says what goes in and what does not")
+    check(small.stat().st_mode & 0o777 == 0o600 and small.stat().st_uid == os.getuid(), "the copy is only for its owner")
+    check(contents(stack.dir / "runtime/music") == data and [p.name for p in small.parent.iterdir()] == [small.name], "nothing is left nor changed")
+    stack.run("stop")
+    secret = stack.dir / "clave.txt"
+    secret.write_text("una contraseña de prueba\n")
+    whole, said = copy(stack, script, "--con-musica", "--cifrar", str(secret))
+    check(whole and "Canciones dentro: 3 " in said, "stopped, encrypted and with all the music")
+    opened = subprocess.run(f"openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass file:{secret} -in {whole} | tar -tzf -", shell=True,
+                            check=True, capture_output=True, text=True).stdout
+    check("youtube-abcdefghijk.m4a" in opened, "OpenSSL and tar open it without Requiem")
+    listens = []
+    for made in (small, whole):
+        opening = ["cat"] if made == small else ["openssl", "enc", "-d", "-aes-256-cbc", "-pbkdf2", "-iter", "600000", "-pass", f"file:{secret}"]
+        with made.open("rb") as file, tempfile.TemporaryDirectory(dir=stack.dir) as folder:
+            plain = subprocess.run(opening, stdin=file, check=True, capture_output=True).stdout
+            subprocess.run(["tar", "-xzf", "-", "-C", folder, "runtime/data/requiem.db"], input=plain, check=True)
+            db = sqlite3.connect(f"{folder}/runtime/data/requiem.db")
+            listens.append(db.execute("SELECT count(*) FROM listens").fetchone()[0])
+            db.close()
+    check(listens == [1, 1], "both have the listen, which was still in the journal of the database")
+
+    # Copies that must not look complete.
+    folder, away = stack.dir / "runtime/music", stack.dir / "runtime/away"
+    for name in (".store", str(bea["user_id"])):
+        stack.run("run", "--rm", "--no-deps", "--user", "0:0", "-v", f"{folder.parent}:/r", "--entrypoint", "sh", "init", "-c",
+                  f"mkdir -p /r/away && mv '/r/music/{name}' /r/away/")
+    made, said = copy(stack, script)
+    check(made is None and "¿Está montado el disco de la música?" in said, "without the disk of the music it stops")
+    stack.run("run", "--rm", "--no-deps", "--user", "0:0", "-v", f"{folder.parent}:/r", "--entrypoint", "sh", "init", "-c",
+              "mv /r/away/.store /r/away/* /r/music/ && rmdir /r/away")
+    check(not away.exists() and contents(folder) == data, "the music is back")
+    # Navidrome's: a stopped Requiem leaves its newest pages in the journal beside its own, and those would do.
+    base = stack.dir / "runtime/navidrome/navidrome.db"
+    good = base.read_bytes()
+    base.write_bytes(good[:8192] + b"\x5a" * 8192 + good[16384:])
+    made, said = copy(stack, script)
+    base.write_bytes(good)
+    check(made is None and "está dañada" in said, "with a damaged database it stops")
+    check(sorted(p.name for p in small.parent.iterdir()) == sorted([small.name, whole.name]), "a copy that fails leaves nothing")
+
+    restored = Stack(image)
+    try:
+        subprocess.run(["tar", "-xzf", str(small), "-C", str(restored.dir)], check=True)
+        restored.use((restored.dir / "compose.yaml").read_text(), image)
+        restored.up()
+        session = restored.login("bea")
+        for _ in range(30):
+            left = {song["title"] for song in songs(restored, session)}
+            if "De fuera" not in left:
+                break
+            time.sleep(1)
+        check(restored.call("/api/me", session=session)["userId"] == bea["user_id"], "restored in an empty folder, bea signs in with her password")
+        check(restored.call("/api/me", session=restored.login("admin"))["admin"] is True, "and the administrator too")
+        check(plays(restored, session) == 1, "her history is there")
+        check([p["name"] for p in restored.call("/api/mixed-playlists", session=session)["playlists"]] == ["Humo"]
+              and "abcdefghijk" in json.dumps(restored.call("/api/track-preferences", session=session)), "her list and her favourite too")
+        for title in ("Prueba de humo", "Subida a mano"):
+            heard = raw(restored, f"/api/stream/{ids[title]}", session=session)
+            check(len(heard) > 10000 and hashlib.sha256(heard).hexdigest() == before[title], f"«{title}» plays, with the same id and the same bytes")
+        index = json.loads((restored.dir / "backup/songs.json").read_text())["songs"]
+        noted = [s for s in index if not s["included"]]
+        check([(s["title"], s["video"], s["path"]) for s in noted] == [("De fuera", "abcdefghijk", f"{bea['user_id']}/Ola Lenta/Ola Lenta - De fuera.m4a")],
+              "the song of YouTube is noted with its video and its place")
+        inodes = {p.stat().st_ino for p in (restored.dir / "runtime/music").rglob("*") if p.is_file() and p.stat().st_nlink > 1}
+        check(len(inodes) == 1, "the uploaded song is still one file in two places")
+        # Its download (#101) is that file again in that place: Navidrome knows it, with its playlist and its heart.
+        restored.run("exec", "-T", "music", "mkdir", "-p", f"/music/{bea['user_id']}/Ola Lenta")
+        shutil.copy(next((stack.dir / "runtime/music").glob("*/Ola Lenta/*.m4a")), restored.dir / f"runtime/music/{noted[0]['path']}")
+        restored.call("/api/rescan", {}, session=session)
+        for _ in range(30):
+            entries = sub(restored, session, "getPlaylist", f"id={playlist}")["playlist"].get("entry", [])
+            if len(entries) == 3:
+                break
+            time.sleep(1)
+        check({e["id"] for e in entries} == set(ids.values()), "downloaded again, it is in its playlist with the same id")
+        stars = [s["id"] for s in sub(restored, session, "getStarred2").get("starred2", {}).get("song", [])]
+        check(stars == [ids["De fuera"]], "and among the favourites")
+    finally:
+        restored.destroy()
 
 
 def main():
@@ -272,6 +472,8 @@ def main():
     parser.add_argument("--image", required=True, help="The Requiem image that will be distributed")
     parser.add_argument("--compose", type=Path, default=ROOT / "compose.yaml", help="The compose.yaml that will be distributed")
     parser.add_argument("--update-from", metavar="VERSION", help="Also a published 0.X to update from, such as 0.9.1")
+    parser.add_argument("--backup", action="store_true", help="The walk of the copy and its restoration")
+    parser.add_argument("--script", type=Path, default=ROOT / "tools/backup/requiem-backup.sh", help="The requiem-backup.sh that will be distributed")
     parser.add_argument("--keep", action="store_true", help="Leave the project in place, to look into a failure")
     args = parser.parse_args()
     compose = args.compose.resolve(strict=True).read_text()
@@ -279,6 +481,8 @@ def main():
     try:
         if args.update_from:
             update(stack, compose, args.image, args.update_from)
+        elif args.backup:
+            backup(stack, compose, args.image, args.script.resolve(strict=True))
         else:
             install(stack, compose, args.image)
         print(f"Complete walk with {args.image}.")

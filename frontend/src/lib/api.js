@@ -62,7 +62,7 @@ function unwrap(r) {
   const sr = r?.["subsonic-response"];
   if (!sr) throw new Error("not a subsonic response");
   if (sr.status !== "ok") {
-    throw new Error(`subsonic ${sr.error?.code}: ${sr.error?.message}`);
+    throw Object.assign(new Error(`subsonic ${sr.error?.code}: ${sr.error?.message}`), {code: sr.error?.code ?? 0});
   }
   return sr;
 }
@@ -99,8 +99,9 @@ export const search = (query, limit = 10, source = "youtube_music", signal = und
     signal,
   });
 
-export async function download(videoId, artist, title, source = "youtube_music", album = "", force = false) {
+export async function download(videoId, artist, title, source = "youtube_music", album = "", force = false, opts = {}) {
   const job = await call("/api/download", {
+    ...opts,
     method: "POST",
     body: JSON.stringify({ videoId, artist, title, source, album, force }),
   });

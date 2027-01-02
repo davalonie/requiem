@@ -136,16 +136,22 @@ async fn security_headers(request: Request, next: Next) -> Response {
 }
 
 /// An error answer: the contract code and, for the routes whose clients show it, the 0.X `detail`
-/// text. Details are fixed strings, never a submitted value or an upstream body.
+/// text. Details are fixed strings, never a submitted value or an upstream body. Last, how many
+/// seconds to wait before asking again, when it is known.
 #[derive(Debug)]
 struct ApiError(
     StatusCode,
     ErrorCode,
     Option<std::borrow::Cow<'static, str>>,
+    Option<u64>,
 );
 impl ApiError {
     fn new(status: StatusCode, code: ErrorCode) -> Self {
-        Self(status, code, None)
+        Self(status, code, None, None)
+    }
+    fn retry_after(mut self, seconds: u64) -> Self {
+        self.3 = Some(seconds);
+        self
     }
     fn detail(mut self, text: impl Into<std::borrow::Cow<'static, str>>) -> Self {
         self.2 = Some(text.into());
@@ -182,10 +188,11 @@ impl IntoResponse for ApiError {
             map.insert("detail".into(), text.into_owned().into());
         }
         let mut response = (self.0, Json(body)).into_response();
-        if self.0 == StatusCode::SERVICE_UNAVAILABLE {
+        let unnamed = (self.0 == StatusCode::SERVICE_UNAVAILABLE).then_some(1);
+        if let Some(seconds) = self.3.or(unnamed) {
             response
                 .headers_mut()
-                .insert(header::RETRY_AFTER, HeaderValue::from_static("1"));
+                .insert(header::RETRY_AFTER, HeaderValue::from(seconds));
         }
         response
     }

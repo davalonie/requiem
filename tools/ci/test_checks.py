@@ -47,6 +47,7 @@ class Selection(unittest.TestCase):
             "ios/Sources/X.swift": {"backend", "ios"},
             "compose.minimo.yaml": {"image"},
             "tools/release/smoke.py": {"image"},
+            "tools/backup/requiem_backup.py": {"backend", "image"},
             ".github/workflows/rust-ci.yml": {"rust"},
             ".github/workflows/pull-request.yml": ALL,
             "tools/ci/checks.py": ALL,

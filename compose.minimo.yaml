@@ -1,6 +1,6 @@
 # Requiem alone, with the Navidrome you already have (#91). People sign in with their Navidrome user; playback, search,
 # lists, history and recommendations work, and Navidrome keeps managing its accounts and its files. Creating accounts,
-# downloading and saving songs need the full stack (compose.yaml).
+# downloading and saving songs need the full stack (compose.yaml). Tried with Navidrome 0.64.2 and 0.66.0.
 #
 # It needs NAVIDROME_URL in .env: the address as Requiem reaches it, for example http://host.docker.internal:4533 for a
 # Navidrome that listens on this machine. Options: docs/installation.md.

@@ -1,4 +1,4 @@
-"""Library routes (#78) against a real Navidrome 0.64.2, with the Rust server in managed mode.
+"""Library routes (#78) against a real Navidrome 0.66.0, with the Rust server in managed mode.
 
     cargo build --locked -p requiem-server
     DOCKER_CONFIG=... ../../.venv/bin/python library_lab.py [path/to/requiem-server]
@@ -29,8 +29,8 @@ from pathlib import Path
 import httpx
 
 ROOT = Path(__file__).resolve().parents[2]
-# deluan/navidrome:0.64.2, pinned by digest so the run never pulls another build.
-IMAGE = "deluan/navidrome@sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52"
+# deluan/navidrome:0.66.0, pinned by digest so the run never pulls another build.
+IMAGE = "deluan/navidrome@sha256:3df0fca81d2b81d3ccff31ab654dff091f87925aaf88ff1724fc4a6baed2e04f"
 LABEL = "io.github.davalonie.requiem.lab=true"
 DOCKER = ["docker", "--config", os.environ.get("DOCKER_CONFIG", str(ROOT / "runtime/docker-config"))]
 SOURCES = {"cc-shared": ("Compartida", "Faro Sur"), "cc-own": ("Propia", "Faro Sur"), "cc-other": ("Ajena", "Bruma Clara")}
@@ -161,7 +161,7 @@ def run(binary: Path) -> Report:
                "REQUIEM_WEB_DIR": str(web), "MUSIC_DIR": str(music), "NAVIDROME_URL": nd + "/",
                "MUSIC_KEYS_DIR": str(keys), "MUSIC_COOKIE_SECURE": "false",
                "MUSIC_PUBLIC_ORIGIN": f"http://127.0.0.1:{app_port}", "MUSIC_SOURCES_FILE": str(temp / "sources.json"),
-               "MUSIC_ALLOW_HTTP_SOURCES": "true", "MUSIC_FREE_SPACE_RESERVE_BYTES": "0"}
+               "MUSIC_ALLOW_HTTP_SOURCES": "true", "MUSIC_EXTERNAL_PROVIDERS": "off", "MUSIC_FREE_SPACE_RESERVE_BYTES": "0"}
         server = subprocess.Popen(["strace", "-f", "-qq", "-e", "trace=connect", "-o", str(trace), str(binary)],
                                   env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
         app = httpx.Client(base_url=f"http://127.0.0.1:{app_port}", timeout=120)
@@ -233,7 +233,7 @@ def lab(app: httpx.Client, report: Report, music: Path, hits: dict, server_pid) 
     own = ana_songs["Propia"]["id"]
     foreign = sub(bruno, "getSong", id=own)
     check("bruno cannot read ana's song", foreign.get("status") == "failed", foreign.get("error"))
-    # Navidrome 0.64.2 accepts a star on a song outside the person's libraries; it must not show anywhere.
+    # Navidrome 0.66.0 accepts a star on a song outside the person's libraries; it must not show anywhere.
     starred = sub(bruno, "star", id=own)
     report.measures["navidrome_star_of_foreign_song"] = starred.get("status")
     leak = [s["id"] for s in sub(bruno, "getStarred2").get("starred2", {}).get("song", [])]

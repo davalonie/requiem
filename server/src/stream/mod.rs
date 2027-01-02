@@ -22,7 +22,7 @@ use axum::{
     routing::get,
 };
 use futures_util::{Stream, StreamExt};
-use guard::{Observation, Remote, guarded, media_tag, playback_id};
+use guard::{Observation, Remote, guarded, media_tag};
 use pacing::{Plan, mp4_header_end};
 use requiem_contract::ErrorCode;
 use serde_json::{Value, json};
@@ -31,6 +31,16 @@ use std::time::Duration;
 
 type App = Arc<Server>;
 type Result<T> = std::result::Result<T, ApiError>;
+
+/// How long a song may take to start being sent. Past it the request ends, with its line.
+pub(crate) const ANSWER: Duration = Duration::from_secs(15);
+
+/// Whether `path` is audio, which bounds its own time to start.
+pub(crate) fn is_audio(path: &str) -> bool {
+    ["/api/stream/", "/api/preview/", "/api/external/"]
+        .iter()
+        .any(|start| path.starts_with(start))
+}
 
 /// How long the access check before the first byte may take.
 const ACCESS_TIMEOUT: Duration = Duration::from_secs(3);
@@ -588,16 +598,42 @@ async fn library_stream(
     headers: HeaderMap,
     Path(track_id): Path<String>,
     axum::extract::Query(asked): axum::extract::Query<Asked>,
-) -> Result<Response> {
-    let (principal, grant) = session::media_grant(&s, &headers).await?;
-    let requested = single_range(&headers)?;
+) -> Response {
     let whole = pacing::wants_whole_file(&headers);
+    let kind = if whole { "download" } else { "library" };
+    let mut observe = Observation::new(&s, kind, media_tag(&track_id), &headers);
+    let open = open_library(&s, &headers, track_id, asked, whole, &mut observe);
+    match tokio::time::timeout(ANSWER, open).await {
+        Ok(Ok((mut head, body, principal, remote))) => {
+            observe.answered(&mut head);
+            let body = guarded(body, s.clone(), principal, Some(remote), observe);
+            Response::from_parts(head.into_parts().0, Body::from_stream(body))
+        }
+        Ok(Err(error)) => observe.refuse(error),
+        Err(_) => observe.refuse(ApiError::new(
+            StatusCode::GATEWAY_TIMEOUT,
+            ErrorCode::NetworkUnavailable,
+        )),
+    }
+}
+
+/// The answer without its body, the body, whose it is and what the library goes on checking.
+async fn open_library(
+    s: &App,
+    headers: &HeaderMap,
+    track_id: String,
+    asked: Asked,
+    whole: bool,
+    observe: &mut Observation,
+) -> Result<(Response, BoxedBody, session::Principal, Remote)> {
+    let (principal, grant) = session::media_grant(s, headers).await?;
+    let requested = single_range(headers)?;
     let asked = if whole {
         "original"
     } else {
-        pacing::variant(&headers, asked.variante.as_deref())
+        pacing::variant(headers, asked.variante.as_deref())
     };
-    let song = current_track(&s, &grant, &track_id).await?;
+    let song = current_track(s, &grant, &track_id).await?;
     // Which bytes a variant is depends only on the song, never on this moment: a variant that
     // cannot be made this time is an error, never other bytes under its name. The 96 kbit/s AAC
     // copy of before ("baja") is retired.
@@ -610,9 +646,9 @@ async fn library_stream(
             if !low::applicable(&song) {
                 return Err(not_now());
             }
-            low = Some(low_copy(&s, &grant, &track_id, &song).await?);
+            low = Some(low_copy(s, &grant, &track_id, &song).await?);
         }
-        "ligera" => light = light_for(&s, &grant, &track_id, &song).await?,
+        "ligera" => light = light_for(s, &grant, &track_id, &song).await?,
         _ => {}
     }
     // (first, last, total, status) when Requiem builds the answer itself.
@@ -667,13 +703,7 @@ async fn library_stream(
         Source::Upstream(upstream, slot)
     };
 
-    let pid = playback_id();
-    let mut observe = Observation::new(
-        &pid,
-        if whole { "download" } else { "library" },
-        media_tag(&track_id),
-        "navidrome",
-    );
+    observe.source = "navidrome";
     let served = match &source {
         Source::Low(_) => "ahorro",
         Source::Light { .. } => "ligera",
@@ -736,8 +766,8 @@ async fn library_stream(
         observe.detail = "variant=original".into();
         body
     } else {
-        let hint = pacing::path_hint(&headers);
-        let preload = pacing::is_preload(&headers);
+        let hint = pacing::path_hint(headers);
+        let preload = pacing::is_preload(headers);
         let bitrate = if served == "ahorro" {
             Some(low::LOW_KBPS)
         } else {
@@ -747,10 +777,10 @@ async fn library_stream(
         if served == "original" && observe.start > 0 && observe.start < s.config.pacing.start_max {
             // A song partly saved on the phone resumes from the middle of its header (a large
             // embedded cover): how much of it is still missing comes from the first bytes.
-            header_end = header_end_of(&s, &grant, &track_id).await;
+            header_end = header_end_of(s, &grant, &track_id).await;
         }
         let mut audio_rate = None;
-        if pacing::on_mobile_data(&headers) {
+        if pacing::on_mobile_data(headers) {
             let total = plan.map(|p| p.2).unwrap_or(size);
             let seconds = song["duration"].as_f64().unwrap_or(0.0);
             if total > 0 && seconds > 0.0 {
@@ -779,15 +809,14 @@ async fn library_stream(
         Box::pin(pacing::paced(body, &s.config.pacing, plan))
     };
     out = out
-        .header("server-timing", format!("id;desc=\"{pid}\""))
+        .header("server-timing", format!("id;desc=\"{}\"", observe.pid))
         .header("x-requiem-variante", HeaderValue::from_static(served));
-    let remote = Some(Remote {
+    let remote = Remote {
         grant,
         track: track_id,
-    });
-    let body = guarded(body, s.clone(), principal, remote, observe);
-    out.body(Body::from_stream(body))
-        .map_err(|_| unverifiable())
+    };
+    let head = out.body(Body::empty()).map_err(|_| unverifiable())?;
+    Ok((head, body, principal, remote))
 }
 
 /// 0.X `Prepare`: at most three songs.

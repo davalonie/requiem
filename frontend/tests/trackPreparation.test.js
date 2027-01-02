@@ -40,6 +40,12 @@ test('new next song aborts old request and its delayed answer cannot alter new t
   calls[1].resolve({state:'preparing'});await flush();assert.equal(lab.timers.size,0);
   lab.prep.prepare('alice','first');assert.equal(calls.length,3);lab.prep.reset();calls[2].resolve({state:'ready'});await flush();
 });
+test('a song the server knows is gone is not asked for again',async()=>{
+  let calls=0;const lab=setup(async()=>{calls++;return {state:'unavailable'};});
+  lab.prep.prepare('alice','gone');await flush();await lab.tick(1000);await lab.tick(3000);
+  lab.prep.prepare('alice','gone');await flush();
+  assert.equal(calls,1);assert.equal(lab.timers.size,0);
+});
 test('account change cannot seed another account cache and authorization failures do not retry',async()=>{
   let resolve,calls=0;
   const lab=setup(()=>{calls++;return calls===1?new Promise(done=>resolve=done):Promise.reject(Object.assign(new Error('forbidden'),{status:403}));});
