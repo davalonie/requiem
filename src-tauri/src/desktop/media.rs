@@ -1,6 +1,7 @@
-//! The media keys and the player the system shows (MPRIS). Each press goes to the page, which asks Core.
+//! The media keys and the player the system shows: MPRIS, the media controls of Windows or Now Playing. Each press goes
+//! to the page, which asks Core.
 
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -8,12 +9,13 @@ use souvlaki::{
     MediaControlEvent, MediaControls, MediaMetadata, MediaPlayback, MediaPosition, PlatformConfig,
     SeekDirection,
 };
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 
 use super::audio::Audio;
 use super::server::Server;
 
-/// `None` when the system has no session bus: the music plays without its keys.
+/// `None` until there is a window, or when the system has no session bus: the music plays without its keys.
+#[derive(Default)]
 pub struct Media(Mutex<Option<MediaControls>>);
 
 #[derive(Clone, Serialize)]
@@ -29,20 +31,26 @@ pub fn press(app: &AppHandle, action: &'static str) {
     let _ = app.emit("media", Pressed { action, seconds });
 }
 
+pub fn start(app: &AppHandle, window: &WebviewWindow) {
+    match controls(app.clone(), window) {
+        Ok(controls) => *app.state::<Media>().lock() = Some(controls),
+        Err(e) => eprintln!("without media keys: {e}"),
+    }
+}
+
 impl Media {
-    pub fn start(app: &AppHandle) -> Self {
-        let controls = controls(app.clone())
-            .inspect_err(|e| eprintln!("without media keys: {e}"))
-            .ok();
-        Self(Mutex::new(controls))
+    fn lock(&self) -> MutexGuard<'_, Option<MediaControls>> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    fn with(&self, run: impl FnOnce(&mut MediaControls) -> Result<(), souvlaki::Error>) {
-        if let Some(controls) = self.0.lock().unwrap_or_else(|e| e.into_inner()).as_mut()
-            && let Err(e) = run(controls)
-        {
-            eprintln!("the system's player: {e}");
-        }
+    /// Whether it was done.
+    fn with(&self, run: impl FnOnce(&mut MediaControls) -> Result<(), souvlaki::Error>) -> bool {
+        let Some(controls) = &mut *self.lock() else {
+            return false;
+        };
+        run(controls)
+            .inspect_err(|e| eprintln!("the system's player: {e}"))
+            .is_ok()
     }
 
     /// The system asks for the second and is told the last one: the player repeats it as it plays.
@@ -58,11 +66,18 @@ impl Media {
     }
 }
 
-fn controls(app: AppHandle) -> Result<MediaControls, souvlaki::Error> {
+fn controls(
+    app: AppHandle,
+    _window: &WebviewWindow,
+) -> Result<MediaControls, Box<dyn std::error::Error>> {
+    #[cfg(windows)]
+    let hwnd = Some(_window.hwnd()?.0);
+    #[cfg(not(windows))]
+    let hwnd = None;
     let mut controls = MediaControls::new(PlatformConfig {
         dbus_name: "requiem",
         display_name: "Requiem",
-        hwnd: None,
+        hwnd,
     })?;
     controls.attach(move |event| {
         let (action, seconds) = match event {
@@ -110,8 +125,15 @@ pub async fn media_song(
     song: Option<Song>,
 ) -> Result<(), String> {
     let Some(song) = song else {
+        // Windows keeps what it is not told.
+        let nothing = cfg!(windows).then_some("");
         media.with(|c| {
-            c.set_metadata(MediaMetadata::default())?;
+            c.set_metadata(MediaMetadata {
+                title: nothing,
+                artist: nothing,
+                album: nothing,
+                ..MediaMetadata::default()
+            })?;
             c.set_playback(MediaPlayback::Stopped)
         });
         return Ok(());
@@ -121,15 +143,21 @@ pub async fn media_song(
         Some(address) if address.starts_with("https://") => Some(address.clone()),
         _ => None,
     };
-    media.with(|c| {
-        c.set_metadata(MediaMetadata {
-            title: Some(&song.title),
-            artist: Some(&song.artist),
-            album: Some(&song.album),
-            cover_url: art.as_deref(),
-            duration: song.duration.and_then(time),
+    let tell = |cover_url| {
+        media.with(|c| {
+            c.set_metadata(MediaMetadata {
+                title: Some(&song.title),
+                artist: Some(&song.artist),
+                album: Some(&song.album),
+                cover_url,
+                duration: song.duration.and_then(time),
+            })
         })
-    });
+    };
+    // Windows says nothing of a song when it cannot read its cover.
+    if !tell(art.as_deref()) && art.is_some() {
+        tell(None);
+    }
     Ok(())
 }
 
@@ -147,6 +175,10 @@ async fn cover(app: &AppHandle, server: &Server, path: &str) -> Option<String> {
     let file = folder.join(name);
     std::fs::create_dir_all(&folder).ok()?;
     std::fs::write(&file, bytes).ok()?;
+    // What souvlaki makes of it there is a path, not an address.
+    #[cfg(windows)]
+    return Some(format!("file://{}", file.display()));
+    #[cfg(not(windows))]
     tauri::Url::from_file_path(file).ok().map(String::from)
 }
 

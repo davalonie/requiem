@@ -1,6 +1,7 @@
 //! One song playing and one prepared behind it. What to play and when is decided by Core, never here.
 
 use std::fmt;
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::time::Duration;
 
@@ -113,7 +114,19 @@ pub struct Engine {
 }
 
 impl Engine {
+    /// Trusts whom the system does. On macOS libmpv does not know whom, so there it opens nothing over HTTPS.
     pub fn new(output: Output) -> Result<Self, EngineError> {
+        // Without a list it would check nothing.
+        Self::start(output, cfg!(target_os = "macos").then_some("/dev/null"))
+    }
+
+    /// Trusts the certificates of a PEM file. Windows always asks the system.
+    pub fn trusting(output: Output, authorities: &Path) -> Result<Self, EngineError> {
+        let file = authorities.to_str().ok_or(Code::INVALID)?;
+        Self::start(output, Some(file))
+    }
+
+    fn start(output: Output, authorities: Option<&str>) -> Result<Self, EngineError> {
         let mut options = vec![
             // Nothing of the person's own mpv, nor programs of others.
             ("config", "no"),
@@ -140,6 +153,9 @@ impl Engine {
         ];
         if output == Output::Silent {
             options.push(("ao", "null"));
+        }
+        if let Some(file) = authorities {
+            options.push(("tls-ca-file", file));
         }
         let mpv = Handle::new(&options)?;
         mpv.observe_flag("paused-for-cache", STARVED)?;

@@ -1,0 +1,13 @@
+Requiem plays music with libmpv, which comes inside this app (Contents/Frameworks) as the media-kit project published it,
+only signed again with the app. It is built without the GPL parts: free software under the GNU Lesser General Public
+License, version 2.1 or later for mpv (LGPL-2.1.txt) and version 3 for FFmpeg, and the Apache License 2.0 for Mbed TLS.
+Requiem itself is GPL-3.0 (Requiem.txt).
+
+  mpv 0.36.0, FFmpeg 6.0 and Mbed TLS, libmpv-libs_v0.7.5_macos-universal-audio-default.tar.gz
+  Download    https://github.com/media-kit/libmpv-darwin-build/releases/tag/v0.7.5
+  Build       https://github.com/media-kit/libmpv-darwin-build/tree/v0.7.5, with the sources in packages.lock.nix
+  Source      https://github.com/mpv-player/mpv/tree/v0.36.0
+              https://ffmpeg.org/releases/ffmpeg-6.0.tar.xz
+              https://github.com/Mbed-TLS/mbedtls
+
+You may change the library and use yours: put it in the place of libmpv.dylib and sign the app again.

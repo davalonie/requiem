@@ -1,0 +1,27 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "targets": ["app", "dmg"],
+    "resources": {
+      "licenses/LGPL-2.1.txt": "licenses/LGPL-2.1.txt",
+      "licenses/libmpv-macos.txt": "licenses/libmpv.txt",
+      "../LICENSE": "licenses/Requiem.txt"
+    },
+    "macOS": {
+      "minimumSystemVersion": "13.3",
+      "signingIdentity": "-",
+      "frameworks": [
+        "libmpv/libmpv.dylib",
+        "libmpv/libavcodec.dylib",
+        "libmpv/libavfilter.dylib",
+        "libmpv/libavformat.dylib",
+        "libmpv/libavutil.dylib",
+        "libmpv/libswresample.dylib",
+        "libmpv/libswscale.dylib",
+        "libmpv/libmbedcrypto.dylib",
+        "libmpv/libmbedtls.dylib",
+        "libmpv/libmbedx509.dylib"
+      ]
+    }
+  }
+}

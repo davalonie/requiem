@@ -1,0 +1,64 @@
+name: macOS app validation
+# The Tauri app (src-tauri, plugins) on a Mac (#66): its tests and the DMG, for Apple and Intel processors. The signature
+# is only ad hoc: nobody here has an Apple account to sign with. Nothing is published.
+# Nothing waits for it: GitHub sometimes has no free Mac and cancels the job after 15 minutes without starting it.
+# A job that did run and failed is a real error to look at.
+on:
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      REQUIEM_LIBMPV: ${{ github.workspace }}/src-tauri/libmpv
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v5
+        with: {node-version: "24"}
+      - name: Install the pinned toolchain and libmpv
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          tools/app/libmpv.sh macos
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ~/.cargo/bin/wasm-bindgen
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+          key: app-macos-${{ hashFiles('rust-toolchain.toml', 'src-tauri/Cargo.lock', 'Cargo.lock') }}
+      - name: wasm-bindgen of Cargo.lock
+        run: |
+          version=$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/[^0-9.]/,""); print; exit}' Cargo.lock)
+          [[ $(wasm-bindgen --version 2>/dev/null) == "wasm-bindgen $version" ]] || cargo install wasm-bindgen-cli --version "$version" --locked
+      - name: Bundled interface and Tauri command line
+        run: |
+          npm ci --prefix frontend --ignore-scripts --no-audit --no-fund
+          npm ci --prefix src-tauri --no-audit --no-fund
+          npm run --prefix frontend build -- --mode desktop --outDir dist-desktop
+      - name: Lints and tests
+        working-directory: src-tauri
+        env:
+          DYLD_FALLBACK_LIBRARY_PATH: ${{ github.workspace }}/src-tauri/libmpv
+          RUSTFLAGS: -C link-arg=-Wl,-rpath,${{ github.workspace }}/src-tauri/libmpv
+        run: |
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+          cargo test --workspace --locked
+      - name: DMG
+        working-directory: src-tauri
+        run: |
+          npx tauri build --target universal-apple-darwin --config '{"build":{"beforeBuildCommand":""}}' -- --locked
+          app=target/universal-apple-darwin/release/bundle/macos/Requiem.app
+          codesign --verify --deep --strict --verbose=2 "$app"
+          lipo -archs "$app/Contents/MacOS/requiem-app"
+          ls -l "$app/Contents/Frameworks"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: requiem-app-macos-${{ github.sha }}
+          path: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          retention-days: 7
+          compression-level: 0

@@ -1,7 +1,7 @@
 //! Requiem's installed app (#64): the interface is bundled, so it opens without a server, and the playback session
 //! lives outside any window: in the playback plugin, or in Android's playback service (#67).
 
-#[cfg(target_os = "linux")]
+#[cfg(desktop)]
 mod desktop;
 
 /// Plugins and configuration, the same in the real app and in the tests.
@@ -23,10 +23,13 @@ fn own_page(url: &tauri::Url) -> bool {
     let host = url.host_str();
     match url.scheme() {
         "tauri" => host == Some("localhost"),
-        #[cfg(target_os = "linux")]
+        #[cfg(desktop)]
         desktop::SCHEME => host == Some("localhost"),
         "http" | "https" => {
-            host == Some("tauri.localhost") || (cfg!(dev) && host == Some("localhost"))
+            host == Some("tauri.localhost")
+                // The app's own scheme, as Windows has it.
+                || (cfg!(windows) && host == Some("requiem.localhost"))
+                || (cfg!(dev) && host == Some("localhost"))
         }
         _ => url.as_str() == "about:blank",
     }
@@ -35,7 +38,7 @@ fn own_page(url: &tauri::Url) -> bool {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = with_plugins(tauri::Builder::default());
-    #[cfg(target_os = "linux")]
+    #[cfg(desktop)]
     let builder = desktop::with_server(builder);
     let app = builder
         .build(tauri::generate_context!())
@@ -43,6 +46,11 @@ pub fn run() {
     app.run(|_app, _event| {
         #[cfg(target_os = "android")]
         screen(_app, _event);
+        // Its icon in the Dock, which goes on there with the window closed.
+        #[cfg(target_os = "macos")]
+        if let tauri::RunEvent::Reopen { .. } = _event {
+            desktop::show(_app);
+        }
     });
 }
 
@@ -77,8 +85,10 @@ mod tests {
             "tauri://localhost/",
             "https://tauri.localhost/",
             "http://tauri.localhost/index.html?abrir=importar-todo",
-            #[cfg(target_os = "linux")]
+            #[cfg(desktop)]
             "requiem://localhost/#/albumes",
+            #[cfg(windows)]
+            "http://requiem.localhost/#/albumes",
         ] {
             assert!(own(page), "{page}");
         }
@@ -86,6 +96,7 @@ mod tests {
             "https://commons.wikimedia.org/wiki/File:X.jpg",
             "https://tauri.localhost.example/",
             "https://example/tauri.localhost",
+            "https://requiem.localhost.example/",
             "tauri://example/",
             "requiem://example/",
             "file:///etc/passwd",

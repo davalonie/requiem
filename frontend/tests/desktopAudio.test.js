@@ -85,12 +85,21 @@ test('the end, a failure and a song the app refuses', async () => {
 
 test('the keys do not get in the way of typing', () => {
   const done = [];
-  const keys = desktopKeys({toggle: () => done.push('toggle'), next: () => done.push('next'), prev: () => done.push('prev'), search: () => done.push('search'), quit: () => done.push('quit')});
+  const keys = desktopKeys({mac: false, toggle: () => done.push('toggle'), next: () => done.push('next'), prev: () => done.push('prev'), search: () => done.push('search'), quit: () => done.push('quit')});
   const press = (key, {ctrlKey = false, inside = []} = {}) => keys({key, ctrlKey, preventDefault() {}, target: {closest: list => list.split(', ').some(x => inside.includes(x)) || null}});
   press(' '); press(' ', {inside: ['input']}); press(' ', {inside: ['button']});
   press('ArrowRight', {ctrlKey: true}); press('ArrowRight', {ctrlKey: true, inside: ['input']}); press('ArrowRight');
   press('f', {ctrlKey: true, inside: ['input']}); press('q', {ctrlKey: true});
   assert.deepEqual(done, ['toggle', 'next', 'search', 'quit']);
+});
+
+test('a Mac has them with Command', () => {
+  const done = [];
+  const keys = desktopKeys({mac: true, next: () => done.push('next'), search: () => done.push('search')});
+  const press = (key, held) => keys({key, ...held, preventDefault() {}, target: {closest: () => null}});
+  press('ArrowRight', {ctrlKey: true}); press('f', {ctrlKey: true}); // Those move between its desktops, or through a text.
+  press('ArrowRight', {metaKey: true}); press('f', {metaKey: true});
+  assert.deepEqual(done, ['next', 'search']);
 });
 
 test('a file is sent as its bytes, and the rest as it is', async () => {

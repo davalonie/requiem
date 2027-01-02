@@ -86,11 +86,14 @@ impl Audio {
     pub fn start(app: &AppHandle) -> Result<Self, Box<dyn std::error::Error>> {
         // For tests on a computer without sound.
         let silent = std::env::var_os("REQUIEM_SILENT").is_some();
-        let engine = Engine::new(if silent {
-            Output::Silent
-        } else {
-            Output::System
-        })?;
+        let engine = engine(
+            app,
+            if silent {
+                Output::Silent
+            } else {
+                Output::System
+            },
+        )?;
         let shared = Arc::new(Shared {
             engine,
             current: Mutex::new(None),
@@ -140,6 +143,26 @@ impl Audio {
     fn on(&self, load: u64, run: impl FnOnce(&Shared, &mut Current)) {
         if let Some(current) = self.0.current().as_mut().filter(|c| c.load == load) {
             run(&self.0, current);
+        }
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn engine(_: &AppHandle, output: Output) -> Result<Engine, Box<dyn std::error::Error>> {
+    Ok(Engine::new(output)?)
+}
+
+/// Its libmpv is told whom to trust: whom the rest of the app does.
+#[cfg(target_os = "macos")]
+fn engine(app: &AppHandle, output: Output) -> Result<Engine, Box<dyn std::error::Error>> {
+    let folder = app.path().app_cache_dir()?;
+    std::fs::create_dir_all(&folder)?;
+    let file = folder.join("authorities.pem");
+    match tauri_plugin_playback::desktop::write_authorities(&file) {
+        Ok(()) => Ok(Engine::trusting(output, &file)?),
+        Err(e) => {
+            eprintln!("nothing will play over HTTPS: {e}");
+            Ok(Engine::new(output)?)
         }
     }
 }

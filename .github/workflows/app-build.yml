@@ -1,13 +1,20 @@
 name: Installed app validation
-# The Tauri app (src-tauri, plugins) on Linux (#64). A debug build, without signing or publishing.
-# iOS and Android have their own workflows: app-ios.yml and android-build.yml.
+# The Tauri app (src-tauri, plugins) on Linux (#64), a debug build, and on Windows (#66), with the installer that people
+# get. Nothing is signed or published. macOS, iOS and Android have their own workflows.
 on:
   workflow_call:
   workflow_dispatch:
+    inputs:
+      only: {description: TEMPORAL, default: "linux windows macos"}
 permissions:
   contents: read
 jobs:
+  macos:
+    if: contains(inputs.only, 'macos')
+    uses: ./.github/workflows/app-macos.yml
+
   linux:
+    if: contains(inputs.only, 'linux')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -52,3 +59,51 @@ jobs:
           name: requiem-app-linux-${{ github.sha }}
           path: src-tauri/target/debug/requiem-app
           retention-days: 7
+
+  windows:
+    if: contains(inputs.only, 'windows')
+    runs-on: windows-2025
+    timeout-minutes: 90
+    defaults: {run: {shell: bash}}
+    env:
+      REQUIEM_LIBMPV: ${{ github.workspace }}/src-tauri/libmpv
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v5
+        with: {node-version: "24"}
+      - name: Install the pinned toolchain and libmpv
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          tools/app/libmpv.sh windows
+          cygpath -w "$REQUIEM_LIBMPV" >> "$GITHUB_PATH"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ~/.cargo/bin/wasm-bindgen.exe
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+          key: app-windows-${{ hashFiles('rust-toolchain.toml', 'src-tauri/Cargo.lock', 'Cargo.lock') }}
+      - name: wasm-bindgen of Cargo.lock
+        run: |
+          version=$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/[^0-9.]/,""); print; exit}' Cargo.lock)
+          [[ $(wasm-bindgen --version 2>/dev/null) == "wasm-bindgen $version" ]] || cargo install wasm-bindgen-cli --version "$version" --locked
+      - name: Bundled interface and Tauri command line
+        run: |
+          npm ci --prefix frontend --ignore-scripts --no-audit --no-fund
+          npm ci --prefix src-tauri --no-audit --no-fund
+          npm run --prefix frontend build -- --mode desktop --outDir dist-desktop
+      - name: Lints and tests
+        working-directory: src-tauri
+        run: |
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+          cargo test --workspace --locked
+      - name: Installer
+        working-directory: src-tauri
+        run: npx tauri build --config '{"build":{"beforeBuildCommand":""}}' -- --locked
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: requiem-app-windows-${{ github.sha }}
+          path: src-tauri/target/release/bundle/nsis/*-setup.exe
+          retention-days: 7
+          compression-level: 0

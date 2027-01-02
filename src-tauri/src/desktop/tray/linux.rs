@@ -1,4 +1,4 @@
-//! The icon of the system's tray: where the app is when its window is closed. A desktop without a tray goes without it.
+//! The tray of Linux, without libraries of the system. A desktop without a tray goes without it.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -7,7 +7,8 @@ use ksni::menu::{MenuItem, StandardItem};
 use ksni::{Icon, TrayMethods};
 use tauri::AppHandle;
 
-use super::media::press;
+use super::CHOICES;
+use crate::desktop::{leave_if_forgotten, show};
 
 struct Tray {
     app: AppHandle,
@@ -39,10 +40,7 @@ pub fn start(app: &AppHandle) {
     let tray = Tray {
         app: app.clone(),
         icon: icon.into_iter().collect(),
-        spanish: ["LC_ALL", "LC_MESSAGES", "LANG"]
-            .iter()
-            .find_map(|name| std::env::var(name).ok().filter(|v| !v.is_empty()))
-            .is_some_and(|v| v.starts_with("es")),
+        spanish: super::spanish(),
     };
     tauri::async_runtime::spawn(async move {
         // The tray may start after the app, at the beginning of the session. Without one, `tray_unavailable` says so
@@ -84,35 +82,28 @@ impl ksni::Tray for Tray {
         tauri::async_runtime::spawn(async move {
             tokio::time::sleep(BLINK).await;
             if !shown() {
-                super::leave_if_forgotten(&app);
+                leave_if_forgotten(&app);
             }
         });
         true // It goes on waiting for one.
     }
 
     fn activate(&mut self, _x: i32, _y: i32, _token: Option<String>) {
-        super::show(&self.app);
+        show(&self.app);
     }
 
     fn menu(&self) -> Vec<MenuItem<Self>> {
-        let item = |spanish: &str, english: &str, run: fn(&AppHandle)| {
-            StandardItem {
-                label: if self.spanish { spanish } else { english }.into(),
-                activate: Box::new(move |tray: &mut Self, _| run(&tray.app)),
-                ..Default::default()
-            }
-            .into()
-        };
-        vec![
-            item("Mostrar Requiem", "Show Requiem", super::show),
-            MenuItem::Separator,
-            item("Reproducir o pausar", "Play or pause", |app| {
-                press(app, "toggle")
-            }),
-            item("Siguiente", "Next", |app| press(app, "nexttrack")),
-            item("Anterior", "Previous", |app| press(app, "previoustrack")),
-            MenuItem::Separator,
-            item("Salir", "Quit", |app| app.exit(0)),
-        ]
+        CHOICES
+            .iter()
+            .map(|choice| match choice {
+                None => MenuItem::Separator,
+                Some(choice) => StandardItem {
+                    label: choice.label(self.spanish).into(),
+                    activate: Box::new(|tray: &mut Self, _| (choice.run)(&tray.app)),
+                    ..Default::default()
+                }
+                .into(),
+            })
+            .collect()
     }
 }

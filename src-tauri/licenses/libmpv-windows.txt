@@ -1,0 +1,11 @@
+Requiem plays music with libmpv (libmpv-2.dll), which comes inside this package as the mpv project published it, without
+changes. It is the LGPL build: free software under the GNU Lesser General Public License, version 3, with FFmpeg and the
+other libraries it lists inside. Requiem itself is GPL-3.0 (Requiem.txt), and the LGPL 2.1 of mpv's own code is in
+LGPL-2.1.txt.
+
+  mpv 0.42.0, libmpv-v0.42.0-x86_64-w64-mingw32-lgpl.zip
+  Download    https://github.com/mpv-player/mpv/releases/tag/v0.42.0
+  Source      https://github.com/mpv-player/mpv/tree/v0.42.0
+  Libraries   https://github.com/BtbN/FFmpeg-Builds (variant win64-lgpl): the source and the licence of each one
+
+You may change the library and use yours: put it in the place of libmpv-2.dll.

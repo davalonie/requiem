@@ -42,6 +42,7 @@ dist/
 /frontend/dist-desktop/
 /frontend/dist-android/
 /src-tauri/gen/
+/src-tauri/libmpv/
 /src-tauri/target/
 /plugins/*/permissions/schemas/
 build/

@@ -52,7 +52,10 @@ jobs:
   app:
     uses: ./.github/workflows/app-build.yml
 
-  # No file of the candidate comes from it, so it does not hold the rest.
+  # GitHub does not always have a free Mac. These do not hold the rest, and the DMG is a download of its own.
+  app-macos:
+    uses: ./.github/workflows/app-macos.yml
+
   app-ios:
     uses: ./.github/workflows/app-ios.yml
 

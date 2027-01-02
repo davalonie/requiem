@@ -184,11 +184,11 @@ impl Shelf {
         let Some(folder) = &self.folder else {
             return Ok(());
         };
-        use std::os::unix::fs::DirBuilderExt;
-        std::fs::DirBuilder::new()
-            .recursive(true)
-            .mode(0o700)
-            .create(folder.join("covers"))?;
+        let mut builder = std::fs::DirBuilder::new();
+        builder.recursive(true);
+        #[cfg(unix)]
+        std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+        builder.create(folder.join("covers"))?;
         let (new, index) = (
             folder.join("index.new.json"),
             serde_json::to_string(&self.index)?,
@@ -196,7 +196,9 @@ impl Shelf {
         for name in INDEX {
             private(&new, &index)?;
             // On the disk before it takes the place of the one that is good.
-            std::fs::File::open(&new)?.sync_all()?;
+            let written = std::fs::OpenOptions::new().write(true).open(&new)?;
+            written.sync_all()?;
+            drop(written);
             std::fs::rename(&new, folder.join(name))?;
         }
         Ok(())

@@ -20,16 +20,16 @@ CHECKS = {
     "rust": (*RUST, "server", "middleware", "tests/contracts", "tests/reference", ".github/workflows/rust-ci.yml"),
     "android": (*RUST, "android", "frontend", "plugins", "src-tauri", "tests/contracts", "tools/android",
                 ".github/workflows/android-build.yml"),
-    # It also starts the iOS build, which is not required: see INFORMATIVE.
-    "app": (*RUST, "src-tauri", "plugins", "frontend", "tests/contracts", ".github/workflows/app-build.yml",
-            ".github/workflows/app-ios.yml"),
+    # It also starts the builds of macOS and iOS, which are not required: see INFORMATIVE.
+    "app": (*RUST, "src-tauri", "plugins", "frontend", "tests/contracts", "tools/app", ".github/workflows/app-build.yml",
+            ".github/workflows/app-ios.yml", ".github/workflows/app-macos.yml"),
     "ios": ("ios", ".github/workflows/ios-ci.yml"),
     # What the Dockerfile copies, and the Compose files with the walks that try them.
     "image": (*RUST, "server", "frontend", ".dockerignore", "compose.yaml", "compose.minimo.yaml", "compose.dev.yaml",
               "compose.authentik.yaml", "tools/backup", "tools/release", ".github/workflows/docker-publish.yml"),
 }
 # Jobs that run with a check and that `validate` does not wait for: {job: check}.
-INFORMATIVE = {"app-ios": "app"}
+INFORMATIVE = {"app-ios": "app", "app-macos": "app"}
 EVERY = (".github/workflows/pull-request.yml", "tools/ci")
 
 

@@ -19,6 +19,7 @@ KINDS = (
     (r"requiem-backup\.sh", "Makes the copy of an installation", "any with Docker", None),
     (r"app-debug\.apk", "Android app", "android arm64, arm, x86_64", "signed with a debug key: it does not update an installed Requiem"),
     (r"requiem-app", "Desktop app for Linux, without an installer", "linux/amd64", "debug build"),
+    (r"Requiem_.+_x64-setup\.exe", "Desktop app for Windows, with its installer", "windows/amd64", "not signed: Windows warns before running it"),
 )
 
 

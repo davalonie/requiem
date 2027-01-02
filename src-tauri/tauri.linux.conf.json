@@ -1,23 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "build": {
-    "beforeDevCommand": "",
-    "devUrl": null,
-    "beforeBuildCommand": { "script": "npm run build -- --mode desktop --outDir dist-desktop", "cwd": "../frontend" },
-    "frontendDist": "../frontend/dist-desktop"
-  },
-  "app": {
-    "windows": [],
-    "security": {
-      "csp": {
-        "script-src": "'self' 'wasm-unsafe-eval'",
-        "img-src": "'self' data: blob: https:"
-      }
-    }
-  },
   "bundle": {
     "targets": ["appimage", "deb"],
-    "shortDescription": "Tu biblioteca de música personal",
     "linux": { "deb": { "depends": ["libmpv2"], "section": "sound", "desktopTemplate": "requiem.desktop.hbs" } }
   }
 }

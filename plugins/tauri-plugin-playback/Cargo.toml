@@ -19,10 +19,19 @@ serde.workspace = true
 serde_json.workspace = true
 tauri.workspace = true
 
-# The player of computers (#66). Only Linux until libmpv has been tried on the others.
-[target.'cfg(target_os = "linux")'.dependencies]
+# The player of computers (#66).
+[target.'cfg(any(target_os = "linux", target_os = "macos", windows))'.dependencies]
 libc = "0.2.192"
 libmpv2-sys = "4.0.1"
+
+# The libmpv of macOS does not know whom the system trusts.
+[target.'cfg(target_os = "macos")'.dependencies]
+base64 = "0.22"
+rustls-native-certs = "0.8"
+
+[dev-dependencies]
+rcgen = { version = "0.14", default-features = false, features = ["pem", "ring"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 
 [lints]
 workspace = true

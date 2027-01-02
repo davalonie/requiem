@@ -64,13 +64,14 @@ export const desktopLogin = {
   },
 };
 
-/** Space, Ctrl+arrows, Ctrl+F and Ctrl+Q. Not while typing, and Space not on a button, which it presses. */
-export function desktopKeys({toggle, next, prev, search, quit}) {
+/** Space, Ctrl+arrows, Ctrl+F and Ctrl+Q, with Command on a Mac. Not while typing, and Space not on a button, which it presses. */
+export function desktopKeys({toggle, next, prev, search, quit, mac = /^Mac/.test(globalThis.navigator?.platform ?? '')}) {
   return event => {
-    if (event.defaultPrevented || event.altKey || event.metaKey) return;
+    const [held, other] = mac ? [event.metaKey, event.ctrlKey] : [event.ctrlKey, event.metaKey];
+    if (event.defaultPrevented || event.altKey || other) return;
     const typing = event.target.closest?.('input, textarea, select, [contenteditable]');
     let act;
-    if (event.ctrlKey) {
+    if (held) {
       act = {q: quit, f: search, k: search}[event.key.toLowerCase()] ?? (typing ? null : {ArrowRight: next, ArrowLeft: prev}[event.key]);
     } else if (event.key === ' ' && !typing && !event.target.closest?.('button, a, summary, [role="button"], [role="slider"], dialog')) act = toggle;
     if (!act) return;

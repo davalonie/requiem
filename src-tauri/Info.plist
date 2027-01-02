@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- macOS 15 asks before an app reaches another computer of the same network. -->
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>Tu servidor de Requiem puede estar en tu red. Your Requiem server may be in your network.</string>
+</dict>
+</plist>

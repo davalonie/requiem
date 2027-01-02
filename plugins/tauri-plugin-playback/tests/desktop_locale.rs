@@ -1,5 +1,5 @@
 //! In its own process: the locale is of the whole program.
-#![cfg(target_os = "linux")]
+#![cfg(all(desktop, unix))]
 #![allow(unsafe_code)]
 
 use tauri_plugin_playback::desktop::{Engine, Output};

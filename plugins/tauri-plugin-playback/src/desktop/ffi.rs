@@ -57,8 +57,11 @@ unsafe impl Sync for Handle {}
 impl Handle {
     pub fn new(options: &[(&str, &str)]) -> Result<Self, Code> {
         // SAFETY: a static string. GTK adopts the locale of the system when it starts, and with a decimal comma
-        // libmpv refuses to be created.
-        unsafe { libc::setlocale(libc::LC_NUMERIC, c"C".as_ptr()) };
+        // libmpv refuses to be created. On Windows nobody does.
+        #[cfg(unix)]
+        unsafe {
+            libc::setlocale(libc::LC_NUMERIC, c"C".as_ptr())
+        };
         // SAFETY: no arguments. From here on `Drop` destroys it.
         let ctx = NonNull::new(unsafe { sys::mpv_create() }).ok_or(Code::NO_PLAYER)?;
         let handle = Self {

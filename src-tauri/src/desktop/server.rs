@@ -483,7 +483,8 @@ pub fn extension(kind: &str) -> &'static str {
     }
 }
 
-// The session is kept in the system's keyring. A computer without one keeps it in a file that only this person reads.
+// The session is kept in the system's keyring: Secret Service, Credential Manager or the Keychain. A computer without one
+// keeps it in a file that only this person reads. On Windows, as everything in their profile.
 
 fn file(folder: &Path) -> PathBuf {
     folder.join("session.json")
@@ -525,15 +526,12 @@ async fn remember(folder: &Path, account: &Account) {
 
 pub fn private(path: &Path, text: &str) -> std::io::Result<()> {
     use std::io::Write;
-    use std::os::unix::fs::OpenOptionsExt;
     let _ = std::fs::remove_file(path);
     let mut options = std::fs::OpenOptions::new();
-    let mut file = options
-        .write(true)
-        .create_new(true)
-        .mode(0o600)
-        .open(path)?;
-    file.write_all(text.as_bytes())
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    options.open(path)?.write_all(text.as_bytes())
 }
 
 async fn forget(folder: &Path) {
@@ -585,6 +583,7 @@ mod tests {
         assert!(passed.contains_key("range") && passed.contains_key("x-music-owner"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn the_file_of_the_session_is_private() {
         use std::os::unix::fs::PermissionsExt;

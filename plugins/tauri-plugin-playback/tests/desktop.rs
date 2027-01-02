@@ -1,5 +1,5 @@
 //! libmpv behind the engine, without a sound device: a file, a server that asks for the session and one that fails.
-#![cfg(target_os = "linux")]
+#![cfg(desktop)]
 
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
