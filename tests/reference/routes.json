@@ -624,7 +624,8 @@
    "note": "Generated lists come from the Rust engine (#87); saved lists stay independent.",
    "consumers": {
     "web": [
-     "frontend/src/lib/stores/playerStore.js"
+     "frontend/src/lib/stores/playerStore.js",
+     "frontend/src/platform/ios/device.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -642,7 +643,8 @@
    "note": "Generated lists come from the Rust engine (#87); saved lists stay independent.",
    "consumers": {
     "web": [
-     "frontend/src/lib/stores/playerStore.js"
+     "frontend/src/lib/stores/playerStore.js",
+     "frontend/src/platform/ios/device.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -1082,7 +1084,8 @@
     "web": [
      "frontend/src/components/ExternalFavorites.svelte",
      "frontend/src/lib/lists.js",
-     "frontend/src/lib/trackActions.js"
+     "frontend/src/lib/trackActions.js",
+     "frontend/src/platform/ios/device.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -1102,7 +1105,8 @@
     "web": [
      "frontend/src/components/ExternalFavorites.svelte",
      "frontend/src/lib/lists.js",
-     "frontend/src/lib/trackActions.js"
+     "frontend/src/lib/trackActions.js",
+     "frontend/src/platform/ios/device.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -1177,7 +1181,8 @@
    "note": "",
    "consumers": {
     "web": [
-     "frontend/src/lib/stores/playerStore.js"
+     "frontend/src/lib/stores/playerStore.js",
+     "frontend/src/platform/ios/device.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -1612,7 +1617,8 @@
    "note": "",
    "consumers": {
     "web": [
-     "frontend/src/lib/manualInbox.js"
+     "frontend/src/lib/manualInbox.js",
+     "frontend/src/platform/ios/device.js"
     ],
     "android": [
      "android/app/src/main/java/com/requiem/app/homelab/MusicApi.kt"
@@ -1648,6 +1654,7 @@
    "note": "",
    "consumers": {
     "web": [
+     "frontend/src/platform/ios/device.js",
      "frontend/src/views/Playlists.svelte"
     ],
     "android": [
@@ -1720,6 +1727,9 @@
    "issue": "#75",
    "note": "Contract versions; raise API_VERSION when 1.0 changes shapes.",
    "consumers": {
+    "web": [
+     "frontend/src/platform/ios/device.js"
+    ],
     "android": [
      "android/app/src/main/java/com/requiem/app/data/api/ApiCompat.kt"
     ]
@@ -1872,12 +1882,15 @@
    "/api/home/lists",
    "/api/home/radio",
    "/api/home/welcome",
+   "/api/library",
    "/api/mixed-playlists/{}/members",
    "/api/people",
    "/api/playlists/{}/share",
    "/api/recover",
    "/api/recover/songs",
    "/api/recover/{}",
+   "/api/status",
+   "/api/track",
    "/api/updates",
    "/api/{}/{}"
   ],
