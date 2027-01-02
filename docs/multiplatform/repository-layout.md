@@ -16,7 +16,7 @@ requiem/
 │   ├── src/                        Shared Svelte screens, stores and translations
 │   │   └── platform/
 │   │       ├── contracts/          UI-facing commands, snapshots and capabilities
-│   │       ├── tauri/              Native bridge client
+│   │       ├── desktop/, android/, ios/   What each installed app asks its native side
 │   │       └── web/                Browser media and storage APIs
 │   └── tests/
 ├── crates/
@@ -34,7 +34,7 @@ requiem/
 │   ├── tauri-plugin-downloads/     Platform transfers and storage access
 │   └── tauri-plugin-device/        The orders of the Android app, answered by Kotlin in android/
 ├── src-tauri/
-│   ├── src/                        Startup, plugin registration and wiring
+│   ├── src/                        Startup, `home/` (account, kept answers, downloads), `desktop/` and `phone/` (iPhone)
 │   ├── capabilities/               Permissions for each window and target
 │   ├── icons/
 │   ├── gen/apple/                  Tauri-generated project. Android's is android/

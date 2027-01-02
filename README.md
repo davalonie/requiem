@@ -65,7 +65,7 @@ The Android app is built with `python3 tools/android/build_android.py` and insta
 
 ## Requiem 1.0 roadmap
 
-The web and Android apps are available today. The [iOS prototype](ios/) is experimental.
+The web and Android apps are available today. Those of computers and the iPhone are new.
 The [roadmap](ROADMAP.md) tracks the move to shared playback rules and new desktop
 and mobile clients. The diagram shows the target design.
 
@@ -85,8 +85,8 @@ flowchart TD
 | --- | --- | --- |
 | Browser | Available, with Requiem Core | Rust via WebAssembly |
 | Android | Available, with Requiem Core, Tauri 2, Media3 and Android Auto | Done |
-| iOS | Swift prototype | Tauri 2 with AVPlayer |
-| Linux, Windows and macOS | Planned | Tauri 2 with libmpv |
+| iPhone | To try, signed by each person ([how](docs/iphone.md)) | Tauri 2 with AVPlayer, done |
+| Linux, Windows and macOS | To try ([how](docs/computers.md)). Nobody has tried macOS on a real Mac | Tauri 2 with libmpv, done. Requiem Core still runs in the page |
 
 See the [technical plan](docs/multiplatform/README.md), [tracking issue](https://github.com/davalonie/requiem/issues/59)
 and [contribution guide](CONTRIBUTING.md).
@@ -100,6 +100,8 @@ and [contribution guide](CONTRIBUTING.md).
 | [Access and files](docs/access.md) | Per-user libraries over one shared copy of each song, ports and backups |
 | [Authentik sign-in](docs/authentik.md) | Optional single sign-on with Authentik (OIDC) |
 | [Android app](docs/android.md) | How the app is built, signing, installing, Android Auto |
+| [On an iPhone](docs/iphone.md) | Installing it with your own Apple account, renewing the signature, what to try |
+| [On a computer](docs/computers.md) | Windows, macOS and Linux, and their security warnings |
 | [Playback and cache](docs/playback-and-cache.md) | Streaming, light and data-saving copies, server and phone caches, downloads |
 | [Library](docs/library.md) | When a song is saved into Navidrome and when it is not |
 | [Recommendations](docs/recommendations.md) | Listening history, generated lists, new releases and similar songs |

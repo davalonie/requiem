@@ -11,10 +11,10 @@ key, pushes an image or creates a release, and none of them knows a secret.
 | API and web | Linux | Server image with matching Vite assets and WASM, clean installation, update from 0.9.1 and back | [Docker image](../../.github/workflows/docker-publish.yml), [candidate](../../.github/workflows/candidate.yml) |
 | Core | Linux plus native client builds | Native tests, WASM build and identical fixture results | [Rust](../../.github/workflows/rust-ci.yml) and each client |
 | Android | Linux | Debug APK, JVM and device tests, separately signed upgrade rehearsal | [Android](../../.github/workflows/android-build.yml). Device tests and signing by hand |
-| iOS | macOS | Simulator result and unsigned device IPA, then a separate signed install on an iPhone | [iOS app](../../.github/workflows/app-ios.yml), simulator only and not required. The IPA is [#55](https://github.com/davalonie/requiem/issues/55) |
+| iOS | macOS | Simulator result and unsigned device IPA, then a separate signed install on an iPhone | [iOS app](../../.github/workflows/app-ios.yml), both, and not required. The signed install is by hand ([guide](../iphone.md)) |
 | Linux | Linux | Clean installation, libmpv loading and media keys | [App](../../.github/workflows/app-build.yml), a debug binary. `tools/app/package.sh` builds the AppImage and the DEB by hand ([#66](https://github.com/davalonie/requiem/issues/66)) |
-| Windows | Windows | Installer, dependency loading and tray controls | Not built: [#66](https://github.com/davalonie/requiem/issues/66) |
-| macOS | macOS | App and DMG checks, signing and distribution status | Not built: [#66](https://github.com/davalonie/requiem/issues/66) |
+| Windows | Windows | Installer, dependency loading and tray controls | [App](../../.github/workflows/app-build.yml): the installer, installed and used there. Not signed |
+| macOS | macOS | App and DMG checks, signing and distribution status | [macOS app](../../.github/workflows/app-macos.yml), a DMG signed ad hoc, and not required. Not tried on a real Mac |
 
 ## Pull request checks
 
@@ -27,7 +27,7 @@ key, pushes an image or creates a release, and none of them knows a secret.
 - **`require`** fails unless `changes` succeeded, every selected check passed and every other one was
   skipped. A cancelled or missing check does not pass.
 
-The iOS app is built in the same cases as the Linux one, but `validate` does not wait for it
+The iOS and macOS apps are built in the same cases as the others, but `validate` does not wait for them
 (`INFORMATIVE`). GitHub does not always have a free Mac: after 15 minutes in the queue it cancels the
 job, which says nothing about the change. Before merging, look at its result. If the job never
 started, run it again; if it ran and failed, it is a real error.
@@ -48,6 +48,8 @@ days, `requiem-candidate-<version>`:
 | `requiem-backup.sh` | Next to the Compose files of an installation, `./requiem-backup.sh` ([copies](../installation.md#backing-up)) |
 | `app-debug.apk` | `adb install app-debug.apk`. It carries a debug key, so it does not replace an installed Requiem: Android refuses it until that one is removed, with its downloads. Use a phone or an emulator without it |
 | `requiem-app` | `chmod +x requiem-app && ./requiem-app` on Ubuntu 24.04 or later with `libwebkit2gtk-4.1-0`. A debug build, without an installer |
+| `Requiem_<version>_x64-setup.exe` | On Windows ([guide](../computers.md#windows)) |
+| `Requiem_<version>_universal.dmg`, `Requiem.ipa` | On a Mac ([guide](../computers.md#macos)) and an iPhone ([guide](../iphone.md)). Only here if GitHub had a free Mac in time; otherwise, from the run of their own workflow |
 | `candidate.json` | The revision, the versions of the tools it fixes, and each file with its system, size, checksum and what it lacks to be distributed |
 | `SHA256SUMS` | `sha256sum -c SHA256SUMS` in the folder says whether the download is complete |
 
