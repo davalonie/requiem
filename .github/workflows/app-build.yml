@@ -5,7 +5,8 @@ on:
   workflow_call:
   workflow_dispatch:
     inputs:
-      only: {description: TEMPORAL, default: "linux windows macos"}
+      only: {description: TEMPORAL, default: "linux windows macos use"}
+      from: {description: TEMPORAL, default: ""}
 permissions:
   contents: read
 jobs:
@@ -107,3 +108,53 @@ jobs:
           path: src-tauri/target/release/bundle/nsis/*-setup.exe
           retention-days: 7
           compression-level: 0
+
+  # The server that the installed app talks to there. Windows cannot run it, but its Linux can.
+  server:
+    if: contains(inputs.only, 'use')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: {persist-credentials: false}
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: lab-server-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+      - run: cargo build -p requiem-server --locked
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: {name: lab-server, path: target/debug/requiem-server, retention-days: 1}
+
+  windows-installed:
+    needs: [server, windows]
+    if: ${{ !cancelled() && contains(inputs.only, 'use') }}
+    runs-on: windows-2025
+    timeout-minutes: 40
+    permissions: {contents: read, actions: read}
+    defaults: {run: {shell: bash}}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with: {name: lab-server, path: lab-server}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: requiem-app-windows-*
+          path: installer
+          merge-multiple: true
+          run-id: ${{ inputs.from || github.run_id }}
+          github-token: ${{ github.token }}
+      - run: tools/app/lab-windows.sh
+      - name: Install it, use it and take it away
+        env:
+          PYTHONUTF8: "1"
+          REQUIEM_LAB_SERVE: >-
+            ["wsl", "-d", "Ubuntu-24.04", "-u", "root", "--", "env", "NAVIDROME_BINARY=/opt/lab/navidrome",
+            "REQUIEM_SERVER=/opt/lab/requiem-server", "/opt/lab/venv/bin/python", "tools/lab/installed_app_lab.py", "serve"]
+        run: python tools/lab/installed_app_lab.py windows installer/*-setup.exe pictures
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with: {name: "windows-installed-${{ github.sha }}", path: pictures, retention-days: 7}

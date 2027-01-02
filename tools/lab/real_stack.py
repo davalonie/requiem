@@ -1,6 +1,7 @@
 """A real Navidrome and the built Requiem server, for the labs that need both. Temporary and fictitious.
 
 Navidrome runs in a labelled container that listens on 127.0.0.1 only, with its own data; the music is generated tones.
+NAVIDROME_BINARY is its program, for a computer without containers.
 YouTube is the helper's fake (`server/helper/fake_ops.py`): `slow…` takes five seconds, `gone…` is not available.
 """
 from __future__ import annotations
@@ -50,7 +51,7 @@ class Stack:
         self.container = f"requiem-lab-library-{secrets.token_hex(4)}"
         self.nd_port, self.port = free_port(), free_port()
         self.nd, self.base = f"http://127.0.0.1:{self.nd_port}", f"http://127.0.0.1:{self.port}"
-        self.server, self.sessions, self.origin = None, {}, self.base
+        self.server, self.navidrome, self.sessions, self.origin = None, None, {}, self.base
 
     def __enter__(self):
         try:
@@ -73,21 +74,34 @@ class Stack:
         music = self.music
         # As in compose.yaml: Navidrome's own first library is apart, and each person's is added to it.
         (music / "shared").mkdir(exist_ok=True)
-        subprocess.run([*DOCKER, "run", "-d", "--name", self.container, "--label", LABEL, "--log-driver", "json-file",
-                        "--user", f"{os.getuid()}:{os.getgid()}", "-p", f"127.0.0.1:{self.nd_port}:4533",
-                        "-v", f"{music}:{music}:ro", "-v", f"{self.temp / 'nd-data'}:/data",
-                        "-e", f"ND_MUSICFOLDER={music}/shared", "-e", "ND_DATAFOLDER=/data", "-e", "ND_LOGLEVEL=warn", "-e", f"TZ={self.timezone}",
-                        "-e", "ND_SCANNER_SCHEDULE=0", "-e", "ND_SCANNER_WATCHERWAIT=0",
-                        "-e", "ND_ENABLEEXTERNALSERVICES=false", "-e", "ND_ENABLEINSIGHTSCOLLECTOR=false",
-                        "--memory", "384m", image or self.image], check=True, stdout=subprocess.DEVNULL)
+        settings = {"ND_MUSICFOLDER": f"{music}/shared", "ND_LOGLEVEL": "warn", "TZ": self.timezone, "ND_SCANNER_SCHEDULE": "0",
+                    "ND_SCANNER_WATCHERWAIT": "0", "ND_ENABLEEXTERNALSERVICES": "false", "ND_ENABLEINSIGHTSCOLLECTOR": "false"}
+        if binary := os.environ.get("NAVIDROME_BINARY"):
+            with open(self.temp / "navidrome.log", "ab") as log:
+                self.navidrome = subprocess.Popen([binary], stdout=log, stderr=log, env={
+                    "PATH": os.environ["PATH"], **settings, "ND_ADDRESS": "127.0.0.1", "ND_PORT": str(self.nd_port),
+                    "ND_DATAFOLDER": str(self.temp / "nd-data")})
+        else:
+            subprocess.run([*DOCKER, "run", "-d", "--name", self.container, "--label", LABEL, "--log-driver", "json-file",
+                            "--user", f"{os.getuid()}:{os.getgid()}", "-p", f"127.0.0.1:{self.nd_port}:4533",
+                            "-v", f"{music}:{music}:ro", "-v", f"{self.temp / 'nd-data'}:/data", "-e", "ND_DATAFOLDER=/data",
+                            *(x for name, value in settings.items() for x in ("-e", f"{name}={value}")),
+                            "--memory", "384m", image or self.image], check=True, stdout=subprocess.DEVNULL)
         if not wait(lambda: httpx.get(f"{self.nd}/ping", timeout=2).status_code == 200, step=0.1):
             raise RuntimeError("Navidrome did not start: " + self.navidrome_log()[-2000:])
 
     def navidrome_log(self) -> str:
+        if self.navidrome:
+            return (self.temp / "navidrome.log").read_text()
         out = subprocess.run([*DOCKER, "logs", self.container], capture_output=True, text=True)
         return out.stdout + out.stderr
 
     def stop_navidrome(self):
+        if self.navidrome:
+            self.navidrome.terminate()
+            self.navidrome.wait(15)
+            self.navidrome = None
+            return
         subprocess.run([*DOCKER, "stop", "-t", "10", self.container], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         subprocess.run([*DOCKER, "rm", "-fv", self.container], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
