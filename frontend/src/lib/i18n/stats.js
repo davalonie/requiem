@@ -6,7 +6,7 @@ export default {
   'stats.always': ['Siempre', 'All time'],
   'stats.artistMissing': ['No se ha encontrado la página de {name}', 'Could not find the page of {name}'],
   'stats.period': ['Periodo', 'Period'],
-  'stats.rejected': ['El servidor ha rechazado {n} escuchas; se conservan en este navegador. Comprueba la fecha del dispositivo.', 'The server refused {n} listens; they are kept in this browser. Check the date of the device.'],
+  'stats.rejected': ['El servidor ha rechazado {n} escuchas; se conservan en este dispositivo. Comprueba su fecha.', 'The server refused {n} listens; they are kept on this device. Check its date.'],
   'stats.retry': ['Reintentar carga de estadísticas', 'Retry loading statistics'],
   'stats.none': ['Todavía no hay escuchas en este periodo', 'No listens in this period yet'],
   'stats.time': ['Tiempo escuchado', 'Time listened'],

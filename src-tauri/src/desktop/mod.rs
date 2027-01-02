@@ -66,6 +66,9 @@ pub fn with_server(builder: tauri::Builder<Wry>) -> tauri::Builder<Wry> {
                     .title("Requiem")
                     .inner_size(1180.0, 780.0)
                     .min_inner_size(800.0, 520.0)
+                    // On a small laptop the player of the bottom would be under the taskbar.
+                    .prevent_overflow()
+                    .center()
                     .on_new_window(|url, _| {
                         open_outside(&url);
                         NewWindowResponse::Deny
