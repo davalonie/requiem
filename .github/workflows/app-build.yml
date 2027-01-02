@@ -10,6 +10,12 @@ on:
 permissions:
   contents: read
 jobs:
+  sonda: # TEMPORAL
+    if: contains(inputs.only, 'sonda')
+    strategy: {fail-fast: false, matrix: {os: [macos-14, macos-15, macos-15-intel, macos-26]}}
+    runs-on: ${{ matrix.os }}
+    steps: [{run: "xcodebuild -version; xcrun simctl list runtimes"}]
+
   macos:
     if: contains(inputs.only, 'macos')
     uses: ./.github/workflows/app-macos.yml
