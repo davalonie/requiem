@@ -10,7 +10,7 @@ permissions:
   contents: read
 jobs:
   simulator:
-    runs-on: macos-15
+    runs-on: macos-15-intel # GitHub has more of these free than of the others.
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -36,13 +36,13 @@ jobs:
       - name: The app in use
         env: {NAVIDROME_BINARY: "${{ github.workspace }}/lab/navidrome"}
         run: |
-          lab/venv/bin/python tools/lab/iphone_lab.py src-tauri/gen/apple/build/arm64-sim/Requiem.app target/debug/requiem-server pictures
+          lab/venv/bin/python tools/lab/iphone_lab.py "$(find src-tauri/gen/apple/build -name Requiem.app -maxdepth 2)" target/debug/requiem-server pictures
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with: {name: "iphone-simulator-${{ github.sha }}", path: pictures, retention-days: 7}
 
   ipa:
-    runs-on: macos-15
+    runs-on: macos-15-intel # GitHub has more of these free than of the others.
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5

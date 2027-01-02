@@ -4,12 +4,15 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 case ${1-} in
-  simulator) target=aarch64-sim rust=aarch64-apple-ios-sim ;;
+  simulator)
+    if [[ $(uname -m) == arm64 ]]; then target=aarch64-sim rust=aarch64-apple-ios-sim; else target=x86_64 rust=x86_64-apple-ios; fi ;;
   ipa) target=aarch64 rust=aarch64-apple-ios ;;
   *) echo "usage: $0 simulator|ipa" >&2; exit 2 ;;
 esac
 rustup show active-toolchain || rustup toolchain install
 rustup target add "$rust"
+version=$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/[^0-9.]/,""); print; exit}' Cargo.lock)
+[[ $(wasm-bindgen --version 2>/dev/null) == "wasm-bindgen $version" ]] || cargo install wasm-bindgen-cli --version "$version" --locked
 npm ci --prefix frontend --ignore-scripts --no-audit --no-fund
 npm ci --prefix src-tauri --no-audit --no-fund
 cd src-tauri
