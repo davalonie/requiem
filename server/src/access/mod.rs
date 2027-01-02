@@ -433,8 +433,11 @@ fn authorize_identity(
 
 async fn issue(s: &Server, user: navidrome::User, credential: Credential) -> Result<Issued> {
     if s.access.managed {
-        let expected = s.config.music.join(&user.id);
-        if user.libraries.len() != 1 || std::path::Path::new(&user.libraries[0].path) != expected {
+        let [library] = &user.libraries[..] else {
+            return Err(forbidden());
+        };
+        let folder = navidrome::folder(s, library).await?;
+        if std::path::Path::new(&folder) != s.config.music.join(&user.id) {
             return Err(forbidden());
         }
     }

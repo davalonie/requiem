@@ -25,10 +25,10 @@ PASSWORD = "{}-lab-password"
 
 
 class Stack:
-    def __init__(self, songs: dict[str, tuple[str, str]], image: str = IMAGE, web: Path | None = None,
+    def __init__(self, songs: dict[str, tuple[str, str]], image: str = IMAGE, web: Path | None = None, timezone: str = "UTC",
                  binary: Path = ROOT / "target/debug/requiem-server"):
         """`songs`: {key: (title, artist)}, which an account gets with `save`."""
-        self.image, self.binary = image, binary
+        self.image, self.binary, self.timezone = image, binary, timezone
         self.temp = Path(tempfile.mkdtemp(prefix="requiem-library-lab-")).resolve()
         for name in ("music", "nd-data", "data", "keys", "web", "staged"):
             (self.temp / name).mkdir(mode=0o700)
@@ -74,7 +74,7 @@ class Stack:
         subprocess.run([*DOCKER, "run", "-d", "--name", self.container, "--label", LABEL, "--log-driver", "json-file",
                         "--user", f"{os.getuid()}:{os.getgid()}", "-p", f"127.0.0.1:{self.nd_port}:4533",
                         "-v", f"{music}:{music}:ro", "-v", f"{self.temp / 'nd-data'}:/data",
-                        "-e", f"ND_MUSICFOLDER={music}", "-e", "ND_DATAFOLDER=/data", "-e", "ND_LOGLEVEL=warn",
+                        "-e", f"ND_MUSICFOLDER={music}", "-e", "ND_DATAFOLDER=/data", "-e", "ND_LOGLEVEL=warn", "-e", f"TZ={self.timezone}",
                         "-e", "ND_SCANNER_SCHEDULE=0", "-e", "ND_SCANNER_WATCHERWAIT=0",
                         "-e", "ND_ENABLEEXTERNALSERVICES=false", "-e", "ND_ENABLEINSIGHTSCOLLECTOR=false",
                         "--memory", "384m", image or self.image], check=True, stdout=subprocess.DEVNULL)
@@ -94,7 +94,7 @@ class Stack:
                "REQUIEM_WEB_DIR": str(self.web), "MUSIC_DIR": str(self.music), "NAVIDROME_URL": self.nd + "/",
                "MUSIC_KEYS_DIR": str(self.temp / "keys"), "MUSIC_COOKIE_SECURE": "false",
                "MUSIC_PUBLIC_ORIGIN": self.origin, "MUSIC_SOURCES_FILE": str(self.temp / "sources.json"),
-               "MUSIC_ALLOW_HTTP_SOURCES": "true", "MUSIC_FREE_SPACE_RESERVE_BYTES": "0",
+               "MUSIC_ALLOW_HTTP_SOURCES": "true", "MUSIC_EXTERNAL_PROVIDERS": "off", "MUSIC_FREE_SPACE_RESERVE_BYTES": "0",
                "MUSIC_YOUTUBE_CAPABILITIES": "stream,persist", "REQUIEM_HELPER_PYTHON": sys.executable,
                "REQUIEM_HELPER_SCRIPT": str(self.temp / "helper.py")}
         self.log = open(self.temp / "server.log", "ab")

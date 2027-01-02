@@ -1,4 +1,4 @@
-"""Laboratorio aislado para la revision de interfaz: Navidrome 0.64.2 propio + Requiem real.
+"""Laboratorio aislado para la revision de interfaz: Navidrome 0.66.0 propio + Requiem real.
 
 Todo es ficticio (nombres, portadas, tonos generados con ffmpeg). Solo escucha en 127.0.0.1,
 usa contenedor, datos y puertos propios y no comparte nada con la instalacion en uso.
@@ -134,7 +134,7 @@ def up():
                     "-e", "ND_LASTFM_ENABLED=false", "-e", "ND_LISTENBRAINZ_ENABLED=false", "-e", "ND_ENABLEEXTERNALSERVICES=false",
                     "-e", "ND_ENABLESHARING=false", "-e", "ND_SEARCH_BACKEND=legacy", "-e", "ND_ENABLEINSIGHTSCOLLECTOR=false",
                     "-e", "ND_EXTAUTH_USERHEADER=X-Requiem-User", "-e", f"ND_EXTAUTH_TRUSTEDSOURCES={gateway}/32",
-                    "--memory", "384m", "deluan/navidrome:0.64.2"], check=True, stdout=subprocess.DEVNULL)
+                    "--memory", "384m", "deluan/navidrome:0.66.0"], check=True, stdout=subprocess.DEVNULL)
     for _ in range(60):
         try:
             urllib.request.urlopen(f"{ND}/ping", timeout=2)

@@ -185,12 +185,30 @@ otherwise they answer 403. The proxy, preferences and rescan also work with an e
 Navidrome, where a scan needs the person to be a Navidrome administrator. Unfinished copies and copies no library links any more are swept
 from `.store` at startup.
 
-`tools/lab/library_lab.py` runs these routes against a real Navidrome 0.64.2 container and the
+`tools/lab/library_lab.py` runs these routes against a real Navidrome 0.66.0 container and the
 built server in managed mode. Everything is temporary and on loopback. It sets up two accounts,
 saves from an authorised loopback source, and checks isolation, sharing, 423, removal,
 covers with their validators, the performer index, the scan and revocation. The server runs
-under `strace -e trace=connect`, and the run fails if it connects to anything but the
-configured Navidrome and source.
+under `strace -e trace=connect` with `MUSIC_EXTERNAL_PROVIDERS=off`, and the run fails if it connects to
+anything but the configured Navidrome and source.
+
+### Navidrome 0.66.0
+
+`compose.yaml` pins it by digest. What changed from 0.64.2 and matters here:
+
+- **Folders are only for administrators.** A person's own account is not told where its library is any more. The sign-in
+  checks that the library is in that person's folder, so the server asks with the technical account when it is left out,
+  and refuses as before when it is another one. An older server answers 403 to everybody.
+- **Dates are in UTC, in milliseconds.** The first start converts the database, and the old version cannot read it: it
+  starts, `/ping` answers, and every sign-in fails.
+- **An album was added when its songs came**, not when their files were made. A song that somebody shares is a link to an
+  older file, and now comes first for who receives it. `RecentlyAddedBy` stays at its default, `scan`.
+- **Lists of size 0 are empty** and `getTopSongs` stops at 500. Nothing here asks for more.
+- **New libraries group albums without the release date.** The ones that exist keep their way, and their ids.
+
+`tools/lab/navidrome_update_lab.py FROM TO [ZONE]` updates a stack where two people share songs and compares ids, lists,
+favourites, ratings, plays and dates after the update, a quick scan and a full one, and after going back with the copy.
+Run from 0.64.2 to 0.66.0 in UTC and in Europe/Madrid, nothing was different apart from the order of recent albums.
 
 ## Listening history (#80)
 

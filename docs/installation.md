@@ -275,6 +275,17 @@ A new version may change the database, and an older one will not open it again: 
 running install, `tools/release/deploy.py` updates only the `music` service with an encrypted backup first; see
 [tools.md](tools.md#release).
 
+**1.0.0-rc.4 brings Navidrome 0.66.0**, which changes its own database the first time it starts:
+
+- **Make the copy first.** To go back, Navidrome 0.64.2 needs the database of before. With the new one it starts and
+  looks healthy, but tells everybody that their password is wrong. Stop Requiem, [restore the copy](#restoring) in an
+  empty folder, and start the old Compose files there.
+- **Do not put Navidrome 0.66 under an older Requiem.** Up to 1.0.0-rc.3 nobody could sign in. The Compose files of each
+  version carry the pair that works. With your own Navidrome (`compose.minimo.yaml`) both orders work.
+- **Nothing of yours changes**: songs, playlists, favourites, ratings and plays stay as they were. The albums of *Añadido
+  recientemente* may come in another order: an album now has the date it came to your library, not the one of its files.
+  A full scan is not needed.
+
 ### From 0.X to 1.0
 
 1.0 is another server with another database. The first start converts yours and **only reads the 0.X folder**, so you
@@ -313,9 +324,10 @@ log names, and then `up` again. The options and everything that is converted are
 **Update the Android app** to the same version. An older app was made for 0.X: its Settings page, for example, still
 asks about Aurral.
 
-**Going back.** `docker compose down`, put the old Compose files and `.env` back, and `docker compose up -d --wait`:
+**Going back.** `docker compose down`, put the old Compose files, `.env` and the copy of `runtime/navidrome/` of step 3
+back (1.0 updates Navidrome, and the old one cannot read the new database), and `docker compose up -d --wait`:
 0.X finds its data as you left it. What people did in 1.0 meanwhile (listens, lists) stays in 1.0; the songs they
-saved and Navidrome's own playlists and favourites are in both. If you return to 1.0 later, its data is from the first conversion;
+saved are in both. If you return to 1.0 later, its data is from the first conversion;
 `docker compose logs convert` warns you when 0.X was used afterwards. To convert again, move `runtime/data/` away
 first.
 

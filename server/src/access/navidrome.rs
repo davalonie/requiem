@@ -106,6 +106,18 @@ pub(super) async fn sign_in(s: &Server, login: &Login) -> Result<Identity> {
     Ok(identity)
 }
 
+/// Where a person's library is. Since 0.66.0 Navidrome only tells it to its administrators, so what a person's own
+/// account leaves out is asked with the technical one. Nothing when it is not there.
+pub(super) async fn folder(s: &Server, library: &Library) -> Result<String> {
+    if !library.path.is_empty() {
+        return Ok(library.path.clone());
+    }
+    let token = admin::technical(s).await?;
+    let all: Vec<Library> = call(s, Method::GET, "api/library", Auth::Bearer(&token), None).await?;
+    let found = all.into_iter().find(|l| l.id == library.id);
+    Ok(found.map(|l| l.path).unwrap_or_default())
+}
+
 pub(super) async fn ping(s: &Server, grant: &Credential) -> Result<()> {
     let mut headers = HeaderMap::new();
     headers.insert(

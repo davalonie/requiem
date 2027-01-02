@@ -3,7 +3,7 @@
     DOCKER_CONFIG=... ../../.venv/bin/python import_scale.py 0x|rust COUNT [path/to/requiem-server]
 
 Both servers get the same list, the same answers and the same waits from `fake_provider.py`:
-nothing reaches YouTube. Navidrome is a real 0.64.2, fresh for each run, behind a small proxy
+nothing reaches YouTube. Navidrome is a real 0.66.0, fresh for each run, behind a small proxy
 that counts what it is asked. A run:
 
 1. signs a person up and imports the tenth of the list that plays the part of their library;

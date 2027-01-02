@@ -1,4 +1,4 @@
-"""The computer app (#66) as a person uses it, against the real server and a real Navidrome 0.64.2.
+"""The computer app (#66) as a person uses it, against the real server and a real Navidrome 0.66.0.
 
     python tools/lab/desktop_app_lab.py path/to/requiem-server path/to/app [pictures folder]
 

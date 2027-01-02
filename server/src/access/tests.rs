@@ -21,6 +21,8 @@ struct Remote {
     libs: Mutex<Vec<Value>>,
     fail: AtomicBool,
     offline: AtomicBool,
+    /// As Navidrome does since 0.66.0: only an administrator is told where a library is.
+    hides_folders: AtomicBool,
 }
 
 // Local Navidrome fixture. Creation only acknowledges the remote ID.
@@ -102,6 +104,11 @@ async fn handle(
             }
             let mut public = user.clone();
             public.as_object_mut().unwrap().remove("password");
+            if !technical && remote.hides_folders.load(Ordering::SeqCst) {
+                for library in public["libraries"].as_array_mut().unwrap() {
+                    library.as_object_mut().unwrap().remove("path");
+                }
+            }
             public
         }
         _ => return StatusCode::NOT_FOUND.into_response(),
@@ -201,7 +208,17 @@ fn bearer(token: &str) -> [(&'static str, &str); 1] {
 
 #[tokio::test]
 async fn first_admin_is_unique_and_pending_library_can_be_retried_without_password() {
+    accounts(false).await;
+}
+
+#[tokio::test]
+async fn accounts_are_the_same_with_a_navidrome_that_hides_its_folders() {
+    accounts(true).await;
+}
+
+async fn accounts(hides_folders: bool) {
     let lab = Lab::new(true).await;
+    lab.nd.hides_folders.store(hides_folders, Ordering::SeqCst);
     let setup = "/api/setup/admin";
     let (a, b) = tokio::join!(
         lab.request(setup, Some(credentials("ana")), &[]),
@@ -264,20 +281,35 @@ async fn first_admin_is_unique_and_pending_library_can_be_retried_without_passwo
         lab.request("/api/login", Some(new), &[]).await.2["userId"],
         "u-second"
     );
-    let mut users = lab.nd.users.lock().await;
-    let wrong = users[0]["libraries"].clone();
-    users[1]["libraries"] = wrong;
-    drop(users);
-    assert_eq!(
-        lab.request(
-            "/api/login",
-            Some(json!({"username":"second","password":"new-password"})),
-            &[]
-        )
-        .await
-        .0,
-        403
+    let again = async || {
+        let login = json!({"username":"second","password":"new-password"});
+        lab.request("/api/login", Some(login), &[]).await.0
+    };
+    // Their own library, in somebody else's folder.
+    let place = |users: &mut Vec<Value>, libs: &mut Vec<Value>, path: Value| {
+        let id = users[1]["libraries"][0]["id"].clone();
+        users[1]["libraries"][0]["path"] = path.clone();
+        libs.iter_mut().find(|l| l["id"] == id).unwrap()["path"] = path
+    };
+    let (theirs, own) = {
+        let (mut users, mut libs) = (lab.nd.users.lock().await, lab.nd.libs.lock().await);
+        let (theirs, own) = (
+            users[0]["libraries"].clone(),
+            users[1]["libraries"][0]["path"].clone(),
+        );
+        place(&mut users, &mut libs, theirs[0]["path"].clone());
+        (theirs, own)
+    };
+    assert_eq!(again().await, 403);
+    place(
+        &mut *lab.nd.users.lock().await,
+        &mut *lab.nd.libs.lock().await,
+        own,
     );
+    assert_eq!(again().await, 200);
+    // And the library of another person.
+    lab.nd.users.lock().await[1]["libraries"] = theirs;
+    assert_eq!(again().await, 403);
 }
 
 #[tokio::test]

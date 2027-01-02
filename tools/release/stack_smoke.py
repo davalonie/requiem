@@ -272,6 +272,9 @@ def update(stack, compose, image, old):
     data = stack.dir / "runtime/music-app"
     kept = contents(data)
     check("music.db" in kept, f"{old} is stopped and its data is in runtime/music-app")
+    # The guide's copy. A newer Navidrome converts its database, and the one of before cannot read it again.
+    navidrome, copied = stack.dir / "runtime/navidrome", stack.dir / "copy/navidrome"
+    shutil.copytree(navidrome, copied)
     stack.use(compose, image)
     stack.up()
     print(stack.run("logs", "--no-log-prefix", "convert").strip())
@@ -285,8 +288,11 @@ def update(stack, compose, image, old):
     recheck(stack, bea, "after starting again")
     stack.run("down")
     stack.use(before, published)
+    for path in navidrome.iterdir():
+        shutil.rmtree(path) if path.is_dir() else path.unlink()
+    shutil.copytree(copied, navidrome, dirs_exist_ok=True)
     stack.up()
-    recheck(stack, bea, f"going back to {old}")
+    recheck(stack, bea, f"going back to {old} with the copy of Navidrome's data")
 
 
 def raw(stack, path, body=None, session=None, headers=None):
