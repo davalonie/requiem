@@ -3141,7 +3141,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "requiem-app"
-version = "1.0.0-rc.4"
+version = "1.0.0-rc.5"
 dependencies = [
  "glib",
  "keyring",
@@ -3164,14 +3164,14 @@ dependencies = [
 
 [[package]]
 name = "requiem-contract"
-version = "1.0.0-rc.4"
+version = "1.0.0-rc.5"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "requiem-core"
-version = "1.0.0-rc.4"
+version = "1.0.0-rc.5"
 dependencies = [
  "requiem-contract",
  "serde",
@@ -4150,7 +4150,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-device"
-version = "1.0.0-rc.4"
+version = "1.0.0-rc.5"
 dependencies = [
  "serde",
  "serde_json",
@@ -4160,7 +4160,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-playback"
-version = "1.0.0-rc.4"
+version = "1.0.0-rc.5"
 dependencies = [
  "base64 0.22.1",
  "libc",

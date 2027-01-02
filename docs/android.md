@@ -75,7 +75,7 @@ cd android && ./gradlew :app:testDebugUnitTest -PmusicPrebuiltRust="$PWD/../runt
 | --- | --- | --- |
 | `musicApplicationId` | `io.github.davalonie.requiem` | Application ID (debug adds `.debug`) |
 | `musicAppName` | `Requiem` | Name under the icon |
-| `musicVersionCode` | `10098` (1.0.0-rc.4) | Version code |
+| `musicVersionCode` | `10099` (1.0.0-rc.5) | Version code |
 | `musicPrebuiltRust` | — | Folder `tools/android/build-rust.sh` already filled |
 | `musicAbis` | `arm64-v8a,armeabi-v7a,x86_64` | Kinds of phone to build the Rust libraries for |
 
